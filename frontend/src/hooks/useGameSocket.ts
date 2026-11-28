@@ -635,8 +635,7 @@ export function useGameSocket({
         case 'declaration_result': {
           const payload = msg as unknown as DeclarationResultPayload;
           setLastDeclareResult(payload);
-          setLastAskResult(null);
-          setLastVisibleAskResult(null);
+          _resetAskPlayback();
           // Declaration completed; clear the previous turn timer immediately.
           setTurnTimer(null);
           // update eligible next-turn players list from the server payload

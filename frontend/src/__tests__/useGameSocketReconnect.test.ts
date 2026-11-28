@@ -202,6 +202,8 @@ describe('useGameSocket reconnect', () => {
       _message(ws, { ...ask, cardId: '2_h' });
       _message(ws, { ...ask, cardId: '3_h' });
       _advance(20);
+      expect(result.current.animation.askSpeechBubble?.variant).toBe('ask');
+      _advance(1800);
       expect(result.current.animation.cardFlight?.cardId).toBe('2_h');
       const staleComplete = result.current.animation.clearAskAnimation;
       hidden.mockReturnValue(true);
@@ -227,9 +229,10 @@ describe('useGameSocket reconnect', () => {
       });
       _message(ws, { ...ask, cardId: '6_h' });
       _advance(20);
+      expect(result.current.animation.askSpeechBubble).toMatchObject({ variant: 'ask', cards: ['6_h'] });
+      _advance(1800);
       act(staleComplete);
       expect(result.current.animation.cardFlight?.cardId).toBe('6_h');
-      expect(result.current.animation.askSpeechBubble).toMatchObject({ variant: 'ask', cards: ['6_h'] });
     } finally {
       hidden.mockRestore();
       table.remove();
@@ -255,6 +258,7 @@ describe('useGameSocket reconnect', () => {
       _message(_latestWs(), ask);
       _advance(20);
       _advance(20);
+      _advance(1800);
       expect(result.current.cardFlight?.cardId).toBe('3_h');
       const completeOldFlight = result.current.clearAskAnimation;
       _serverClose(_latestWs(), 1006);
@@ -265,6 +269,7 @@ describe('useGameSocket reconnect', () => {
       expect(result.current.cardFlight).toBeNull();
       _message(_latestWs(), ask);
       _advance(20);
+      _advance(1800);
       const newFlight = result.current.cardFlight;
       expect(newFlight?.cardId).toBe('3_h');
       act(completeOldFlight);

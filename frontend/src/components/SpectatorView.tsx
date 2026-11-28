@@ -185,6 +185,7 @@ export default function SpectatorView({
     return players.find((p) => p.playerId === playerId)?.displayName;
   }, [players]);
   const {
+    tableAsk,
     cardFlight,
     askDeniedCue,
     askSpeechBubble,
@@ -274,7 +275,7 @@ export default function SpectatorView({
   const currentTurnPlayer = gameState?.currentTurnPlayerId
     ? players.find((p) => p.playerId === gameState.currentTurnPlayerId)
     : null;
-  const displayedMove = lastResultMsg ?? syntheticLastMoveMsg ?? gameState?.lastMove ?? null;
+  const displayedMove = lastResultMsg ?? syntheticLastMoveMsg ?? gameState?.lastMove ?? lastAskResult?.lastMove;
   const selectedPlayer = selectedPlayerId
     && godModeEnabled
     && players.some((player) => player.playerId === selectedPlayerId)
@@ -491,6 +492,7 @@ export default function SpectatorView({
       >
         <div className="game-table-space h-full w-full">
           <CircularGameTable
+            tableAsk={tableAsk}
             players={players}
             myPlayerId={null}
             playerCount={(effectivePlayerCount === 8 ? 8 : 6) as 6 | 8}

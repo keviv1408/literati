@@ -386,6 +386,7 @@ export default function GamePage({ params }: PageProps) {
   }, [players]);
 
   const {
+    tableAsk,
     cardFlight,
     askDeniedCue,
     askSpeechBubble,
@@ -620,7 +621,7 @@ export default function GamePage({ params }: PageProps) {
   const currentTurnPlayer = gameState?.currentTurnPlayerId
     ? players.find((p) => p.playerId === gameState.currentTurnPlayerId)
     : null;
-  const currentLastMoveMessage = lastResultMsg ?? syntheticLastMoveMsg ?? gameState?.lastMove;
+  const currentLastMoveMessage = lastResultMsg ?? syntheticLastMoveMsg ?? gameState?.lastMove ?? lastAskResult?.lastMove;
   const resolvedVariant = variant ?? room?.card_removal_variant ?? 'remove_7s';
   const declaredSuits = gameState?.declaredSuits ?? [];
   const availableAskHalfSuits = getAvailableAskHalfSuits(myHand, declaredSuits, resolvedVariant);
@@ -1322,11 +1323,12 @@ export default function GamePage({ params }: PageProps) {
           <main className="relative z-10 flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 sm:py-3 lg:px-5 xl:px-6">
             <div className="game-table-space h-full w-full">
               <CircularGameTable
+                tableAsk={tableAsk}
                 players={players}
                 myPlayerId={myPlayerId}
                 playerCount={effectivePlayerCount as 6 | 8}
                 currentTurnPlayerId={gameState?.currentTurnPlayerId ?? null}
-                indicatorActive={indicatorActive}
+                indicatorActive={indicatorActive || (isMyTurn && !actionLoading && lastAskResult?.newTurnPlayerId === myPlayerId)}
                 highlightedPlayerIds={highlightedPlayerIds}
                 onSeatClick={seatClickHandler}
                 askTargetPlayerIds={selectedAskCardIds.length > 0 ? validAskTargetIds : undefined}

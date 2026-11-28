@@ -2,18 +2,18 @@
 
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
-import { DENIED_REPLY_MS, getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
-import type { AskResultPayload, DeclarationResultPayload, GamePlayer } from '@/types/game';
+import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
+import { cardLabel, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
 import { hashString } from '@/utils/avatar';
 
-export const ASK_REPLY_DELAY_MS = 1400;
 export const REACTION_BUBBLE_MS = 1200;
+const DENIED_REPLY_MS = 1000;
 const GIVEN_LINES = [
   'ggwp. All yours.',
-  'wtfff, how did you know?',
+  'How did you know?',
   'Can I pay in snacks?',
   'Fine. Take good care of it.',
-  'god dayum. Here you go.',
+  'You got me. Here you go.',
   'Is my hand face up?',
   'I want visitation rights.',
   'There goes my whole plan.',
@@ -59,7 +59,11 @@ export function useReactionBubble(
   players: readonly GamePlayer[],
 ): AskSpeechBubbleState | null {
   const move = reactionAsk ?? lastDeclareResult;
-  const askReply = useEffectEvent((ask: AskResultPayload) => _askReply(ask, players));
+  const askReply = useEffectEvent((ask: AskResultPayload) => {
+    const line = _askReply(ask, players);
+    if ((ask.batchCardIds?.length ?? 0) < 2) return line;
+    return ask.success ? `Yes, ${cardLabel(ask.cardId)}. ${line}` : `No ${cardLabel(ask.cardId)}. ${line}`;
+  });
   const [shown, setShown] = useState<{ move: typeof move; bubble: AskSpeechBubbleState } | null>(null);
 
   useEffect(() => {
@@ -67,7 +71,6 @@ export function useReactionBubble(
     const isAsk = move.type === 'ask_result';
     if (!isAsk && (!move.correct || move.timedOut)) return;
     const playerId = isAsk ? move.targetId : move.declarerId;
-    const delay = isAsk && move.success ? ASK_REPLY_DELAY_MS : 0;
     const duration = isAsk && !move.success ? DENIED_REPLY_MS : REACTION_BUBBLE_MS;
     const showTimer = setTimeout(() => {
       const seat = getPlayerSeatElement(playerId);
@@ -76,8 +79,8 @@ export function useReactionBubble(
         ? { seat, variant: move.success ? 'given' : 'denied', text: askReply(move) }
         : { seat, variant: 'declared', text: pickLine(DECLARED_LINES, `${playerId}|${move.halfSuitId}`) };
       setShown({ move, bubble });
-    }, delay);
-    const hideTimer = setTimeout(() => setShown(null), delay + duration);
+    }, 0);
+    const hideTimer = setTimeout(() => setShown(null), duration);
     return () => {
       clearTimeout(showTimer);
       clearTimeout(hideTimer);

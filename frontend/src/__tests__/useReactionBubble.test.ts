@@ -3,7 +3,6 @@
  */
 import { act, renderHook } from '@testing-library/react';
 import {
-  ASK_REPLY_DELAY_MS,
   REACTION_BUBBLE_MS,
   useReactionBubble,
 } from '@/hooks/useReactionBubble';
@@ -46,7 +45,7 @@ describe('useReactionBubble', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('shows the completed denial’s reply at the asked player for one second', () => {
+  it('shows the denial’s reply at the asked player for one second', () => {
     mountSeat('t', { top: 700, bottom: 760 });
     const { result } = renderHook(() => useReactionBubble(deniedAsk, null, []));
     expect(result.current).toBeNull();
@@ -74,7 +73,7 @@ describe('useReactionBubble', () => {
     expect(result.current).toBeNull();
     rerender({ ask: deniedAsk });
     rerender({ ask: next });
-    act(() => jest.advanceTimersByTime(ASK_REPLY_DELAY_MS));
+    act(() => jest.advanceTimersByTime(0));
     expect(result.current).toBeNull();
   });
 
@@ -83,7 +82,7 @@ describe('useReactionBubble', () => {
     const success = { ...deniedAsk, success: true };
     const { result } = renderHook(() => useReactionBubble(success, null, []));
     expect(result.current).toBeNull();
-    act(() => jest.advanceTimersByTime(ASK_REPLY_DELAY_MS));
+    act(() => jest.advanceTimersByTime(0));
     expect(result.current).toMatchObject({ seat: giver, variant: 'given', text: expect.any(String) });
     act(() => jest.advanceTimersByTime(REACTION_BUBBLE_MS));
     expect(result.current).toBeNull();

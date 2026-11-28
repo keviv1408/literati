@@ -9,6 +9,7 @@ import CircularGameTable from '@/components/CircularGameTable';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import PlayingCard from '@/components/PlayingCard';
 import { VoiceProvider } from '@/contexts/VoiceContext';
+import { useReactionBubble } from '@/hooks/useReactionBubble';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import {
   buildDeclarationSeatRevealMap,
@@ -131,8 +132,10 @@ export default function TutorialPage() {
     () => declarationRevealFor(step, before, players),
     [step, before, players],
   );
-  const { cardFlight, askDeniedCue, askSpeechBubble, clearAskAnimation } =
+  const { tableAsk, cardFlight, askDeniedCue, askSpeechBubble, reactionAsk, clearAskAnimation } =
     useAskResultAnimations(askPayload, { getPlayerDisplayName });
+
+  const speechBubble = useReactionBubble(reactionAsk, null, players) ?? askSpeechBubble;
 
   const pickedOption = step.kind === 'choice' && picked !== null ? step.options[picked] : null;
   const canAdvance = !isLast && (step.kind !== 'choice' || Boolean(pickedOption?.correct));
@@ -209,6 +212,7 @@ export default function TutorialPage() {
         <main className="relative z-10 flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 sm:py-3 lg:px-5">
           <div className="game-table-space tutorial-table-space w-full">
             <CircularGameTable
+              tableAsk={tableAsk}
               players={players}
               myPlayerId={ME}
               playerCount={6}
@@ -346,7 +350,7 @@ export default function TutorialPage() {
           </div>
         </footer>
 
-        {askSpeechBubble && <AskSpeechBubbleOverlay bubble={askSpeechBubble} />}
+        {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}
       </div>
     </VoiceProvider>
   );

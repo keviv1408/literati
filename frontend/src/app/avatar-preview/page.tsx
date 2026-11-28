@@ -58,7 +58,7 @@ export default function AvatarPreviewPage() {
     setRound(current => current.frames[current.index]?.result === result
       ? { ...current, index: current.index + 1 } : current);
   }, []);
-  const { cardFlight, clearAskAnimation, askDeniedCue, askSpeechBubble, reactionAsk } =
+  const { tableAsk, cardFlight, clearAskAnimation, askDeniedCue, askSpeechBubble, reactionAsk } =
     useAskResultAnimations(frame?.result ?? null, {
       getPlayerDisplayName: _name, nextAskAnimation: active, finishAskAnimation,
     });
@@ -93,7 +93,7 @@ export default function AvatarPreviewPage() {
           <TableScore scores={table.scores} myTeamId={1} />
         </header>
         <div className={`game-table-space ${styles.table}`}>
-          <CircularGameTable players={players} myPlayerId="you" playerCount={6}
+          <CircularGameTable tableAsk={tableAsk} players={players} myPlayerId="you" playerCount={6}
             currentTurnPlayerId={active?.askerId ?? table.turn} indicatorActive={false}>
             <DeclaredBooksTable declaredSuits={table.declared} playerCount={6} />
           </CircularGameTable>

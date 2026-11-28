@@ -370,3 +370,51 @@
 @media (max-height: 40rem) {
   .reveal-holders { max-width: 17rem; }
 }
+
+[data-active-turn="true"]::after {
+  content: "Turn";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, -35%);
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #fbbf24;
+  color: #35240c;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1rem;
+}
+.asked-seat { outline: 2px dotted #ffeac5; outline-offset: 4px; }
+.asked-card-fan { position: absolute; inset: 0; container-type: inline-size; pointer-events: none; }
+.asked-card-leaf {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(30cqw, 66px);
+  aspect-ratio: 2 / 3;
+  transform-origin: center 86%;
+  transform: translate(calc(-50% + var(--offset) * 12cqw), calc(-50% + var(--drop))) rotate(var(--tilt));
+  transition: transform 240ms ease-out;
+}
+.asked-card-face, .asked-card-face [role="img"] { width: 100%; height: 100%; }
+.asked-card-face { position: relative; }
+.asked-card-no {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  translate: -50% 0;
+  padding: 0 6px;
+  border-radius: 5px;
+  color: #562015;
+  background: #ffe2d6;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.asked-card-face[data-exiting] { animation: denied-card-exit 440ms ease-in calc(var(--denial-ms) - 440ms) forwards; }
+@keyframes denied-card-exit { to { opacity: 0; transform: scale(.78); } }
+@media (prefers-reduced-motion: reduce) {
+  .asked-card-leaf { transition: none; }
+  .asked-card-face[data-exiting] { animation-name: denied-card-fade; }
+}
+@keyframes denied-card-fade { to { opacity: 0; } }
