@@ -272,9 +272,8 @@ export default function SpectatorView({
   // ── Derived values ─────────────────────────────────────────────────────────
   const effectivePlayerCount = playerCount ?? gamePlayerCount;
 
-  const currentTurnPlayer = gameState?.currentTurnPlayerId
-    ? players.find((p) => p.playerId === gameState.currentTurnPlayerId)
-    : null;
+  const presentingAskerId = nextAskAnimation?.askerId ?? gameState?.askHandoffFrom;
+  const currentTurnPlayer = players.find(p => p.playerId === (presentingAskerId ?? gameState?.currentTurnPlayerId));
   const displayedMove = lastResultMsg ?? syntheticLastMoveMsg ?? gameState?.lastMove ?? lastAskResult?.lastMove;
   const selectedPlayer = selectedPlayerId
     && godModeEnabled
@@ -493,6 +492,7 @@ export default function SpectatorView({
         <div className="game-table-space h-full w-full">
           <CircularGameTable
             tableAsk={tableAsk}
+            presentingAskerId={presentingAskerId}
             players={players}
             myPlayerId={null}
             playerCount={(effectivePlayerCount === 8 ? 8 : 6) as 6 | 8}

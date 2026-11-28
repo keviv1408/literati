@@ -7,6 +7,7 @@ import { DEFAULT_BOT_DELAY_MS, type AskResultPayload, type CardId } from '@/type
 export interface CardFlightState {
   askerId: string;
   cardId: CardId;
+  durationMs?: number;
   fromX: number;
   fromY: number;
   toX: number;
@@ -127,8 +128,8 @@ export function useAskResultAnimations(
         ...tableAsk, cards: [result.cardId], denied: result.cardId,
       } };
       // A batch has one question and one answer per attempted card.
-      const checkMs = index > 0 ? 0 : Math.min(CHECK_HAND_MS, Math.max(1000, botDelayMs - 2000));
-      const leadMs = Math.min(REPLY_LEAD_MS, Math.max(150, botDelayMs - 3000));
+      const checkMs = result.animation?.checkMs ?? (index > 0 ? 0 : Math.min(CHECK_HAND_MS, Math.max(1000, botDelayMs - 2000)));
+      const leadMs = result.animation?.replyMs ?? Math.min(REPLY_LEAD_MS, Math.max(150, botDelayMs - 3000));
       if (checkMs) {
         const question = targetName ? targetName + ', can I have the' : 'Can I have the';
         const leadIn = cards.length === 1 ? _botAskLeadIn(result) : '';
@@ -144,15 +145,16 @@ export function useAskResultAnimations(
           const to = asker.getBoundingClientRect();
           const bounds = space.getBoundingClientRect();
           setFrame({ result, tableAsk: { ...tableAsk, cards: remaining.slice(1) }, flight: {
-            askerId, cardId,
+            askerId, cardId, durationMs: result.animation?.motionMs,
             fromX: from.left - bounds.left + from.width / 2,
             fromY: from.top - bounds.top + from.height / 2,
             toX: to.left - bounds.left + to.width / 2,
             toY: to.top - bounds.top + to.height / 2,
           } });
         } else {
-          setFrame({ ...reply, tableAsk: { ...reply.tableAsk, exitMs: DENIAL_MS },
-            denial: { askerId, targetId, cardId, seat: target, durationMs: DENIAL_MS } });
+          const durationMs = result.animation?.motionMs ?? DENIAL_MS;
+          setFrame({ ...reply, tableAsk: { ...reply.tableAsk, exitMs: durationMs },
+            denial: { askerId, targetId, cardId, seat: target, durationMs } });
         }
       }, checkMs + leadMs);
     });

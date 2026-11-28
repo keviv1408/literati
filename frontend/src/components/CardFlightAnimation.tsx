@@ -8,6 +8,7 @@ export const FLIGHT_DURATION_MS = 2000;
 
 export interface CardFlightAnimationProps {
   cardId: CardId;
+  durationMs?: number;
   fromX: number;
   fromY: number;
   toX: number;
@@ -18,6 +19,7 @@ export interface CardFlightAnimationProps {
 
 export default function CardFlightAnimation({
   cardId,
+  durationMs = FLIGHT_DURATION_MS,
   fromX,
   fromY,
   toX,
@@ -28,9 +30,9 @@ export default function CardFlightAnimation({
   const flightKey = [cardId, fromX, fromY, toX, toY].join(':');
   const complete = useEffectEvent(onComplete);
   useEffect(() => {
-    const timer = setTimeout(complete, FLIGHT_DURATION_MS);
+    const timer = setTimeout(complete, durationMs);
     return () => clearTimeout(timer);
-  }, [flightKey]);
+  }, [flightKey, durationMs]);
 
   const dx = toX - fromX;
   const dy = toY - fromY;
@@ -47,7 +49,7 @@ export default function CardFlightAnimation({
     '--flight-lean': `${distance ? 8 * dx / distance : 0}deg`,
     '--flight-pitch': `${distance ? -12 * dy / distance : 0}deg`,
     '--flight-lift': `${Math.min(44, distance * 0.2)}px`,
-    animationDuration: `${FLIGHT_DURATION_MS}ms`,
+    animationDuration: `${durationMs}ms`,
   } as CSSProperties;
 
   return (

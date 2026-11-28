@@ -610,7 +610,10 @@ export default function GamePage({ params }: PageProps) {
 
   const myPlayer          = players.find((p) => p.playerId === myPlayerId) ?? null;
   const myTeamId          = myPlayer?.teamId ?? null;
-  const isMyTurn          = Boolean(myPlayerId && gameState?.currentTurnPlayerId === myPlayerId);
+  const presentingAskerId = nextAskAnimation?.askerId ?? gameState?.askHandoffFrom;
+  const handoffPending = Boolean(gameState?.askHandoffFrom ||
+    (nextAskAnimation && lastAskResult?.newTurnPlayerId !== lastAskResult?.askerId));
+  const isMyTurn = Boolean(myPlayerId && gameState?.currentTurnPlayerId === myPlayerId && !handoffPending);
 
   // `useTurnIndicator` manages the glow + turn-start chime:
   // • plays a single chime on the false → true transition (turn starts)
@@ -915,7 +918,7 @@ export default function GamePage({ params }: PageProps) {
   }, [clearIndicator, sendAsk]);
 
   const handleAskTargetSeat = useCallback((targetPlayerId: string) => {
-    if (!canSend || selectedAskCardIds.length === 0 || actionLoading) return;
+    if (!isMyTurn || !canSend || selectedAskCardIds.length === 0 || actionLoading) return;
     const targetPlayer = players.find((player) => player.playerId === targetPlayerId);
     const [firstCardId, ...remainingCardIds] = selectedAskCardIds;
     if (!firstCardId || !targetPlayer) return;
@@ -932,7 +935,7 @@ export default function GamePage({ params }: PageProps) {
       lastKnownTargetCardCount: targetPlayer.cardCount,
     });
     handleAsk(targetPlayerId, firstCardId, [firstCardId, ...remainingCardIds]);
-  }, [canSend, actionLoading, handleAsk, players, resetAskMode, selectedAskCardIds, updatePendingAskBatch]);
+  }, [isMyTurn, canSend, actionLoading, handleAsk, players, resetAskMode, selectedAskCardIds, updatePendingAskBatch]);
 
   useEffect(() => {
     if (!pendingAskBatch?.waitingForStateSync || pendingAskBatch.awaitingResultFor) return;
@@ -1324,6 +1327,7 @@ export default function GamePage({ params }: PageProps) {
             <div className="game-table-space h-full w-full">
               <CircularGameTable
                 tableAsk={tableAsk}
+                presentingAskerId={presentingAskerId}
                 players={players}
                 myPlayerId={myPlayerId}
                 playerCount={effectivePlayerCount as 6 | 8}
@@ -1349,7 +1353,7 @@ export default function GamePage({ params }: PageProps) {
 
         let handPrompt: React.ReactNode = 'Tap a card to ask.';
         if (!isMyTurn) {
-          const currentPlayer = players.find((player) => player.playerId === gameState?.currentTurnPlayerId);
+          const currentPlayer = players.find((player) => player.playerId === (presentingAskerId ?? gameState?.currentTurnPlayerId));
           handPrompt = currentPlayer ? `${currentPlayer.displayName}’s turn` : 'Waiting for the next turn.';
         } else if (declareMode) {
           if (!declareSelectedSuit) handPrompt = 'Tap a card to declare.';
@@ -1364,22 +1368,11 @@ export default function GamePage({ params }: PageProps) {
           );
         }
 
-        const handTimer = postDeclarationTimer ?? (isSelectingNextTurn ? null : turnTimer);
+        const handTimer = handoffPending ? null : postDeclarationTimer ?? (isSelectingNextTurn ? null : turnTimer);
         const isMyTimer = postDeclarationTimer ? isMyTurn : turnTimer?.playerId === myPlayerId;
 
         const footerContent = !gameFinished && (
           <>
-          {/*
-           * Player hand area -- ask/declare controls.
-           *
-           * These controls are gated exclusively on `isMyTurn` (derived from the
-           * game socket's game_init / game_state messages). They are completely
-           * independent of matchmaking state: no matchmaking hook, context, or
-           * status flag influences the enabled/disabled state of the Declare button
-           * or card-selection interaction. Ask / declare mode is always available
-           * once game_init is received, regardless of player count (6 or 8) or
-           * whether any seat is occupied by a bot.
-           */}
           <footer className="relative z-20 border-t hand-tray px-3 py-2.5 lg:px-5 lg:py-3" data-testid="player-hand-area">
             {myPlayer ? (
               <div className="mx-auto flex w-full max-w-[82rem] flex-col gap-2 xl:max-w-[90rem] 2xl:max-w-[98rem]" data-testid="game-controls">

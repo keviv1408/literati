@@ -999,6 +999,38 @@ function makeGameInit(
 }
 
 describe('queued ask animations', () => {
+  it.each([false, true])('unlocks Maya’s hand with her badge after a denial (rejoined: %s)', async rejoined => {
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    const roster = [makePlayer('maya', 'Maya', 2, 1), makePlayer('alice', 'Alice', 1, 0)];
+    const init = makeGameInit('maya', roster);
+    const held = { ...init.gameState, askHandoffFrom: 'alice' };
+    act(() => {
+      openWs();
+      sendWsMessage({ ...init, gameState: rejoined ? held : { ...init.gameState, currentTurnPlayerId: 'alice' } });
+      if (!rejoined) {
+        sendWsMessage({ type: 'ask_result', askerId: 'alice', targetId: 'maya', cardId: '12_c',
+          success: false, newTurnPlayerId: 'maya', lastMove: 'Alice asked Maya for Q♣ and was denied' });
+        sendWsMessage({ type: 'game_state', state: held });
+      }
+    });
+    const card = () => screen.getByTestId('card-wrapper-3_h');
+    const badge = () => document.querySelector('[data-active-turn="true"]');
+    expect(badge()).toHaveAttribute('data-player-id', 'alice');
+    expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
+    fireEvent.click(card().firstElementChild!);
+    expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+    act(() => {
+      sendWsMessage({ type: 'game_state', state: init.gameState });
+      sendWsMessage({ type: 'turn_timer', playerId: 'maya', durationMs: 60000, expiresAt: Date.now() + 60000 });
+    });
+    expect(badge()).toHaveAttribute('data-player-id', 'maya');
+    expect(screen.getByTestId('ask-declare-toggle')).toBeVisible();
+    fireEvent.click(within(card()).getByRole('button'));
+    expect(screen.getByTestId('inline-ask-tray')).toBeVisible();
+  });
+
   it.each(['player', 'spectator'])('clears a denial as soon as the next human ask reaches the %s', async viewer => {
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);

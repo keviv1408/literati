@@ -241,6 +241,7 @@ function serializePublicState(gs) {
   return {
     status:              gs.status,
     currentTurnPlayerId: gs.currentTurnPlayerId,
+    ...(gs.askHandoff && { askHandoffFrom: gs.askHandoff.askerId }),
     scores:              { ...gs.scores },
     lastMove:            gs.lastMove,
     winner:              gs.winner,

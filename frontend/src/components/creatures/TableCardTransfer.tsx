@@ -87,7 +87,7 @@ export default function TableCardTransfer({ flight, denial, onComplete }: {
       asker.avatar.dataset.retrieving = '';
       card.dataset.retrieving = asker.kind;
       scene.play({
-        kind: asker.kind, card, duration: FLIGHT_DURATION_MS,
+        kind: asker.kind, card, duration: flight.durationMs ?? FLIGHT_DURATION_MS,
         source: { x: flight.fromX, y: flight.fromY }, home: asker.seat,
       }, () => {
         delete asker.avatar.dataset.retrieving;

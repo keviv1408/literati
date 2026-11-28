@@ -291,6 +291,7 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
     for (const player of gs.players) {
       player.isBot = true;
     }
+    gameSocketServer._cancelAskHandoff(gs);
     gameSocketServer.cancelTurnTimer(ROOM_CODE);
     for (const ws of sockets) {
       try { ws.close(); } catch (_) {}
@@ -372,6 +373,43 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
   }
 
   // ── Tests ─────────────────────────────────────────────────────────────────
+
+  it('opens the next human turn after every card in a mixed ask has played', async () => {
+    const { ws: alice } = await waitForInit(`token=${p1Token}`);
+    const { ws: bob } = await waitForInit(`token=${p2Token}`);
+    let rejoined;
+    try {
+      const ask = (ws, targetPlayerId, cardId, batchCardIds) =>
+        ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId, cardId, batchCardIds }));
+      const batch = ['5_s', '4_s'];
+      const firstResult = waitForMessage(bob, m => m.type === 'ask_result');
+      const start = Date.now();
+      ask(alice, p2Id, batch[0], batch);
+      expect((await firstResult).success).toBe(true);
+      const holding = waitForMessage(bob, m => m.type === 'game_state' && m.state.askHandoffFrom);
+      ask(alice, p2Id, batch[1], batch);
+      expect((await holding).state.askHandoffFrom).toBe(p1Id);
+      const opened = waitForMessage(bob, m => m.type === 'turn_timer' && m.playerId === p2Id, 9000);
+      const early = waitForMessage(bob, m => m.type === 'error');
+      ask(bob, 'bot-A', '4_h');
+      expect((await early).code).toBe('ASK_RESOLVING');
+      const joined = await waitForInit(`token=${p3Token}`);
+      rejoined = joined.ws;
+      expect(joined.initMsg.gameState.askHandoffFrom).toBe(p1Id);
+      expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
+
+      const timer = await opened;
+      // The first transfer takes 3800ms and the denial in this batch takes 2150ms.
+      expect(Date.now() - start).toBeGreaterThanOrEqual(5950);
+      expect(timer.durationMs).toBe(60000);
+      expect(timer.expiresAt - Date.now()).toBeGreaterThan(59000);
+      const accepted = waitForMessage(bob, m => m.type === 'ask_result');
+      ask(bob, 'bot-B', '4_h');
+      expect((await accepted).askerId).toBe(p2Id);
+    } finally {
+      await cleanupConnections(alice, bob, ...(rejoined ? [rejoined] : []));
+    }
+  }, 14000);
 
   it('AC 18 (1): failed ask — ask_result.newTurnPlayerId equals the player who was asked', async () => {
     // p1 asks p2 for 4_s.  p2 only holds low_h cards (1_h 2_h 3_h) → FAILED.

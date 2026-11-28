@@ -95,6 +95,7 @@ export interface CircularGameTableProps {
   currentTurnPlayerId: string | null;
   indicatorActive: boolean;
   tableAsk?: TableAsk;
+  presentingAskerId?: string;
   onOpeningDealComplete?: () => void;
   highlightedPlayerIds?: Set<string>;
   onSeatClick?: (playerId: string) => void;
@@ -124,6 +125,7 @@ export default function CircularGameTable({
   currentTurnPlayerId,
   indicatorActive,
   tableAsk,
+  presentingAskerId = tableAsk?.askerId,
   onOpeningDealComplete,
   highlightedPlayerIds,
   onSeatClick,
@@ -187,7 +189,7 @@ export default function CircularGameTable({
             myPlayerId={myPlayerId}
             currentTurnPlayerId={currentTurnPlayerId}
             isActiveTurn={
-              tableAsk ? playerId === tableAsk.askerId : playerId === myPlayerId ? indicatorActive : undefined
+              presentingAskerId ? playerId === presentingAskerId : playerId === myPlayerId ? indicatorActive : undefined
             }
             className={tableAsk && playerId === tableAsk.targetId ? 'asked-seat' : undefined}
             voiceState={playerId ? getSeatState(playerId) : null}
