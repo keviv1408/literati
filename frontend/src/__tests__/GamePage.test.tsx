@@ -1176,11 +1176,7 @@ describe('GamePage — game controls always available', () => {
 
       fireEvent.click(screen.getByTestId('toggle-declare'));
 
-      const spadeCardWrapper = document.querySelector('[data-testid="card-wrapper-1_s"]') as HTMLElement;
-      expect(spadeCardWrapper).toBeTruthy();
-      const spadeCard = spadeCardWrapper.querySelector('[role="button"]') as HTMLElement;
-      expect(spadeCard).toBeTruthy();
-      fireEvent.click(spadeCard);
+      fireEvent.click(screen.getByRole('button', { name: 'Low Spades' }));
 
       const tray = await screen.findByTestId('inline-declare-tray');
       expect(within(tray).getByText(/1\/6 assigned/)).toBeTruthy();
@@ -1212,11 +1208,7 @@ describe('GamePage — game controls always available', () => {
 
       fireEvent.click(screen.getByTestId('toggle-declare'));
 
-      const spadeCardWrapper = document.querySelector('[data-testid="card-wrapper-1_s"]') as HTMLElement;
-      expect(spadeCardWrapper).toBeTruthy();
-      const spadeCard = spadeCardWrapper.querySelector('[role="button"]') as HTMLElement;
-      expect(spadeCard).toBeTruthy();
-      fireEvent.click(spadeCard);
+      fireEvent.click(screen.getByRole('button', { name: 'Low Spades' }));
 
       const tray = await screen.findByTestId('inline-declare-tray');
       const cards = within(tray).getAllByTestId('declare-draggable-card');
@@ -1248,11 +1240,7 @@ describe('GamePage — game controls always available', () => {
 
       fireEvent.click(screen.getByTestId('toggle-declare'));
 
-      const spadeCardWrapper = document.querySelector('[data-testid="card-wrapper-1_s"]') as HTMLElement;
-      expect(spadeCardWrapper).toBeTruthy();
-      const spadeCard = spadeCardWrapper.querySelector('[role="button"]') as HTMLElement;
-      expect(spadeCard).toBeTruthy();
-      fireEvent.click(spadeCard);
+      fireEvent.click(screen.getByRole('button', { name: 'Low Spades' }));
 
       expect(await screen.findByTestId('inline-declare-tray')).toBeTruthy();
 
@@ -1277,12 +1265,7 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
-      // In ask mode (default), click a card in hand to open ask tray with half-suit pre-selected
-      const heartCardWrapper = document.querySelector('[data-testid="card-wrapper-3_h"]') as HTMLElement;
-      expect(heartCardWrapper).toBeTruthy();
-      const heartCard = heartCardWrapper.querySelector('[role="button"]') as HTMLElement;
-      expect(heartCard).toBeTruthy();
-      fireEvent.click(heartCard);
+      fireEvent.click(screen.getByRole('button', { name: 'Low Hearts' }));
       expect(screen.getByTestId('ask-prompt')).toHaveTextContent(
         'Pick one or more missing cards from Low Hearts. Click anywhere outside to cancel.',
       );
@@ -1307,11 +1290,7 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
-      const heartCardWrapper = document.querySelector('[data-testid="card-wrapper-3_h"]') as HTMLElement;
-      expect(heartCardWrapper).toBeTruthy();
-      const heartCard = heartCardWrapper.querySelector('[role="button"]') as HTMLElement;
-      expect(heartCard).toBeTruthy();
-      fireEvent.click(heartCard);
+      fireEvent.click(screen.getByRole('button', { name: 'Low Hearts' }));
 
       expect(screen.getByTestId('inline-ask-tray')).toBeTruthy();
 
@@ -1336,12 +1315,7 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
-      // Click a heart card in hand to open ask tray for low_h
-      const heartCardWrapper = document.querySelector('[data-testid="card-wrapper-3_h"]') as HTMLElement;
-      expect(heartCardWrapper).toBeTruthy();
-      const heartCard = heartCardWrapper.querySelector('[role="button"]') as HTMLElement;
-      expect(heartCard).toBeTruthy();
-      fireEvent.click(heartCard);
+      fireEvent.click(screen.getByRole('button', { name: 'Low Hearts' }));
       fireEvent.click(screen.getByTestId('inline-ask-card-1_h'));
       fireEvent.click(screen.getByTestId('inline-ask-card-2_h'));
 
@@ -1418,12 +1392,7 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
-      // Click a heart card in hand to open ask tray for low_h
-      const heartCardWrapper = document.querySelector('[data-testid="card-wrapper-3_h"]') as HTMLElement;
-      expect(heartCardWrapper).toBeTruthy();
-      const heartCard = heartCardWrapper.querySelector('[role="button"]') as HTMLElement;
-      expect(heartCard).toBeTruthy();
-      fireEvent.click(heartCard);
+      fireEvent.click(screen.getByRole('button', { name: 'Low Hearts' }));
       fireEvent.click(screen.getByTestId('inline-ask-card-1_h'));
       fireEvent.click(screen.getByTestId('inline-ask-card-2_h'));
 
@@ -2343,23 +2312,19 @@ describe('GamePage — while the game socket reconnects', () => {
     };
   }
 
-  function clickHandCard(cardId: CardId) {
-    const wrapper = document.querySelector(`[data-testid="card-wrapper-${cardId}"]`) as HTMLElement;
-    fireEvent.click(wrapper.querySelector('[role="button"]') as HTMLElement);
-  }
 
   function clickSeat(playerId: string) {
     fireEvent.click(document.querySelector(`[data-player-id="${playerId}"]`) as HTMLElement);
   }
 
   function openAskTray(cardIds: CardId[]) {
-    clickHandCard('3_h');
+    fireEvent.click(screen.getByRole('button', { name: 'Low Hearts' }));
     for (const cardId of cardIds) fireEvent.click(screen.getByTestId(`inline-ask-card-${cardId}`));
   }
 
   function openDeclareTray() {
     fireEvent.click(screen.getByTestId('toggle-declare'));
-    clickHandCard('1_s');
+    fireEvent.click(screen.getByRole('button', { name: 'Low Spades' }));
     return screen.getByTestId('inline-declare-tray');
   }
 
@@ -2448,7 +2413,7 @@ describe('GamePage — while the game socket reconnects', () => {
 
     expect(fake.state.sendAsk).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('toggle-ask')).toBeEnabled();
-    clickHandCard('5_d');
+    fireEvent.click(screen.getByRole('button', { name: 'Low Diamonds' }));
     expect(screen.getByTestId('inline-ask-tray')).toBeTruthy();
   });
 

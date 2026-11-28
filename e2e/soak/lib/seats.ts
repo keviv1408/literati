@@ -167,7 +167,7 @@ async function _reachGame(draft: _Draft, gameUrl: string, stack: Stack): Promise
     await expect
       .poll(() => isUp(draft), { message: 'no game_init on a live socket', timeout: LOBBY_WAIT_MS })
       .toBe(true);
-    await expect(page.getByTestId('desktop-card-hand')).toBeVisible({ timeout: LOBBY_WAIT_MS });
+    await expect(page.getByTestId('card-hand')).toBeVisible({ timeout: LOBBY_WAIT_MS });
     await expect(page.getByTestId('deal-animation')).toHaveCount(0, { timeout: LOBBY_WAIT_MS });
   });
 }

@@ -35,7 +35,7 @@ import { useAudio } from '@/hooks/useAudio';
 import { useTurnIndicator } from '@/hooks/useTurnIndicator';
 import { GameProvider } from '@/contexts/GameContext';
 import { VoiceProvider } from '@/contexts/VoiceContext';
-import CardHand from '@/components/CardHand';
+import HalfSuitHand from '@/components/HalfSuitHand';
 import PlayingCard from '@/components/PlayingCard';
 import InlineAskTray, { getAvailableAskHalfSuits } from '@/components/InlineAskTray';
 import {
@@ -70,7 +70,7 @@ import VoiceAudioLayer from '@/components/VoiceAudioLayer';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import type { Room } from '@/types/room';
-import { cardLabel, getCardHalfSuit, getHalfSuitCards, halfSuitLabel } from '@/types/game';
+import { cardLabel, getHalfSuitCards, halfSuitLabel } from '@/types/game';
 import type { CardId, HalfSuitId, GameOverPayload, GameSummaryResponse, DeclaredSuit } from '@/types/game';
 
 const ROOM_CODE_RE = /^[A-Z0-9]{6}$/;
@@ -699,17 +699,7 @@ export default function GamePage({ params }: PageProps) {
     sendPartialSelection({ flow: 'ask', halfSuitId });
   }, [availableAskHalfSuits, sendPartialSelection, resetDeclareMode]);
 
-  const handleAskHandCardSelect = useCallback((cardId: CardId) => {
-    const halfSuitId = getCardHalfSuit(cardId, resolvedVariant);
-    if (!halfSuitId) return;
-    handleAskHalfSuitSelect(halfSuitId);
-  }, [resolvedVariant, handleAskHalfSuitSelect]);
-
-  // ── Inline declare: clicking a card in hand to select half-suit ──────────
-  const handleDeclareHandCardSelect = useCallback((cardId: CardId) => {
-    const halfSuitId = getCardHalfSuit(cardId, resolvedVariant);
-    if (!halfSuitId) return;
-
+  const handleDeclareHalfSuitSelect = useCallback((halfSuitId: HalfSuitId) => {
     // Check this suit hasn't already been declared
     const declaredIds = new Set(declaredSuits.map((d: DeclaredSuit) => d.halfSuitId));
     if (declaredIds.has(halfSuitId)) return;
@@ -1345,12 +1335,12 @@ export default function GamePage({ params }: PageProps) {
           </>
         );
 
-        let handPrompt: React.ReactNode = 'Tap a card to ask.';
+        let handPrompt: React.ReactNode = 'Pick a half-suit.';
         if (!isMyTurn) {
           const currentPlayer = players.find((player) => player.playerId === gameState?.currentTurnPlayerId);
           handPrompt = currentPlayer ? `${currentPlayer.displayName}’s turn` : 'Waiting for the next turn.';
         } else if (declareMode) {
-          if (!declareSelectedSuit) handPrompt = 'Tap a card to declare.';
+          if (!declareSelectedSuit) handPrompt = 'Pick a half-suit to declare.';
           else if (declareIsComplete) handPrompt = 'Review and confirm.';
           else handPrompt = declareSelectedCard ? 'Tap a teammate to assign.' : 'Drag or tap a card to assign.';
         } else if (selectedAskCardIds.length) {
@@ -1459,16 +1449,12 @@ export default function GamePage({ params }: PageProps) {
                   showAskInline || showDeclareTray ? 'hidden' : 'opacity-100',
                   declareMode && !declareSelectedSuit ? 'ring-2 ring-violet-500/70 rounded-xl shadow-lg shadow-violet-500/20' : '',
                 ].join(' ')}>
-                  <CardHand
+                  <HalfSuitHand
                     hand={myHand}
-                    selectedCard={null}
-                    onSelectCard={
-                      isMyTurn && !isTurnPassMode
-                        ? (declareMode && !declareSelectedSuit ? handleDeclareHandCardSelect : handleAskHandCardSelect)
-                        : undefined
-                    }
-                    isMyTurn={isMyTurn}
-                    disabled={actionLoading || !canSend || !isMyTurn || isTurnPassMode || showAskInline || (declareMode && !!declareSelectedSuit)}
+                    available={declareMode ? undefined : availableAskHalfSuits}
+                    onSelect={isMyTurn && canSend && !actionLoading && !isTurnPassMode && !showAskInline && !declareSelectedSuit
+                      ? (declareMode ? handleDeclareHalfSuitSelect : handleAskHalfSuitSelect)
+                      : undefined}
                     variant={effectiveVariant}
                     newlyArrivedCardId={newlyArrivedCardId}
                   />
