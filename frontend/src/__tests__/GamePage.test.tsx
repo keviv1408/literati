@@ -862,7 +862,11 @@ describe('GamePage — in_progress game view', () => {
       act(() => sendWsMessage({ type: 'game_state', state: {
         ...init.gameState, currentTurnPlayerId: 'p4', lastMove: 'Me asked Carol for 5♥ — denied',
       } }));
-      await _advanceTime(5100);
+      const denialMs = Number.parseFloat(fan.querySelector<HTMLElement>('[data-exiting]')!.style.getPropertyValue('--denial-ms'));
+      const checkMs = delay === 3000 ? 1000 : 1400;
+      const replyMs = delay === 3000 ? 150 : 400;
+      expect(checkMs + replyMs + denialMs - 440).toBe(delay - 1000);
+      await _advanceTime(denialMs);
       expect(screen.queryByLabelText('Requested cards')).toBeNull();
       expect(screen.queryByTestId('denied-speech-bubble-overlay')).toBeNull();
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
@@ -1063,7 +1067,7 @@ describe('queued ask animations', () => {
       expect(screen.getByTestId('denied-speech-bubble-overlay')).toBeInTheDocument();
       ask(me, 'p2', '8_s', true);
       expect(screen.queryByTestId('denied-speech-bubble-overlay')).toBeNull();
-      await _advanceTime(1200);
+      await _advanceTime(2020);
       expect(screen.getByTestId('card-flight-card')).toBeInTheDocument();
     } finally {
       jest.useRealTimers();
@@ -1114,7 +1118,7 @@ describe('queued ask animations', () => {
       expect(leaves()).toHaveLength(5);
       expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', bot);
       for (const [index, rank] of ['A', '2', '3', '4', '5'].entries()) {
-        await _advanceTime(index === 0 ? 1800 : 450);
+        await _advanceTime(index === 0 ? 4000 : 450);
         if (allGiven || index < 4) {
           expectRank('card-flight-card', rank);
           expect(leaves()).toHaveLength(4 - index);

@@ -35,6 +35,7 @@
  */
 
 const {
+  handleAskCard,
   scheduleTurnTimerIfNeeded,
   cancelTurnTimer,
   scheduleBotTurnIfNeeded,
@@ -362,6 +363,27 @@ describe('scheduleBotTurnIfNeeded', () => {
     expect(mockDecideBotMove).toHaveBeenCalled();
 
     removeConnection('TIMER1', 'p1');
+  });
+
+  it.each([3000, 5000, 12000])('lets a successful bot pickup finish at room speed %i', async speed => {
+    const gs = makeGame({ botPlayers: ['p1'] });
+    gs.botDelayMs = speed;
+    gs.hands.set('p1', new Set(['1_h']));
+    gs.hands.set('p2', new Set(['2_h', '3_h']));
+    setGame('TIMER1', gs);
+    const ws = makeMockWs();
+    registerConnection('TIMER1', 'p2', ws);
+    try {
+      await handleAskCard('TIMER1', 'p1', 'p2', '2_h', undefined, null, true);
+      const { animation } = ws._messages.find(m => m.type === 'ask_result');
+      expect(animation.checkMs + animation.replyMs).toBe(speed - 1000);
+      jest.advanceTimersByTime(speed - 1000 + animation.motionMs - 1);
+      expect(mockDecideBotMove).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(mockDecideBotMove).toHaveBeenCalledTimes(1);
+    } finally {
+      removeConnection('TIMER1', 'p2');
+    }
   });
 
   it('14. does NOT schedule a bot turn when current player is human', () => {

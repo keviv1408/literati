@@ -385,11 +385,13 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       const firstResult = waitForMessage(bob, m => m.type === 'ask_result');
       const start = Date.now();
       ask(alice, p2Id, batch[0], batch);
-      expect((await firstResult).success).toBe(true);
+      const first = await firstResult;
+      expect(first.success).toBe(true);
+      expect(first.animation.checkMs + first.animation.replyMs).toBe(gs.botDelayMs - 1000);
       const holding = waitForMessage(bob, m => m.type === 'game_state' && m.state.askHandoffFrom);
       ask(alice, p2Id, batch[1], batch);
       expect((await holding).state.askHandoffFrom).toBe(p1Id);
-      const opened = waitForMessage(bob, m => m.type === 'turn_timer' && m.playerId === p2Id, 9000);
+      const opened = waitForMessage(bob, m => m.type === 'turn_timer' && m.playerId === p2Id, 12000);
       const early = waitForMessage(bob, m => m.type === 'error');
       ask(bob, 'bot-A', '4_h');
       expect((await early).code).toBe('ASK_RESOLVING');
@@ -399,8 +401,7 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
 
       const timer = await opened;
-      // The first transfer takes 3800ms and the denial in this batch takes 2150ms.
-      expect(Date.now() - start).toBeGreaterThanOrEqual(5950);
+      expect(Date.now() - start).toBeGreaterThanOrEqual(gs.botDelayMs - 1000 + first.animation.motionMs + 2150);
       expect(timer.durationMs).toBe(60000);
       expect(timer.expiresAt - Date.now()).toBeGreaterThan(59000);
       const accepted = waitForMessage(bob, m => m.type === 'ask_result');

@@ -94,6 +94,16 @@ function _botAskLeadIn(result: AskResultPayload): string {
   return `${leadIn}. `;
 }
 
+function _localAskTiming(speed: number, continuation: boolean, success: boolean, paced: boolean) {
+  const checkMs = continuation ? 0 : Math.min(CHECK_HAND_MS, Math.max(1000, speed - 2000));
+  const leadMs = Math.min(REPLY_LEAD_MS, Math.max(150, speed - 3000));
+  const readMs = speed - 1000;
+  const holdFan = paced && !continuation;
+  const replyMs = holdFan && success ? readMs - checkMs : leadMs;
+  const denialMs = holdFan ? readMs + 440 - checkMs - replyMs : DENIAL_MS;
+  return { checkMs, replyMs, motionMs: success ? 2000 : denialMs };
+}
+
 export function useAskResultAnimations(
   lastAskResult: AskResultPayload | null,
   options: UseAskResultAnimationsOptions = {},
@@ -104,7 +114,8 @@ export function useAskResultAnimations(
     botDelayMs: options.botDelayMs ?? DEFAULT_BOT_DELAY_MS,
   }));
   const { nextAskAnimation, finishAskAnimation } = options;
-  const result = nextAskAnimation === undefined ? lastAskResult : nextAskAnimation;
+  const paced = nextAskAnimation !== undefined;
+  const result = paced ? nextAskAnimation : lastAskResult;
   const [frame, setFrame] = useState<AskFrame | null>(null);
 
   useEffect(() => {
@@ -128,8 +139,7 @@ export function useAskResultAnimations(
         ...tableAsk, cards: [result.cardId], denied: result.cardId,
       } };
       // A batch has one question and one answer per attempted card.
-      const checkMs = result.animation?.checkMs ?? (index > 0 ? 0 : Math.min(CHECK_HAND_MS, Math.max(1000, botDelayMs - 2000)));
-      const leadMs = result.animation?.replyMs ?? Math.min(REPLY_LEAD_MS, Math.max(150, botDelayMs - 3000));
+      const { checkMs, replyMs, motionMs } = result.animation ?? _localAskTiming(botDelayMs, index > 0, result.success, paced);
       if (checkMs) {
         const question = targetName ? targetName + ', can I have the' : 'Can I have the';
         const leadIn = cards.length === 1 ? _botAskLeadIn(result) : '';
@@ -145,25 +155,24 @@ export function useAskResultAnimations(
           const to = asker.getBoundingClientRect();
           const bounds = space.getBoundingClientRect();
           setFrame({ result, tableAsk: { ...tableAsk, cards: remaining.slice(1) }, flight: {
-            askerId, cardId, durationMs: result.animation?.motionMs,
+            askerId, cardId, durationMs: motionMs,
             fromX: from.left - bounds.left + from.width / 2,
             fromY: from.top - bounds.top + from.height / 2,
             toX: to.left - bounds.left + to.width / 2,
             toY: to.top - bounds.top + to.height / 2,
           } });
         } else {
-          const durationMs = result.animation?.motionMs ?? DENIAL_MS;
-          setFrame({ ...reply, tableAsk: { ...reply.tableAsk, exitMs: durationMs },
-            denial: { askerId, targetId, cardId, seat: target, durationMs } });
+          setFrame({ ...reply, tableAsk: { ...reply.tableAsk, exitMs: motionMs },
+            denial: { askerId, targetId, cardId, seat: target, durationMs: motionMs } });
         }
-      }, checkMs + leadMs);
+      }, checkMs + replyMs);
     });
     return () => {
       cancelAnimationFrame(raf);
       clearTimeout(replyTimer);
       clearTimeout(actionTimer);
     };
-  }, [result, finishAskAnimation]);
+  }, [result, finishAskAnimation, paced]);
 
   const clearAskAnimation = useCallback(() => {
     if (!result) return;

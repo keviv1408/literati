@@ -683,10 +683,12 @@ function scheduleBotTurnIfNeeded(gs, elapsedMs = 0) {
     clearTimeout(existingTimer);
   }
 
+  const botDelayMs = (gs.botDelayMs ?? BOT_TURN_DELAY_MS) - elapsedMs;
+  const playbackLeftMs = (gs.askPlaybackEndsAt ?? 0) - Date.now();
   const timer = setTimeout(() => {
     _botTimers.delete(gs.roomCode);
     executeBotTurn(gs.roomCode, gs.currentTurnPlayerId);
-  }, Math.max(0, (gs.botDelayMs ?? BOT_TURN_DELAY_MS) - elapsedMs));
+  }, Math.max(0, botDelayMs, playbackLeftMs));
 
   _botTimers.set(gs.roomCode, timer);
 }
@@ -1951,9 +1953,14 @@ function _cancelAskHandoff(gs) {
 
 function _holdTurnForAsk(gs, askerId, cardId, batch, success) {
   const speed = gs.botDelayMs ?? BOT_TURN_DELAY_MS;
-  const checkMs = batch?.indexOf(cardId) > 0 ? 0 : Math.min(1400, Math.max(1000, speed - 2000));
-  const replyMs = Math.min(400, Math.max(150, speed - 3000));
-  const motionMs = success ? 2000 : 1750;
+  const continuation = batch?.indexOf(cardId) > 0;
+  const checkMs = continuation ? 0 : Math.min(1400, Math.max(1000, speed - 2000));
+  const replyLeadMs = Math.min(400, Math.max(150, speed - 3000));
+  const readMs = speed - 1000;
+  const replyMs = success && !continuation ? readMs - checkMs : replyLeadMs;
+  // The denied card stays readable until its final 440ms fade starts.
+  const denialMs = continuation ? 1750 : readMs + 440 - checkMs - replyMs;
+  const motionMs = success ? 2000 : denialMs;
   const now = Date.now();
   // Earlier cards in a multi-card ask still have to travel before the denial plays.
   gs.askPlaybackEndsAt = Math.max(now, gs.askPlaybackEndsAt ?? 0) + checkMs + replyMs + motionMs;

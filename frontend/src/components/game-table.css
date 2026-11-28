@@ -44,6 +44,8 @@
   gap: min(.9cqw, .375rem);
 }
 
+[data-showing-ask] .book-row { visibility: hidden; }
+
 .book-row > div {
   container-type: inline-size;
   min-width: 0;

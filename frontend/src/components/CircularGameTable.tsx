@@ -164,6 +164,7 @@ export default function CircularGameTable({
       {/* ── Center content (DeclaredBooksTable) ────────────────────────────── */}
       <div
         className={`game-table-felt absolute ${tabletopStyles.center}`}
+        data-showing-ask={presentingAskerId ? true : undefined}
         data-testid="game-table-center"
       >
         <div className="h-full flex items-center justify-center p-2 sm:p-3">
