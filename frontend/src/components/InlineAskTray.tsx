@@ -66,7 +66,7 @@ export default function InlineAskTray({
 }: InlineAskTrayProps) {
   const myHandSet = new Set(myHand);
   const selectedCardSet = new Set(selectedCardIds);
-  const askableCards = getHalfSuitCards(halfSuitId, variant).filter((cardId) => !myHandSet.has(cardId));
+  const cards = getHalfSuitCards(halfSuitId, variant);
 
   return (
     <div
@@ -76,25 +76,27 @@ export default function InlineAskTray({
       data-testid="inline-ask-tray"
     >
       <div className="tray-card-row ask-card-row">
-        {askableCards.map((cardId) => {
+        {cards.map((cardId) => {
+          const inHand = myHandSet.has(cardId);
           const isSelected = selectedCardSet.has(cardId);
           return (
             <button
               key={cardId}
               onClick={() => onToggleCard(cardId)}
-              disabled={isLoading}
-              className="tray-card-cell ask-card"
+              disabled={inHand || isLoading}
+              className="tray-card-cell ask-card relative"
               data-testid={`inline-ask-card-${cardId}`}
-              aria-label={`${isSelected ? 'Deselect' : 'Select'} ${cardLabel(cardId)}`}
-              aria-pressed={isSelected}
+              aria-label={inHand ? `${cardLabel(cardId)}, in hand` : `${isSelected ? 'Deselect' : 'Select'} ${cardLabel(cardId)}`}
+              aria-pressed={inHand ? undefined : isSelected}
             >
               <PlayingCard cardId={cardId} size="xl" />
+              {inHand && <span className="held-card-label">In hand</span>}
             </button>
           );
         })}
       </div>
 
-      {askableCards.length === 0 && (
+      {cards.every(card => myHandSet.has(card)) && (
         <p className="text-sm text-slate-400" data-testid="inline-ask-no-cards">
           You already hold every card in {halfSuitLabel(halfSuitId)}.
         </p>

@@ -297,7 +297,7 @@ async function _readPage(page: Page): Promise<_PageRead | string> {
           ? Array.from(root.querySelectorAll(`[data-testid^="${prefix}"]`), (el) => el.getAttribute('data-testid')!.slice(prefix.length)).sort()
           : [];
       const byId = (id: string) => document.querySelector(`[data-testid="${id}"]`);
-      const hand = byId('desktop-card-hand');
+      const hand = byId('card-hand');
       const over = byId('game-over-screen');
       const score = (team: number) => over?.querySelector(`[data-testid="score-team${team}"]`)?.textContent?.trim() ?? '';
       return {

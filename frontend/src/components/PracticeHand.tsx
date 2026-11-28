@@ -9,12 +9,12 @@ import type { Step } from '@/lib/tutorial/engine';
 import { PRACTICE_ASKS, PRACTICE_DEAL } from '@/lib/tutorial/quickTurn';
 import { PLAYERS } from '@/lib/tutorial/script';
 import { askPayloadFor, toGamePlayers } from '@/lib/tutorial/table';
-import { cardLabel, getCardHalfSuit, getHalfSuitCards } from '@/types/game';
-import type { CardId, GamePlayer } from '@/types/game';
+import { cardLabel, getHalfSuitCards } from '@/types/game';
+import type { CardId, HalfSuitId, GamePlayer } from '@/types/game';
 import ActionModeToggle from './ActionModeToggle';
 import AskSpeechBubbleOverlay from './AskSpeechBubbleOverlay';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
-import CardHand from './CardHand';
+import HalfSuitHand from './HalfSuitHand';
 import CircularGameTable from './CircularGameTable';
 import DeclaredBooksTable from './DeclaredBooksTable';
 import { TableScore } from './GameHeader';
@@ -94,10 +94,10 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
     setHint('');
   }
 
-  function openSuit(card: CardId) {
+  function openSuit(id: HalfSuitId) {
     if (!canAct) return;
-    if (getCardHalfSuit(card, TUTORIAL_VARIANT) !== 'low_d' || declareMode !== atDeclaration) {
-      setHint(atDeclaration ? 'Choose Declare, then tap a low diamond.' : 'Choose Ask, then tap a low diamond in your hand.');
+    if (id !== 'low_d' || declareMode !== atDeclaration) {
+      setHint(atDeclaration ? 'Choose Declare, then pick Low Diamonds.' : 'Choose Ask, then pick Low Diamonds.');
       return;
     }
     setHint('');
@@ -143,7 +143,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       if (selected) return `Tap the teammate holding ${cardLabel(selected)}.`;
       return 'Your cards are fixed. Tap or drag a missing card to its holder.';
     }
-    if (atDeclaration) return declareMode ? 'Tap a low diamond to declare the set.' : 'Your team has all six low diamonds. Recall the asks. Tap Declare and name each holder.';
+    if (atDeclaration) return declareMode ? 'Pick Low Diamonds to declare the set.' : 'Your team has all six low diamonds. Recall the asks. Tap Declare and name each holder.';
     if (declareMode) return 'Switch to Ask for this turn.';
     if (picker === 'ask') {
       const card = cardLabel(next.card);
@@ -152,7 +152,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       if (next.target === 'lin') return `Tap Lin’s seat. She doesn’t have ${card}, so she’ll go next.`;
       return `Tap ${playerName(next.target)}’s seat to ask.`;
     }
-    return played === 0 ? 'Your A♦ lets you ask for a low diamond. Tap it.' : 'You got the card, so ask again. Tap a low diamond.';
+    return played === 0 ? 'Your A♦ lets you ask for a low diamond. Pick Low Diamonds.' : 'You got the card, so ask again. Pick Low Diamonds.';
   }
 
   function renderSeat(player: GamePlayer, seat: ReactNode) {
@@ -236,8 +236,8 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
                   isLoading={false} onTimerExpiry={() => {}} onConfirm={confirm}
                   onTapCard={card => { setHint(''); setSelected(selected === card ? null : card); }} />
               ) : (
-                <CardHand hand={table.hands.you} variant={TUTORIAL_VARIANT} isMyTurn={table.turn === 'you'}
-                  onSelectCard={canAct ? openSuit : undefined} disabled={watching}
+                <HalfSuitHand hand={table.hands.you} variant={TUTORIAL_VARIANT}
+                  onSelect={canAct ? openSuit : undefined}
                   newlyArrivedCardId={askResult?.success && askResult.askerId === 'you' ? askResult.cardId : null} />
               )}
             </div>

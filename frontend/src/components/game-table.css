@@ -80,6 +80,39 @@
   border-color: #9e83b8;
 }
 
+.hand-half-suit {
+  position: relative;
+  flex: none;
+  transition: transform 140ms ease;
+}
+
+.hand-half-suit:has(button:focus-visible) {
+  transform: translateY(-4px);
+}
+
+@media (hover: hover) {
+  .hand-half-suit:has(button:enabled:hover) {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-half-suit { transition: none; }
+}
+
+.held-card-label {
+  position: absolute;
+  inset: auto 0 0.25rem;
+  margin: auto;
+  width: fit-content;
+  padding: 0.1rem 0.25rem;
+  border-radius: 0.25rem;
+  background: #172333;
+  color: white;
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+
 .action-tray {
   width: 100%;
   max-width: 38rem;
@@ -117,6 +150,9 @@
 
 .ask-card:disabled {
   cursor: default;
+}
+
+.ask-card:disabled [role="img"] {
   opacity: 0.5;
 }
 

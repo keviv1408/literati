@@ -186,8 +186,8 @@ test('only the host sees Start and starting brings a practicing guest into the g
   await welcome.getByRole('button', { name: 'Try an ask' }).click();
   const practice = guest.getByRole('dialog', { name: 'Practice hand' });
   await expect(practice.getByTestId('circular-game-table')).toBeVisible();
-  await expect(practice.getByText('Your A♦ lets you ask for a low diamond. Tap it.')).toBeFocused();
-  await practice.getByRole('button', { name: 'A of Diamonds', exact: true }).click({ position: { x: 6, y: 12 } });
+  await expect(practice.getByText('Your A♦ lets you ask for a low diamond. Pick Low Diamonds.')).toBeFocused();
+  await practice.getByRole('button', { name: 'Low Diamonds', exact: true }).click({ position: { x: 6, y: 12 } });
   await practice.getByTestId('inline-ask-card-6_d').click();
   await practice.getByRole('button', { name: /Maya, ask target/ }).click();
   await expect(practice.getByTestId('last-move-display')).toContainText('You asked Maya for 6♦');

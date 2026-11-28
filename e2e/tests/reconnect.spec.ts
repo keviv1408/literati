@@ -44,7 +44,7 @@ async function _startGame(page: Page) {
   await page.getByRole('button', { name: 'Create Room', exact: true }).click();
   await page.getByTestId('start-game-btn').click();
   await page.waitForURL(/\/game\//);
-  await expect(page.getByTestId('desktop-card-hand')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('card-hand')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('deal-animation')).toHaveCount(0, { timeout: 15_000 });
   await page.evaluate(() => {
     window.__e2e = 1;
@@ -73,7 +73,7 @@ async function _mySeat(page: Page) {
 
 async function _handCardIds(page: Page) {
   const ids = await page
-    .getByTestId('desktop-card-hand')
+    .getByTestId('card-hand')
     .locator('[data-testid^="card-wrapper-"]')
     .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-testid')!.replace('card-wrapper-', '')));
   return ids.sort();
@@ -81,24 +81,17 @@ async function _handCardIds(page: Page) {
 
 async function _ask(page: Page) {
   const tray = page.getByTestId('inline-ask-tray');
-  for (const handCardId of await _handCardIds(page)) {
-    await page.getByTestId(`card-wrapper-${handCardId}`).getByRole('button').click();
-    await expect(tray).toBeVisible();
-    const askable = tray.locator('[data-testid^="inline-ask-card-"]');
-    if ((await askable.count()) === 0) {
-      await page.getByTestId('game-score').click();
-      continue;
-    }
-    const cardId = (await askable.first().getAttribute('data-testid'))!.replace('inline-ask-card-', '');
-    await askable.first().click();
-    await expect(page.getByTestId('ask-seat-prompt')).toBeVisible();
-    const target = page.locator('[data-testid="game-player-seat"][data-ask-targetable="true"]').first();
-    const targetId = (await target.getAttribute('data-player-id'))!;
-    const at = Date.now();
-    await target.click();
-    return { cardId, targetId, at };
-  }
-  throw new Error('the hand holds no half-suit with a missing card');
+  await page.getByTestId('card-hand').locator('button:enabled').first().click();
+  await expect(tray).toBeVisible();
+  const askable = tray.locator('button:enabled');
+  const cardId = (await askable.first().getAttribute('data-testid'))!.replace('inline-ask-card-', '');
+  await askable.first().click();
+  await expect(page.getByTestId('ask-seat-prompt')).toBeVisible();
+  const target = page.locator('[data-testid="game-player-seat"][data-ask-targetable="true"]').first();
+  const targetId = (await target.getAttribute('data-player-id'))!;
+  const at = Date.now();
+  await target.click();
+  return { cardId, targetId, at };
 }
 
 async function _askAndSeeResult(page: Page, socket: GameSocket, me: string): Promise<Frame> {
@@ -115,7 +108,7 @@ async function _askAndSeeResult(page: Page, socket: GameSocket, me: string): Pro
   await expect.poll(() => Boolean(find()), { message: 'no ask_result for the ask' }).toBe(true);
   const result = find()!;
   if (result.msg.success) {
-    await expect(page.getByTestId('desktop-card-hand').getByTestId(`card-wrapper-${result.msg.cardId}`)).toBeVisible();
+    await expect(page.getByTestId('card-hand').getByTestId(`card-wrapper-${result.msg.cardId}`)).toBeVisible();
   } else {
     await expect(page.locator(`[data-testid="game-player-seat"][data-player-id="${me}"]`)).not.toHaveAttribute(
       'data-active-turn',

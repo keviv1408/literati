@@ -22,12 +22,22 @@ function renderTray(overrides: Partial<React.ComponentProps<typeof InlineAskTray
 }
 
 describe('InlineAskTray', () => {
-  it('renders only the missing cards for the selected half-suit', () => {
-    renderTray();
-    expect(screen.getByTestId('inline-ask-card-1_h')).toBeTruthy();
-    expect(screen.getByTestId('inline-ask-card-2_h')).toBeTruthy();
-    expect(screen.queryByTestId('inline-ask-card-3_h')).toBeNull();
-    expect(screen.queryByTestId('inline-ask-card-5_h')).toBeNull();
+  it.each([
+    ['remove_7s', [1, 2, 3, 4, 5, 6]],
+    ['remove_8s', [1, 2, 3, 4, 5, 6]],
+    ['remove_2s', [1, 3, 4, 5, 6, 7]],
+  ] as const)('shows six ordered ranks for %s and prevents asking for held cards', (variant, ranks) => {
+    const { props } = renderTray({ variant });
+    expect(screen.getAllByRole('button').map(button => button.dataset.testid)).toEqual(
+      ranks.map(rank => `inline-ask-card-${rank}_h`),
+    );
+    for (const card of ['3_h', '5_h']) {
+      const held = screen.getByTestId(`inline-ask-card-${card}`);
+      expect(held).toBeDisabled();
+      expect(held).toHaveTextContent('In hand');
+      fireEvent.click(held);
+    }
+    expect(props.onToggleCard).not.toHaveBeenCalled();
   });
 
   it('calls onToggleCard when an ask card is picked', () => {
