@@ -29,7 +29,10 @@ jobs:
           java-version: '21'
       - name: Build Android App Bundle
         working-directory: frontend
+        env:
+          NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.ANDROID_GOOGLE_WEB_CLIENT_ID }}
         run: |
+          : "${NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID:?Set the ANDROID_GOOGLE_WEB_CLIENT_ID repository variable before a Play build}"
           npm ci
           npm run build:android -- --webpack
           npx --no-install cap sync android
