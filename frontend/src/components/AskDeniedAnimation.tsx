@@ -5,10 +5,15 @@ import type { AskDeniedCueState } from '@/hooks/useAskResultAnimations';
 import PlayingCard from './PlayingCard';
 
 const GAP = 6;
+const CROSS_OVERHANG = 4;
 
-function _overlap(left: number, top: number, width: number, height: number, rect: DOMRect) {
-  return Math.max(0, Math.min(left + width, rect.right) - Math.max(left, rect.left)) *
-    Math.max(0, Math.min(top + height, rect.bottom) - Math.max(top, rect.top));
+function _distanceToRect(x: number, y: number, rect: DOMRect) {
+  return Math.hypot(Math.max(rect.left - x, 0, x - rect.right), Math.max(rect.top - y, 0, y - rect.bottom));
+}
+
+function _overlap(x: number, y: number, width: number, height: number, rect: DOMRect) {
+  return Math.max(0, Math.min(x + width, rect.right) - Math.max(x, rect.left)) *
+    Math.max(0, Math.min(y + height, rect.bottom) - Math.max(y, rect.top));
 }
 
 export default function AskDeniedAnimation({ cue, onComplete }: {
@@ -31,33 +36,44 @@ export default function AskDeniedAnimation({ cue, onComplete }: {
       const bounds = table.getBoundingClientRect();
       const seat = cue.seat.getBoundingClientRect();
       const { width, height } = card.getBoundingClientRect();
+      if (!width || !height || !seat.width || !seat.height) return;
       const x = seat.left + (seat.width - width) / 2;
       const y = seat.top + (seat.height - height) / 2;
-      const left = { x: seat.left - GAP - width, y };
-      const right = { x: seat.right + GAP, y };
+      const row = table.closest('main')?.getBoundingClientRect() ?? bounds;
+      const leftGap = Math.max(2, Math.min(GAP, seat.left - width - row.left));
+      const rightGap = Math.max(2, Math.min(GAP, row.right - seat.right - width - CROSS_OVERHANG));
+      const left = { x: seat.left - leftGap - width, y };
+      const right = { x: seat.right + rightGap, y };
       const nearLeft = seat.left + seat.width / 2 < bounds.left + bounds.width / 2;
       const sides = nearLeft ? [left, right] : [right, left];
-      const seats = Array.from(table.querySelectorAll('.game-table-seat [data-player-id]'));
-      const tiles = seats.map(tile => tile.getBoundingClientRect());
-      const faces = seats.map(tile => (tile.querySelector('.speech-avatar') ?? tile).getBoundingClientRect());
-
-      // Short landscape tables can have several neighbours across the same row.
-      const gaps = tiles.flatMap(tile => [tile.left - width - GAP, tile.right + GAP])
-        .sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
-      const candidates = [
-        ...sides, { x, y: seat.top - GAP - height }, { x, y: seat.bottom + GAP },
-        ...gaps.map(left => ({ x: left, y })),
-      ];
-      const [best] = candidates.map(point => {
-        const x = Math.max(bounds.left + GAP, Math.min(point.x, bounds.right - width - GAP));
-        const y = Math.max(bounds.top + GAP, Math.min(point.y, bounds.bottom - height - GAP));
-        const covered = (rects: DOMRect[]) => rects.reduce((area, rect) =>
-          area + _overlap(x - GAP, y - GAP, width + 2 * GAP, height + 2 * GAP, rect), 0);
-        return { x, y, faces: covered(faces), tiles: covered(tiles) };
-      }).sort((a, b) => a.faces - b.faces || a.tiles - b.tiles);
-
-      card.style.left = `${best.x - bounds.left}px`;
-      card.style.top = `${best.y - bounds.top}px`;
+      const tiles = Array.from(table.querySelectorAll('.game-table-seat [data-player-id]'))
+        .filter(tile => tile !== cue.seat);
+      const neighbors = tiles.map(tile => tile.getBoundingClientRect());
+      const faces = tiles.map(tile => (tile.querySelector('.speech-avatar') ?? tile).getBoundingClientRect());
+      const overlays = Array.from(table.querySelectorAll('.asked-card-leaf, [data-placement]'))
+        .map(element => element.getBoundingClientRect());
+      // Slide along the respondent's edges so even a corner placement stays attached to their seat.
+      const candidates = [0, -0.25, 0.25, -0.5, 0.5].flatMap(offset => [
+        ...sides.map(side => ({ x: side.x, y: y + offset * seat.height })),
+        { x: x + offset * seat.width, y: seat.top - GAP - height },
+        { x: x + offset * seat.width, y: seat.bottom + GAP },
+      ]);
+      const [anchor] = candidates.map(({ x, y }) => {
+        const cx = x + width / 2;
+        const cy = y + height / 2;
+        const targetDistance = _distanceToRect(cx, cy, seat);
+        const covered = (rects: DOMRect[]) => rects.reduce((sum, rect) => sum +
+          _overlap(x - GAP, y - GAP, width + GAP * 2, height + GAP * 2, rect), 0);
+        return {
+          x, y, clipped: Math.max(0, row.left - x, x + width + CROSS_OVERHANG - row.right) +
+            Math.max(0, bounds.top - y, y + height + CROSS_OVERHANG - bounds.bottom),
+          ambiguous: Number(neighbors.some(rect => _distanceToRect(cx, cy, rect) <= targetDistance)),
+          faces: covered(faces), tiles: covered(neighbors), overlays: covered(overlays),
+        };
+      }).sort((a, b) => a.clipped - b.clipped || a.ambiguous - b.ambiguous ||
+        a.faces - b.faces || a.tiles - b.tiles || a.overlays - b.overlays);
+      card.style.left = `${anchor.x - bounds.left}px`;
+      card.style.top = `${anchor.y - bounds.top}px`;
     };
 
     position();
