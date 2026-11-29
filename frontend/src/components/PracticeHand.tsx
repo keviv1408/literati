@@ -6,19 +6,21 @@ import { VoiceProvider } from '@/contexts/VoiceContext';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
-import { playAskFail, playAskSuccess, unlockGameAudio } from '@/lib/audio';
+import { playAskFail, playAskSuccess, playDeclarationSuccess, unlockGameAudio } from '@/lib/audio';
+import { DECLARATION_REVEAL_MS } from '@/lib/declarationSeatReveal';
 import { applyStep, computeState, declareIsCorrect, sortHand, TUTORIAL_VARIANT } from '@/lib/tutorial/engine';
 import type { Step } from '@/lib/tutorial/engine';
 import { PRACTICE_ASKS, PRACTICE_DEAL } from '@/lib/tutorial/quickTurn';
 import { PLAYERS } from '@/lib/tutorial/script';
 import { askPayloadFor, toGamePlayers } from '@/lib/tutorial/table';
 import { cardLabel, getHalfSuitCards } from '@/types/game';
-import type { CardId, HalfSuitId, GamePlayer } from '@/types/game';
+import type { CardId, DeclarationResultPayload, HalfSuitId, GamePlayer } from '@/types/game';
 import ActionModeToggle from './ActionModeToggle';
 import AskSpeechBubbleOverlay from './AskSpeechBubbleOverlay';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import HalfSuitHand from './HalfSuitHand';
 import CircularGameTable from './CircularGameTable';
+import DeclarationCardReveal from './DeclarationCardReveal';
 import DeclaredBooksTable from './DeclaredBooksTable';
 import { TableScore } from './GameHeader';
 import InlineAskTray from './InlineAskTray';
@@ -52,6 +54,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const [picker, setPicker] = useState<'ask' | 'declare' | null>(null);
   const [requested, setRequested] = useState<CardId[]>([]);
   const [assignment, setAssignment] = useState<Record<CardId, string>>({});
+  const [declarationResult, setDeclarationResult] = useState<DeclarationResultPayload | null>(null);
   const [selected, setSelected] = useState<CardId | null>(null);
   const [dragged, setDragged] = useState<CardId | null>(null);
   const [hint, setHint] = useState('');
@@ -62,11 +65,11 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const previous = PRACTICE_ASKS[played - 1];
   const atDeclaration = !next;
   const watching = stage === 'play' && next?.asker === 'lin';
-  const canAct = stage === 'play' && state.turn === 'you' && !resolving;
+  const canAct = stage === 'play' && state.turn === 'you' && !resolving && !declarationResult;
   const declaration: Extract<Step, { kind: 'declare' }> = {
     kind: 'declare', declarer: 'you', halfSuit: 'low_d', assignment, text: '',
   };
-  const table = stage === 'done' ? applyStep(state, declaration, PLAYERS) : state;
+  const table = declarationResult ? applyStep(state, declaration, PLAYERS) : state;
   const players = toGamePlayers(table);
   const remaining = diamonds.filter(card => !assignment[card]);
   const askResult = useMemo(() => resolving && next ? askPayloadFor(next, state) : null, [resolving, next, state]);
@@ -81,12 +84,12 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       finishAskAnimation: finishAsk,
       getPlayerDisplayName: playerName,
     });
-  const reply = useReactionBubble(reactionAsk, null, players);
+  const reply = useReactionBubble(reactionAsk, declarationResult, players);
   const bubble = reply ?? askSpeechBubble;
   const lastMove = useLastMoveRibbon({
     lastAsk: askResult, pendingAsk: askResult, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined, players,
-    savedMove: stage === 'done' ? 'You declared Low Diamonds — correct! Team 1 scores' : previous?.text,
+    savedMove: declarationResult?.lastMove ?? previous?.text,
     onReply: success => success ? playAskSuccess() : playAskFail(),
   });
 
@@ -102,6 +105,11 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
     const timer = window.setTimeout(() => setResolving(true), BOT_PAUSE_AFTER_ASK_MS);
     return () => window.clearTimeout(timer);
   }, [watching, resolving]);
+  useEffect(() => {
+    if (!declarationResult) return;
+    const timer = window.setTimeout(() => setStage('done'), DECLARATION_REVEAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [declarationResult]);
 
   function closePicker() {
     setDeclareMode(false);
@@ -151,7 +159,12 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       return;
     }
     closePicker();
-    setStage('done');
+    setDeclarationResult({
+      type: 'declaration_result', declarerId: declaration.declarer, halfSuitId: declaration.halfSuit,
+      assignment, correct: true, winningTeam: 1, newTurnPlayerId: state.turn,
+      lastMove: 'You declared Low Diamonds — correct! Team 1 scores',
+    });
+    playDeclarationSuccess();
   }
 
   function prompt() {
@@ -219,6 +232,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           <span className={styles.practiceLabel}>Face-up practice</span>
         </header>
         <LastMoveDisplay message={lastMove} players={players} />
+        <DeclarationCardReveal reveal={stage === 'play' ? declarationResult : null} players={players} variant={TUTORIAL_VARIANT} />
         <DndContext sensors={sensors} collisionDetection={pointerWithin}
           onDragStart={({ active }) => { setDragged(String(active.id).replace(/^declare-/, '')); setSelected(null); }}
           onDragEnd={({ active, over }) => {
@@ -238,7 +252,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           </div>
           <footer className="hand-tray relative z-20 border-t px-3 py-2.5 lg:px-5 lg:py-3" data-testid="practice-hand-area">
             <div className="mx-auto flex w-full max-w-[82rem] flex-col gap-2">
-              {stage === 'play' && (
+              {stage === 'play' && !declarationResult && (
                 <div className="hand-status">
                   <span role="status" ref={instruction} tabIndex={-1} className="text-sm font-medium text-slate-200">{prompt()}</span>
                   {canAct && picker !== 'ask' && <ActionModeToggle declareMode={declareMode}

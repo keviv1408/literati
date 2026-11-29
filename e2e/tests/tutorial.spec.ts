@@ -118,12 +118,35 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
   await expect(tutorial.locator('[data-active-turn="true"]')).toHaveAttribute('data-player-id', 'you');
   await tutorial.getByRole('radio', { name: 'Declare' }).tap();
   await button('Low Diamonds').tap();
-  for (const [card, player] of [['2♦', 'Ana'], ['4♦', 'Raj']]) {
+  async function assign(card: string, player: string) {
     await tutorial.getByRole('button', { name: new RegExp(card + '.*drag to a teammate') }).tap();
     await button('Assign selected card to ' + player).tap();
   }
+  const reveal = tutorial.getByRole('region', { name: 'Declared cards by actual holder' });
+  const recap = tutorial.getByRole('heading', { name: 'One set, one point.' });
+  await assign('2♦', 'Raj');
+  await assign('4♦', 'Raj');
   await button('Confirm').tap();
-  await expect(tutorial.getByRole('heading', { name: 'One set, one point.' })).toBeVisible();
+  await expect(tutorial.getByText(/Check who holds 2♦/)).toBeVisible();
+  await expect(reveal).toHaveCount(0);
+  await button('Unassign 2♦ from Raj, or drag to another teammate').tap();
+  await assign('2♦', 'Ana');
+  await button('Confirm').tap();
+  await expect(banner).toContainText('correct! Team 1 scores');
+  await expect(tutorial.getByTestId('game-score')).toHaveText(/Us\s*4\s*·\s*2\s*Them/);
+  await expect(reveal.getByRole('figure')).toHaveCount(6);
+  for (const [rank, holder] of [['A', 'You'], ['2', 'Ana'], ['3', 'You'], ['4', 'Raj'], ['5', 'You'], ['6', 'You']]) {
+    const card = reveal.getByRole('figure').filter({ has: page.getByRole('img', { name: rank + ' of Diamonds', exact: true }) });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Held by ' + holder);
+  }
+  await page.clock.fastForward(6_000);
+  await expect(reveal).toBeVisible();
+  await expect(recap).toHaveCount(0);
+  await page.clock.fastForward(1_000);
+  await expect(recap).toBeVisible();
+  await expect(reveal).toHaveCount(0);
+  await expect(button('Return to home')).toBeFocused();
   await button('Return to home').tap();
   await expect(page).toHaveURL(/\/$/);
 });
