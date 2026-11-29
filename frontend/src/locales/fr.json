@@ -49,7 +49,7 @@
   "validation": {
     "emptyName": "Le pseudo ne peut pas être vide.",
     "nameLength": "Le pseudo ne doit pas dépasser {{count}} caractères.",
-    "nameCharacters": "Seuls les lettres, chiffres, espaces et les caractères _ - ' . sont autorisés."
+    "nameCharacters": "Utilise des lettres ou des chiffres de n’importe quelle écriture, des espaces ou l’un de ces signes : _ - ' ’ ."
   },
   "voice": {
     "playersOnly": "Le chat vocal est réservé aux joueurs de ce salon.",
@@ -625,7 +625,7 @@
     "chooseTheNameYourFriendsWillSee": "Choisis le pseudo que tes amis verront à la table.",
     "displayName": "Pseudo",
     "eGCardshark99": "Par ex. AsDuJeu99",
-    "lettersNumbersSpacesAndOnly": "Lettres, chiffres, espaces et _ - ' . uniquement",
+    "lettersNumbersSpacesAndOnly": "Tu peux écrire ton pseudo dans n’importe quelle langue. Les chiffres, les espaces et les signes _ - ' ’ . sont aussi acceptés.",
     "joining": "Connexion…",
     "continueAsGuest": "Continuer en invité",
     "guestStatsAreNotSaved": "Les statistiques des invités ne sont pas sauvegardées."

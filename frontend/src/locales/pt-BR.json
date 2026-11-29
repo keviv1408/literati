@@ -50,7 +50,7 @@
   "validation": {
     "emptyName": "O nome de exibição não pode ficar vazio.",
     "nameLength": "O nome de exibição deve ter até {{count}} caracteres.",
-    "nameCharacters": "Use apenas letras, números, espaços e _ - ' ."
+    "nameCharacters": "Use letras ou números de qualquer sistema de escrita, espaços ou um destes sinais: _ - ' ’ ."
   },
   "voice": {
     "playersOnly": "O chat de voz só está disponível para quem joga nesta sala.",
@@ -647,7 +647,7 @@
     "chooseTheNameYourFriendsWillSee": "Escolha o nome que seus amigos verão na mesa.",
     "displayName": "Nome de exibição",
     "eGCardshark99": "Ex.: CraqueDasCartas99",
-    "lettersNumbersSpacesAndOnly": "Apenas letras, números, espaços e _ - ' .",
+    "lettersNumbersSpacesAndOnly": "Você pode escrever seu nome em qualquer idioma. Também pode usar números, espaços e estes sinais: _ - ' ’ .",
     "joining": "Entrando…",
     "continueAsGuest": "Continuar como visitante",
     "guestStatsAreNotSaved": "Estatísticas de visitantes não são salvas."

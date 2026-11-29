@@ -179,11 +179,6 @@ export default function GuestNameModal() {
                 spellCheck={false}
                 value={name}
                 onChange={handleNameChange}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.currentTarget.form?.requestSubmit();
-                  }
-                }}
                 placeholder={t('guest.eGCardshark99')}
                 maxLength={DISPLAY_NAME_MAX_LENGTH}
                 aria-describedby={

@@ -141,9 +141,9 @@ test('Japanese declarations describe keyboard assignment and announce the drop t
 });
 
 const additionalLanguages = [
-  { locale: 'fr', label: 'Français', catalog: fr },
-  { locale: 'es', label: 'Español', catalog: es },
-  { locale: 'pt-BR', label: 'Português (Brasil)', catalog: ptBR },
+  { locale: 'fr', label: 'Français', catalog: fr, guestName: 'Élodie' },
+  { locale: 'es', label: 'Español', catalog: es, guestName: 'José' },
+  { locale: 'pt-BR', label: 'Português (Brasil)', catalog: ptBR, guestName: 'João' },
 ];
 
 async function _expectLanguageMenuFits(page: Page) {
@@ -155,7 +155,26 @@ async function _expectLanguageMenuFits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
-for (const { locale, label, catalog } of additionalLanguages) {
+for (const { locale, label, catalog, guestName } of additionalLanguages) {
+  test(`${label} accepts an accented guest name and explains invalid characters`, async ({ page }) => {
+    await page.addInitScript(language => localStorage.setItem('literati_language', language), locale);
+    await page.goto('/');
+    await page.getByRole('button', { name: catalog.home.playNow }).click();
+    const dialog = page.getByRole('dialog', { name: catalog.guest.welcomeToLiterati });
+    const input = dialog.getByRole('textbox', { name: catalog.guest.displayName });
+    await expect(input).toHaveAccessibleDescription(catalog.guest.lettersNumbersSpacesAndOnly);
+    await input.fill('@');
+    await input.press('Enter');
+    await expect(input).toHaveAccessibleDescription(catalog.validation.nameCharacters);
+
+    await input.fill(guestName);
+    await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await expect(input).toBeVisible();
+    await input.press('Enter');
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('literati_guest_session')!).displayName)).toBe(guestName);
+  });
+
   test(`${label} persists from the profile through tutorials and offline entry points`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const errors: string[] = [];
