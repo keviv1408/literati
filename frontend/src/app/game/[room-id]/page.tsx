@@ -1210,6 +1210,7 @@ export default function GamePage({ params }: PageProps) {
               <CircularGameTable
                 tableAsk={tableAsk}
                 presentingAskerId={presentingAskerId}
+                pendingAskTargetId={nextAskAnimation?.targetId}
                 players={players}
                 myPlayerId={myPlayerId}
                 playerCount={effectivePlayerCount as 6 | 8}

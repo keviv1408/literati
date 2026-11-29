@@ -388,6 +388,35 @@ describe('scheduleBotTurnIfNeeded', () => {
     }
   });
 
+  it.each([false, true])('hands over at denial exit and paces the next bot (respondent is a bot: %s)', async isBot => {
+    const gs = makeGame({ botPlayers: isBot ? ['p2'] : [] });
+    gs.botDelayMs = 5000;
+    gs.hands.set('p1', new Set(['1_h']));
+    gs.hands.set('p2', new Set(['3_h']));
+    setGame('TIMER1', gs);
+    const ws = makeMockWs();
+    registerConnection('TIMER1', 'p2', ws);
+    try {
+      await handleAskCard('TIMER1', 'p1', 'p2', '2_h', undefined, ws, false);
+      const { animation } = ws._messages.find(m => m.type === 'ask_result');
+      jest.advanceTimersByTime(animation.checkMs + animation.replyMs + animation.motionMs - 1);
+      expect(gs.askHandoff).toBeDefined();
+      jest.advanceTimersByTime(1);
+      expect(gs.askHandoff).toBeUndefined();
+      expect(gs.currentTurnPlayerId).toBe('p2');
+      if (isBot) {
+        jest.advanceTimersByTime(1999);
+        expect(mockDecideBotMove).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(1);
+        expect(mockDecideBotMove).toHaveBeenCalledTimes(1);
+      } else {
+        expect(ws._messages).toContainEqual(expect.objectContaining({ type: 'turn_timer', playerId: 'p2' }));
+      }
+    } finally {
+      removeConnection('TIMER1', 'p2');
+    }
+  });
+
   it('14. does NOT schedule a bot turn when current player is human', () => {
     const gs = makeGame({ currentPlayer: 'p1' }); // p1 is human
     setGame('TIMER1', gs);
