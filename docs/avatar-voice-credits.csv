@@ -1,0 +1,675 @@
+avatar,clip,voice,voice_id,model,direction,text,credits,take
+frog,ask/1_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+toucan,ask/1_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+spider,ask/1_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+gecko,ask/1_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+crab,deny/denied_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,briskly,"Sold out. Got buckets, though.",16,in game
+beetle,deny/denied_lines0,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,confidently,Nope. Just me and my dumbbell.,18,in game
+butterfly,deny/denied_lines0,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,deadpan,"No, darling. Read the playbill.",16,in game
+elephant,deny/denied_lines0,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,deadpan,Checked my trunk. Just trunk.,16,in game
+gecko,deny/denied_lines0,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,whispering,"Nope. Great view from up here, though.",20,in game
+frog,deny/denied_lines0,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,mildly amused,Nope. That's a leaf. Classic mistake.,21,in game
+kangaroo,deny/denied_lines0,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,deadpan,Wrong pouch. Happens every Tuesday.,18,in game
+spider,deny/denied_lines0,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,deadpan,I'm out. I can do curtains.,15,in game
+penguin,deny/denied_lines0,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,deadpan,No card. The tuxedo is misleading.,18,in game
+toucan,deny/denied_lines0,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,deadpan,This just in. No such card.,15,in game
+beetle,deny/denied_lines1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,deadpan,Zero cards like that. Counted twice.,18,in game
+butterfly,deny/denied_lines1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,surprised,That card? It missed auditions.,17,in game
+crab,deny/denied_lines1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,indignant,No card. That's my lunch menu.,17,in game
+frog,deny/denied_lines1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,dreamily,Had it once. In a dream.,14,in game
+elephant,deny/denied_lines1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,cheerfully,No card. Have a butterscotch.,17,in game
+gecko,deny/denied_lines1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,puzzled,No card. How'd this spoon stick?,17,in game
+kangaroo,deny/denied_lines1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,puzzled,That card? Who gave you this address?,19,in game
+penguin,deny/denied_lines1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,sympathetically,Sorry. Even the icebox is empty.,20,in game
+spider,deny/denied_lines1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,amused,No card. That's my tape measure.,16,in game
+toucan,deny/denied_lines1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,cheerful,"Sorry, caller. Try the weather desk.",19,in game
+beetle,deny/denied_lines2,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,surprised,"That one? Nope. Nice reach, though.",19,in game
+butterfly,deny/denied_lines2,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,dramatically,My wings are full. No card.,17,in game
+crab,deny/denied_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,dryly,Empty claw. Emptier claw.,13,in game
+elephant,deny/denied_lines2,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,confident,I'd remember that one. Nope.,16,in game
+frog,deny/denied_lines2,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,matter-of-factly,Nothing here but me and lunch.,20,in game
+gecko,deny/denied_lines2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,proudly,I tested every toe. Nope!,14,in game
+kangaroo,deny/denied_lines2,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,apologetically,No card. Just packing peanuts.,19,in game
+penguin,deny/denied_lines2,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,politely,That card? No reservation under that name.,21,in game
+spider,deny/denied_lines2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,surprised,That one? Fresh out of silk.,16,in game
+toucan,deny/denied_lines2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,matter-of-factly,Clear skies. Zero chance of that card.,23,in game
+beetle,deny/denied_lines3,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,breathlessly,No card. Spot me a second?,16,in game
+butterfly,deny/denied_lines3,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,amused,"Wrong cast, darling. Wonderful entrance.",20,in game
+crab,deny/denied_lines3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,matter-of-factly,Nope. Tide took the whole shipment.,22,in game
+elephant,deny/denied_lines3,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,puzzled,"No, but here's my library card.",16,in game
+frog,deny/denied_lines3,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,gently,"No luck, friend. Try another pond.",17,in game
+gecko,deny/denied_lines3,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,playfully,Wrong wall! Wanna try the ceiling?,18,in game
+penguin,deny/denied_lines3,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,confidentially,No luck. I checked the fancy ice.,20,in game
+kangaroo,deny/denied_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,amused,Nope. I delivered myself by mistake.,18,in game
+spider,deny/denied_lines3,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,dryly,Eight sleeves. No card.,12,in game
+beetle,deny/denied_lines4,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,sheepishly,Nope. Been lifting the wrong deck.,19,in game
+toucan,deny/denied_lines3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,apologetically,We interrupt this program to say nope.,22,in game
+butterfly,deny/denied_lines4,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,confidentially,Nope. That part went to a moth.,19,in game
+elephant,deny/denied_lines4,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,conspiratorially,"Between us, these pockets are painted on.",24,in game
+crab,deny/denied_lines4,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,amused,No deal. You're bidding on seaweed.,18,in game
+frog,deny/denied_lines4,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,sleepily,Nope. Lovely day to guess wrong.,17,in game
+gecko,deny/denied_lines4,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,earnestly,Sorry! I only caught the shadow.,18,in game
+kangaroo,deny/denied_lines4,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,confidently,Checked the pouch twice. No card.,19,superseded
+penguin,deny/denied_lines4,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,regretfully,No card today. More ice water?,18,in game
+spider,deny/denied_lines4,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,helpfully,"No, but your hem needs work.",16,in game
+toucan,deny/denied_lines4,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,playfully,Right station. Wrong card.,15,in game
+beetle,given/given_lines0,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,encouragingly,All yours. Lift with your knees.,19,in game
+butterfly,given/given_lines0,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,dramatically,Take it. Remember me in the credits.,20,in game
+elephant,given/given_lines0,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,warmly,"Here, kiddo. I saved you one.",15,in game
+crab,given/given_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,grudgingly,Fine. Take the card. Leave the bucket.,20,in game
+gecko,given/given_lines0,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,excited,Catch! Ceiling delivery!,14,in game
+kangaroo,given/given_lines0,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,briskly,Special delivery. Sign with a paw.,18,in game
+frog,given/given_lines0,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,sleepily,It's yours. Wake me next spring.,17,in game
+penguin,given/given_lines0,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,formally,"Your card, on our finest ice.",16,in game
+spider,given/given_lines0,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,warmly,Here. I took the pins out.,14,in game
+toucan,given/given_lines0,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,excited,Breaking news! You got my card.,16,in game
+crab,given/given_lines1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,proudly,Yours. Pinched it fresh this morning.,19,in game
+beetle,given/given_lines1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,sheepishly,Take it. That was my bench.,16,in game
+butterfly,given/given_lines1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,reluctantly,Yours. It had a lovely solo.,17,in game
+frog,given/given_lines1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,pleased,Take it. Saved me a hop.,14,in game
+gecko,given/given_lines1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,surprised,You found it upside down! Here!,17,in game
+elephant,given/given_lines1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,sheepishly,Yours. Ignore the peanut butter thumbprint.,22,in game
+kangaroo,given/given_lines1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,cheerfully,"One card, fresh out of the pouch.",18,in game
+penguin,given/given_lines1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,embarrassed,Here. I warmed it under my tail.,18,in game
+spider,given/given_lines1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,pleased,Yours. Fits like a glove.,14,in game
+toucan,given/given_lines1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,smoothly,From my beak to your hand.,15,in game
+beetle,given/given_lines2,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,proudly,"One card, clean lift. Catch!",15,in game
+butterfly,given/given_lines2,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,whispering,Here. Sneak it past the understudy.,19,in game
+crab,given/given_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,flustered,Here! Wrong claw. Here!,14,in game
+elephant,given/given_lines2,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,nostalgic,Here. I remember when that was new.,19,in game
+gecko,given/given_lines2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,sheepishly,Yours. That's my toe print.,16,in game
+frog,given/given_lines2,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,reluctantly,Fine. There goes my little sunshade.,20,in game
+penguin,given/given_lines2,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,delighted,"One card, sliding right over!",16,in game
+kangaroo,given/given_lines2,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,sheepishly,Here. The stamp tastes awful.,17,in game
+spider,given/given_lines2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,sheepishly,Take it. Mind the loose thread.,18,in game
+butterfly,given/given_lines3,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,delighted,Your cue! Catch the card!,15,in game
+toucan,given/given_lines2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,sheepishly,It's yours. Was my microphone on?,18,in game
+beetle,given/given_lines3,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,reluctantly,Fine. There goes my training weight.,20,in game
+frog,given/given_lines3,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,warmly,"Here, friend. Missed a fly for that.",18,in game
+crab,given/given_lines3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,confidentially,Take it sideways. Looks less suspicious.,23,in game
+elephant,given/given_lines3,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,reluctantly,Take it. I had it alphabetized.,18,in game
+gecko,given/given_lines3,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,curiously,Here! Which edge hits the floor first?,20,in game
+kangaroo,given/given_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,proudly,Yours. Beat the van again.,14,in game
+penguin,given/given_lines3,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,grandly,For you. Compliments of the iceberg.,18,in game
+spider,given/given_lines3,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,briskly,"One card, cut to order.",13,in game
+toucan,given/given_lines3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,grandly,One lucky listener wins this card!,18,in game
+beetle,given/given_lines4,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,playfully,Here. It weighs a whole crumb.,17,in game
+crab,given/given_lines4,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,grumbling,"Sold. For free, apparently.",16,in game
+butterfly,given/given_lines4,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,sadly,"Farewell, dear card. We had chemistry.",18,in game
+elephant,given/given_lines4,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,amused,Here you go. The peanut stays.,16,in game
+kangaroo,given/given_lines4,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,playfully,Catch! That's express shipping.,17,in game
+gecko,given/given_lines4,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,proudly,Take it! My toes can shuffle!,16,in game
+frog,given/given_lines4,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,deadpan,Yours. The lily pad costs extra.,17,in game
+penguin,given/given_lines4,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,apologetically,Here you are. Pardon the flipper print.,22,in game
+spider,given/given_lines4,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,reluctantly,Fine. I liked that pattern.,16,in game
+toucan,given/given_lines4,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,whispers,Take it. We're still on air.,16,in game
+beetle,ask/10_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+butterfly,ask/10_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+crab,ask/10_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+elephant,ask/10_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+frog,ask/10_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+gecko,ask/10_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+kangaroo,ask/10_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+octopus,ask/10_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+penguin,ask/10_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+spider,ask/10_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+beetle,ask/10_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+toucan,ask/10_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the ten of clubs?,6,in game
+butterfly,ask/10_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+crab,ask/10_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+elephant,ask/10_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+frog,ask/10_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+gecko,ask/10_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+kangaroo,ask/10_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+octopus,ask/10_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+penguin,ask/10_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+spider,ask/10_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+beetle,ask/10_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+toucan,ask/10_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the ten of diamonds?,6,in game
+butterfly,ask/10_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+crab,ask/10_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+elephant,ask/10_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+frog,ask/10_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+gecko,ask/10_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+kangaroo,ask/10_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+octopus,ask/10_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+penguin,ask/10_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+spider,ask/10_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+toucan,ask/10_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the ten of hearts?,6,in game
+beetle,ask/10_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+crab,ask/10_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+butterfly,ask/10_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+elephant,ask/10_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+frog,ask/10_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+gecko,ask/10_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+kangaroo,ask/10_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+penguin,ask/10_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+octopus,ask/10_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+spider,ask/10_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+beetle,ask/11_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+toucan,ask/10_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the ten of spades?,6,in game
+butterfly,ask/11_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+crab,ask/11_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+elephant,ask/11_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+frog,ask/11_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+gecko,ask/11_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+kangaroo,ask/11_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+octopus,ask/11_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+penguin,ask/11_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+spider,ask/11_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+toucan,ask/11_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the jack of clubs?,6,in game
+beetle,ask/11_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+butterfly,ask/11_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+elephant,ask/11_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+crab,ask/11_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+frog,ask/11_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+octopus,ask/11_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+gecko,ask/11_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+kangaroo,ask/11_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+penguin,ask/11_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+toucan,ask/11_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+spider,ask/11_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the jack of diamonds?,6,in game
+crab,ask/11_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+beetle,ask/11_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+butterfly,ask/11_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+frog,ask/11_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+elephant,ask/11_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+gecko,ask/11_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+kangaroo,ask/11_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+penguin,ask/11_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+octopus,ask/11_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+spider,ask/11_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+beetle,ask/11_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+toucan,ask/11_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the jack of hearts?,6,in game
+butterfly,ask/11_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+crab,ask/11_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+elephant,ask/11_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+frog,ask/11_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+gecko,ask/11_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+kangaroo,ask/11_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+octopus,ask/11_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+penguin,ask/11_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+spider,ask/11_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+toucan,ask/11_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the jack of spades?,6,in game
+butterfly,ask/12_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+beetle,ask/12_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+crab,ask/12_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+frog,ask/12_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+elephant,ask/12_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+gecko,ask/12_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+kangaroo,ask/12_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+octopus,ask/12_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+penguin,ask/12_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+spider,ask/12_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+toucan,ask/12_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the queen of clubs?,6,in game
+beetle,ask/12_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+butterfly,ask/12_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+crab,ask/12_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+elephant,ask/12_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+gecko,ask/12_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+frog,ask/12_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+octopus,ask/12_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+kangaroo,ask/12_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+penguin,ask/12_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+spider,ask/12_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+toucan,ask/12_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the queen of diamonds?,7,in game
+beetle,ask/12_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+crab,ask/12_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+butterfly,ask/12_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+elephant,ask/12_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+frog,ask/12_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+gecko,ask/12_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+kangaroo,ask/12_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+octopus,ask/12_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+penguin,ask/12_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+spider,ask/12_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+toucan,ask/12_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the queen of hearts?,6,in game
+beetle,ask/12_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+butterfly,ask/12_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+crab,ask/12_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+frog,ask/12_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+elephant,ask/12_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+gecko,ask/12_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+kangaroo,ask/12_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+octopus,ask/12_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+penguin,ask/12_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+spider,ask/12_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+toucan,ask/12_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the queen of spades?,6,in game
+beetle,ask/13_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+crab,ask/13_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+butterfly,ask/13_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+elephant,ask/13_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+frog,ask/13_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+gecko,ask/13_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+kangaroo,ask/13_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+octopus,ask/13_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+penguin,ask/13_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+spider,ask/13_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+toucan,ask/13_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the king of clubs?,6,in game
+beetle,ask/13_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+butterfly,ask/13_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+elephant,ask/13_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+crab,ask/13_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+frog,ask/13_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+kangaroo,ask/13_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+gecko,ask/13_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+octopus,ask/13_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+penguin,ask/13_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+spider,ask/13_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+toucan,ask/13_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the king of diamonds?,6,in game
+beetle,ask/13_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+butterfly,ask/13_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+crab,ask/13_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+elephant,ask/13_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+frog,ask/13_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+gecko,ask/13_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+kangaroo,ask/13_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+octopus,ask/13_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+penguin,ask/13_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+spider,ask/13_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+toucan,ask/13_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the king of hearts?,6,in game
+beetle,ask/13_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+butterfly,ask/13_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+crab,ask/13_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+elephant,ask/13_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+frog,ask/13_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+gecko,ask/13_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+kangaroo,ask/13_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+octopus,ask/13_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+spider,ask/13_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+penguin,ask/13_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+toucan,ask/13_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the king of spades?,6,in game
+beetle,ask/1_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+butterfly,ask/1_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+elephant,ask/1_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+crab,ask/1_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+frog,ask/1_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+kangaroo,ask/1_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+gecko,ask/1_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+octopus,ask/1_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+penguin,ask/1_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+spider,ask/1_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+toucan,ask/1_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the ace of clubs?,6,in game
+butterfly,ask/1_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+beetle,ask/1_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+crab,ask/1_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+elephant,ask/1_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+frog,ask/1_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+gecko,ask/1_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+kangaroo,ask/1_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+octopus,ask/1_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+penguin,ask/1_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+spider,ask/1_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+toucan,ask/1_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the ace of diamonds?,6,in game
+beetle,ask/1_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+butterfly,ask/1_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+crab,ask/1_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+elephant,ask/1_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+frog,ask/1_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+gecko,ask/1_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+kangaroo,ask/1_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+octopus,ask/1_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+penguin,ask/1_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+spider,ask/1_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+toucan,ask/1_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the ace of hearts?,6,in game
+beetle,ask/1_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+butterfly,ask/1_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+crab,ask/1_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+elephant,ask/1_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+octopus,ask/1_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+kangaroo,ask/1_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+penguin,ask/1_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the ace of spades?,6,in game
+beetle,ask/2_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+butterfly,ask/2_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+crab,ask/2_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+elephant,ask/2_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+frog,ask/2_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+gecko,ask/2_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+kangaroo,ask/2_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+octopus,ask/2_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+penguin,ask/2_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+spider,ask/2_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+toucan,ask/2_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the two of clubs?,6,in game
+beetle,ask/2_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+butterfly,ask/2_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+crab,ask/2_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+frog,ask/2_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+elephant,ask/2_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+gecko,ask/2_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+kangaroo,ask/2_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+octopus,ask/2_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+penguin,ask/2_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+spider,ask/2_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+toucan,ask/2_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the two of diamonds?,6,in game
+beetle,ask/2_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+butterfly,ask/2_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+crab,ask/2_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+elephant,ask/2_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+frog,ask/2_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+gecko,ask/2_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+kangaroo,ask/2_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+octopus,ask/2_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+penguin,ask/2_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+spider,ask/2_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+toucan,ask/2_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the two of hearts?,6,in game
+beetle,ask/2_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+butterfly,ask/2_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+crab,ask/2_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+elephant,ask/2_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+frog,ask/2_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+gecko,ask/2_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+kangaroo,ask/2_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+octopus,ask/2_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+spider,ask/2_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+penguin,ask/2_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+toucan,ask/2_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the two of spades?,6,in game
+beetle,ask/3_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+butterfly,ask/3_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+crab,ask/3_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+elephant,ask/3_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+frog,ask/3_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+gecko,ask/3_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+octopus,ask/3_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+kangaroo,ask/3_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+penguin,ask/3_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+spider,ask/3_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+toucan,ask/3_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the three of clubs?,6,in game
+beetle,ask/3_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+butterfly,ask/3_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+crab,ask/3_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+elephant,ask/3_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+frog,ask/3_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+gecko,ask/3_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+kangaroo,ask/3_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+penguin,ask/3_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+octopus,ask/3_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+spider,ask/3_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+butterfly,ask/3_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+toucan,ask/3_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the three of diamonds?,7,in game
+beetle,ask/3_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+elephant,ask/3_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+frog,ask/3_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+crab,ask/3_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+kangaroo,ask/3_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+gecko,ask/3_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+octopus,ask/3_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+penguin,ask/3_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+spider,ask/3_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+toucan,ask/3_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the three of hearts?,6,in game
+beetle,ask/3_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+butterfly,ask/3_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+crab,ask/3_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+frog,ask/3_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+elephant,ask/3_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+gecko,ask/3_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+kangaroo,ask/3_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+octopus,ask/3_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+penguin,ask/3_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+beetle,ask/4_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+toucan,ask/3_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+spider,ask/3_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the three of spades?,6,in game
+crab,ask/4_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+butterfly,ask/4_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+elephant,ask/4_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+kangaroo,ask/4_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+frog,ask/4_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+gecko,ask/4_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+penguin,ask/4_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+spider,ask/4_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+octopus,ask/4_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+toucan,ask/4_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the four of clubs?,6,in game
+butterfly,ask/4_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+beetle,ask/4_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+crab,ask/4_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+elephant,ask/4_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+frog,ask/4_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+gecko,ask/4_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+kangaroo,ask/4_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+octopus,ask/4_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+penguin,ask/4_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+spider,ask/4_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+toucan,ask/4_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the four of diamonds?,6,in game
+beetle,ask/4_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+butterfly,ask/4_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+crab,ask/4_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+elephant,ask/4_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+frog,ask/4_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+gecko,ask/4_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+kangaroo,ask/4_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+octopus,ask/4_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+spider,ask/4_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+penguin,ask/4_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+toucan,ask/4_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the four of hearts?,6,in game
+beetle,ask/4_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+butterfly,ask/4_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+crab,ask/4_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+elephant,ask/4_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+frog,ask/4_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+gecko,ask/4_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+kangaroo,ask/4_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+octopus,ask/4_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+penguin,ask/4_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+spider,ask/4_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+beetle,ask/5_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+toucan,ask/4_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the four of spades?,6,in game
+butterfly,ask/5_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+crab,ask/5_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+elephant,ask/5_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+frog,ask/5_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+gecko,ask/5_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+kangaroo,ask/5_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+octopus,ask/5_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+spider,ask/5_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+penguin,ask/5_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+toucan,ask/5_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the five of clubs?,6,in game
+butterfly,ask/5_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+beetle,ask/5_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+crab,ask/5_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+elephant,ask/5_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+frog,ask/5_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+gecko,ask/5_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+kangaroo,ask/5_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+octopus,ask/5_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+penguin,ask/5_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+spider,ask/5_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+toucan,ask/5_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the five of diamonds?,6,in game
+beetle,ask/5_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+butterfly,ask/5_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+crab,ask/5_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+frog,ask/5_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+gecko,ask/5_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+elephant,ask/5_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+kangaroo,ask/5_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+octopus,ask/5_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+penguin,ask/5_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+spider,ask/5_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+toucan,ask/5_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the five of hearts?,6,in game
+beetle,ask/5_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+butterfly,ask/5_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+elephant,ask/5_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+crab,ask/5_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+frog,ask/5_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+gecko,ask/5_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+kangaroo,ask/5_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+penguin,ask/5_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+octopus,ask/5_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+spider,ask/5_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+toucan,ask/5_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the five of spades?,6,in game
+beetle,ask/6_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+butterfly,ask/6_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+crab,ask/6_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+elephant,ask/6_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+frog,ask/6_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+gecko,ask/6_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+kangaroo,ask/6_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+octopus,ask/6_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+penguin,ask/6_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+spider,ask/6_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+toucan,ask/6_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the six of clubs?,6,in game
+beetle,ask/6_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+butterfly,ask/6_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+crab,ask/6_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+frog,ask/6_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+elephant,ask/6_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+gecko,ask/6_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+kangaroo,ask/6_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+octopus,ask/6_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+penguin,ask/6_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+spider,ask/6_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+toucan,ask/6_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the six of diamonds?,6,in game
+beetle,ask/6_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+butterfly,ask/6_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+crab,ask/6_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+frog,ask/6_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+elephant,ask/6_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+gecko,ask/6_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+kangaroo,ask/6_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+octopus,ask/6_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+penguin,ask/6_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+spider,ask/6_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+toucan,ask/6_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the six of hearts?,6,in game
+beetle,ask/6_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+butterfly,ask/6_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+crab,ask/6_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+elephant,ask/6_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+frog,ask/6_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+kangaroo,ask/6_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+gecko,ask/6_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+octopus,ask/6_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+penguin,ask/6_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+spider,ask/6_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+toucan,ask/6_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the six of spades?,6,in game
+beetle,ask/7_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+butterfly,ask/7_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+crab,ask/7_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+elephant,ask/7_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+frog,ask/7_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+gecko,ask/7_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+kangaroo,ask/7_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+octopus,ask/7_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+penguin,ask/7_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+spider,ask/7_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+toucan,ask/7_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the seven of clubs?,6,in game
+beetle,ask/7_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+butterfly,ask/7_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+crab,ask/7_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+elephant,ask/7_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+frog,ask/7_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+kangaroo,ask/7_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+gecko,ask/7_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+octopus,ask/7_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+spider,ask/7_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+penguin,ask/7_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+toucan,ask/7_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the seven of diamonds?,7,in game
+beetle,ask/7_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+butterfly,ask/7_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+crab,ask/7_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+elephant,ask/7_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+frog,ask/7_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+kangaroo,ask/7_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+gecko,ask/7_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+octopus,ask/7_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+spider,ask/7_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+penguin,ask/7_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+toucan,ask/7_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the seven of hearts?,6,in game
+butterfly,ask/7_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+beetle,ask/7_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+crab,ask/7_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+frog,ask/7_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+elephant,ask/7_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+gecko,ask/7_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the seven of spades?,6,superseded
+octopus,ask/7_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+penguin,ask/7_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+kangaroo,ask/7_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+spider,ask/7_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+toucan,ask/7_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the seven of spades?,6,in game
+beetle,ask/8_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+butterfly,ask/8_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+crab,ask/8_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+elephant,ask/8_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+gecko,ask/8_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+frog,ask/8_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+kangaroo,ask/8_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+penguin,ask/8_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+octopus,ask/8_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+spider,ask/8_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+toucan,ask/8_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the eight of clubs?,6,in game
+beetle,ask/8_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+butterfly,ask/8_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+frog,ask/8_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+crab,ask/8_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+elephant,ask/8_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+gecko,ask/8_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+kangaroo,ask/8_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+octopus,ask/8_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+penguin,ask/8_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+spider,ask/8_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+toucan,ask/8_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the eight of diamonds?,7,in game
+beetle,ask/8_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+butterfly,ask/8_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+crab,ask/8_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+elephant,ask/8_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+frog,ask/8_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+gecko,ask/8_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+kangaroo,ask/8_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+octopus,ask/8_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+penguin,ask/8_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+spider,ask/8_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+toucan,ask/8_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the eight of hearts?,6,in game
+beetle,ask/8_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+butterfly,ask/8_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+elephant,ask/8_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+crab,ask/8_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+frog,ask/8_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+gecko,ask/8_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+kangaroo,ask/8_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+octopus,ask/8_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+penguin,ask/8_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+spider,ask/8_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+toucan,ask/8_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the eight of spades?,6,in game
+beetle,ask/9_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+butterfly,ask/9_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+crab,ask/9_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+elephant,ask/9_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+frog,ask/9_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+gecko,ask/9_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+kangaroo,ask/9_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+octopus,ask/9_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+penguin,ask/9_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+spider,ask/9_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+toucan,ask/9_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the nine of clubs?,6,in game
+beetle,ask/9_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+butterfly,ask/9_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+elephant,ask/9_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+crab,ask/9_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+frog,ask/9_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+gecko,ask/9_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+kangaroo,ask/9_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+octopus,ask/9_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+spider,ask/9_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+penguin,ask/9_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+toucan,ask/9_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the nine of diamonds?,6,in game
+beetle,ask/9_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+butterfly,ask/9_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+crab,ask/9_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+frog,ask/9_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+elephant,ask/9_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+gecko,ask/9_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+kangaroo,ask/9_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+octopus,ask/9_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+penguin,ask/9_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+spider,ask/9_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+toucan,ask/9_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the nine of hearts?,6,in game
+beetle,ask/9_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+crab,ask/9_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+butterfly,ask/9_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+elephant,ask/9_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+frog,ask/9_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+gecko,ask/9_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+kangaroo,ask/9_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+octopus,ask/9_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+penguin,ask/9_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+spider,ask/9_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+toucan,ask/9_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the nine of spades?,6,in game
+gecko,ask/7_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,curious,Can I have the seven of spades?,16,in game
+kangaroo,deny/denied_lines4,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,confidently,I've checked twice. No card.,17,in game

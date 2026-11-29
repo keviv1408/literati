@@ -1104,6 +1104,7 @@ export default function GamePage({ params }: PageProps) {
       <VoiceAudioLayer />
       {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code} bearerToken={gameBearerToken}
         rosterKey={tableVoiceRosterKey(players)}
+        players={players}
         move={reactionBubble ? reactionAsk : nextAskAnimation} latestAskId={lastAskResult?.voiceEventId}
         declarationActive={!!lastDeclareResult && !lastAskResult} currentTurnId={gameState?.currentTurnPlayerId} getDisplayName={getPlayerDisplayName} />}
 
