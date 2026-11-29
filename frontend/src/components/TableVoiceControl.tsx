@@ -1,12 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import type { AskResultPayload } from '@/types/game';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getTableAudioContext, unlockGameAudio } from '@/lib/audio';
 import { HTTP_API_URL } from '@/lib/api';
-import { t } from '@/lib/i18n';
 import { soundManager } from '@/lib/soundManager';
 import { tableSpeechParts, type TableClip } from '@/lib/tableSpeech';
 
@@ -16,6 +15,8 @@ type Props = {
   isBatch?: boolean;
   roomCode: string;
   bearerToken: string | null;
+  spectatorToken?: string | null;
+  rosterKey: string;
   move: AskResultPayload | null;
   latestAskId?: string;
   currentTurnId?: string | null;
@@ -32,17 +33,33 @@ function _trace(event: string, details: object) {
   console.debug('[table-voice]', JSON.stringify({ at: new Date().toISOString(), event, ...details }));
 }
 
-async function _loadRoomPack(roomCode: string, token: string, signal: AbortSignal): Promise<Record<string, string>> {
-  const response = await fetch(HTTP_API_URL + '/api/rooms/' + encodeURIComponent(roomCode) + '/table-voice', {
-    headers: { Authorization: 'Bearer ' + token }, signal,
+type VoicePack = Record<string, string>;
+let lastPack: { key: string; result: Promise<VoicePack> } | null = null;
+
+async function _fetchRecordings(roomCode: string, authorization: string): Promise<VoicePack> {
+  const response = await fetch(HTTP_API_URL + '/api/rooms/' + encodeURIComponent(roomCode) + '/table-voice/mp3', {
+    headers: { Authorization: authorization },
   });
-  return response.ok ? response.json() : {};
+  if (!response.ok) throw new Error('Room audio HTTP ' + response.status);
+  return response.json();
 }
 
-export default function TableVoiceControl({ bubble, muted, isBatch = false, roomCode, bearerToken, move, latestAskId, currentTurnId, declarationActive, getDisplayName }: Props) {
+function _loadRoomPack(roomCode: string, authorization: string, rosterKey: string) {
+  const key = JSON.stringify([roomCode, authorization, rosterKey]);
+  if (lastPack?.key === key) return lastPack.result;
+  const result = _fetchRecordings(roomCode, authorization).catch((error: Error) => {
+    if (lastPack?.result === result) lastPack = null;
+    _trace('pack-unavailable', { roomCode, reason: error.message });
+    return {};
+  });
+  lastPack = { key, result };
+  return result;
+}
+
+export default function TableVoiceControl({ bubble, muted, isBatch = false, roomCode, bearerToken, spectatorToken, rosterKey, move, latestAskId, currentTurnId, declarationActive, getDisplayName }: Props) {
   const language = useLanguage();
-  const [error, setError] = useState('');
-  const pack = useRef<Promise<Record<string, string>> | null>(null);
+  const authorization = spectatorToken ? 'Spectator ' + spectatorToken : bearerToken ? 'Bearer ' + bearerToken : null;
+  const pack = useRef<VoicePack | null>(null);
   const buffers = useRef(new Map<string, Promise<AudioBuffer>>());
   const sources = useRef(new Set<AudioBufferSourceNode>());
   const playback = useRef<AbortController | null>(null);
@@ -59,12 +76,14 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
   const readTable = useEffectEvent(() => ({ latestAskId, currentTurnId, visiblePhase: phase }));
 
   useEffect(() => {
-    if (!active || !roomCode || !bearerToken) return;
-    const controller = new AbortController();
+    if (language !== 'en' || !roomCode || !authorization || rosterKey === '[]') return;
+    let current = true;
     const clips = buffers.current;
-    pack.current = _loadRoomPack(roomCode, bearerToken, controller.signal).catch(() => ({}));
-    return () => { controller.abort(); pack.current = null; clips.clear(); };
-  }, [active, roomCode, bearerToken]);
+    void _loadRoomPack(roomCode, authorization, rosterKey).then(recordings => {
+      if (current) pack.current = recordings;
+    });
+    return () => { current = false; pack.current = null; clips.clear(); };
+  }, [language, roomCode, authorization, rosterKey]);
 
   useEffect(() => {
     if (!active) return;
@@ -83,17 +102,11 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
     const result = (async () => {
       if (typeof clip !== 'string') {
         const line = _clipLabel(clip);
-        const recordings = await pack.current;
-        const encoded = recordings && Object.prototype.hasOwnProperty.call(recordings, line) && recordings[line];
-        if (!encoded) throw new Error('Player name unavailable');
-        const bytes = atob(encoded);
-        const buffer = audio.createBuffer(1, bytes.length / 2, 24000);
-        const channel = buffer.getChannelData(0);
-        for (let i = 0; i < channel.length; i++) {
-          const sample = bytes.charCodeAt(2 * i) | (bytes.charCodeAt(2 * i + 1) << 8);
-          channel[i] = (sample >= 32768 ? sample - 65536 : sample) / 32768;
-        }
-        return buffer;
+        const recordings = pack.current;
+        const encoded = recordings && Object.hasOwn(recordings, line) && recordings[line];
+        if (!encoded) throw new Error('Player intro unavailable');
+        const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
+        return audio.decodeAudioData(bytes.buffer);
       }
       const response = await fetch('/sounds/table/en/amuro/' + clip + '.wav');
       if (!response.ok) throw new Error('Recording unavailable');
@@ -112,7 +125,7 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
       for (const node of playing) node.stop();
       queue.current = Promise.resolve();
     };
-  }, [active, isBatch, roomCode, bearerToken, latestAskId, declarationActive]);
+  }, [active, isBatch, roomCode, authorization, rosterKey, latestAskId, declarationActive]);
 
   useEffect(() => {
     const plan = JSON.parse(parts) as TableClip[];
@@ -141,15 +154,13 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
       let labels = plan.map(_clipLabel);
       try {
         clips = await Promise.all(plan.map(clip => load(clip, audio)));
-        setError('');
       } catch (cause) {
         if (signal.aborted) return;
-        if (!(cause instanceof Error) || cause.message !== 'Player name unavailable') throw cause;
-        setError(cause.message);
+        if (phase !== 'ask' || plan.length < 2) throw cause;
         // Keep the complete question audible when a guest name can't be synthesized.
         const fallback = plan[plan.length - 1];
         labels = [_clipLabel(fallback)];
-        _trace('fallback', { ...origin, phase, reason: cause.message, clips: labels });
+        _trace('fallback', { ...origin, phase, reason: String(cause), clips: labels });
         clips = [await load(fallback, audio)];
       }
       if (signal.aborted) return;
@@ -178,8 +189,8 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
       } finally {
         gain.disconnect();
       }
-    }).catch((cause: Error) => { if (!signal.aborted) setError(cause.message); });
+    }).catch((cause: Error) => { if (!signal.aborted) _trace('playback-failed', { ...origin, phase, reason: cause.message }); });
   }, [active, parts, phase, load, eventId, isBatch, latestAskId, declarationActive]);
 
-  return active && error ? <span role="status">{t('tableVoice.error', { reason: error })}</span> : null;
+  return null;
 }
