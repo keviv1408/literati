@@ -24,7 +24,8 @@
 .profileButton svg { width: 1.35rem; height: 1.35rem; }
 .profilePanel {
   position: absolute; z-index: 10; top: calc(100% + .5rem); right: 0;
-  width: min(17rem, calc(100vw - 2 * var(--gutter))); padding: 1rem;
+  max-height: calc(100dvh - 5rem); overflow-y: auto;
+  width: min(20rem, calc(100vw - 2 * var(--gutter))); padding: 1rem;
   border: 1px solid var(--line); border-radius: .65rem; background: var(--color-felt-panel);
   box-shadow: 0 .65rem 1.5rem #071a1770; overflow-wrap: anywhere; font-size: .875rem;
 }

@@ -173,6 +173,21 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('A. Timer start — handleJoinRoom starts timer on first join', () => {
+  it('keeps the first choice and uses the same fallback in the matchmaking roster and game seats', async () => {
+    _setSupabaseClient(buildMockSupabase(makeWaitingRoom6()));
+    const first = { ...hostUser, avatarId: 'avatar-9' };
+    const second = { ...p1User, avatarId: 'avatar-9' };
+    const join = { type: 'join-room', roomCode: ROOM_CODE };
+    const socket = createMockWs();
+    await handleJoinRoom(createMockWs(), 'first', first, join);
+    await handleJoinRoom(socket, 'second', second, join);
+    const roster = msgOfType(socket, 'room-joined').players;
+    expect(roster[0].avatarId).toBe('avatar-9');
+    expect(roster[1].avatarId).toMatch(/^avatar-(?:[1-8]|1[0-2])$/);
+    expect(getLobbyRoom(ROOM_CODE).seats.get(1).avatarId).toBe(roster[1].avatarId);
+    expect(second.avatarId).toBe('avatar-9');
+  });
+
   it('starts the lobby timer when the first player joins', async () => {
     const supabase = buildMockSupabase(makeWaitingRoom6());
     _setSupabaseClient(supabase);

@@ -9,10 +9,11 @@ import { CREATURE_NAMES } from './creatures/kind';
 
 interface AvatarPickerProps {
   value: string | null;
+  taken?: (string | null | undefined)[];
   onChange: (avatarId: string) => void;
 }
 
-export default function AvatarPicker({ value, onChange }: AvatarPickerProps) {
+export default function AvatarPicker({ value, taken, onChange }: AvatarPickerProps) {
   const [shaking, setShaking] = useState<string | null>(null);
 
   function _stop(id: string) {
@@ -25,7 +26,7 @@ export default function AvatarPicker({ value, onChange }: AvatarPickerProps) {
         const name = CREATURE_NAMES[getAvatarCreature(id, '')];
         return (
           <button key={id} type="button" aria-label={name} title={name}
-            aria-pressed={value === id} className={styles.option}
+            disabled={taken?.includes(id)} aria-pressed={value === id} className={styles.option}
             data-shaking={shaking === id ? '' : undefined}
             onPointerEnter={() => setShaking(id)}
             onPointerLeave={event => { if (event.pointerType !== 'touch') _stop(id); }}

@@ -335,6 +335,13 @@
     "change": "Cambiar"
   },
   "account": {
+    "defaultLanguage": "Idioma predeterminado",
+    "defaultAvatar": "Avatar predeterminado",
+    "saveSettings": "Guardar ajustes",
+    "settingsSaved": "Ajustes guardados.",
+    "saveFailed": "No se pudieron guardar los ajustes. Inténtalo de nuevo.",
+    "retrySettings": "Volver a cargar los ajustes",
+    "avatarTaken": "Otro jugador está usando ese avatar.",
     "signedInAs": "Sesión iniciada como {{name}}",
     "playingAs": "Juegas como <name>{{name}}</name>",
     "googleSignInDidnTFinishYou": "No se completó el inicio de sesión con Google. Puedes volver a intentarlo.",

@@ -23,7 +23,7 @@ const {
   SESSION_TTL_MS,
 } = require('../sessions/guestSessionStore');
 
-const { requireAuth, extractBearerToken } = require('../middleware/auth');
+const { loadPlayerProfile, requireAuth, extractBearerToken } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -211,7 +211,7 @@ router.delete('/guest', requireAuth, (req, res) => {
  *
  * Response 401: No valid session
  */
-router.get('/me', requireAuth, (req, res) => {
+router.get('/me', requireAuth, loadPlayerProfile, (req, res) => {
   const { user } = req;
 
   return res.status(200).json({

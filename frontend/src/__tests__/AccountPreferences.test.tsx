@@ -1,0 +1,66 @@
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { AccountProvider, useAccount } from '@/contexts/AccountContext';
+import AccountPreferences from '@/components/AccountPreferences';
+import { i18n, selectLanguage } from '@/lib/i18n';
+import { useLanguage } from '@/hooks/useLanguage';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+
+jest.mock('@/lib/supabase/client', () => ({ getSupabaseBrowserClient: jest.fn() }));
+
+function Settings() {
+  useLanguage();
+  const { displayName } = useAccount();
+  return <><p>{displayName}</p><AccountPreferences /></>;
+}
+
+it('saves the signed-in profile and restores its defaults with a different device language', async () => {
+  const row = { display_name: 'Original', avatar_id: 'avatar-1', default_language: null };
+  let failSave = true;
+  const select = jest.fn(() => query);
+  const update = jest.fn(changes => ({
+    eq: (field: string, id: string) => {
+      expect([field, id]).toEqual(['id', 'member']);
+      return { select: () => ({ single: async () => {
+        if (failSave) return { error: new Error('offline') };
+        Object.assign(row, changes);
+        return { data: { ...row } };
+      } }) };
+    },
+  }));
+  const query = { eq: () => ({ single: async () => ({ data: { ...row } }) }) };
+  const client = {
+    from: (table: string) => {
+      expect(table).toBe('user_profiles');
+      return { select, update };
+    },
+    auth: { onAuthStateChange: (callback: (event: AuthChangeEvent, session: Session) => void) => {
+      callback('SIGNED_IN', { user: { id: 'member', user_metadata: { full_name: 'Google name' } } } as Session);
+      return { data: { subscription: { unsubscribe: jest.fn() } } };
+    } },
+  };
+  (getSupabaseBrowserClient as jest.Mock).mockReturnValue(client);
+  const first = render(<AccountProvider><Settings /></AccountProvider>);
+  const name = await screen.findByDisplayValue('Original');
+  fireEvent.change(name, { target: { value: '  Ada  ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Frog' }));
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'fr' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
+  expect(i18n.resolvedLanguage).toBe('en');
+  failSave = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+  await waitFor(() => expect(i18n.resolvedLanguage).toBe('fr'));
+  expect(screen.getByText('Ada')).toBeVisible();
+  expect(row).toEqual({ display_name: 'Ada', avatar_id: 'avatar-3', default_language: 'fr' });
+  first.unmount();
+  selectLanguage('ja');
+  const fresh = render(<AccountProvider><Settings /></AccountProvider>);
+  expect(await screen.findByDisplayValue('Ada')).toBeVisible();
+  await waitFor(() => expect(i18n.resolvedLanguage).toBe('fr'));
+  expect(screen.getByRole('combobox')).toHaveValue('fr');
+  expect(screen.getByRole('button', { name: 'Grenouille' })).toHaveAttribute('aria-pressed', 'true');
+  fresh.unmount();
+  expect(i18n.resolvedLanguage).toBe('ja');
+  selectLanguage('en');
+});

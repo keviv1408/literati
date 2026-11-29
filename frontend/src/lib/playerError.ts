@@ -3,6 +3,7 @@ import { t } from '@/lib/i18n';
 
 // Wire aliases stay stable when the catalog wording changes.
 const _legacyKeys: Record<string, string> = {
+  "Avatar already taken": "account.avatarTaken",
   "Game is not active": "errors.legacy.gameIsNotActive",
   "It is not your turn": "errors.legacy.itIsNotYourTurn",
   "Asker not found": "errors.legacy.askerNotFound",

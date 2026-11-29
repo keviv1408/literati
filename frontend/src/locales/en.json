@@ -334,6 +334,13 @@
     "change": "Change"
   },
   "account": {
+    "defaultLanguage": "Default language",
+    "defaultAvatar": "Default avatar",
+    "saveSettings": "Save settings",
+    "settingsSaved": "Settings saved.",
+    "saveFailed": "Couldn’t save your settings. Try again.",
+    "retrySettings": "Retry loading settings",
+    "avatarTaken": "Another player has that avatar.",
     "signedInAs": "Signed in as {{name}}",
     "playingAs": "Playing as <name>{{name}}</name>",
     "googleSignInDidnTFinishYou": "Google sign-in didn’t finish. You can try again.",
