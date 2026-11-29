@@ -1,11 +1,13 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
+import { isMuted } from '@/lib/audio';
 import { t } from '@/lib/i18n';
-import { useState } from 'react';
+import { soundManager } from '@/lib/soundManager';
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
 import Avatar from './Avatar';
 import styles from './AvatarPlatform.module.css';
-import { CREATURE_NAMES } from './creatures/kind';
+import { CREATURE_NAMES, type CreatureKind } from './creatures/kind';
 
 interface AvatarPickerProps {
   value: string | null;
@@ -15,6 +17,21 @@ interface AvatarPickerProps {
 
 export default function AvatarPicker({ value, taken, onChange }: AvatarPickerProps) {
   const [shaking, setShaking] = useState<string | null>(null);
+  const preview = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    const audio = preview.current;
+    return () => { if (audio?.hasAttribute('src')) audio.pause(); };
+  }, []);
+
+  function _preview(creature: CreatureKind) {
+    const audio = preview.current;
+    if (!audio || isMuted() || soundManager.volume === 0) return;
+    const voice = creature === 'raccoon' ? 'amuro' : creature;
+    audio.src = '/sounds/table/en/' + voice + '/preview.wav';
+    audio.volume = soundManager.volume;
+    void audio.play()?.catch(() => {});
+  }
 
   function _stop(id: string) {
     setShaking(active => active === id ? null : active);
@@ -22,8 +39,10 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
 
   return (
     <div role="group" aria-label={t('lobby.yourAvatar')} className={styles.grid} data-testid="avatar-picker">
+      <audio ref={preview} preload="none" />
       {AVATAR_IDS.map(id => {
-        const name = CREATURE_NAMES[getAvatarCreature(id, '')];
+        const creature = getAvatarCreature(id, '');
+        const name = CREATURE_NAMES[creature];
         return (
           <button key={id} type="button" aria-label={name} title={name}
             disabled={taken?.includes(id)} aria-pressed={value === id} className={styles.option}
@@ -33,7 +52,10 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
             onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setShaking(id); }}
             onBlur={() => _stop(id)}
             onAnimationEnd={() => _stop(id)}
-            onClick={() => onChange(id)}>
+            onClick={() => {
+              onChange(id);
+              _preview(creature);
+            }}>
             <Avatar displayName="" avatarId={id} variant="picker" />
           </button>
         );
