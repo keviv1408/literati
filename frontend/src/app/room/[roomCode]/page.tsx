@@ -33,7 +33,7 @@
 import { playerError } from '@/lib/playerError';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
-import { useEffect, useState, useCallback, useRef, useMemo, type FormEvent } from 'react';
+import { useEffect, useState, useCallback, useRef, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import { abandonLobby, getRoomByCode, ApiError } from '@/lib/api';
@@ -161,7 +161,6 @@ export default function RoomLobbyPage({ params }: PageProps) {
     // used to sneak back into the room after being kicked.
     if (roomCode) clearRoomMembership(roomCode);
     setLoading(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode]);
 
   const {
@@ -270,7 +269,6 @@ export default function RoomLobbyPage({ params }: PageProps) {
     if (isSpectator) return;
     const role: RoomRole = amIHostLive ? 'host' : 'player';
     saveRoomMembership(roomCode, myPlayerId, role);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, bearerToken, myPlayerId, amIHostLive, isKicked, kickedOnEntry, isSpectator]);
 
   // ── Convert live wsPlayers to the seats array used by the team UI ─────────
@@ -383,7 +381,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
       });
 
     return () => controller.abort();
-  }, [roomCode, kickedOnEntry, isKicked]);
+  }, [roomCode, kickedOnEntry, isKicked, router]);
 
   const handleReassign = (playerId: string, teamId: Team, swapWithId?: string) => {
     if (!swapWithId && playerId === myPlayerId) {

@@ -14,9 +14,10 @@ import React, {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useRef,
   useState,
 } from 'react';
+import { useHydrated } from '@/hooks/useHydrated';
 import type { GuestSession } from '@/types/user';
 import {
   clearGuestSession,
@@ -50,42 +51,28 @@ interface GuestContextValue {
 const GuestContext = createContext<GuestContextValue | null>(null);
 
 export function GuestProvider({ children }: { children: React.ReactNode }) {
-  const [guestSession, setGuestSession] = useState<GuestSession | null>(null);
+  const [savedSession, setGuestSession] = useState(loadGuestSession);
+  const guestSession = useHydrated() ? savedSession : null;
   const [isModalOpen, setIsModalOpen] = useState(false);
-  // Pending resolvers for requireGuestName()
-  const [pendingResolvers, setPendingResolvers] = useState<
-    Array<(s: GuestSession | null) => void>
-  >([]);
+  const pendingResolvers = useRef<Array<(session: GuestSession | null) => void>>([]);
 
-  // Hydrate from localStorage on mount
-  useEffect(() => {
-    const existing = loadGuestSession();
-    if (existing) {
-      setGuestSession(existing);
-    }
+  const _resolvePending = useCallback((session: GuestSession | null) => {
+    for (const resolve of pendingResolvers.current.splice(0)) resolve(session);
   }, []);
 
   const setGuestName = useCallback((name: string): GuestSession => {
     const session = saveGuestSession(name);
     setGuestSession(session);
     setIsModalOpen(false);
-    // Resolve any pending promises
-    setPendingResolvers((prev) => {
-      prev.forEach((resolve) => resolve(session));
-      return [];
-    });
+    _resolvePending(session);
     return session;
-  }, []);
+  }, [_resolvePending]);
 
   const clearGuest = useCallback(() => {
     clearGuestSession();
     setGuestSession(null);
-    // Reject pending promises
-    setPendingResolvers((prev) => {
-      prev.forEach((resolve) => resolve(null));
-      return [];
-    });
-  }, []);
+    _resolvePending(null);
+  }, [_resolvePending]);
 
   const openModal = useCallback(() => {
     setIsModalOpen(true);
@@ -93,12 +80,8 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
 
   const closeModal = useCallback(() => {
     setIsModalOpen(false);
-    // Reject pending promises
-    setPendingResolvers((prev) => {
-      prev.forEach((resolve) => resolve(null));
-      return [];
-    });
-  }, []);
+    _resolvePending(null);
+  }, [_resolvePending]);
 
   const requireGuestName = useCallback((): Promise<GuestSession | null> => {
     // If already have a session, resolve immediately
@@ -108,7 +91,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
     // Otherwise open modal and return a promise that resolves when submitted
     setIsModalOpen(true);
     return new Promise<GuestSession | null>((resolve) => {
-      setPendingResolvers((prev) => [...prev, resolve]);
+      pendingResolvers.current.push(resolve);
     });
   }, [guestSession]);
 

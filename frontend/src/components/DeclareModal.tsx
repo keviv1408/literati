@@ -152,9 +152,9 @@ function TeammateDropZone({
           ? 'border-dashed border-amber-600/50 bg-slate-800/50 cursor-pointer hover:border-amber-500'
           : 'border-slate-600/40 bg-slate-800/30',
       ].filter(Boolean).join(' ')}
-      role="region"
+      role="group"
       aria-label={t(isMe ? 'declarations.myAssignedCards' : 'declarations.teammateAssignedCards', { name: player.displayName, count: assignedCards.length })}
-      aria-disabled={isDisabled}
+      aria-disabled={isDisabled || isSubmitted}
       title={isDisabled ? t('game.labels.yourCardsAreAutoAssignedDuringDeclaration') : undefined}
       data-testid="teammate-drop-zone"
       data-player-id={playerId}
@@ -338,7 +338,6 @@ export default function DeclareModal({
         setAssignment((prev) => ({ ...prev, [cardId]: overStr }));
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myHand, teammates, myPlayerId]);
 
   // ── Tap-to-assign handlers (mobile-friendly alternative to drag) ─────────
@@ -407,7 +406,6 @@ export default function DeclareModal({
       }
     }
     onConfirm(selectedSuit, filled);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSuit, isLoading, assignment, teammates, myPlayerId, variant, onConfirm]);
 
   // ── Render ───────────────────────────────────────────────────────────────

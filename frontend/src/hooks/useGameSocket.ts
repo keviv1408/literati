@@ -17,7 +17,7 @@ import { playerError } from '@/lib/playerError';
  * - lastAskResult / lastDeclareResult: for animations
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useCallback } from 'react';
 import { API_URL } from '@/lib/api';
 import {
   reportPendingSocketDrop,
@@ -450,11 +450,10 @@ export function useGameSocket({
   // carries the new hand array) can still apply the half-suit sort.
   const variantRef = useRef<CardVariant | null>(null);
 
-  // The connect effect outlives renders, and the page's handler reads page state.
-  const onGameInitRef = useRef(onGameInit);
-  useEffect(() => {
-    onGameInitRef.current = onGameInit;
-  });
+  const _handleGameInit = useEffectEvent((status: PublicGameState['status']) => onGameInit?.(status));
+  const _handleGameOver = useEffectEvent((payload: GameOverPayload) => onGameOver?.(payload));
+  const _handleRematchStart = useEffectEvent((payload: RematchStartPayload) => onRematchStart?.(payload));
+  const _handleRematchStarting = useEffectEvent((payload: RematchStartingPayload) => onRematchStarting?.(payload));
 
   // ── Connect / reconnect when roomCode and token are ready ─────────────────
   useEffect(() => {
@@ -545,7 +544,7 @@ export function useGameSocket({
           // from a previous turn/room before the next timer event arrives.
           setTurnTimer(null);
           trackGameInit(roomCode, payload.gameState?.status, payload.playerCount);
-          if (payload.gameState) onGameInitRef.current?.(payload.gameState.status);
+          if (payload.gameState) _handleGameInit(payload.gameState.status);
           break;
         }
 
@@ -573,7 +572,7 @@ export function useGameSocket({
           setPlayerCount(payload.playerCount ?? null);
           // Spectators should not carry over a player's previous turn timer.
           setTurnTimer(null);
-          if (payload.gameState) onGameInitRef.current?.(payload.gameState.status);
+          if (payload.gameState) _handleGameInit(payload.gameState.status);
           break;
         }
 
@@ -768,7 +767,7 @@ export function useGameSocket({
           _resetAskPlayback();
           const payload = msg as unknown as GameOverPayload;
           if (!spectatorToken) trackGameOver(roomCode);
-          onGameOver?.(payload);
+          _handleGameOver(payload);
           break;
         }
 
@@ -783,7 +782,7 @@ export function useGameSocket({
           const payload = msg as unknown as RematchStartPayload;
           setRematchVote(null);
           setRematchDeclined(null);
-          onRematchStart?.(payload);
+          _handleRematchStart(payload);
           break;
         }
 
@@ -794,7 +793,7 @@ export function useGameSocket({
           const payload = msg as unknown as RematchStartingPayload;
           setRematchVote(null);
           setRematchDeclined(null);
-          onRematchStarting?.(payload);
+          _handleRematchStarting(payload);
           break;
         }
 

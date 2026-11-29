@@ -178,16 +178,24 @@ describe('CreateRoomModal — form phase', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('shows error message on API failure', async () => {
+  it('shows an API error and resets the form when reopened', async () => {
     mockCreateRoom.mockRejectedValueOnce(
       new ApiError(500, 'Server error')
     );
-    renderModal();
+    const { onClose, rerender } = renderModal();
+    fireEvent.click(screen.getByLabelText('8 players'));
     fireEvent.click(screen.getByText('Create Room'));
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeDefined();
       expect(screen.getByText('Server error')).toBeDefined();
     });
+    const props = { displayName: 'TestPlayer', onClose };
+    rerender(<CreateRoomModal {...props} open={false} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(<CreateRoomModal {...props} open />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('6 players')).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Create Room' })).toBeEnabled();
   });
 });
 

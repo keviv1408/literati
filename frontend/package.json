@@ -8,7 +8,7 @@
     "build:android": "NEXT_PUBLIC_BUILD_TARGET=android NEXT_PUBLIC_API_URL=https://literati-backend.onrender.com NEXT_PUBLIC_POSTHOG_KEY= next build",
     "android": "npm run build:android && cap run android",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings=0",
     "test": "jest --no-coverage",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",

@@ -17,7 +17,6 @@ import {
   VIEWBOX_HEIGHT,
   TABLE_CX,
   TABLE_CY,
-  SEAT_RX,
   SEAT_RY,
 } from "@/utils/seatPositions";
 

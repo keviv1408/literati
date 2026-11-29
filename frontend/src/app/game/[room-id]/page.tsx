@@ -78,6 +78,7 @@ import { cardLabel, getHalfSuitCards, halfSuitLabel } from '@/types/game';
 import type { CardId, HalfSuitId, GameOverPayload, GameSummaryResponse, DeclaredSuit } from '@/types/game';
 
 const ROOM_CODE_RE = /^[A-Z0-9]{6}$/;
+const _EMPTY_DECLARED_SUITS: DeclaredSuit[] = [];
 // apiFetch has no deadline, so a stalled request would otherwise hold up the retries.
 const _ROOM_LOAD_ATTEMPT_MS = 15_000;
 const _SERVER_UNREACHABLE_MS = 60_000;
@@ -534,7 +535,7 @@ export default function GamePage({ params }: PageProps) {
     ? players.find((p) => p.playerId === gameState.currentTurnPlayerId)
     : null;
   const resolvedVariant = variant ?? room?.card_removal_variant ?? 'remove_7s';
-  const declaredSuits = gameState?.declaredSuits ?? [];
+  const declaredSuits = gameState?.declaredSuits ?? _EMPTY_DECLARED_SUITS;
   const availableAskHalfSuits = getAvailableAskHalfSuits(myHand, declaredSuits, resolvedVariant);
   const validAskTargetIds = new Set(
     players

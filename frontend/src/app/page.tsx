@@ -4,9 +4,10 @@ import { playerError } from '@/lib/playerError';
 import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGuestSession } from '@/hooks/useGuestSession';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useAccount } from '@/contexts/AccountContext';
 import ProfilePanel from '@/components/home/ProfilePanel';
 import { useGuest } from '@/contexts/GuestContext';
@@ -20,8 +21,6 @@ import TableGuide from '@/components/home/TableGuide';
 import GuideCard from '@/components/home/GuideCard';
 import styles from '@/components/home/Guide.module.css';
 import CreateRoomModal, { createPrivateLobby } from '@/components/CreateRoomModal';
-
-const emptySubscribe = () => () => {};
 
 // A healthy backend answers well under this; a Render cold start takes 30s+.
 const WAKE_NOTICE_DELAY_MS = 2000;
@@ -38,7 +37,7 @@ export default function Home() {
   const [botError, setBotError] = useState('');
   const [roomInput, setRoomInput] = useState('');
   const [invalidRoomInput, setInvalidRoomInput] = useState(false);
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const mounted = useHydrated();
 
   const [check, setCheck] = useState<{ identity: string; room: ReturningRoom | null; hosting: boolean; hostedLobby?: string; failed?: boolean } | null>(null);
   const [attempt, setAttempt] = useState(0);

@@ -150,6 +150,26 @@ describe('useReconnect', () => {
     expect(mockValidateSession).toHaveBeenCalledWith('current-jwt');
     expect(mockGetGuestBearerToken).not.toHaveBeenCalled();
   });
+
+  it('clears credentials on sign-out and revalidates the same account on sign-in', async () => {
+    stubNoSession();
+    const session = { user: { id: 'account' }, access_token: 'first' };
+    const me = { id: 'account', isGuest: false, displayName: 'Player', avatarId: null };
+    mockUseAccount.mockReturnValue({ session, loading: false });
+    resolveValidateSession(me);
+    const { result, rerender } = renderHook(() => useReconnect());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+
+    mockUseAccount.mockReturnValue({ session: null, loading: false });
+    rerender();
+    expect(result.current).toMatchObject({ status: 'no_session', sessionId: null, bearerToken: null });
+
+    resolveValidateSession(me);
+    mockUseAccount.mockReturnValue({ session: { ...session, access_token: 'second' }, loading: false });
+    rerender();
+    expect(result.current).toMatchObject({ status: 'reconnecting', sessionId: null, bearerToken: null });
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', bearerToken: 'second' }));
+  });
   // ── No-session path ────────────────────────────────────────────────────────
 
   describe('no_session', () => {

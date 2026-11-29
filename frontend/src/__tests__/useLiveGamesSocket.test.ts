@@ -57,7 +57,7 @@ class MockWebSocket {
   readyState: number = WS_OPEN;
   url: string;
 
-  close = jest.fn((_code?: number) => {
+  close = jest.fn(() => {
     this.readyState = WS_CLOSED;
     if (this.onclose) this.onclose();
   });

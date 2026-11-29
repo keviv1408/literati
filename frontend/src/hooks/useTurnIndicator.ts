@@ -72,18 +72,20 @@ export interface UseTurnIndicatorReturn {
 export function useTurnIndicator(
   isMyTurn: boolean,
 ): UseTurnIndicatorReturn {
-  const [indicatorActive, setIndicatorActive] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  const indicatorActive = isMyTurn && !cleared;
+  if (!isMyTurn && cleared) {
+    setCleared(false);
+  }
 
   // ── Refs ──────────────────────────────────────────────────────────────────
-  const activeRef = useRef(false);
   // Tracks the previous isMyTurn value to detect false → true transitions.
   const prevTurnRef = useRef(false);
 
   // ── Public: clearIndicator ────────────────────────────────────────────────
 
   const clearIndicator = useCallback(() => {
-    activeRef.current = false;
-    setIndicatorActive(false);
+    setCleared(true);
   }, []);
 
   // ── Turn-change effect ────────────────────────────────────────────────────
@@ -93,19 +95,10 @@ export function useTurnIndicator(
     prevTurnRef.current = isMyTurn;
 
     if (isMyTurn && !wasMine) {
-      // ── Turn just became mine ──────────────────────────────────────────
-      activeRef.current = true;
-      setIndicatorActive(true);
-
-      // Immediate chime + haptic on turn start
       playTurnChime();
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         navigator.vibrate(TURN_VIBRATION_PATTERN);
       }
-    } else if (!isMyTurn && wasMine) {
-      // ── Turn passed (server confirmed action or enforced timeout) ──────
-      activeRef.current = false;
-      setIndicatorActive(false);
     }
   }, [isMyTurn]);
 

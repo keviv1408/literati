@@ -200,11 +200,8 @@ describe('DesktopCardHand — sorting', () => {
   });
 
   it('sorts within a suit correctly for remove_8s variant (8 removed)', () => {
-    const hand: CardId[] = ['9_d', '8_d', '6_d', '1_d'];
-    // 8 should NOT be in the hand for this variant, but the sort should still work
-    // Let's test with valid cards:
-    const validHand: CardId[] = ['9_d', '6_d', '1_d', '13_d'];
-    renderHand({ hand: validHand, variant: 'remove_8s' });
+    const hand: CardId[] = ['9_d', '6_d', '1_d', '13_d'];
+    renderHand({ hand, variant: 'remove_8s' });
 
     const diamondGroup = screen.getByTestId('suit-group-d');
     const wrappers = within(diamondGroup).getAllByTestId(/^card-wrapper-/);

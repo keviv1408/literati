@@ -46,7 +46,7 @@
  */
 
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import CountdownTimer, { WARNING_THRESHOLD_S } from '@/components/CountdownTimer';
 
 // ---------------------------------------------------------------------------

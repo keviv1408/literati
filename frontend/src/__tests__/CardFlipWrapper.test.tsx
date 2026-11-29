@@ -41,6 +41,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CardFlipWrapper from '@/components/CardFlipWrapper';
+import DesktopCardHand from '@/components/DesktopCardHand';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -309,12 +310,6 @@ describe('CardFlipWrapper — card identity', () => {
 // ---------------------------------------------------------------------------
 
 describe('CardFlipWrapper — integration with DesktopCardHand', () => {
-  // These tests import DesktopCardHand directly to verify it conditionally
-  // renders CardFlipWrapper when newlyArrivedCardId matches the card.
-
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const DesktopCardHand = require('@/components/DesktopCardHand').default;
-
   function renderDesktop(newlyArrivedCardId: string | null = null) {
     return render(
       <DesktopCardHand
