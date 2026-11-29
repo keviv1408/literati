@@ -28,7 +28,7 @@ export type UserIdentity = GuestSession | AuthedUser;
 // Validation constants
 export const DISPLAY_NAME_MIN_LENGTH = 1;
 export const DISPLAY_NAME_MAX_LENGTH = 20;
-export const DISPLAY_NAME_PATTERN = /^[a-zA-Z0-9 _\-'.]+$/;
+export const DISPLAY_NAME_PATTERN = /^(?:\p{L}\p{M}*(?:[\u200C\u200D](?=\p{L}))?|[\p{N}\p{Zs}_.'’-])+$/u;
 
 export function validateDisplayName(name: string): string | null {
   const trimmed = name.trim();

@@ -1,4 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type WebSocketRoute, type Page } from '@playwright/test';
+import fr from '../../frontend/src/locales/fr.json';
+import es from '../../frontend/src/locales/es.json';
+import ptBR from '../../frontend/src/locales/pt-BR.json';
 
 test('English entry points hydrate without translation keys or render errors', async ({ page }) => {
   const errors: string[] = [];
@@ -136,3 +139,179 @@ test('Japanese declarations describe keyboard assignment and announce the drop t
   await expect(announcement).toHaveText('2♦をAnaにドロップしました。');
   await expect(button('Anaから2♦の割り当てを外すか、別の味方にドラッグしてください')).toBeVisible();
 });
+
+const additionalLanguages = [
+  { locale: 'fr', label: 'Français', catalog: fr, guestName: 'Élodie' },
+  { locale: 'es', label: 'Español', catalog: es, guestName: 'José' },
+  { locale: 'pt-BR', label: 'Português (Brasil)', catalog: ptBR, guestName: 'João' },
+];
+
+async function _expectLanguageMenuFits(page: Page) {
+  const select = page.getByRole('combobox');
+  await expect(select).toBeInViewport();
+  const bounds = (await select.boundingBox())!;
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+}
+
+for (const { locale, label, catalog, guestName } of additionalLanguages) {
+  test(`${label} accepts an accented guest name and explains invalid characters`, async ({ page }) => {
+    await page.addInitScript(language => localStorage.setItem('literati_language', language), locale);
+    await page.goto('/');
+    await page.getByRole('button', { name: catalog.home.playNow }).click();
+    const dialog = page.getByRole('dialog', { name: catalog.guest.welcomeToLiterati });
+    const input = dialog.getByRole('textbox', { name: catalog.guest.displayName });
+    await expect(input).toHaveAccessibleDescription(catalog.guest.lettersNumbersSpacesAndOnly);
+    await input.fill('@');
+    await input.press('Enter');
+    await expect(input).toHaveAccessibleDescription(catalog.validation.nameCharacters);
+
+    await input.fill(guestName);
+    await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+    await expect(input).toBeVisible();
+    await input.press('Enter');
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('literati_guest_session')!).displayName)).toBe(guestName);
+  });
+
+  test(`${label} persists from the profile through tutorials and offline entry points`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Profile', exact: true }).click();
+    const language = page.getByRole('combobox', { name: 'Language', exact: true });
+    await expect(language.getByRole('option')).toHaveCount(5);
+    await language.selectOption({ label });
+    await _expectLanguageMenuFits(page);
+    await test.info().attach(`${locale}-profile-menu-mobile`, { body: await page.screenshot(), contentType: 'image/png' });
+    await expect(page.getByRole('button', { name: catalog.home.playNow })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    expect(await page.evaluate(() => localStorage.getItem('literati_language'))).toBe(locale);
+
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: catalog.home.joinByCode, exact: true })).toBeVisible();
+    await expect(page).toHaveTitle(catalog.app.title);
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', `/manifest.${locale}.json`);
+    const manifest = await (await page.request.get(`/manifest.${locale}.json`)).json();
+    expect(manifest).toMatchObject({
+      lang: locale,
+      name: catalog.app.manifestName,
+      shortcuts: [expect.objectContaining({ name: catalog.app.playNow })],
+    });
+
+    await page.goto('/tutorial');
+    const tutorial = page.getByRole('dialog');
+    await tutorial.getByRole('button', { name: catalog.tutorial.letsGo, exact: true }).click();
+    await expect(tutorial.getByRole('heading', { name: catalog.tutorial.teamTitle, exact: true })).toBeVisible();
+    await tutorial.getByRole('button', { name: 'Ana', exact: true }).click();
+    await tutorial.getByRole('button', { name: catalog.tutorial.gotIt, exact: true }).click();
+    await expect(tutorial.getByRole('heading', { name: catalog.tutorial.halfTitle, exact: true })).toBeVisible();
+    const diamonds = catalog.cardLabels.halfSuit.replace('{{tier}}', catalog.cardLabels.low).replace('{{suit}}', catalog.cardLabels.suits.d);
+    await tutorial.getByRole('button', { name: diamonds, exact: true }).click();
+    await expect(tutorial.getByRole('figure', { name: diamonds, exact: true }).getByRole('img')).toHaveCount(6);
+
+    await page.goto('/offline.html');
+    await expect(page).toHaveTitle(catalog.app.offlineTitle);
+    await expect(page.getByRole('heading', { name: catalog.app.offlineHeading, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: catalog.app.offlineRetry, exact: true })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    await page.goto('/missing-localization-page');
+    await expect(page).toHaveTitle(catalog.app.notFoundTitle);
+    await expect(page.getByRole('heading', { name: catalog.app.notFound })).toBeVisible();
+
+    await page.goto('/');
+    await page.getByRole('button', { name: catalog.home.profile, exact: true }).click();
+    const saved = page.getByRole('combobox');
+    await expect(saved).toHaveValue(locale);
+    await saved.selectOption({ label: '日本語' });
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByRole('button', { name: '今すぐ遊ぶ！' })).toBeVisible();
+    await saved.selectOption('en');
+    await expect(page.getByRole('button', { name: 'Play now!' })).toBeVisible();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    expect(errors).toEqual([]);
+  });
+
+  test(`${label} updates the game menu without changing the player and survives reconnects`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sockets: WebSocketRoute[] = [];
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => {
+      localStorage.setItem('literati_guest_session', JSON.stringify({
+        type: 'guest', displayName: 'Language Player', sessionId: 'language-recovery', createdAt: Date.now(),
+      }));
+      localStorage.setItem('literati_backend_token', JSON.stringify({
+        token: 'language-token', displayName: 'Language Player', recoveryKey: 'language-recovery', expiresAt: Date.now() + 86_400_000,
+      }));
+    });
+    await page.route('**/api/**', async route => {
+      const pathname = new URL(route.request().url()).pathname;
+      const body = pathname === '/api/rooms/LANG01' ? {
+        room: {
+          id: 'language-room', code: 'LANG01', invite_code: '0123456789abcdef', host_user_id: null,
+          player_count: 6, card_removal_variant: 'remove_7s', status: 'in_progress',
+          created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+        },
+      } : pathname === '/api/auth/me' ? {
+        isGuest: true, sessionId: 'player-0', displayName: 'Language Player', avatarId: 'avatar-1',
+      } : {};
+      await route.fulfill({ json: body });
+    });
+    await page.routeWebSocket(/\/ws\/game\//, socket => {
+      sockets.push(socket);
+      socket.onMessage(message => {
+        if (JSON.parse(String(message)).type === 'ping') socket.send(JSON.stringify({ type: 'pong' }));
+      });
+      socket.send(JSON.stringify({
+        type: 'game_init', myPlayerId: 'player-0', myHand: ['1_s', '3_h', '5_d', '6_c', '9_s'],
+        players: ['Language Player', 'Maya', 'Raj', 'Lin', 'Ana', 'Omar'].map((displayName, seatIndex) => ({
+          playerId: `player-${seatIndex}`, displayName, avatarId: `avatar-${seatIndex + 1}`,
+          teamId: seatIndex % 2 + 1, seatIndex, cardCount: 5, isBot: false, isGuest: true, isCurrentTurn: seatIndex === 0,
+        })),
+        gameState: {
+          status: 'active', currentTurnPlayerId: 'player-0', scores: { team1: 0, team2: 0 },
+          lastMove: null, winner: null, tiebreakerWinner: null, declaredSuits: [],
+        },
+        variant: 'remove_7s', playerCount: 6,
+      }));
+    });
+    await page.goto('/game/LANG01');
+    await expect(page.getByTestId('card-hand')).toBeVisible();
+    await expect(page.getByTestId('deal-animation')).toHaveCount(0, { timeout: 15_000 });
+    const session = await page.evaluate(() => localStorage.getItem('literati_guest_session'));
+    await page.getByTestId('game-menu-toggle').click();
+    const select = page.getByRole('combobox');
+    await expect(select).toHaveAccessibleName('Language');
+    await select.selectOption({ label });
+    await expect(select).toHaveValue(locale);
+    await _expectLanguageMenuFits(page);
+    await test.info().attach(`${locale}-game-menu-mobile`, { body: await page.screenshot(), contentType: 'image/png' });
+    await expect(page.getByTestId('game-menu-toggle')).toHaveAccessibleName(catalog.game.labels.gameMenu);
+    await expect(page.getByRole('slider', { name: catalog.game.GameHeader.botSpeed, exact: true })).toBeVisible();
+    await page.getByTestId('game-menu-toggle').click();
+    await expect(page.getByRole('radio', { name: catalog.game.actions.ask, exact: true })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    expect(sockets).toHaveLength(1);
+    expect(await page.evaluate(() => localStorage.getItem('literati_guest_session'))).toBe(session);
+
+    await sockets[0].close({ code: 3001, reason: 'language reconnect check' });
+    await expect.poll(() => sockets.length).toBe(2);
+    await expect(page.getByTestId('game-menu-toggle')).toHaveAccessibleName(catalog.game.labels.gameMenu);
+    await page.getByTestId('game-menu-toggle').click();
+    await expect(page.getByRole('combobox')).toHaveValue(locale);
+    await page.reload();
+    await expect(page.getByTestId('card-hand')).toBeVisible();
+    await expect(page.getByTestId('game-menu-toggle')).toHaveAccessibleName(catalog.game.labels.gameMenu);
+    await page.getByTestId('game-menu-toggle').click();
+    await expect(page.getByRole('combobox')).toHaveValue(locale);
+    await page.getByRole('combobox').selectOption({ label: '日本語' });
+    await expect(page.getByTestId('game-menu-toggle')).toHaveAccessibleName('ゲームメニュー');
+    await page.getByRole('combobox').selectOption('en');
+    await expect(page.getByTestId('game-menu-toggle')).toHaveAccessibleName('Game menu');
+    expect(errors).toEqual([]);
+  });
+}

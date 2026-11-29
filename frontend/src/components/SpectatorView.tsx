@@ -79,10 +79,10 @@ import { useReactionBubble } from '@/hooks/useReactionBubble';
 
 // ── Variant display helpers ────────────────────────────────────────────────────
 
-const VARIANT_LABELS: Record<string, string> = {
-  remove_2s: t('game.labels.remove2s'),
-  remove_7s: t('game.labels.remove7sClassic'),
-  remove_8s: t('game.labels.remove8s'),
+const VARIANT_LABEL_KEYS: Record<string, string> = {
+  remove_2s: 'game.labels.remove2s',
+  remove_7s: 'game.labels.remove7sClassic',
+  remove_8s: 'game.labels.remove8s',
 };
 
 // ── Props ──────────────────────────────────────────────────────────────────────
@@ -626,7 +626,7 @@ function SpectatorHeader({
           {roomCode}
         </span>
         <span className="text-xs text-slate-500 hidden sm:inline">
-          {VARIANT_LABELS[effectiveVariant] ?? effectiveVariant}
+          {VARIANT_LABEL_KEYS[effectiveVariant] ? t(VARIANT_LABEL_KEYS[effectiveVariant]) : effectiveVariant}
           {' · '}
           {effectivePlayerCount === 6 ? '3v3' : '4v4'}
         </span>

@@ -10,7 +10,10 @@
     "team": "Team {{team}}",
     "teamColumn": "Team {{team}} column",
     "cardCount_one": "{{count}} card",
-    "cardCount_other": "{{count}} cards"
+    "cardCount_other": "{{count}} cards",
+    "french": "Français",
+    "spanish": "Español",
+    "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
     "title": "Literati — Online Literature Card Game",
@@ -45,7 +48,7 @@
   "validation": {
     "emptyName": "Display name cannot be empty.",
     "nameLength": "Display name must be {{count}} characters or fewer.",
-    "nameCharacters": "Only letters, numbers, spaces, and _ - ' . are allowed."
+    "nameCharacters": "Use letters or numbers from any writing system, spaces, or these marks: _ - ' ’ ."
   },
   "voice": {
     "playersOnly": "Voice is only available to players in this room.",
@@ -600,7 +603,7 @@
     "chooseTheNameYourFriendsWillSee": "Choose the name your friends will see at the table.",
     "displayName": "Display Name",
     "eGCardshark99": "e.g. CardShark99",
-    "lettersNumbersSpacesAndOnly": "Letters, numbers, spaces, and _ - ' . only",
+    "lettersNumbersSpacesAndOnly": "You can use any writing system, plus numbers, spaces, and these marks: _ - ' ’ .",
     "joining": "Joining…",
     "continueAsGuest": "Continue as Guest",
     "guestStatsAreNotSaved": "Guest stats are not saved."

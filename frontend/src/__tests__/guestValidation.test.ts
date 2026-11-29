@@ -15,6 +15,13 @@ describe('validateDisplayName', () => {
       expect(validateDisplayName('Alice')).toBeNull();
     });
 
+    it.each([
+      'Élodie', 'José', 'João', 'Jose\u0301', 'O’Connor', '山田　太郎', '김민준',
+      'Марія', 'Αθηνά', 'مُحَمَّد', 'अदिति', 'علی\u200Cرضا', 'ක්\u200Dෂ', '𠮷野', '玩家１２',
+    ])('accepts the name %s', name => {
+      expect(validateDisplayName(name)).toBeNull();
+    });
+
     it('accepts a name with numbers', () => {
       expect(validateDisplayName('Player123')).toBeNull();
     });
@@ -84,6 +91,10 @@ describe('validateDisplayName', () => {
   describe('names with disallowed characters', () => {
     it('rejects names with angle brackets (XSS vector)', () => {
       expect(validateDisplayName('<script>')).not.toBeNull();
+    });
+
+    it.each(['\u0301', '\u200C', '\u200D', 'A\u202EB', 'A\nB'])('rejects %j', name => {
+      expect(validateDisplayName(name)).not.toBeNull();
     });
 
     it('rejects names with emoji', () => {

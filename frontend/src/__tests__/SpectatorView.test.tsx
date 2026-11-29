@@ -19,6 +19,8 @@
 
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { selectLanguage } from '@/lib/i18n';
+import { useLanguage } from '@/hooks/useLanguage';
 
 // ---------------------------------------------------------------------------
 // Mock CircularGameTable — avoids VoiceProvider dependency and keeps
@@ -155,6 +157,22 @@ function buildProps(
 // ---------------------------------------------------------------------------
 
 describe('SpectatorView', () => {
+  it('updates the variant label when the game page changes language', () => {
+    function LocalizedSpectator() {
+      useLanguage();
+      return <SpectatorView {...buildProps()} />;
+    }
+    render(<LocalizedSpectator />);
+    expect(screen.getByText(/Remove 7s \(Classic\)/)).toBeVisible();
+    try {
+      act(() => selectLanguage('fr'));
+      expect(screen.getByText(/Sans les 7 \(classique\)/)).toBeVisible();
+    } finally {
+      act(() => selectLanguage('en'));
+      localStorage.removeItem('literati_language');
+    }
+  });
+
   describe('connecting state', () => {
     it('renders spectator-connecting spinner when wsStatus is "connecting"', () => {
       render(<SpectatorView {...buildProps({ wsStatus: 'connecting' })} />);
