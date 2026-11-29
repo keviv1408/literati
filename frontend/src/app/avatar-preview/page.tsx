@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import Avatar from '@/components/Avatar';
 import CircularGameTable from '@/components/CircularGameTable';
@@ -10,6 +10,8 @@ import { TableScore } from '@/components/GameHeader';
 import { CREATURE_NAMES } from '@/components/creatures/kind';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import { VoiceProvider } from '@/contexts/VoiceContext';
+import { useAudio } from '@/hooks/useAudio';
+import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { applyStep, type Step, type TableState } from '@/lib/tutorial/engine';
@@ -50,13 +52,19 @@ function AnimalSelect({ label, player, avatar, disabled, onChange }: {
 export default function AvatarPreviewPage() {
   const [asker, setAsker] = useState('avatar-3');
   const [opponent, setOpponent] = useState('avatar-6');
-  const [round, setRound] = useState<{ frames: Frame[]; index: number }>({ frames: [], index: 0 });
+  const [round, setRound] = useState<{ frames: Frame[]; index: number; resting?: boolean }>({ frames: [], index: 0 });
   const active = round.frames[round.index]?.result ?? null;
   const frame = round.frames[Math.min(round.index, round.frames.length - 1)];
   const table = frame?.table ?? DEAL;
+  const busy = Boolean(active || round.resting);
+  useEffect(() => {
+    if (!round.resting) return;
+    const timer = setTimeout(() => setRound(current => ({ ...current, resting: false })), 1200);
+    return () => clearTimeout(timer);
+  }, [round.resting]);
   const finishAskAnimation = useCallback((result: AskResultPayload) => {
     setRound(current => current.frames[current.index]?.result === result
-      ? { ...current, index: current.index + 1 } : current);
+      ? { ...current, index: current.index + 1, resting: current.index + 1 === current.frames.length } : current);
   }, []);
   const { tableAsk, cardFlight, clearAskAnimation, askDeniedCue, askSpeechBubble, reactionAsk } =
     useAskResultAnimations(frame?.result ?? null, {
@@ -69,21 +77,28 @@ export default function AvatarPreviewPage() {
 
   const speechBubble = useReactionBubble(reactionAsk, null, players) ?? askSpeechBubble;
 
+  const { preload, playAskSuccess, playAskFail } = useAudio();
+  const message = useLastMoveRibbon({
+    lastAsk: frame?.result ?? null, pendingAsk: active, reply: reactionAsk, players,
+    onReply: success => success ? playAskSuccess() : playAskFail(),
+  });
+
   function _play(cards: CardId[]) {
+    preload();
     let before = DEAL;
-    const frames = cards.map(card => {
+    const frames: Frame[] = [];
+    for (const card of cards) {
       const step: Step = { kind: 'ask', asker: 'maya', target: 'ana', card, text: '' };
       const result = askPayloadFor(step, before)!;
+      result.lastMove = `Maya asked Ana for ${cardLabel(card)} — ${result.success ? 'got it' : 'denied'}`;
       if (cards.length > 1) result.batchCardIds = cards;
       before = applyStep(before, step, PLAYERS);
-      return { result, table: before };
-    });
+      frames.push({ result, table: before });
+      if (!result.success) break;
+    }
     setRound({ frames, index: 0 });
   }
 
-  const result = frame?.result;
-  const message = result ? result.success ? `Maya collected ${cardLabel(result.cardId)} from Ana.`
-    : `Ana doesn't have the ${cardLabel(result.cardId)}.` : 'Choose an ask to play.';
   return (
     <VoiceProvider roomCode={null} bearerToken={null} isGuest canJoin={false}>
       <main className={styles.preview}>
@@ -94,7 +109,8 @@ export default function AvatarPreviewPage() {
         </header>
         <div className={`game-table-space ${styles.table}`}>
           <CircularGameTable tableAsk={tableAsk} players={players} myPlayerId="you" playerCount={6}
-            currentTurnPlayerId={active?.askerId ?? table.turn} indicatorActive={false}>
+            presentingAskerId={busy ? frame?.result.askerId : undefined}
+            currentTurnPlayerId={table.turn} indicatorActive={false}>
             <DeclaredBooksTable declaredSuits={table.declared} playerCount={6} />
           </CircularGameTable>
           <TableCardTransfer denial={askDeniedCue} flight={cardFlight} onComplete={clearAskAnimation} />
@@ -102,18 +118,19 @@ export default function AvatarPreviewPage() {
         <footer className={styles.controls}>
           <div className={styles.tools}>
             <div className={styles.pickers}>
-              <AnimalSelect label="Asker" player="Maya" avatar={asker} onChange={setAsker} disabled={!!active} />
-              <AnimalSelect label="Opponent" player="Ana" avatar={opponent} onChange={setOpponent} disabled={!!active} />
+              <AnimalSelect label="Asker" player="Maya" avatar={asker} onChange={setAsker} disabled={busy} />
+              <AnimalSelect label="Opponent" player="Ana" avatar={opponent} onChange={setOpponent} disabled={busy} />
             </div>
             <div className={styles.actions} role="group" aria-label="Play an ask">
-              <button type="button" disabled={active?.success} onClick={() => _play(['2_d'])}>Successful ask</button>
-              <button type="button" disabled={active?.success} onClick={() => _play(['4_d'])}>Denied ask</button>
-              <button type="button" disabled={active?.success} onClick={() => _play(['2_d', '3_d', '4_d'])}>Three-card ask</button>
+              <button type="button" disabled={busy} onClick={() => _play(['2_d'])}>Successful ask</button>
+              <button type="button" disabled={busy} onClick={() => _play(['4_d'])}>Denied ask</button>
+              <button type="button" disabled={busy} onClick={() => _play(['2_d', '3_d'])}>Two cards, both yes</button>
+              <button type="button" disabled={busy} onClick={() => _play(['2_d', '3_d', '4_d', '1_d', '5_d'])}>Five cards, mixed</button>
             </div>
           </div>
           <p role="status">
             {round.frames.length > 1 && `${Math.min(round.index + 1, round.frames.length)} of ${round.frames.length} · `}
-            {message}
+            {message ?? (busy ? '' : 'Choose an ask to play.')}
           </p>
         </footer>
         {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}

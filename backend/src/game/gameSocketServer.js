@@ -237,6 +237,7 @@ const MAX_BOT_DELAY_MS = 12_000;
 
 /** Time a human player has to act before the server auto-moves for them (ms) */
 const HUMAN_TURN_TIMEOUT_MS = 60_000;
+const AFTER_ASK_PAUSE_MS = 1_200;
 
 /**
  * Time the declaring team has to choose which teammate takes the next turn
@@ -684,11 +685,10 @@ function scheduleBotTurnIfNeeded(gs, elapsedMs = 0) {
   }
 
   const botDelayMs = (gs.botDelayMs ?? BOT_TURN_DELAY_MS) - elapsedMs;
-  const playbackLeftMs = (gs.askPlaybackEndsAt ?? 0) - Date.now();
   const timer = setTimeout(() => {
     _botTimers.delete(gs.roomCode);
     executeBotTurn(gs.roomCode, gs.currentTurnPlayerId);
-  }, Math.max(0, botDelayMs, playbackLeftMs));
+  }, Math.max(0, botDelayMs));
 
   _botTimers.set(gs.roomCode, timer);
 }
@@ -1948,12 +1948,12 @@ function _cancelAskHandoff(gs) {
   if (!gs) return;
   clearTimeout(gs.askHandoff?.timer);
   delete gs.askHandoff;
-  delete gs.askPlaybackEndsAt;
 }
 
-function _holdTurnForAsk(gs, askerId, cardId, batch, success) {
+function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
   const speed = gs.botDelayMs ?? BOT_TURN_DELAY_MS;
-  const continuation = batch?.indexOf(cardId) > 0;
+  const previous = gs.askHandoff;
+  const continuation = Boolean(previous);
   const checkMs = continuation ? 0 : Math.min(1400, Math.max(1000, speed - 2000));
   const replyLeadMs = Math.min(400, Math.max(150, speed - 3000));
   const readMs = speed - 1000;
@@ -1962,26 +1962,26 @@ function _holdTurnForAsk(gs, askerId, cardId, batch, success) {
   const denialMs = continuation ? 1750 : readMs + 440 - checkMs - replyMs;
   const motionMs = success ? 2000 : denialMs;
   const now = Date.now();
-  // Earlier cards in a multi-card ask still have to travel before the denial plays.
-  gs.askPlaybackEndsAt = Math.max(now, gs.askPlaybackEndsAt ?? 0) + checkMs + replyMs + motionMs;
-  if (gs.currentTurnPlayerId !== askerId) {
-    const roomCode = gs.roomCode;
-    const timer = setTimeout(() => {
-      if (getGame(roomCode) !== gs || gs.askHandoff?.timer !== timer) return;
-      _cancelAskHandoff(gs);
-      if (gs.status !== 'active') return;
-      broadcastToGame(roomCode, { type: 'game_state', state: serializePublicState(gs) });
-      scheduleBotTurnIfNeeded(gs, Date.now() - now);
-      scheduleTurnTimerIfNeeded(gs);
-    }, gs.askPlaybackEndsAt - now);
-    gs.askHandoff = { askerId, timer };
-  }
+  const playbackEndsAt = Math.max(now, previous?.playbackEndsAt ?? now) + checkMs + replyMs + motionMs;
+  const nextCardId = success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
+  const roomCode = gs.roomCode;
+  // A continuation replaces the same fan's deadline, so only its final card pays the pause.
+  clearTimeout(previous?.timer);
+  const timer = setTimeout(() => {
+    if (getGame(roomCode) !== gs || gs.askHandoff?.timer !== timer) return;
+    _cancelAskHandoff(gs);
+    if (gs.status !== 'active') return;
+    broadcastToGame(roomCode, { type: 'game_state', state: serializePublicState(gs) });
+    scheduleBotTurnIfNeeded(gs, Date.now() - now);
+    scheduleTurnTimerIfNeeded(gs);
+  }, playbackEndsAt + AFTER_ASK_PAUSE_MS - now);
+  gs.askHandoff = { askerId, targetId, batch, nextCardId, playbackEndsAt, timer };
   return { checkMs, replyMs, motionMs };
 }
 
 function _turnOnHold(gs, ws) {
   if (!gs.askHandoff) return false;
-  if (ws) sendJson(ws, { type: 'error', code: 'ASK_RESOLVING', message: 'Wait for the turn badge to move.' });
+  if (ws) sendJson(ws, { type: 'error', code: 'ASK_RESOLVING', message: 'Let this ask finish first.' });
   return true;
 }
 
@@ -2046,7 +2046,10 @@ async function handleAskCard(
     return;
   }
 
-  if (_turnOnHold(gs, ws)) return;
+  const held = gs.askHandoff;
+  const continuesFan = held && held.askerId === askerId && held.targetId === targetId &&
+    held.nextCardId === cardId && Array.isArray(batchCardIds) && batchCardIds.includes(cardId);
+  if (!continuesFan && _turnOnHold(gs, ws)) return;
   const validation = validateAsk(gs, askerId, targetId, cardId);
   if (!validation.valid) {
     if (ws) sendJson(ws, { type: 'error', message: validation.error, code: validation.errorCode });
@@ -2068,7 +2071,7 @@ async function handleAskCard(
 
   // Track which hands changed
   const changedHands = new Set([askerId, targetId]);
-  const publicBatchCardIds = sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds);
+  const publicBatchCardIds = continuesFan ? held.batch : sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds);
 
   // Apply the ask (mutates gs)
   const { success, newTurnPlayerId, lastMove } = applyAsk(gs, askerId, targetId, cardId);
@@ -2077,7 +2080,7 @@ async function handleAskCard(
   updateKnowledgeAfterAsk(gs, askerId, targetId, cardId, success);
   updateTeamIntentAfterAsk(gs, askerId, cardId, success);
 
-  const animation = _holdTurnForAsk(gs, askerId, cardId, publicBatchCardIds, success);
+  const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success);
   // Broadcast ask result to all players
   broadcastToGame(roomCode, {
     type:            'ask_result',
@@ -2095,10 +2098,6 @@ async function handleAskCard(
   // Broadcast updated state + personalized hands
   broadcastStateUpdate(gs, changedHands);
 
-  if (!gs.askHandoff) {
-    scheduleBotTurnIfNeeded(gs);
-    scheduleTurnTimerIfNeeded(gs);
-  }
   await persistGameState(gs, getSupabaseClient());
 }
 
@@ -2563,7 +2562,6 @@ async function handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, i
     return;
   }
 
-  delete gs.askPlaybackEndsAt;
   // Cancel human turn timer — valid action received
   cancelTurnTimer(roomCode);
 

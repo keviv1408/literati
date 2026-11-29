@@ -147,6 +147,7 @@ describe('declare_selecting — private suit selection ', () => {
 
   // ── beforeEach: reset mutable state ─────────────────────────────────────
   beforeEach(() => {
+    gameSocketServer._cancelAskHandoff(gs);
     gs.hands.set(p1Id,    new Set(['1_s', '2_s', '3_s']));
     gs.hands.set(p2Id,    new Set(['4_s', '5_s', '6_s']));
     gs.hands.set('bot-1', new Set(['1_h', '2_h', '3_h']));

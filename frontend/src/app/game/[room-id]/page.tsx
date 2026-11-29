@@ -25,7 +25,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { getRoomByCode, getGameSummary, ApiError } from '@/lib/api';
 import { roomPath } from '@/lib/appPaths';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
-import { advanceAskMoveBatch, buildAskMoveSummaryMessage, type AskMoveBatch } from '@/lib/askMoveSummary';
+import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { saveRoomMembership } from '@/lib/roomMembership';
 import { useGuest } from '@/contexts/GuestContext';
 import { useCardDeck } from '@/hooks/useCardDeck';
@@ -91,56 +91,15 @@ interface PageProps {
 interface PendingAskBatch {
   targetPlayerId: string;
   requestedCardIds: CardId[];
-  successfulCardIds: CardId[];
-  deniedCardIds: CardId[];
   remainingCardIds: CardId[];
   awaitingResultFor: CardId | null;
   waitingForStateSync: boolean;
   lastKnownTargetCardCount: number;
 }
 
-function formatNaturalList(items: string[]): string {
-  if (items.length === 0) return '';
-  if (items.length === 1) return items[0];
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
-}
-
 function _askPartial(halfSuitId: HalfSuitId, cardIds: CardId[]): PartialSelectionPayload {
   const cardId = cardIds[cardIds.length - 1];
   return cardId ? { flow: 'ask', halfSuitId, cardId } : { flow: 'ask', halfSuitId };
-}
-
-function buildAskBatchSummary(
-  batch: PendingAskBatch,
-  askerName: string,
-  targetName: string,
-): string | null {
-  const successfulIds = new Set(batch.successfulCardIds);
-  const deniedIds = new Set(batch.deniedCardIds);
-  const attemptedCardIds = batch.requestedCardIds.filter(
-    (cardId) => successfulIds.has(cardId) || deniedIds.has(cardId),
-  );
-
-  if (attemptedCardIds.length <= 1) return null;
-
-  const attemptedLabels = attemptedCardIds.map((cardId) => cardLabel(cardId));
-  const successfulLabels = attemptedCardIds
-    .filter((cardId) => successfulIds.has(cardId))
-    .map((cardId) => cardLabel(cardId));
-  const deniedLabels = attemptedCardIds
-    .filter((cardId) => deniedIds.has(cardId))
-    .map((cardId) => cardLabel(cardId));
-
-  if (deniedLabels.length === 0) {
-    return `${askerName} asked ${targetName} for ${formatNaturalList(attemptedLabels)} — got them`;
-  }
-
-  if (successfulLabels.length === 0) {
-    return `${askerName} asked ${targetName} for ${formatNaturalList(attemptedLabels)} — denied`;
-  }
-
-  return `${askerName} asked ${targetName} for ${formatNaturalList(attemptedLabels)} — got ${formatNaturalList(successfulLabels)}; denied ${formatNaturalList(deniedLabels)}`;
 }
 
 export default function GamePage({ params }: PageProps) {
@@ -185,16 +144,11 @@ export default function GamePage({ params }: PageProps) {
   const [actionLoading, setActionLoading] = useState(false);
   const [pendingAskBatch, setPendingAskBatch] = useState<PendingAskBatch | null>(null);
   const pendingAskBatchRef = useRef<PendingAskBatch | null>(null);
-  const observedAskBatchRef = useRef<AskMoveBatch | null>(null);
   const processedAskResultKeyRef = useRef<string | null>(null);
   const [gameOver, setGameOver]           = useState<GameOverPayload | null>(null);
   const [gameSummary, setGameSummary]     = useState<GameSummaryResponse | null>(null);
   const [rematchStarted, setRematchStarted] = useState(false);
   const [voteStartedAt, setVoteStartedAt]   = useState<number | undefined>(undefined);
-  const [lastResultMsg, setLastResultMsg] = useState<string | null>(null);
-  const [syntheticLastMoveMsg, setSyntheticLastMoveMsg] = useState<string | null>(null);
-  const lastResultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   // ── Score flash ───────────────────────────────────────────────
   //
   // When a declaration_result arrives, briefly highlight the scoring team's
@@ -252,8 +206,6 @@ export default function GamePage({ params }: PageProps) {
 
   useEffect(() => {
     setGameSummary(null);
-    setSyntheticLastMoveMsg(null);
-    observedAskBatchRef.current = null;
     processedAskResultKeyRef.current = null;
   }, [roomCode]);
 
@@ -402,12 +354,14 @@ export default function GamePage({ params }: PageProps) {
   const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players);
   const speechBubble = reactionBubble ?? askSpeechBubble;
 
-  const publishMoveMessage = useCallback((message: string, persistentMessage: string | null = null) => {
-    setLastResultMsg(message);
-    setSyntheticLastMoveMsg(persistentMessage);
-    if (lastResultTimer.current) clearTimeout(lastResultTimer.current);
-    lastResultTimer.current = setTimeout(() => setLastResultMsg(null), 5000);
-  }, []);
+  const playReply = useCallback((success: boolean) => {
+    if (success) playAskSuccess();
+    else playAskFail();
+  }, [playAskSuccess, playAskFail]);
+  const currentLastMoveMessage = useLastMoveRibbon({
+    lastAsk: myPlayerId ? lastAskResult : null, pendingAsk: nextAskAnimation, reply: reactionAsk,
+    savedMove: lastDeclareResult?.lastMove ?? gameState?.lastMove, players, onReply: playReply,
+  });
 
   const updatePendingAskBatch = useCallback((nextBatch: PendingAskBatch | null) => {
     pendingAskBatchRef.current = nextBatch;
@@ -445,24 +399,6 @@ export default function GamePage({ params }: PageProps) {
           flipTimerRef.current = setTimeout(() => setNewlyArrivedCardId(null), 700);
         }
       }
-      // ── Ask result sound: success vs failure ──────────────────────────
-      if (lastAskResult.success) {
-        playAskSuccess();
-      } else {
-        playAskFail();
-      }
-      const observedBatch = advanceAskMoveBatch(observedAskBatchRef.current, lastAskResult);
-      observedAskBatchRef.current = observedBatch;
-      const observedAskerName =
-        players.find((player) => player.playerId === lastAskResult.askerId)?.displayName ?? 'Player';
-      const observedTargetName =
-        players.find((player) => player.playerId === lastAskResult.targetId)?.displayName ?? 'Player';
-      const observedSummaryMessage = buildAskMoveSummaryMessage(
-        observedBatch,
-        lastAskResult,
-        observedAskerName,
-        observedTargetName,
-      );
       setSelectedAskCardIds([]);
       setSelectedAskHalfSuit(null);
       setShowAskInline(false);
@@ -476,24 +412,10 @@ export default function GamePage({ params }: PageProps) {
       );
 
       if (!isMatchingBatch || !activeBatch) {
-        publishMoveMessage(
-          observedSummaryMessage ?? lastAskResult.lastMove,
-          observedSummaryMessage ?? null,
-        );
         updatePendingAskBatch(null);
         setActionLoading(false);
         return;
       }
-
-      const nextBatch: PendingAskBatch = {
-        ...activeBatch,
-        successfulCardIds: lastAskResult.success
-          ? [...activeBatch.successfulCardIds, lastAskResult.cardId]
-          : activeBatch.successfulCardIds,
-        deniedCardIds: lastAskResult.success
-          ? activeBatch.deniedCardIds
-          : [...activeBatch.deniedCardIds, lastAskResult.cardId],
-      };
 
       const shouldContinue =
         lastAskResult.success &&
@@ -501,12 +423,8 @@ export default function GamePage({ params }: PageProps) {
         activeBatch.remainingCardIds.length > 0;
 
       if (shouldContinue) {
-        publishMoveMessage(
-          observedSummaryMessage ?? lastAskResult.lastMove,
-          observedSummaryMessage ?? null,
-        );
         updatePendingAskBatch({
-          ...nextBatch,
+          ...activeBatch,
           awaitingResultFor: null,
           waitingForStateSync: true,
           lastKnownTargetCardCount: Math.max(0, activeBatch.lastKnownTargetCardCount - 1),
@@ -514,32 +432,19 @@ export default function GamePage({ params }: PageProps) {
         return;
       }
 
-      const askerName =
-        players.find((player) => player.playerId === lastAskResult.askerId)?.displayName ?? 'Player';
-      const targetName =
-        players.find((player) => player.playerId === lastAskResult.targetId)?.displayName ?? 'Player';
-      const summaryMessage = buildAskBatchSummary(nextBatch, askerName, targetName);
-
-      publishMoveMessage(
-        observedSummaryMessage ?? summaryMessage ?? lastAskResult.lastMove,
-        observedSummaryMessage ?? summaryMessage ?? null,
-      );
       updatePendingAskBatch(null);
       setActionLoading(false);
     }
-  }, [lastAskResult, myPlayerId, playAskSuccess, playAskFail, players, publishMoveMessage, updatePendingAskBatch]);
+  }, [lastAskResult, myPlayerId, updatePendingAskBatch]);
 
   useEffect(() => {
     if (lastDeclareResult?.lastMove) {
-      observedAskBatchRef.current = null;
       // ── Declaration result sound: correct vs incorrect ───────────────────
       if (lastDeclareResult.correct) {
         playDeclarationSuccess();
       } else {
         playDeclarationFail();
       }
-
-      publishMoveMessage(lastDeclareResult.lastMove, null);
 
       updatePendingAskBatch(null);
       setActionLoading(false);
@@ -552,7 +457,7 @@ export default function GamePage({ params }: PageProps) {
       setSelectedAskHalfSuit(null);
       setShowAskInline(false);
     }
-  }, [lastDeclareResult, playDeclarationSuccess, playDeclarationFail, publishMoveMessage, updatePendingAskBatch]);
+  }, [lastDeclareResult, playDeclarationSuccess, playDeclarationFail, updatePendingAskBatch]);
 
   useEffect(() => {
     if (!roomCode || !canShowCards || !myPlayerId || !myHand.length || !takeOpeningDeal(roomCode)) return;
@@ -611,8 +516,7 @@ export default function GamePage({ params }: PageProps) {
   const myPlayer          = players.find((p) => p.playerId === myPlayerId) ?? null;
   const myTeamId          = myPlayer?.teamId ?? null;
   const presentingAskerId = nextAskAnimation?.askerId ?? gameState?.askHandoffFrom;
-  const handoffPending = Boolean(gameState?.askHandoffFrom ||
-    (nextAskAnimation && lastAskResult?.newTurnPlayerId !== lastAskResult?.askerId));
+  const handoffPending = Boolean(gameState?.askHandoffFrom || nextAskAnimation);
   const isMyTurn = Boolean(myPlayerId && gameState?.currentTurnPlayerId === myPlayerId && !handoffPending);
 
   // `useTurnIndicator` manages the glow + turn-start chime:
@@ -624,7 +528,6 @@ export default function GamePage({ params }: PageProps) {
   const currentTurnPlayer = gameState?.currentTurnPlayerId
     ? players.find((p) => p.playerId === gameState.currentTurnPlayerId)
     : null;
-  const currentLastMoveMessage = lastResultMsg ?? syntheticLastMoveMsg ?? gameState?.lastMove ?? lastAskResult?.lastMove;
   const resolvedVariant = variant ?? room?.card_removal_variant ?? 'remove_7s';
   const declaredSuits = gameState?.declaredSuits ?? [];
   const availableAskHalfSuits = getAvailableAskHalfSuits(myHand, declaredSuits, resolvedVariant);
@@ -673,9 +576,6 @@ export default function GamePage({ params }: PageProps) {
     const beforeDrop = beforeDropRef.current;
     if (wsStatus !== 'connected' || !beforeDrop) return;
     beforeDropRef.current = null;
-    // A reload starts with no ask batch, so the summary from before the drop must not outlive it.
-    setSyntheticLastMoveMsg(null);
-    observedAskBatchRef.current = null;
     // Nobody else can act on the player's own turn, so the same hand on that turn keeps every selection valid.
     if (beforeDrop.isMyTurn && isMyTurn && beforeDrop.handKey === handKey && beforeDrop.declaredKey === declaredKey) {
       // The server's timeout move plays the stored selection, which a backend restart loses.
@@ -927,8 +827,6 @@ export default function GamePage({ params }: PageProps) {
     updatePendingAskBatch({
       targetPlayerId,
       requestedCardIds: [firstCardId, ...remainingCardIds],
-      successfulCardIds: [],
-      deniedCardIds: [],
       remainingCardIds,
       awaitingResultFor: firstCardId,
       waitingForStateSync: false,
@@ -970,8 +868,6 @@ export default function GamePage({ params }: PageProps) {
     updatePendingAskBatch({
       targetPlayerId: pendingAskBatch.targetPlayerId,
       requestedCardIds: pendingAskBatch.requestedCardIds,
-      successfulCardIds: pendingAskBatch.successfulCardIds,
-      deniedCardIds: pendingAskBatch.deniedCardIds,
       remainingCardIds,
       awaitingResultFor: nextCardId,
       waitingForStateSync: false,
@@ -1174,6 +1070,7 @@ export default function GamePage({ params }: PageProps) {
           lastVisibleAskResult={lastVisibleAskResult}
           nextAskAnimation={nextAskAnimation}
           finishAskAnimation={finishAskAnimation}
+          onAskReply={playReply}
           lastDeclareResult={lastDeclareResult}
           declareProgress={declareProgress ?? null}
           declarationReveal={declarationReveal}
@@ -1272,11 +1169,6 @@ export default function GamePage({ params }: PageProps) {
         </div>
       )}
 
-      {/* ── Last-move display (AC 35) ─────────────────────────────────────────
-       * Shows only the single most-recent move (no running history per spec).
-       * The `lastResultMsg` (5-second flash) takes precedence over the
-       * persisted `gameState.lastMove` so fresh results are visible immediately.
-       */}
       <LastMoveDisplay
         message={currentLastMoveMessage}
         players={players}

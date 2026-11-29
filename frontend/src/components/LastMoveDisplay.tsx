@@ -118,7 +118,7 @@ function renderStyledMessage(
     );
   }
 
-  const askMatch = message.match(/^(.*?) asked (.*?) for (.*?) — (got it|got them|denied)$/);
+  const askMatch = message.match(/^(.*?) asked (.*?) for (.*?) — (got it|got them|denied|got .+)$/);
   if (askMatch) {
     const [, asker, target, requestedCards, outcome] = askMatch;
     const received = outcome !== 'denied';
@@ -133,7 +133,7 @@ function renderStyledMessage(
         <span className="text-slate-700"> for </span>
         {renderCardText(requestedCards)}
         <span className="text-slate-600"> — </span>
-        <span className={`${outcomeClass} whitespace-nowrap`}>{outcome}{_askMark(received)}</span>
+        <span className={`${outcomeClass} whitespace-nowrap`}>{renderCardText(outcome)}{_askMark(received)}</span>
       </>
     );
   }

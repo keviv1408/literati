@@ -377,9 +377,11 @@ describe('scheduleBotTurnIfNeeded', () => {
       await handleAskCard('TIMER1', 'p1', 'p2', '2_h', undefined, null, true);
       const { animation } = ws._messages.find(m => m.type === 'ask_result');
       expect(animation.checkMs + animation.replyMs).toBe(speed - 1000);
-      jest.advanceTimersByTime(speed - 1000 + animation.motionMs - 1);
+      jest.advanceTimersByTime(speed - 1000 + animation.motionMs);
       expect(mockDecideBotMove).not.toHaveBeenCalled();
-      jest.advanceTimersByTime(1);
+      jest.advanceTimersByTime(1199);
+      expect(mockDecideBotMove).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(2);
       expect(mockDecideBotMove).toHaveBeenCalledTimes(1);
     } finally {
       removeConnection('TIMER1', 'p2');

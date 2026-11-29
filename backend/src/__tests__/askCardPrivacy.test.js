@@ -178,6 +178,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
 
   // ── beforeEach: reset mutable game state ──────────────────────────────────
   beforeEach(() => {
+    gameSocketServer._cancelAskHandoff(gs);
     // Restore the hand layout and turn ownership between tests.
     gs.hands.set(p1Id,    new Set(['1_s', '2_s', '3_s']));
     gs.hands.set(p2Id,    new Set(['4_s', '5_s', '6_s']));

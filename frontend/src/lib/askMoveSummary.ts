@@ -56,6 +56,7 @@ export function advanceAskMoveBatch(
     currentBatch.askerId === result.askerId &&
     currentBatch.targetId === result.targetId &&
     currentBatch.deniedCardIds.length === 0 &&
+    !currentBatch.successfulCardIds.includes(result.cardId) &&
     (
       currentBatch.hasExplicitBatch || hasExplicitBatch
         ? arraysEqual(currentBatch.requestedCardIds, requestedCardIds)
@@ -109,7 +110,7 @@ export function buildAskMoveSummaryMessage(
 
   if (requestedCardIds.length > 1 && isBatchStillRunning) {
     const requestedLabels = requestedCardIds.map((cardId) => cardLabel(cardId));
-    return `${askerName} asked ${targetName} for ${formatNaturalList(requestedLabels)}`;
+    return `${askerName} asked ${targetName} for ${formatNaturalList(requestedLabels)} — got ${formatNaturalList(batch.successfulCardIds.map(cardLabel))}`;
   }
 
   if (attemptedCardIds.length <= 1) return null;

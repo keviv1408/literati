@@ -388,6 +388,9 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       const first = await firstResult;
       expect(first.success).toBe(true);
       expect(first.animation.checkMs + first.animation.replyMs).toBe(gs.botDelayMs - 1000);
+      const earlyFreshAsk = waitForMessage(alice, m => m.type === 'error');
+      ask(alice, 'bot-A', '4_s', ['4_s', '6_s']);
+      expect((await earlyFreshAsk).code).toBe('ASK_RESOLVING');
       const holding = waitForMessage(bob, m => m.type === 'game_state' && m.state.askHandoffFrom);
       ask(alice, p2Id, batch[1], batch);
       expect((await holding).state.askHandoffFrom).toBe(p1Id);
@@ -401,7 +404,7 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
 
       const timer = await opened;
-      expect(Date.now() - start).toBeGreaterThanOrEqual(gs.botDelayMs - 1000 + first.animation.motionMs + 2150);
+      expect(Date.now() - start).toBeGreaterThanOrEqual(gs.botDelayMs - 1000 + first.animation.motionMs + 2150 + 1200);
       expect(timer.durationMs).toBe(60000);
       expect(timer.expiresAt - Date.now()).toBeGreaterThan(59000);
       const accepted = waitForMessage(bob, m => m.type === 'ask_result');

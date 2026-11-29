@@ -19,12 +19,19 @@
 import React from 'react';
 import { render, screen, waitFor, act, fireEvent, within, cleanup } from '@testing-library/react';
 import type { useGameSocket, UseGameSocketReturn } from '@/hooks/useGameSocket';
+import { playAskFail, playAskSuccess } from '@/lib/audio';
 import type { ReconnectResult } from '@/hooks/useReconnect';
 import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
 
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
+
+jest.mock('@/lib/audio', () => ({
+  ...jest.requireActual('@/lib/audio'),
+  playAskFail: jest.fn(),
+  playAskSuccess: jest.fn(),
+}));
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -819,7 +826,7 @@ describe('GamePage — in_progress game view', () => {
       makePlayer('p6', 'Eve', 2, 5),
     ];
     const init = makeGameInit('player-me', roster);
-    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, botDelayMs: delay } }));
+    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, botDelayMs: delay, lastMove: 'Previous ask' } }));
 
     await waitFor(() => {
       expect(screen.getAllByTestId('game-player-seat').length).toBeGreaterThan(0);
@@ -845,6 +852,8 @@ describe('GamePage — in_progress game view', () => {
       expect(screen.getByTestId('ask-speech-bubble-text').textContent).toBe(
         'Carol, can I have the 5♥?',
       );
+      expect(screen.getByTestId('last-move-display')).toHaveTextContent('Previous ask');
+      expect(playAskFail).not.toHaveBeenCalled();
       const fan = screen.getByLabelText('Requested cards');
       expect(fan).toHaveTextContent('5');
       expect(document.querySelector('.asked-seat')).toHaveAttribute('data-player-id', 'p4');
@@ -854,6 +863,8 @@ describe('GamePage — in_progress game view', () => {
       await _advanceTime(1);
       expect(screen.getByTestId('denied-speech-bubble-text')).toHaveTextContent(/\S/);
       expect(fan).toHaveTextContent('No');
+      expect(screen.getByTestId('last-move-display')).toHaveTextContent('Me asked Carol for 5♥');
+      expect(playAskFail).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId('ask-speech-bubble-overlay')).toBeNull();
 
       await _advanceTime(410);
@@ -1406,54 +1417,62 @@ describe('GamePage — game controls always available', () => {
         }),
       );
 
-      act(() => sendWsMessage({
-        type: 'ask_result',
-        askerId: MY_PLAYER_ID,
-        targetId: 'p4',
-        cardId: '1_h',
-        success: true,
-        newTurnPlayerId: MY_PLAYER_ID,
-        lastMove: 'Me asked Carol for A♥ — got it',
-      }));
+      jest.useFakeTimers();
+      try {
+        act(() => sendWsMessage({
+          type: 'ask_result',
+          askerId: MY_PLAYER_ID,
+          targetId: 'p4',
+          cardId: '1_h',
+          success: true,
+          newTurnPlayerId: MY_PLAYER_ID,
+          lastMove: 'Me asked Carol for A♥ — got it',
+        }));
 
-      act(() => sendWsMessage({
-        type: 'game_players',
-        players: [
-          makePlayer(MY_PLAYER_ID, 'Me', 1, 0),
-          makePlayer('p2', 'Alice', 1, 2),
-          makePlayer('p3', 'Bob', 1, 4),
-          makePlayer('p4', 'Carol', 2, 1, { cardCount: 4 }),
-          makePlayer('p5', 'Dave', 2, 3),
-          makePlayer('p6', 'Eve', 2, 5),
-        ],
-      }));
+        act(() => sendWsMessage({
+          type: 'game_players',
+          players: [
+            makePlayer(MY_PLAYER_ID, 'Me', 1, 0),
+            makePlayer('p2', 'Alice', 1, 2),
+            makePlayer('p3', 'Bob', 1, 4),
+            makePlayer('p4', 'Carol', 2, 1, { cardCount: 4 }),
+            makePlayer('p5', 'Dave', 2, 3),
+            makePlayer('p6', 'Eve', 2, 5),
+          ],
+        }));
 
-      await waitFor(() => {
-        expect(sendSpy).toHaveBeenCalledWith(
-          JSON.stringify({
-            type: 'ask_card',
-            targetPlayerId: 'p4',
-            cardId: '2_h',
-            batchCardIds: ['1_h', '2_h'],
-          }),
-        );
-      });
+        await waitFor(() => {
+          expect(sendSpy).toHaveBeenCalledWith(
+            JSON.stringify({
+              type: 'ask_card',
+              targetPlayerId: 'p4',
+              cardId: '2_h',
+              batchCardIds: ['1_h', '2_h'],
+            }),
+          );
+        });
 
-      act(() => sendWsMessage({
-        type: 'ask_result',
-        askerId: MY_PLAYER_ID,
-        targetId: 'p4',
-        cardId: '2_h',
-        success: true,
-        newTurnPlayerId: MY_PLAYER_ID,
-        lastMove: 'Me asked Carol for 2♥ — got it',
-      }));
+        act(() => sendWsMessage({
+          type: 'ask_result',
+          askerId: MY_PLAYER_ID,
+          targetId: 'p4',
+          cardId: '2_h',
+          success: true,
+          newTurnPlayerId: MY_PLAYER_ID,
+          lastMove: 'Me asked Carol for 2♥ — got it',
+        }));
 
-      await waitFor(() => {
-        expect(screen.getByTestId('last-move-display').textContent).toContain(
-          'Me asked Carol for A♥ and 2♥ — got them',
-        );
-      });
+        await _advanceTime(4020);
+        await _advanceTime(2000);
+        await _advanceTime(1450);
+        await waitFor(() => {
+          expect(screen.getByTestId('last-move-display').textContent).toContain(
+            'Me asked Carol for A♥ and 2♥ — got them',
+          );
+        });
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('shows the full multi-card request in the ask bubble during a queued ask batch', async () => {
@@ -1567,61 +1586,79 @@ describe('GamePage — game controls always available', () => {
       act(() => openWs());
       act(() => sendWsMessage(makeGameInit(MY_PLAYER_ID, players6)));
 
-      act(() => sendWsMessage({
-        type: 'ask_result',
-        askerId: 'p4',
-        targetId: 'player-me',
-        cardId: '10_c',
-        success: true,
-        newTurnPlayerId: 'p4',
-        lastMove: 'Carol asked Me for 10♣ — got it',
-      }));
+      jest.useFakeTimers();
+      try {
+        act(() => sendWsMessage({
+          type: 'ask_result',
+          askerId: 'p4',
+          targetId: 'player-me',
+          cardId: '10_c',
+          success: true,
+          newTurnPlayerId: 'p4',
+          lastMove: 'Carol asked Me for 10♣ — got it',
+        }));
 
-      await waitFor(() => {
-        expect(screen.getByTestId('last-move-display').textContent).toContain(
-          'Carol asked Me for 10♣ — got it',
-        );
-      });
+        await _advanceTime(1460);
+        await waitFor(() => {
+          expect(screen.getByTestId('last-move-display').textContent).toContain(
+            'Carol asked Me for 10♣ — got it',
+          );
+        });
 
-      act(() => sendWsMessage({
-        type: 'ask_result',
-        askerId: 'p4',
-        targetId: 'player-me',
-        cardId: '11_c',
-        success: false,
-        newTurnPlayerId: 'player-me',
-        lastMove: 'Carol asked Me for J♣ — denied',
-      }));
+        act(() => sendWsMessage({
+          type: 'ask_result',
+          askerId: 'p4',
+          targetId: 'player-me',
+          cardId: '11_c',
+          success: false,
+          newTurnPlayerId: 'player-me',
+          lastMove: 'Carol asked Me for J♣ — denied',
+        }));
 
-      await waitFor(() => {
-        expect(screen.getByTestId('last-move-display').textContent).toContain(
-          'Carol asked Me for 10♣ and J♣ — got 10♣; denied J♣',
-        );
-      });
+        await _advanceTime(4020);
+        await _advanceTime(2000);
+        await _advanceTime(1450);
+        await waitFor(() => {
+          expect(screen.getByTestId('last-move-display').textContent).toContain(
+            'Carol asked Me for 10♣ and J♣ — got 10♣; denied J♣',
+          );
+        });
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
-    it('shows the full multi-card request in the top banner as soon as the first batched result arrives', async () => {
+    it('shows the first answered card in the full request when its reply appears', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
       act(() => sendWsMessage(makeGameInit(MY_PLAYER_ID, players6)));
 
-      act(() => sendWsMessage({
-        type: 'ask_result',
-        askerId: 'p4',
-        targetId: 'player-me',
-        cardId: '10_c',
-        batchCardIds: ['10_c', '11_c', '12_c'],
-        success: true,
-        newTurnPlayerId: 'p4',
-        lastMove: 'Carol asked Me for 10♣ — got it',
-      }));
+      jest.useFakeTimers();
+      try {
+        act(() => sendWsMessage({
+          type: 'ask_result',
+          askerId: 'p4',
+          targetId: 'player-me',
+          cardId: '10_c',
+          batchCardIds: ['10_c', '11_c', '12_c'],
+          success: true,
+          newTurnPlayerId: 'p4',
+          lastMove: 'Carol asked Me for 10♣ — got it',
+        }));
 
-      await waitFor(() => {
-        expect(screen.getByTestId('last-move-display').textContent).toContain(
-          'Carol asked Me for 10♣, J♣, and Q♣',
-        );
-      });
+        expect(screen.queryByTestId('last-move-display')).toBeNull();
+        expect(playAskSuccess).not.toHaveBeenCalled();
+        await _advanceTime(1460);
+        expect(playAskSuccess).toHaveBeenCalledTimes(1);
+        await waitFor(() => {
+          expect(screen.getByTestId('last-move-display').textContent).toContain(
+            'Carol asked Me for 10♣, J♣, and Q♣ — got 10♣',
+          );
+        });
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('does NOT show Declare button when it is NOT the player\'s turn', async () => {
@@ -2840,7 +2877,7 @@ describe('GamePage — while the game socket reconnects', () => {
       try {
         update({ lastAskResult: carolAsksAlice('10_c', 'Carol asked Alice for 10♣ — got it', ['10_c', '11_c']) });
         act(() => jest.advanceTimersByTime(5000));
-        expect(screen.getByTestId(lastMoveTestId).textContent).toBe('Carol asked Alice for 10♣ and J♣');
+        expect(screen.getByTestId(lastMoveTestId).textContent).toBe('Carol asked Alice for 10♣ and J♣ — got 10♣');
 
         update({ wsStatus: 'reconnecting' });
         update({
