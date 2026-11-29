@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '@/hooks/useLanguage';
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
@@ -26,6 +28,7 @@ import CreateRoomModal, { createPrivateLobby } from '@/components/CreateRoomModa
 const WAKE_NOTICE_DELAY_MS = 2000;
 
 export default function Home() {
+  useLanguage();
   const router = useRouter();
   const { guestSession, hasName, ensureGuestName } = useGuestSession();
   const { session: account, loading: accountLoading, displayName: accountName } = useAccount();
@@ -34,7 +37,7 @@ export default function Home() {
   const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false);
   const [isWakingServer, setIsWakingServer] = useState(false);
   const [startingBots, setStartingBots] = useState(false);
-  const [botError, setBotError] = useState('');
+  const [botError, setBotError] = useLocalizedMessage();
   const [roomInput, setRoomInput] = useState('');
   const [invalidRoomInput, setInvalidRoomInput] = useState(false);
   const mounted = useHydrated();
@@ -131,12 +134,12 @@ export default function Home() {
     if (current?.hosting) {
       if (hostedLobby) router.push(roomPath(hostedLobby));
       else if (returning) router.push(returning.destination === 'game' ? gamePath(returning.code) : roomPath(returning.code));
-      else setBotError(t('home.youAlreadyHostAnActiveRoom'));
+      else setBotError(() => t('home.youAlreadyHostAnActiveRoom'));
       return;
     }
     if (returning && !window.confirm(t('home.startABotGameAndLeaveYour'))) return;
     setStartingBots(true);
-    setBotError('');
+    setBotError(null);
     try {
       const guest = account ? null : guestSession ?? loadGuestSession() ?? setGuestName(t('home.guest'));
       const room = await createPrivateLobby(6, accountName ?? guest!.displayName, {
@@ -146,7 +149,7 @@ export default function Home() {
       });
       router.push(roomPath(room.code));
     } catch (error) {
-      setBotError(playerError(error, 'home.botStartFailed'));
+      setBotError(() => playerError(error, 'home.botStartFailed'));
       setStartingBots(false);
       setAttempt(value => value + 1);
     }
@@ -283,7 +286,7 @@ export default function Home() {
         onPlay={_playWithBots}
         playLabel={startingBots ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('home.startingYourGame')}</span> : current?.hosting ? t('home.returnToYourRoom') : t('home.playWithBots')}
         playDisabled={!mounted || accountLoading || startingBots || checking}
-        playError={botError}
+        playError={botError ?? ''}
       />
 
       {/* Create Room modal — shown after guest name is confirmed */}

@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
@@ -40,7 +41,7 @@ export interface TableAsk {
 interface AskFrame {
   result: AskResultPayload;
   tableAsk: TableAsk;
-  question?: AskSpeechBubbleState;
+  question?: { seat: HTMLElement; cards: CardId[] };
   flight?: CardFlightState;
   denial?: AskDeniedCueState;
 }
@@ -59,12 +60,12 @@ export function getPlayerSeatElement(playerId: string): HTMLElement | null {
 }
 
 const BOT_ASK_BUBBLE_LEAD_INS = {
-  known_holder: [t('asks.leadIns.locking_in'), t('asks.leadIns.pretty_sure')],
-  teammate_signal_followup: [t('asks.leadIns.following_clues'), t('asks.leadIns.reading_signals')],
-  closeout_push: [t('asks.leadIns.closing_in'), t('asks.leadIns.pressing_now')],
-  priority_guess: [t('asks.leadIns.highly_likely'), t('asks.leadIns.best_guess')],
-  signal_probe: [t('asks.leadIns.testing_waters'), t('asks.leadIns.worth_probing')],
-  emergency_guess: [t('asks.leadIns.just_guessing'), t('asks.leadIns.last_resort')],
+  known_holder: ['asks.leadIns.locking_in', 'asks.leadIns.pretty_sure'],
+  teammate_signal_followup: ['asks.leadIns.following_clues', 'asks.leadIns.reading_signals'],
+  closeout_push: ['asks.leadIns.closing_in', 'asks.leadIns.pressing_now'],
+  priority_guess: ['asks.leadIns.highly_likely', 'asks.leadIns.best_guess'],
+  signal_probe: ['asks.leadIns.testing_waters', 'asks.leadIns.worth_probing'],
+  emergency_guess: ['asks.leadIns.just_guessing', 'asks.leadIns.last_resort'],
 } as const;
 
 function _stableHash(input: string): number {
@@ -92,7 +93,7 @@ function _botAskLeadIn(result: AskResultPayload): string {
 
   const leadIns = BOT_ASK_BUBBLE_LEAD_INS[narration.reason];
   const leadIn = leadIns[_stableHash(templateKey) % leadIns.length];
-  return leadIn;
+  return t(leadIn);
 }
 
 function _localAskTiming(speed: number, continuation: boolean, success: boolean, paced: boolean) {
@@ -109,9 +110,9 @@ export function useAskResultAnimations(
   lastAskResult: AskResultPayload | null,
   options: UseAskResultAnimationsOptions = {},
 ) {
+  useLanguage();
   const readAskContext = useEffectEvent((result: AskResultPayload) => ({
     cards: options.getAskBubbleCardIds?.(result) ?? result.batchCardIds ?? [result.cardId],
-    targetName: options.getPlayerDisplayName?.(result.targetId),
     botDelayMs: options.botDelayMs ?? DEFAULT_BOT_DELAY_MS,
   }));
   const { nextAskAnimation, finishAskAnimation } = options;
@@ -121,7 +122,7 @@ export function useAskResultAnimations(
 
   useEffect(() => {
     if (!result) return;
-    const { cards, targetName, botDelayMs } = readAskContext(result);
+    const { cards, botDelayMs } = readAskContext(result);
     let replyTimer: ReturnType<typeof setTimeout>;
     let actionTimer: ReturnType<typeof setTimeout>;
     const raf = requestAnimationFrame(() => {
@@ -142,9 +143,7 @@ export function useAskResultAnimations(
       // A batch has one question and one answer per attempted card.
       const { checkMs, replyMs, motionMs } = result.animation ?? _localAskTiming(botDelayMs, index > 0, result.success, paced);
       if (checkMs) {
-        const questionKey = targetName ? 'named' : 'unnamed';
-        const leadIn = cards.length === 1 ? _botAskLeadIn(result) : '';
-        setFrame({ result, tableAsk, question: { seat: asker, variant: 'ask', text: '', cards, targetName, leadIn, questionKey } });
+        setFrame({ result, tableAsk, question: { seat: asker, cards } });
         replyTimer = setTimeout(() => setFrame(reply), checkMs);
       } else {
         setFrame(reply);
@@ -182,11 +181,21 @@ export function useAskResultAnimations(
   }, [result, finishAskAnimation]);
 
   const active = frame?.result === result ? frame : null;
+  let askSpeechBubble: AskSpeechBubbleState | null = null;
+  if (active?.question) {
+    const targetName = options.getPlayerDisplayName?.(active.result.targetId);
+    const { seat, cards } = active.question;
+    askSpeechBubble = {
+      seat, variant: 'ask', text: '', cards, targetName,
+      leadIn: cards.length === 1 ? _botAskLeadIn(active.result) : '',
+      questionKey: targetName ? 'named' : 'unnamed',
+    };
+  }
   return {
     tableAsk: active?.tableAsk,
     cardFlight: active?.flight ?? null,
     askDeniedCue: active?.denial ?? null,
-    askSpeechBubble: active?.question ?? null,
+    askSpeechBubble,
     reactionAsk: active && !active.question ? active.result : null,
     clearAskAnimation,
   };

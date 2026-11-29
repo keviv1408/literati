@@ -247,7 +247,6 @@ export function useRoomSocket({
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [isKicked, setIsKicked] = useState(false);
-  const [kickReason, setKickReason] = useState<string | null>(null);
   const [lobbyTimer, setLobbyTimer] = useState<LobbyTimerState | null>(null);
   const [lobbyStarting, setLobbyStarting] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -267,7 +266,6 @@ export function useRoomSocket({
       setPlayers([]);
       setMyPlayerId(null);
       setIsKicked(false);
-      setKickReason(null);
       setLobbyTimer(null);
       setLobbyStarting(false);
       setLastError(null);
@@ -308,7 +306,7 @@ export function useRoomSocket({
     const roomUrl = `${wsBase}/ws/room/${roomCode.toUpperCase()}`;
 
     const failWith = (code: number, reason: string) => {
-      setLastError(reason || t('lobby.connectionClosed', { code }));
+      setLastError(reason || null);
       setErrorSeq((n) => n + 1);
       setStopCode(code);
       setWsStatus('error');
@@ -381,15 +379,12 @@ export function useRoomSocket({
         // ── You personally were kicked ───────────────────────────────────────
         case 'kicked':
         case 'you-were-kicked': {
-          const reason =
-            t('lobby.youHaveBeenRemovedFromThisRoom');
           if (roomCode) addKickedRoom(roomCode);
           setIsKicked(true);
-          setKickReason(reason);
           socket.close();
           // close() is silent; without this the hook keeps reporting connected on a socket that is gone.
           setWsStatus('disconnected');
-          onKickedRef.current?.(reason);
+          onKickedRef.current?.(t('lobby.youHaveBeenRemovedFromThisRoom'));
           break;
         }
 
@@ -583,7 +578,7 @@ export function useRoomSocket({
     players,
     myPlayerId,
     isKicked,
-    kickReason,
+    kickReason: isKicked ? t('lobby.youHaveBeenRemovedFromThisRoom') : null,
     kickPlayer,
     changeTeam,
     setAvatar,

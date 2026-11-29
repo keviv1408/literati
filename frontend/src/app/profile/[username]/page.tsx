@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/hooks/useLanguage';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ProfileContent, LoadingState } from '@/components/ProfileContent';
@@ -10,6 +11,7 @@ interface PageProps {
 }
 
 export default function ProfilePage({ params }: PageProps) {
+  useLanguage();
   const router = useRouter();
   const [username, setUsername] = useState<string | null>(null);
 

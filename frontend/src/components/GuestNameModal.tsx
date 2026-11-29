@@ -16,6 +16,7 @@
  * - Animated entrance
  */
 
+import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import React, {
@@ -33,9 +34,11 @@ import {
 } from '@/types/user';
 
 export default function GuestNameModal() {
+  useLanguage();
   const { isModalOpen, setGuestName, closeModal } = useGuest();
   const [name, setName] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [showError, setShowError] = useState(false);
+  const error = showError ? validateDisplayName(name) : null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -43,7 +46,7 @@ export default function GuestNameModal() {
   useEffect(() => {
     if (isModalOpen) {
       setName('');
-      setError(null);
+      setShowError(false);
       // Small delay to let the animation complete
       const timer = setTimeout(() => inputRef.current?.focus(), 50);
       return () => clearTimeout(timer);
@@ -65,7 +68,7 @@ export default function GuestNameModal() {
       e.preventDefault();
       const validationError = validateDisplayName(name);
       if (validationError) {
-        setError(validationError);
+        setShowError(true);
         inputRef.current?.focus();
         return;
       }
@@ -87,7 +90,7 @@ export default function GuestNameModal() {
       if (value.length <= DISPLAY_NAME_MAX_LENGTH) {
         setName(value);
         // Clear error on change so user gets live feedback
-        if (error) setError(null);
+        if (error) setShowError(false);
       }
     },
     [error]

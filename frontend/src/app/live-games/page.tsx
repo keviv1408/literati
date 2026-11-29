@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState } from 'react';
@@ -10,14 +11,15 @@ import type { LiveGame } from '@/lib/api';
 
 // ── Variant labels ──────────────────────────────────────────────────────────
 
-const VARIANT_LABELS: Record<string, string> = {
-  remove_2s: t('liveGames.remove2s'),
-  remove_7s: t('liveGames.remove7s'),
-  remove_8s: t('liveGames.remove8s'),
+const VARIANT_LABEL_KEYS: Record<string, string> = {
+  remove_2s: 'liveGames.remove2s',
+  remove_7s: 'liveGames.remove7s',
+  remove_8s: 'liveGames.remove8s',
 };
 
 function variantLabel(variant: string): string {
-  return VARIANT_LABELS[variant] ?? variant;
+  const key = VARIANT_LABEL_KEYS[variant];
+  return key ? t(key) : variant;
 }
 
 // ── Elapsed-time helpers ────────────────────────────────────────────────────
@@ -179,6 +181,7 @@ function GameRow({ game }: { game: LiveGame }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function LiveGamesPage() {
+  useLanguage();
   const router = useRouter();
   const { games, isConnected, isFallback, error } = useLiveGamesSocket();
 

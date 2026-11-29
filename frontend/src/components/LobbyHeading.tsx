@@ -15,11 +15,11 @@ export default function LobbyHeading({ roomCode }: { roomCode?: string }) {
     if (!roomCode) return;
     try {
       await navigator.clipboard.writeText(roomCode);
-      setFeedback(t('lobby.copied'));
+      setFeedback('lobby.copied');
     } catch {
       codeInput.current?.focus();
       codeInput.current?.select();
-      setFeedback(t('lobby.selectAndCopyTheCode'));
+      setFeedback('lobby.selectAndCopyTheCode');
     }
   }
 
@@ -40,7 +40,7 @@ export default function LobbyHeading({ roomCode }: { roomCode?: string }) {
           </button>
         </div>
       )}
-      <span role="status" className="text-xs text-paper-muted">{feedback}</span>
+      <span role="status" className="text-xs text-paper-muted">{feedback && t(feedback)}</span>
     </div>
   );
 }

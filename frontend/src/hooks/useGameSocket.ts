@@ -1,4 +1,5 @@
 'use client';
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { t } from '@/lib/i18n';
 
 import { playerError } from '@/lib/playerError';
@@ -437,7 +438,7 @@ export function useGameSocket({
   const [postDeclarationTimer, setPostDeclarationTimer] = useState<PostDeclarationTimerPayload | null>(null);
   // true between sendChooseNextTurn and the server's post_declaration_turn_selected ack
   const [pendingTurnPassAck, setPendingTurnPassAck] = useState<boolean>(false);
-  const [error, setError]                   = useState<string | null>(null);
+  const [error, setError]                   = useLocalizedMessage();
 
   const socketRef  = useRef<ReconnectingSocket | null>(null);
   const tokenRef = useRef(bearerToken);
@@ -904,7 +905,7 @@ export function useGameSocket({
         case 'error': {
           const { message: errMsg, code } = msg as { message: string; code?: string };
           console.warn('[game-ws] Server error:', code, errMsg);
-          setError(playerError({ code, message: errMsg }, 'game.socket.unknown'));
+          setError(() => playerError({ code, message: errMsg }, 'game.socket.unknown'));
           // A player who was offline for the room_dissolved broadcast learns of the abandonment only here.
           if (code === 'GAME_ABANDONED') setRoomDissolved({ type: 'room_dissolved', reason: 'all_bots' });
           break;
@@ -923,7 +924,7 @@ export function useGameSocket({
         if (status === 'reconnecting' || status === 'error') _resetAskPlayback();
         if (status === 'connecting') setError(null);
         if (status !== 'error') return;
-        setError(stop
+        setError(() => stop
           ? describeClose(stop.code) ?? playerError({ code: stop.code, message: stop.reason }, 'game.socket.closed')
           : t('game.socket.failed'));
       },
@@ -948,7 +949,7 @@ export function useGameSocket({
       setWsStatus('idle');
       _resetAskPlayback();
     };
-  }, [roomCode, playerIdentity, spectatorToken, guestRecoveryKey]);
+  }, [roomCode, playerIdentity, spectatorToken, guestRecoveryKey, setError]);
 
   useEffect(() => {
     if (!declarationReveal) return;

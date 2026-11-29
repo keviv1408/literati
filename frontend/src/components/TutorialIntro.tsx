@@ -11,18 +11,18 @@ import { cardLabel, getHalfSuitCards, halfSuitLabel, SUIT_SYMBOLS, type HalfSuit
 import styles from './TutorialIntro.module.css';
 
 const slides = [
-  { title: <Translate i18nKey="tutorial.welcomeTitle" components={{ strong: <strong className={styles.name} /> }} />, action: t('tutorial.letsGo') },
-  { title: t('tutorial.teamTitle'), action: t('tutorial.gotIt') },
-  { title: t('tutorial.halfTitle'), action: t('tutorial.understood') },
-  { title: t('tutorial.askTitle'), action: t('tutorial.tryAsking') },
+  { title: 'tutorial.welcomeTitle', action: 'tutorial.letsGo' },
+  { title: 'tutorial.teamTitle', action: 'tutorial.gotIt' },
+  { title: 'tutorial.halfTitle', action: 'tutorial.understood' },
+  { title: 'tutorial.askTitle', action: 'tutorial.tryAsking' },
 ];
 const exampleHand = ['2_h', '3_h', '9_s', '13_s', '11_c', '12_c'];
-const missingClub = { correct: true, reason: t('tutorial.missingClub') };
+const missingClub = { correct: true, reason: 'tutorial.missingClub' };
 const askChoices = [
   { id: '8_c', ...missingClub },
-  { id: '3_h', correct: false, reason: t('tutorial.alreadyHold') },
+  { id: '3_h', correct: false, reason: 'tutorial.alreadyHold' },
   { id: '9_c', ...missingClub },
-  { id: '10_d', correct: false, reason: t('tutorial.baseCard') },
+  { id: '10_d', correct: false, reason: 'tutorial.baseCard' },
 ];
 
 function QuizFeedback({ id, correct, children }: { id: string; correct?: boolean; children: ReactNode }) {
@@ -50,7 +50,7 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         <span>{t('tutorial.progress', { current: slide + 1, total: slides.length })}</span>
         <button type="button" aria-label={t('tutorial.exit')} onClick={onExit}>{t('tutorial.close')}</button>
       </div>
-      <h2 id="intro-title" ref={title} tabIndex={-1}>{slides[slide].title}</h2>
+      <h2 id="intro-title" ref={title} tabIndex={-1}><Translate i18nKey={slides[slide].title} components={{ strong: <strong className={styles.name} /> }} /></h2>
       {slide === 0 && <>
         <p><Translate i18nKey="tutorial.introduction" components={{ strong: <strong /> }} /></p>
         <p className={styles.goal}><strong>{t('tutorial.goal')}</strong></p>
@@ -117,7 +117,7 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
               onClick={() => setChoice(answer)}><PlayingCard cardId={answer.id} size="lg" /></button>
           ))}
         </div>
-        <QuizFeedback id="ask-feedback" correct={choice?.correct}>{choice?.reason}</QuizFeedback>
+        <QuizFeedback id="ask-feedback" correct={choice?.correct}>{choice && t(choice.reason)}</QuizFeedback>
       </>}
       <div className={styles.actions}>
         {needsTeammate && <p className={styles.prompt} id="team-prompt">{t('tutorial.selectTeammate')}</p>}
@@ -125,7 +125,7 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         <button type="button" className={styles.confirm} disabled={needsTeammate}
           aria-describedby={needsTeammate ? 'team-prompt' : undefined}
           onClick={() => slide === slides.length - 1 ? onDone() : setSlide(slide + 1)}>
-          {slides[slide].action}
+          {t(slides[slide].action)}
         </button>
       </div>
     </section>

@@ -10,12 +10,12 @@ export default function AccountControls({ signInOnly = false, onSignInFailure }:
   const { session, loading, displayName } = useAccount();
   const signedIn = !!session && !signInOnly;
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [messageKey, setMessageKey] = useState('');
 
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('signin') === 'failed') {
-      setMessage(t('account.googleSignInDidnTFinishYou'));
+      setMessageKey('account.googleSignInDidnTFinishYou');
       onSignInFailure?.();
       url.searchParams.delete('signin');
       window.history.replaceState(window.history.state, '', url);
@@ -24,7 +24,7 @@ export default function AccountControls({ signInOnly = false, onSignInFailure }:
 
   async function _changeAccount() {
     setBusy(true);
-    setMessage('');
+    setMessageKey('');
     try {
       const { auth } = getSupabaseBrowserClient();
       const { error } = signedIn
@@ -35,7 +35,7 @@ export default function AccountControls({ signInOnly = false, onSignInFailure }:
           });
       if (error) throw error;
     } catch {
-      setMessage(signedIn ? t('account.couldnTSignOutTryAgain') : t('account.couldnTStartGoogleSignInTry'));
+      setMessageKey(signedIn ? 'account.couldnTSignOutTryAgain' : 'account.couldnTStartGoogleSignInTry');
       setBusy(false);
     }
   }
@@ -50,7 +50,7 @@ export default function AccountControls({ signInOnly = false, onSignInFailure }:
           {signedIn ? t('account.signOut') : t('account.signInWithGoogle')}
         </button>
       </div>
-      {message && <p role="alert">{message}</p>}
+      {messageKey && <p role="alert">{t(messageKey)}</p>}
     </section>
   );
 }

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { tutorialPath } from '@/lib/appPaths';
 import type { CardRank } from '@/types/game';
 import GuideCard from './GuideCard';
-import { chapters } from './chapters';
+import { getChapters } from './chapters';
 import { frames } from './cardPoses';
 import styles from './Guide.module.css';
 
@@ -20,6 +20,7 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
   const section = useRef<HTMLElement>(null);
   const steps = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const chapters = getChapters();
   const chapter = chapters[active];
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
       const y = window.innerHeight * (compact.matches ? 0.69 : 0.5) - list.getBoundingClientRect().top;
       const next = centers.findIndex(center => center > y);
       let progress = 0;
-      if (next === -1) progress = chapters.length - 1;
+      if (next === -1) progress = centers.length - 1;
       else if (next > 0) progress = next - 1 + (y - centers[next - 1]) / (centers[next] - centers[next - 1]);
       const index = Math.round(progress);
       setActive(index);
@@ -122,7 +123,7 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
         </figure>
         <div className={styles.steps} ref={steps}>
           {chapters.map((step, i) => (
-            <article key={step.title} id={`lesson-${i + 1}`} className={styles.step} tabIndex={-1}>
+            <article key={i} id={`lesson-${i + 1}`} className={styles.step} tabIndex={-1}>
               <div>
                 <div className={styles.index}><Translate i18nKey="guide.chapterIndex" values={{ number: String(i + 1).padStart(2, '0') }} components={{ separator: <span /> }} /></div>
                 <h2>{step.title}</h2>

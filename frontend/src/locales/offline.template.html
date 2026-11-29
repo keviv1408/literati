@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{{offlineTitle}}</title>
+  <title data-ja="{{ja.offlineTitle}}">{{offlineTitle}}</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -45,9 +45,17 @@
 <body>
   <div class="card">
     <div class="suit">🃏</div>
-    <h1>{{offlineHeading}}</h1>
-    <p>{{offlineBody}}</p>
-    <button onclick="window.location.reload()">{{offlineRetry}}</button>
+    <h1 data-ja="{{ja.offlineHeading}}">{{offlineHeading}}</h1>
+    <p data-ja="{{ja.offlineBody}}">{{offlineBody}}</p>
+    <button data-ja="{{ja.offlineRetry}}" onclick="window.location.reload()">{{offlineRetry}}</button>
   </div>
+  <script>
+    try {
+      if (localStorage.getItem('literati_language') === 'ja') {
+        document.documentElement.lang = 'ja';
+        document.querySelectorAll('[data-ja]').forEach(node => { node.textContent = node.dataset.ja; });
+      }
+    } catch {}
+  </script>
 </body>
 </html>

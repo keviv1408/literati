@@ -46,6 +46,7 @@
  * });
  */
 
+import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import { useEffect, useState, useCallback } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
@@ -109,6 +110,7 @@ const _EMPTY_SESSION = {
 };
 
 export function useReconnect(): ReconnectResult {
+  useLanguage();
   const { session: account, loading: accountLoading } = useAccount();
   const { guestSession } = useGuest();
   const accountToken = account?.access_token;
@@ -153,7 +155,6 @@ export function useReconnect(): ReconnectResult {
           return {
             ..._EMPTY_SESSION,
             status: expired ? 'session_expired' : 'error',
-            errorMessage: expired ? t('session.signInAgain') : t('session.unreachable'),
           };
         });
       });
@@ -199,7 +200,6 @@ export function useReconnect(): ReconnectResult {
           setValidated({
             ..._EMPTY_SESSION,
             status: 'error',
-            errorMessage: t('session.connectionFailed'),
           });
         }
       };
@@ -215,5 +215,10 @@ export function useReconnect(): ReconnectResult {
   }
   if (!validated) return { ..._EMPTY_SESSION, status: 'reconnecting', retry };
   const bearerToken = validated.status === 'ready' && !validated.isGuest ? accountToken ?? null : validated.bearerToken;
-  return { ...validated, bearerToken, retry };
+  let errorMessage = null;
+  if (validated.status === 'session_expired') errorMessage = t('session.signInAgain');
+  if (validated.status === 'error') {
+    errorMessage = typeof identity === 'string' ? t('session.unreachable') : t('session.connectionFailed');
+  }
+  return { ...validated, bearerToken, errorMessage, retry };
 }

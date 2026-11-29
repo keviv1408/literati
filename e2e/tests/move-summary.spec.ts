@@ -22,7 +22,7 @@ async function _reconnect(page: Page, wire: Wire, type: 'game_init' | 'spectator
   return _ready(page, wire, type);
 }
 
-test('move facts survive asks, declaration and player/spectator reconnects', async ({ browser }) => {
+test('English and Japanese clients keep the same move facts across language changes and reconnects', async ({ browser }) => {
   test.setTimeout(180_000);
   const contexts = await Promise.all(Array.from({ length: 7 }, () => browser.newContext()));
   try {
@@ -50,6 +50,10 @@ test('move facts survive asks, declaration and player/spectator reconnects', asy
     const actorIndex = inits.findIndex(init => init.myPlayerId === model.turn);
     const actor = pages[actorIndex];
     const actorWire = wires[actorIndex];
+    const otherIndex = (actorIndex + 1) % 6;
+    const japanese = pages[otherIndex];
+    const japaneseWire = wires[otherIndex];
+    const japaneseBanner = japanese.getByTestId('last-move-display');
     const spectator = pages[6];
     await spectator.goto(`/game/${room.code}?spectatorToken=${room.spectator_token}`);
     await _ready(spectator, wires[6], 'spectator_init');
@@ -75,6 +79,26 @@ test('move facts survive asks, declaration and player/spectator reconnects', asy
     await expect(banner.locator('[data-ask-result="received"]')).toHaveAttribute('aria-hidden', 'true');
     await expect(banner).toHaveAttribute('aria-live', 'polite');
     await test.info().attach('ask-banner', { body: await banner.screenshot(), contentType: 'image/png' });
+    const englishAsk = await banner.innerText();
+    await expect(japaneseBanner).toHaveText(englishAsk);
+    const gameUrl = japanese.url();
+    const socketCount = japaneseWire.sockets.length;
+    const guestSession = await japanese.evaluate(() => localStorage.getItem('literati_guest_session'));
+    expect(guestSession).toBeTruthy();
+    await japanese.getByTestId('game-menu-toggle').click();
+    await japanese.getByRole('combobox', { name: 'Language', exact: true }).selectOption({ label: '日本語' });
+    await expect(japanese.getByTestId('game-menu-toggle')).toHaveAccessibleName('ゲームメニュー');
+    await japanese.getByTestId('game-menu-toggle').click();
+    await expect(japaneseBanner).toContainText('を要求');
+    await expect(japaneseBanner).toContainText(requested.length > 1 ? 'すべて獲得！' : '獲得！');
+    for (const hit of requested) await expect(japaneseBanner).toContainText(cardLabel(hit.cardId));
+    await expect(japanese).toHaveURL(gameUrl);
+    expect(await japanese.evaluate(() => localStorage.getItem('literati_guest_session'))).toBe(guestSession);
+    expect(japaneseWire.sockets).toHaveLength(socketCount);
+    expect(_socket(japaneseWire).closed).toBeNull();
+    await expect(banner).toHaveText(englishAsk);
+    await expect(spectator.getByTestId('spectator-last-move')).toHaveText(englishAsk);
+
     const finalAsk = requested.at(-1)!;
     const playerInit = await _reconnect(actor, actorWire, 'game_init');
     expect(playerInit.gameState.lastMoveDetails).toEqual({ type: 'ask', askerId: model.turn, targetId: first.targetPlayerId, cardId: finalAsk.cardId, success: true });
@@ -82,6 +106,12 @@ test('move facts survive asks, declaration and player/spectator reconnects', asy
     const spectatorInit = await _reconnect(spectator, wires[6], 'spectator_init');
     expect(spectatorInit.gameState.lastMoveDetails).toEqual(playerInit.gameState.lastMoveDetails);
     await expect(spectator.getByTestId('spectator-last-move')).toHaveText(await banner.innerText());
+
+    const japaneseInit = await _reconnect(japanese, japaneseWire, 'game_init');
+    expect(japaneseInit.myPlayerId).toBe(inits[otherIndex].myPlayerId);
+    expect(japaneseInit.gameState.lastMoveDetails).toEqual(playerInit.gameState.lastMoveDetails);
+    await expect(japaneseBanner).toContainText(cardLabel(finalAsk.cardId));
+    await expect(japaneseBanner).toContainText('を要求。 獲得！');
 
     const [declareSuitId, declareCards] = [...halfSuits()].find(([, cards]) =>
       cards.some(card => model.hands.get(model.turn)!.has(card)) &&
@@ -105,5 +135,18 @@ test('move facts survive asks, declaration and player/spectator reconnects', asy
     const log = spectator.getByTestId('spectator-move-log-list');
     await expect(log).toContainText(await banner.innerText());
     await expect(log).toContainText(cardLabel(finalAsk.cardId));
+    await expect(japaneseBanner).toContainText(`不正解！チーム${declaration.winningTeam}に1点`);
+    const japaneseDeclaration = await japaneseBanner.innerText();
+    const spectatorUrl = spectator.url();
+    await spectator.goto('/');
+    await spectator.getByRole('button', { name: 'Profile', exact: true }).click();
+    await spectator.getByRole('combobox', { name: 'Language', exact: true }).selectOption({ label: '日本語' });
+    await expect(spectator.locator('html')).toHaveAttribute('lang', 'ja');
+    await spectator.goto(spectatorUrl);
+    await expect(spectator.getByTestId('spectator-last-move')).toHaveText(japaneseDeclaration);
+    const reconnectedSpectator = await _reconnect(spectator, wires[6], 'spectator_init');
+    expect(reconnectedSpectator.gameState.lastMoveDetails).toEqual(rejoined.gameState.lastMoveDetails);
+    await expect(spectator.getByTestId('spectator-last-move')).toHaveText(japaneseDeclaration);
+    await expect(banner).toContainText('incorrect!');
   } finally { await Promise.all(contexts.map(context => context.close())); }
 });

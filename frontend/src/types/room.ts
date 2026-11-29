@@ -93,17 +93,17 @@ export const VARIANT_OPTIONS: Array<{
 }> = [
   {
     value: 'remove_7s',
-    label: t('variants.remove7s'),
-    description: t('variants.remove7sDescription'),
+    get label() { return t('variants.remove7s'); },
+    get description() { return t('variants.remove7sDescription'); },
   },
   {
     value: 'remove_2s',
-    label: t('variants.remove2s'),
-    description: t('variants.remove2sDescription'),
+    get label() { return t('variants.remove2s'); },
+    get description() { return t('variants.remove2sDescription'); },
   },
   {
     value: 'remove_8s',
-    label: t('variants.remove8s'),
-    description: t('variants.remove8sDescription'),
+    get label() { return t('variants.remove8s'); },
+    get description() { return t('variants.remove8sDescription'); },
   },
 ];

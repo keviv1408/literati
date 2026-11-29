@@ -1,4 +1,5 @@
 'use client';
+import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 
 import Translate from '@/components/Translate';
@@ -83,10 +84,10 @@ const _EMPTY_DECLARED_SUITS: DeclaredSuit[] = [];
 const _ROOM_LOAD_ATTEMPT_MS = 15_000;
 const _SERVER_UNREACHABLE_MS = 60_000;
 
-const VARIANT_LABELS: Record<string, string> = {
-  remove_2s: t('game.labels.remove2s'),
-  remove_7s: t('game.labels.remove7sClassic'),
-  remove_8s: t('game.labels.remove8s'),
+const VARIANT_LABEL_KEYS: Record<string, string> = {
+  remove_2s: 'game.labels.remove2s',
+  remove_7s: 'game.labels.remove7sClassic',
+  remove_8s: 'game.labels.remove8s',
 };
 
 interface PageProps {
@@ -108,6 +109,7 @@ function _askPartial(halfSuitId: HalfSuitId, cardIds: CardId[]): PartialSelectio
 }
 
 export default function GamePage({ params }: PageProps) {
+  useLanguage();
   const canShowCards = useCardDeck();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1012,7 +1014,7 @@ export default function GamePage({ params }: PageProps) {
             players={players}
             playerSummaries={gameSummary?.playerSummaries}
             mvpPlayerId={gameSummary?.mvpPlayerId ?? null}
-            variant={VARIANT_LABELS[room.card_removal_variant]}
+            variant={t(VARIANT_LABEL_KEYS[room.card_removal_variant])}
             roomCode={room.code}
           >
             {resultActions}

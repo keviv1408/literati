@@ -8,13 +8,14 @@
  */
 
 // Bump this whenever we need clients to drop a stale UI bundle immediately.
-const CACHE_NAME = 'literati-v3';
+const CACHE_NAME = 'literati-v4';
 
 // Assets to pre-cache on install
 const PRECACHE_URLS = [
   '/',
   '/offline.html',
   '/manifest.json',
+  '/manifest.ja.json',
 ];
 
 // ── Install ──────────────────────────────────────────────────────────────────

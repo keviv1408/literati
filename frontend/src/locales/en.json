@@ -1,5 +1,8 @@
 {
   "shared": {
+    "language": "Language",
+    "english": "English",
+    "japanese": "日本語",
     "player": "Player",
     "loading": "Loading…",
     "avatarFor": "Avatar for {{name}}",
@@ -288,7 +291,7 @@
     "remove2s": "Remove 2s",
     "remove2sDescription": "2s removed — low half: A,3–7, high half: 8–K",
     "remove8s": "Remove 8s",
-    "remove8sDescription": "8s removed — low half: A–7, high half: 9–K"
+    "remove8sDescription": "8s removed: low half A–6, high half 7 and 9–K"
   },
   "home": {
     "tagline": "Remember who took the card.<break/><emphasis>Ask for it back.</emphasis>",
@@ -973,6 +976,8 @@
     "askedEarlier": "Asked about this set earlier: {{names}}"
   },
   "moves": {
+    "abandoned": "All human players disconnected, so the game was abandoned.",
+    "unknown": "Unknown move",
     "declaration": {
       "correct": "<name/><action> declared </action><tier>{{tier}}</tier> <suit>{{suit}}</suit><separator> — </separator><outcome>correct!</outcome> <score>Team {{team}} scores</score>",
       "incorrect": "<name/><action> declared </action><tier>{{tier}}</tier> <suit>{{suit}}</suit><separator> — </separator><outcome>incorrect!</outcome> <score>Team {{team}} scores</score>",

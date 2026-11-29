@@ -1,5 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import posthog from 'posthog-js';
+import { i18n } from '@/lib/i18n';
 import { useGameSocket } from '@/hooks/useGameSocket';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import {
@@ -167,6 +168,26 @@ describe('useGameSocket reconnect', () => {
     _serverClose(original, 1006);
     _advance(1000);
     expect(new URL(_latestWs().url).searchParams.get('token')).toBe('refreshed');
+  });
+
+  it('retranslates a server error without opening another socket or replacing the hand', async () => {
+    const { result } = _renderPlayer();
+    const ws = _latestWs();
+    _confirm(ws, { ...GAME_INIT, myHand: ['5_h'] });
+    _message(ws, { type: 'error', code: 'NOT_YOUR_TURN', message: 'It is not your turn' });
+    const hand = result.current.myHand;
+    expect(result.current.error).toBe('It is not your turn');
+    try {
+      await act(async () => { await i18n.changeLanguage('ja'); });
+      expect(result.current.error).toMatch(/[ぁ-んァ-ヶ一-龯]/);
+      expect(result.current.myHand).toBe(hand);
+      expect(result.current.wsStatus).toBe('connected');
+      expect(wsInstances).toHaveLength(1);
+      expect(ws.close).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => { await i18n.changeLanguage('en'); });
+    }
+    expect(result.current.error).toBe('It is not your turn');
   });
 
   it('dismisses a denial on local submission before the next result arrives', () => {

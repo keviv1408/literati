@@ -24,8 +24,8 @@ export const PRACTICE_DEAL: TableState = {
 };
 
 export const PRACTICE_ASKS: Ask[] = [
-  { kind: 'ask', asker: 'you', target: 'maya', card: '6_d', text: t('practice.moves.askMaya') },
-  { kind: 'ask', asker: 'you', target: 'lin', card: '2_d', text: t('practice.moves.askLin') },
-  { kind: 'ask', asker: 'lin', target: 'raj', card: '9_c', text: t('practice.moves.linRaj') },
-  { kind: 'ask', asker: 'lin', target: 'you', card: '8_c', text: t('practice.moves.linYou') },
+  { kind: 'ask', asker: 'you', target: 'maya', card: '6_d', get text() { return t('practice.moves.askMaya'); } },
+  { kind: 'ask', asker: 'you', target: 'lin', card: '2_d', get text() { return t('practice.moves.askLin'); } },
+  { kind: 'ask', asker: 'lin', target: 'raj', card: '9_c', get text() { return t('practice.moves.linRaj'); } },
+  { kind: 'ask', asker: 'lin', target: 'you', card: '8_c', get text() { return t('practice.moves.linYou'); } },
 ];

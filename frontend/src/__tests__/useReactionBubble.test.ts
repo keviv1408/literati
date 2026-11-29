@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { i18n } from '@/lib/i18n';
 import { act, renderHook } from '@testing-library/react';
 import {
   REACTION_BUBBLE_MS,
@@ -58,6 +59,23 @@ describe('useReactionBubble', () => {
     expect(result.current?.variant).toBe('denied');
     act(() => jest.advanceTimersByTime(1));
     expect(result.current).toBeNull();
+  });
+
+  it('switches the visible reply to Japanese without restarting its timer', async () => {
+    mountSeat('t', {});
+    const { result } = renderHook(() => useReactionBubble(deniedAsk, null, []));
+    act(() => jest.advanceTimersByTime(750));
+    const seat = result.current?.seat;
+    expect(result.current?.text).toMatch(/[A-Za-z]/);
+    try {
+      await act(async () => { await i18n.changeLanguage('ja'); });
+      expect(result.current?.text).toMatch(/[ぁ-んァ-ヶ一-龯]/);
+      expect(result.current?.seat).toBe(seat);
+      act(() => jest.advanceTimersByTime(250));
+      expect(result.current).toBeNull();
+    } finally {
+      await act(async () => { await i18n.changeLanguage('en'); });
+    }
   });
 
   it('immediately retires a visible reply and cancels pending replies when a new ask arrives', () => {
