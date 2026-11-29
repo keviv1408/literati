@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { AskDeniedCueState } from '@/hooks/useAskResultAnimations';
 import PlayingCard from './PlayingCard';
 
@@ -88,13 +88,14 @@ export default function AskDeniedAnimation({ cue, onComplete }: {
 
   return (
     <div ref={cardRef} className="absolute z-[45] w-max pointer-events-none" aria-hidden="true" data-testid="ask-denied-animation">
-      <div data-testid="ask-denied-card">
+      <div className="relative denied-card-exit" data-testid="ask-denied-card"
+        style={{ '--denial-ms': cue.durationMs + 'ms' } as CSSProperties}>
         <PlayingCard cardId={cue.cardId} size="md" />
+        <span data-testid="ask-denied-x"
+          className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full border border-rose-300 bg-rose-800 text-sm font-bold leading-none text-white">
+          ×
+        </span>
       </div>
-      <span data-testid="ask-denied-x"
-        className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full border border-rose-300 bg-rose-800 text-sm font-bold leading-none text-white">
-        ×
-      </span>
     </div>
   );
 }

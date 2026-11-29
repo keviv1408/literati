@@ -227,6 +227,8 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
     ? isActiveTurn
     : (playerId === currentTurnPlayerId || isCurrentTurn);
 
+  const showGlow = !isEliminated && (isTurn || isAsked);
+
   const seatStatuses = [
     isMe && t('game.seat.status.you'),
     isTurn && t('game.seat.status.currentTurn'),
@@ -263,12 +265,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
         'transition-transform duration-100 transition-colors duration-200',
         // Eliminated players are visually dimmed and cannot act
         isEliminated ? 'opacity-50 grayscale pointer-events-none' : '',
-        // Scale up slightly and elevate when it's this player's turn
-        !isEliminated && isTurn ? 'scale-110 z-10' : '',
-        // Active-turn ring (layout layer — amber offset ring on the container)
-        !isEliminated && isTurn ? 'ring-[3px] ring-amber-400 ring-offset-2 ring-offset-slate-950' : '',
-        // Active-turn glow animation (box-shadow keyframe from globals.css)
-        !isEliminated && isTurn ? 'animate-seat-glow' : '',
+        showGlow ? 'animate-seat-glow scale-110 z-10 ring-[3px] ring-[rgb(var(--seat-glow-rgb))] ring-offset-2 ring-offset-slate-950' : '',
         // eligible-for-turn highlight (cyan ring, raised z-index)
         isHighlighted && !isEliminated ? 'ring-2 ring-teal-400/90 ring-offset-1 ring-offset-slate-950 z-10' : '',
         isAskTargetable && !isEliminated ? 'ring-2 ring-cyan-400/90 ring-offset-1 ring-offset-slate-950 z-10' : '',
@@ -305,12 +302,11 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
       data-ask-targetable={isAskTargetable && !isEliminated ? 'true' : undefined}
       data-mobile-tap-target={isClickable ? 'true' : undefined}
     >
-      {/* ── Current-turn pulsing ring ─────────────────────────────── */}
-      {isTurn && !isEliminated && (
+      {showGlow && (
         <span
-          className="absolute inset-0 rounded-xl border-2 border-amber-300 animate-pulse pointer-events-none"
+          className={`absolute inset-0 rounded-xl border-2 animate-pulse motion-reduce:animate-none pointer-events-none ${isAsked ? 'border-sky-300' : 'border-amber-300'}`}
           aria-hidden="true"
-          data-testid="turn-ring"
+          data-testid={isAsked ? 'asked-ring' : 'turn-ring'}
         />
       )}
 

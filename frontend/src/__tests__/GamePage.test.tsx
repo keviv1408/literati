@@ -864,7 +864,10 @@ describe('GamePage — in_progress game view', () => {
       expect(playAskFail).not.toHaveBeenCalled();
       const fan = screen.getByLabelText('Requested cards');
       expect(fan).toHaveTextContent('5');
-      expect(document.querySelector('.asked-seat')).toHaveAttribute('data-player-id', 'p4');
+      const recipient = document.querySelector('.asked-seat');
+      expect(recipient).toHaveAttribute('data-player-id', 'p4');
+      expect(recipient).toHaveClass('animate-seat-glow');
+      expect(recipient).toContainElement(screen.getByTestId('asked-ring'));
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
 
       await _advanceTime(delay === 3000 ? 1000 : 1400);
@@ -877,12 +880,16 @@ describe('GamePage — in_progress game view', () => {
       expect(screen.queryByTestId('ask-speech-bubble-overlay')).toBeNull();
 
       await _advanceTime(410);
-      expect(fan.querySelector('[data-exiting]')).toBeInTheDocument();
-      expect(screen.getByTestId('ask-denied-card')).toBeVisible();
+      const centerCard = fan.querySelector<HTMLElement>('.denied-card-exit')!;
+      const seatCard = screen.getByTestId('ask-denied-card');
+      expect(centerCard).toBeInTheDocument();
+      expect(seatCard).toHaveClass('denied-card-exit');
+      expect(seatCard.style.getPropertyValue('--denial-ms')).toBe(centerCard.style.getPropertyValue('--denial-ms'));
+      expect(seatCard).toBeVisible();
       act(() => sendWsMessage({ type: 'game_state', state: {
         ...init.gameState, currentTurnPlayerId: 'p4', lastMove: 'Me asked Carol for 5♥ — denied',
       } }));
-      const denialMs = Number.parseFloat(fan.querySelector<HTMLElement>('[data-exiting]')!.style.getPropertyValue('--denial-ms'));
+      const denialMs = Number.parseFloat(centerCard.style.getPropertyValue('--denial-ms'));
       const checkMs = delay === 3000 ? 1000 : 1400;
       const replyMs = delay === 3000 ? 150 : 400;
       expect(checkMs + replyMs + denialMs - 440).toBe(delay - 1000);
