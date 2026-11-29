@@ -149,6 +149,21 @@ describe('LiveGamesPage', () => {
     expect(screen.getByTestId('live-games-empty')).toBeDefined();
   });
 
+  it('ticks from lobby creation and restarts the timer when the game begins', () => {
+    const waiting = { ...GAME_2, createdAt: Date.now() - 60_000 };
+    render(<LiveGamesPage />);
+    act(() => sendWs(latestWs(), { type: 'live_games_init', games: [waiting] }));
+    expect(screen.getByLabelText('Elapsed: 1m 00s')).toBeVisible();
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(screen.getByLabelText('Elapsed: 1m 01s')).toBeVisible();
+
+    const playing = { ...waiting, status: 'in_progress', startedAt: Date.now() };
+    act(() => sendWs(latestWs(), { type: 'live_game_updated', game: playing }));
+    expect(screen.getByLabelText('Elapsed: 0s')).toBeVisible();
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(screen.getByLabelText('Elapsed: 1s')).toBeVisible();
+  });
+
   it('renders a row for each active game', () => {
     render(<LiveGamesPage />);
     act(() => {

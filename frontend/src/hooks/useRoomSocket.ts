@@ -259,6 +259,22 @@ export function useRoomSocket({
   const socketRef = useRef<ReconnectingSocket | null>(null);
   const tokenRef = useRef(bearerToken);
   const hasToken = Boolean(bearerToken);
+  const [previousRoom, setPreviousRoom] = useState({ roomCode, sessionId, hasToken });
+  if (previousRoom.roomCode !== roomCode || previousRoom.sessionId !== sessionId || previousRoom.hasToken !== hasToken) {
+    setPreviousRoom({ roomCode, sessionId, hasToken });
+    // Keep the roster during reconnects to the same room.
+    if (roomCode && sessionId && hasToken) {
+      setPlayers([]);
+      setMyPlayerId(null);
+      setIsKicked(false);
+      setKickReason(null);
+      setLobbyTimer(null);
+      setLobbyStarting(false);
+      setLastError(null);
+      setStopCode(null);
+      setHostChangedEvent(null);
+    }
+  }
   useEffect(() => {
     tokenRef.current = bearerToken;
     socketRef.current?.retryWithNewCredentials();
@@ -281,10 +297,7 @@ export function useRoomSocket({
     // bearerToken is set one render after sessionId (via a useEffect in the
     // page component), so guarding on it prevents a wasted WS attempt that
     // the backend would reject with 4001 (Unauthorized).
-    if (!roomCode || !sessionId || !hasToken) {
-      setWsStatus('idle');
-      return;
-    }
+    if (!roomCode || !sessionId || !hasToken) return;
 
     // Build WebSocket URL.
     // The room WS server listens at /ws/room/<ROOMCODE>; the room code is
@@ -293,18 +306,6 @@ export function useRoomSocket({
     // does not support custom headers).
     const wsBase = toWsBase(API_URL);
     const roomUrl = `${wsBase}/ws/room/${roomCode.toUpperCase()}`;
-
-    // Reset lobby state once per room/session, not per reconnect attempt, so
-    // the roster doesn't flash empty while the socket is re-established.
-    setPlayers([]);
-    setMyPlayerId(null);
-    setIsKicked(false);
-    setKickReason(null);
-    setLobbyTimer(null);
-    setLobbyStarting(false);
-    setLastError(null);
-    setStopCode(null);
-    setHostChangedEvent(null);
 
     const failWith = (code: number, reason: string) => {
       setLastError(reason || t('lobby.connectionClosed', { code }));
@@ -445,7 +446,6 @@ export function useRoomSocket({
         //
         // Payload: { seats: LobbySeat[], botsAdded: string[], roomCode: string }
         case 'lobby-starting':
-        // eslint-disable-next-line no-fallthrough
         case 'game_starting': {
           setLobbyStarting(true);
           setLobbyTimer(null); // timer no longer relevant
@@ -525,7 +525,6 @@ export function useRoomSocket({
       setWsStatus('idle');
       setStopCode(null);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, sessionId, hasToken]);
 
   // ── Stable callbacks ────────────────────────────────────────────────────────

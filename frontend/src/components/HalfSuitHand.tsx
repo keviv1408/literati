@@ -3,6 +3,7 @@ import { i18n, t } from '@/lib/i18n';
 
 import Translate from '@/components/Translate';
 
+import { useId } from 'react';
 import { cardLabel, getHalfSuitCards, halfSuitLabel, SUIT_SYMBOLS } from '@/types/game';
 import type { CardId, HalfSuitId } from '@/types/game';
 import type { CardVariant } from '@/utils/cardSort';
@@ -18,6 +19,7 @@ interface HalfSuitHandProps {
 }
 
 export default function HalfSuitHand({ hand, variant, available, onSelect, newlyArrivedCardId }: HalfSuitHandProps) {
+  const handId = useId();
   if (!hand.length) {
     return <p className="py-3 text-center text-xs text-slate-400" data-testid="card-hand-empty">{t('cards.HalfSuitHand.noCardsInHand')}</p>;
   }
@@ -28,6 +30,7 @@ export default function HalfSuitHand({ hand, variant, available, onSelect, newly
       <div className="mx-auto flex w-max gap-2 px-1 pb-1 pt-2 sm:gap-3">
         {(['h', 'c', 'd', 's'] as const).map(suit => (['low', 'high'] as const).map(tier => {
           const id = `${tier}_${suit}`;
+          const descriptionId = `${handId}-${id}`;
           const cards = getHalfSuitCards(id, variant).filter(card => held.has(card));
           if (!cards.length) return null;
           const enabled = !!onSelect && (!available || available.includes(id));
@@ -46,8 +49,9 @@ export default function HalfSuitHand({ hand, variant, available, onSelect, newly
                   </div>
                 ))}
               </div>
+              <span id={descriptionId} hidden>{new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'unit' }).format(cards.map(cardLabel))}</span>
               <button type="button" className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-emerald-300" disabled={!enabled}
-                aria-label={halfSuitLabel(id)} aria-description={new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'unit' }).format(cards.map(cardLabel))}
+                aria-label={halfSuitLabel(id)} aria-describedby={descriptionId}
                 onClick={() => onSelect?.(id)} />
             </div>
           );

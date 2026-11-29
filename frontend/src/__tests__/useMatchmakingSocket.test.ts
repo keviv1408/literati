@@ -159,6 +159,26 @@ describe('useMatchmakingSocket — WebSocket URL construction', () => {
 });
 
 describe('useMatchmakingSocket — status transitions', () => {
+  it('leaves the old queue when credentials disappear and starts a fresh queue when they return', () => {
+    const { result, rerender } = renderHook(
+      ({ token }: { token: string | null }) => useMatchmakingSocket({ sessionId: 'sess-1', bearerToken: token }),
+      { initialProps: { token: 'first' as string | null } },
+    );
+    const ws = latestWs();
+    simulateOpen(ws);
+    simulateMessage(ws, { type: 'queue-joined', filterKey: '6:remove_7s', position: 2, queueSize: 3 });
+    expect(result.current.status).toBe('in-queue');
+
+    rerender({ token: null });
+    expect(result.current.status).toBe('idle');
+    expect(lastSentMsg(ws)).toEqual({ type: 'leave-queue' });
+    expect(ws.close).toHaveBeenCalled();
+
+    rerender({ token: 'second' });
+    expect(latestWs().url).toContain('token=second');
+    expect(result.current).toMatchObject({ status: 'connecting', position: 0, queueSize: 0, filterKey: null });
+  });
+
   it("transitions to 'connecting' on connection attempt", () => {
     const { result } = renderHook(() =>
       useMatchmakingSocket({ sessionId: 'sess-1', bearerToken: 'token' })

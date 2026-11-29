@@ -299,8 +299,6 @@ describe('MobileCardHand — faceDown prop', () => {
 
 describe('MobileCardHand — card count badge', () => {
   it('does NOT show the badge for a hand of 9 cards', () => {
-    const hand9 = Array.from({ length: 9 }, (_, i) => card(i + 1, 's')).slice(0, 9);
-    // Remove duplicates by using different suits
     const mixedHand: string[] = [
       card(1,'s'), card(2,'s'), card(3,'s'),
       card(1,'h'), card(2,'h'), card(3,'h'),

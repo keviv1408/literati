@@ -74,7 +74,7 @@ export function useLiveGamesSocket(): UseLiveGamesSocketResult {
         setGames(res.games);
         setError(null);
       }
-    } catch (err) {
+    } catch {
       if (mountedRef.current) {
         setError(t('liveGames.loadError'));
       }
@@ -98,7 +98,7 @@ export function useLiveGamesSocket(): UseLiveGamesSocketResult {
 
   // ── WebSocket connection ─────────────────────────────────────────────────
 
-  const connect = useCallback(() => {
+  const connect = useCallback(function _connect() {
     if (!mountedRef.current) return;
 
     // Close any stale socket before opening a new one
@@ -181,9 +181,9 @@ export function useLiveGamesSocket(): UseLiveGamesSocketResult {
         // After 3 consecutive failures, start REST polling as fallback
         startPolling();
         // Keep retrying WebSocket in background (less aggressively)
-        reconnectTimerRef.current = setTimeout(connect, RECONNECT_DELAY_MS * 5);
+        reconnectTimerRef.current = setTimeout(_connect, RECONNECT_DELAY_MS * 5);
       } else {
-        reconnectTimerRef.current = setTimeout(connect, RECONNECT_DELAY_MS);
+        reconnectTimerRef.current = setTimeout(_connect, RECONNECT_DELAY_MS);
       }
     };
 

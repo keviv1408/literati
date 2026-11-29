@@ -113,6 +113,21 @@ function toWsBase(httpUrl: string): string {
   );
 }
 
+function _openQueueSocket(token: string, onStatus: (status: MatchmakingStatus) => void) {
+  const wsUrl = `${toWsBase(API_URL)}/ws?token=${encodeURIComponent(token)}`;
+  let ws: WebSocket;
+  try {
+    ws = new WebSocket(wsUrl);
+  } catch {
+    onStatus('error');
+    return null;
+  }
+  // The server must confirm authentication before the queue is ready.
+  ws.onopen = () => onStatus('connecting');
+  ws.onerror = () => onStatus('error');
+  return ws;
+}
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useMatchmakingSocket({
@@ -121,11 +136,24 @@ export function useMatchmakingSocket({
   autoJoinFilter = null,
   onMatchFound,
 }: UseMatchmakingSocketOptions): UseMatchmakingSocketResult {
-  const [status, setStatus] = useState<MatchmakingStatus>('idle');
+  const initialStatus = sessionId && bearerToken ? 'connecting' : 'idle';
+  const [status, setStatus] = useState<MatchmakingStatus>(initialStatus);
   const [queueSize, setQueueSize] = useState(0);
   const [position, setPosition] = useState(0);
   const [filterKey, setFilterKey] = useState<string | null>(null);
   const [matchRoomCode, setMatchRoomCode] = useState<string | null>(null);
+
+  const [credentials, setCredentials] = useState({ sessionId, bearerToken });
+  if (credentials.sessionId !== sessionId || credentials.bearerToken !== bearerToken) {
+    setCredentials({ sessionId, bearerToken });
+    setStatus(initialStatus);
+    if (initialStatus === 'connecting') {
+      setQueueSize(0);
+      setPosition(0);
+      setFilterKey(null);
+      setMatchRoomCode(null);
+    }
+  }
 
   // Stable ref to live socket so callbacks don't recreate
   const wsRef = useRef<WebSocket | null>(null);
@@ -150,36 +178,10 @@ export function useMatchmakingSocket({
   // ── WebSocket lifecycle ───────────────────────────────────────────────────
 
   useEffect(() => {
-    // Don't connect until we have both identity and token
-    if (!sessionId || !bearerToken) {
-      setStatus('idle');
-      return;
-    }
-
-    const wsBase = toWsBase(API_URL);
-    const wsUrl = `${wsBase}/ws?token=${encodeURIComponent(bearerToken)}`;
-
-    let ws: WebSocket;
-    try {
-      ws = new WebSocket(wsUrl);
-    } catch {
-      setStatus('error');
-      return;
-    }
-
+    if (!sessionId || !bearerToken) return;
+    const ws = _openQueueSocket(bearerToken, setStatus);
+    if (!ws) return;
     wsRef.current = ws;
-    setStatus('connecting');
-
-    // Reset queue state on new connection
-    setQueueSize(0);
-    setPosition(0);
-    setFilterKey(null);
-    setMatchRoomCode(null);
-
-    ws.onopen = () => {
-      // Wait for the server 'connected' event before acting
-      setStatus('connecting');
-    };
 
     ws.onclose = () => {
       wsRef.current = null;
@@ -188,10 +190,6 @@ export function useMatchmakingSocket({
         if (prev === 'match-found' || prev === 'idle') return prev;
         return 'disconnected';
       });
-    };
-
-    ws.onerror = () => {
-      setStatus('error');
     };
 
     ws.onmessage = (event: MessageEvent) => {
@@ -274,7 +272,6 @@ export function useMatchmakingSocket({
     };
     // Reconnect only when identity/token changes — intentionally not including
     // autoJoinFilter (handled via ref so it doesn't re-trigger the effect).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, bearerToken]);
 
   // ── Stable action callbacks ───────────────────────────────────────────────

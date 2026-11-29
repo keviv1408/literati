@@ -319,6 +319,26 @@ describe('useGameSocket reconnect', () => {
     expect(onGameInit).toHaveBeenCalledWith('active');
   });
 
+  it.each([
+    ['onGameOver', { type: 'game_over', winner: 1, tiebreakerWinner: null, scores: { team1: 5, team2: 3 } }],
+    ['onRematchStart', { type: 'rematch_start', roomCode: 'ABCDEF' }],
+    ['onRematchStarting', { type: 'rematch_starting', roomCode: 'ABCDEF' }],
+  ] as const)('dispatches to the latest %s without reconnecting', (name, message) => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const { rerender } = renderHook(
+      ({ callback }) => useGameSocket({ roomCode: 'ABCDEF', bearerToken: 't', [name]: callback }),
+      { initialProps: { callback: first } },
+    );
+    const ws = _latestWs();
+    _open(ws);
+    rerender({ callback: second });
+    _message(ws, message);
+    expect(wsInstances).toHaveLength(1);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith(message);
+  });
+
   describe('with the real analytics module', () => {
     beforeEach(() => {
       const actual = jest.requireActual<typeof import('@/lib/analytics')>('@/lib/analytics');

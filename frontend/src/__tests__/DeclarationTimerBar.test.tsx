@@ -48,10 +48,7 @@ import DeclarationTimerBar from '@/components/DeclarationTimerBar';
 // Mock requestAnimationFrame so the RAF loop doesn't run in JSDOM tests
 // ---------------------------------------------------------------------------
 beforeAll(() => {
-  jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-    // Do NOT invoke cb — keeps remaining frozen at the initial snapshot value
-    return 0;
-  });
+  jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
   jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
 });
 

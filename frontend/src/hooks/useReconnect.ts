@@ -47,11 +47,11 @@
  */
 
 import { t } from '@/lib/i18n';
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
 import { clearToken, getCachedToken } from '@/lib/backendSession';
-import { getGuestBearerToken, validateSession, ApiError } from '@/lib/api';
+import { getGuestBearerToken, validateSession, ApiError, type MeResponse } from '@/lib/api';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -100,171 +100,120 @@ export interface ReconnectResult {
 
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
+const _EMPTY_SESSION = {
+  sessionId: null,
+  bearerToken: null,
+  displayName: null,
+  isGuest: false,
+  errorMessage: null,
+};
+
 export function useReconnect(): ReconnectResult {
   const { session: account, loading: accountLoading } = useAccount();
-  const accountToken = account?.access_token;
-  const accountId = account?.user.id;
-  const verifiedAccountId = useRef<string | null>(null);
   const { guestSession } = useGuest();
-
-  const [status, setStatus] = useState<ReconnectStatus>('loading');
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [bearerToken, setBearerToken] = useState<string | null>(null);
-  const [isGuest, setIsGuest] = useState(false);
-  const [displayName, setDisplayName] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Increment to force a re-run of the validation effect on retry().
+  const accountToken = account?.access_token;
+  const identity = accountToken && account?.user.id ? account.user.id : guestSession;
+  const [source, setSource] = useState({ identity, accountToken });
+  const [validated, setValidated] = useState<Omit<ReconnectResult, 'retry'> | null>(null);
   const [retryCounter, setRetryCounter] = useState(0);
 
+  if (source.identity !== identity || source.accountToken !== accountToken) {
+    setSource({ identity, accountToken });
+    // Keep a verified account connected while its replacement token is validated.
+    if (source.identity !== identity || validated?.status !== 'ready') setValidated(null);
+  }
+
   const retry = useCallback(() => {
-    verifiedAccountId.current = null;
-    setStatus('loading');
-    setErrorMessage(null);
-    setRetryCounter((c) => c + 1);
+    setValidated(null);
+    setRetryCounter((count) => count + 1);
   }, []);
 
   useEffect(() => {
+    if (accountLoading || !identity) return;
     let cancelled = false;
 
-    if (accountLoading) return;
-    if (accountId && accountToken) {
-      const refreshing = verifiedAccountId.current === accountId;
-      if (refreshing) {
-        setBearerToken(accountToken);
-      } else {
-        verifiedAccountId.current = null;
-        setSessionId(null);
-        setBearerToken(null);
-        setStatus('reconnecting');
-      }
+    if (typeof identity === 'string') {
+      if (!accountToken) return;
       validateSession(accountToken).then(me => {
         if (cancelled) return;
-        if (me.isGuest || me.id !== accountId) throw new ApiError(401, 'Account mismatch');
-        verifiedAccountId.current = accountId;
-        setSessionId(me.id);
-        setBearerToken(accountToken);
-        setDisplayName(me.displayName);
-        setIsGuest(false);
-        setErrorMessage(null);
-        setStatus('ready');
+        if (me.isGuest || me.id !== identity) throw new ApiError(401, 'Account mismatch');
+        setValidated({
+          ..._EMPTY_SESSION,
+          status: 'ready',
+          sessionId: me.id,
+          bearerToken: accountToken,
+          displayName: me.displayName,
+        });
       }).catch(err => {
         if (cancelled) return;
         const expired = err instanceof ApiError && err.status === 401;
         const transient = !(err instanceof ApiError) || err.status >= 500 || err.status === 429 || err.status === 408;
-        if (refreshing && transient) return;
-        verifiedAccountId.current = null;
-        setSessionId(null);
-        setBearerToken(null);
-        setStatus(expired ? 'session_expired' : 'error');
-        setErrorMessage(expired ? t('session.signInAgain') : t('session.unreachable'));
+        setValidated(previous => {
+          if (previous?.status === 'ready' && transient) return previous;
+          return {
+            ..._EMPTY_SESSION,
+            status: expired ? 'session_expired' : 'error',
+            errorMessage: expired ? t('session.signInAgain') : t('session.unreachable'),
+          };
+        });
       });
-      return () => { cancelled = true; };
-    }
-    verifiedAccountId.current = null;
-
-    // ── Guest path ────────────────────────────────────────────────────────────
-    // GuestContext loads the display name from localStorage on mount (sync).
-    if (guestSession?.displayName) {
-      setStatus('reconnecting');
-
-      const validateGuest = async () => {
-        const name = guestSession.displayName;
-
+    } else if (identity.displayName) {
+      const { displayName: name, sessionId } = identity;
+      const _acceptGuest = (bearerToken: string, me?: MeResponse) => {
+        if (cancelled) return;
+        setValidated({
+          status: 'ready',
+          sessionId: me?.sessionId ?? null,
+          bearerToken,
+          displayName: me?.displayName || name,
+          isGuest: true,
+          errorMessage: null,
+        });
+      };
+      const _validateGuest = async () => {
         try {
-          // 1. Try the locally-cached bearer token first (no network).
-          const cachedToken = getCachedToken(name, guestSession.sessionId);
-
+          const cachedToken = getCachedToken(name, sessionId);
           if (cachedToken) {
             try {
               const me = await validateSession(cachedToken);
-              if (cancelled) return;
-
-              // Cached token is still valid on the backend.
-              setSessionId(me.sessionId ?? null);
-              setBearerToken(cachedToken);
-              setIsGuest(true);
-              setDisplayName(me.displayName || name);
-              setErrorMessage(null);
-              setStatus('ready');
+              _acceptGuest(cachedToken, me);
               return;
             } catch (err) {
               if (cancelled) return;
-
               if (err instanceof ApiError && err.status === 401) {
-                // Cached token was rejected by the backend (e.g. server was
-                // restarted and lost its in-memory guest-session store).
-                // Clear the stale token and fall through to create a fresh
-                // session below — this is transparent to the player.
                 clearToken();
               } else {
-                // Network error while validating. Proceed with the cached
-                // token anyway; the WebSocket server will reject it with
-                // close code 4001 if it is truly invalid (rare).
-                setSessionId(null);
-                setBearerToken(cachedToken);
-                setIsGuest(true);
-                setDisplayName(name);
-                setErrorMessage(null);
-                setStatus('ready');
+                // A transient validation failure still lets the socket try the cached token.
+                _acceptGuest(cachedToken);
                 return;
               }
             }
           }
 
-          // 2. No valid cached token — register a fresh guest session.
-          // POST /api/auth/guest creates a new in-memory session and
-          // caches the returned token in backendSession.ts.
-          const freshToken = await getGuestBearerToken(name, guestSession.sessionId);
+          const freshToken = await getGuestBearerToken(name, sessionId);
           if (cancelled) return;
-
-          // Validate to get the server-assigned sessionId.
           const me = await validateSession(freshToken);
-          if (cancelled) return;
-
-          setSessionId(me.sessionId ?? null);
-          setBearerToken(freshToken);
-          setIsGuest(true);
-          setDisplayName(me.displayName || name);
-          setErrorMessage(null);
-          setStatus('ready');
+          _acceptGuest(freshToken, me);
         } catch {
           if (cancelled) return;
-          // Backend is unreachable — can't create or validate a guest session.
-          setSessionId(null);
-          setBearerToken(null);
-          setStatus('error');
-          setErrorMessage(
-            t('session.connectionFailed')
-          );
+          setValidated({
+            ..._EMPTY_SESSION,
+            status: 'error',
+            errorMessage: t('session.connectionFailed'),
+          });
         }
       };
-
-      validateGuest();
-      return () => {
-        cancelled = true;
-      };
+      _validateGuest();
     }
 
-    // ── No session at all ─────────────────────────────────────────────────────
-    // There is no Supabase session and the guest has not set a display name.
-    setStatus('no_session');
-    setSessionId(null);
-    setBearerToken(null);
-    setIsGuest(false);
-    setDisplayName(null);
-    setErrorMessage(null);
+    return () => { cancelled = true; };
+  }, [accountLoading, identity, accountToken, retryCounter]);
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountLoading, accountId, accountToken, guestSession, retryCounter]);
-
-  return {
-    status,
-    sessionId,
-    bearerToken,
-    isGuest,
-    displayName,
-    errorMessage,
-    retry,
-  };
+  if (accountLoading) return { ..._EMPTY_SESSION, status: 'loading', retry };
+  if (!identity || (typeof identity !== 'string' && !identity.displayName)) {
+    return { ..._EMPTY_SESSION, status: 'no_session', retry };
+  }
+  if (!validated) return { ..._EMPTY_SESSION, status: 'reconnecting', retry };
+  const bearerToken = validated.status === 'ready' && !validated.isGuest ? accountToken ?? null : validated.bearerToken;
+  return { ...validated, bearerToken, retry };
 }

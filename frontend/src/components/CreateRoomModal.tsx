@@ -105,11 +105,14 @@ function getExistingRoomPath(existingRoom: {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function CreateRoomModal({
-  open,
+export default function CreateRoomModal({ open, displayName, onClose }: CreateRoomModalProps) {
+  return open ? <CreateRoomForm displayName={displayName} onClose={onClose} /> : null;
+}
+
+function CreateRoomForm({
   displayName,
   onClose,
-}: CreateRoomModalProps) {
+}: Omit<CreateRoomModalProps, 'open'>) {
   const router = useRouter();
   const { session: account } = useAccount();
   const { guestSession } = useGuest();
@@ -119,25 +122,14 @@ export default function CreateRoomModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Reset state whenever modal reopens
-  useEffect(() => {
-    if (open) {
-      setPlayerCount(6);
-      setError(null);
-      setIsSubmitting(false);
-    }
-  }, [open]);
-
   // ── Focus management ───────────────────────────────────────────────────────
   const firstRadioRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open) {
-      // Let animation settle before moving focus
-      const t = setTimeout(() => firstRadioRef.current?.focus(), 60);
-      return () => clearTimeout(t);
-    }
-  }, [open]);
+    // Let animation settle before moving focus
+    const t = setTimeout(() => firstRadioRef.current?.focus(), 60);
+    return () => clearTimeout(t);
+  }, []);
 
   // ── Keyboard handling ──────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
@@ -191,9 +183,6 @@ export default function CreateRoomModal({
     },
     [isSubmitting, playerCount, displayName, guestSession, account, onClose, router]
   );
-
-  // ── Render guard ───────────────────────────────────────────────────────────
-  if (!open) return null;
 
   return createPortal(
     /* Backdrop */

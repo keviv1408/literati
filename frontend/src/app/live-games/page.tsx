@@ -2,7 +2,7 @@
 
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import { useLiveGamesSocket } from '@/hooks/useLiveGamesSocket';
@@ -33,15 +33,6 @@ function formatElapsed(ms: number): string {
   const secs = totalSec % 60;
   if (mins === 0) return t('liveGames.seconds', { seconds: secs });
   return t('liveGames.minutesSeconds', { minutes: mins, seconds: secs.toString().padStart(2, '0') });
-}
-
-/**
- * Compute elapsed milliseconds for a live game.
- * Uses startedAt for in-progress games, createdAt otherwise.
- */
-function computeElapsed(game: LiveGame): number {
-  const base = game.startedAt ?? game.createdAt;
-  return Date.now() - base;
 }
 
 // ── Score badge ─────────────────────────────────────────────────────────────
@@ -79,22 +70,21 @@ function ScoreBadge({ scores }: { scores: { team1: number; team2: number } }) {
  * Renders an auto-updating elapsed time counter for a single game.
  * Ticks once per second to keep the display live.
  */
-function ElapsedTimer({ game }: { game: LiveGame }) {
-  const [elapsed, setElapsed] = useState(() => computeElapsed(game));
+function ElapsedTimer({ startedAt }: { startedAt: number }) {
+  const [now, setNow] = useState(Date.now);
+  const elapsed = formatElapsed(now - startedAt);
 
   useEffect(() => {
-    // Tick immediately, then every second
-    setElapsed(computeElapsed(game));
-    const id = setInterval(() => setElapsed(computeElapsed(game)), 1_000);
+    const id = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(id);
-  }, [game]);
+  }, []);
 
   return (
     <span
       className="tabular-nums text-slate-400 text-xs"
-      aria-label={t('liveGames.elapsed', { elapsed: formatElapsed(elapsed) })}
+      aria-label={t('liveGames.elapsed', { elapsed })}
     >
-      ⏱ {formatElapsed(elapsed)}
+      ⏱ {elapsed}
     </span>
   );
 }
@@ -117,6 +107,7 @@ function StatusDot({ status }: { status: string }) {
 
 function GameRow({ game }: { game: LiveGame }) {
   const router = useRouter();
+  const startedAt = game.startedAt ?? game.createdAt;
 
   return (
     <li
@@ -135,7 +126,7 @@ function GameRow({ game }: { game: LiveGame }) {
           <span className="text-white font-bold tracking-widest text-lg">
             {game.roomCode}
           </span>
-          <ElapsedTimer game={game} />
+          <ElapsedTimer key={startedAt} startedAt={startedAt} />
         </div>
 
         {/* Metadata chips */}
