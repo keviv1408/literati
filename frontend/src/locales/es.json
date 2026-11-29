@@ -17,6 +17,8 @@
     "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
+    "privacyPolicy": "Política de privacidad",
+    "termsOfService": "Términos del servicio",
     "title": "Literati - Juega Literature en línea",
     "description": "Juega Literature (medios palos) en línea con amigos. De 6 a 8 jugadores, con partidas multijugador en tiempo real.",
     "offlineTitle": "Sin conexión - Literati",

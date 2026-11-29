@@ -124,6 +124,9 @@
 .footer small { display: block; margin-top: .65rem; color: var(--color-paper-muted); }
 .footer [role='alert'] { margin-top: .6rem; color: #ffcfb8; }
 
+.policyLinks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.policyLinks a { padding: .5rem 0; border: 0; font-size: .9rem; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; }
+
 @media (prefers-reduced-motion: no-preference) {
   :global(html):has(.home) { scroll-behavior: smooth; }
   .labels { animation: label-in .32s ease-out; }

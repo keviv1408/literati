@@ -16,6 +16,8 @@
     "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
+    "privacyPolicy": "プライバシーポリシー",
+    "termsOfService": "利用規約",
     "title": "Literati | オンラインカードゲーム「リテラチャー」",
     "description": "友達とオンラインで遊べるカードゲーム「リテラチャー（ハーフスート）」。6人または8人でリアルタイム対戦。",
     "offlineTitle": "オフライン | Literati",
