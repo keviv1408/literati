@@ -78,8 +78,11 @@ it('waits for a successful grab and keeps a denied card visible if the creature 
   }
 });
 
-it('finds a clear side for the full-size denied card when both adjacent seats are occupied', () => {
-  const seats = [0, 1, 2].map(index => (
+it.each(['1', '7'])('places the full denial card beside phone seat %s in an eight-player game', targetId => {
+  const tableBounds = new DOMRect(8, 88, 386, 466);
+  const seatsAt = [[157, 442], [265, 407], [308, 285], [265, 166], [161, 116], [59, 166], [15, 285], [59, 407]];
+  const tiles = seatsAt.map(([x, y], i) => new DOMRect(x, y, i === 0 ? 88 : 80, i === 0 ? 98 : 72));
+  const seats = seatsAt.map((_, index) => (
     <div className="game-table-seat" key={index}>
       <div data-player-id={index}><span className="speech-avatar" /></div>
     </div>
@@ -89,18 +92,30 @@ it('finds a clear side for the full-size denied card when both adjacent seats ar
     {cue && <AskDeniedAnimation cue={cue} onComplete={jest.fn()} />}
   </div>;
   const view = render(table());
-  const seat = view.container.querySelector<HTMLElement>('[data-player-id="1"]')!;
+  const seat = view.container.querySelector<HTMLElement>(`[data-player-id="${targetId}"]`)!;
   const bounds = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const id = this.closest<HTMLElement>('[data-player-id]')?.dataset.playerId;
-    if (id !== undefined) return new DOMRect(120 + Number(id) * 50, 20, 48, 44);
-    if (this.classList.contains('game-table-space')) return new DOMRect(0, 0, 400, 84);
+    if (id !== undefined) return tiles[Number(id)];
+    if (this.classList.contains('game-table-space')) return tableBounds;
     return new DOMRect(0, 0, 48, 72);
   });
   try {
-    view.rerender(table({ askerId: '0', targetId: '1', cardId: '4_d', seat, durationMs: 4000 }));
+    view.rerender(table({ askerId: '0', targetId, cardId: '9_s', seat, durationMs: 4000 }));
     const card = view.getByTestId('ask-denied-animation');
-    const left = parseFloat(card.style.left);
-    expect(left >= 268 || left + 48 <= 120).toBe(true);
+    const left = tableBounds.left + parseFloat(card.style.left);
+    const top = tableBounds.top + parseFloat(card.style.top);
+    const right = left + 48;
+    const bottom = top + 72;
+    const respondent = seat.getBoundingClientRect();
+    expect(left >= tableBounds.left && right <= tableBounds.right).toBe(true);
+    expect(top >= tableBounds.top && bottom <= tableBounds.bottom).toBe(true);
+    const gap = Math.hypot(Math.max(left - respondent.right, respondent.left - right, 0),
+      Math.max(top - respondent.bottom, respondent.top - bottom, 0));
+    expect(gap).toBeGreaterThanOrEqual(2);
+    expect(gap).toBeLessThanOrEqual(6);
+    for (const tile of tiles) {
+      expect(right <= tile.left || left >= tile.right || bottom <= tile.top || top >= tile.bottom).toBe(true);
+    }
   } finally {
     bounds.mockRestore();
     view.unmount();
