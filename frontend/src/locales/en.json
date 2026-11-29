@@ -785,6 +785,9 @@
     },
     "connectionRetryWithError": "Connection error: {{error}} — refresh to retry"
   },
+  "tableVoice": {
+    "error": "Voice unavailable ({{reason}})."
+  },
   "asks": {
     "AskCardModal": {
       "askForACard": "Ask for a card",

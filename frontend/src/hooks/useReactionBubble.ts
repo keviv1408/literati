@@ -36,23 +36,23 @@ const DECLARED_LINES = ['asks.reactions.declared_lines0', 'asks.reactions.declar
 
 // Keyed on the event so every client shows the same line.
 function _pickLine(lines: readonly string[], key: string): string {
-  return t(lines[hashString(key) % lines.length]);
+  return lines[hashString(key) % lines.length];
 }
 
-function _askReply(move: AskResultPayload, players: readonly GamePlayer[]): string {
+function _askReply(move: AskResultPayload, players: readonly GamePlayer[]): { key: string; name?: string } {
   const lines = move.success ? GIVEN_LINES : DENIED_LINES;
   const key = `${move.askerId}|${move.targetId}|${move.cardId}`;
   const line = lines[hashString(key) % (lines.length + 1)];
-  if (line) return t(line);
+  if (line) return { key: line };
 
   const asker = players.find(player => player.playerId === move.askerId);
   const alternatives = players.filter(player =>
     asker && player.teamId !== asker.teamId && player.playerId !== move.targetId &&
     player.cardCount > 0 && !player.isEliminated,
   ).sort((a, b) => a.seatIndex - b.seatIndex);
-  if (!alternatives.length) return _pickLine(lines, key);
+  if (!alternatives.length) return { key: _pickLine(lines, key) };
   const other = alternatives[hashString(key) % alternatives.length];
-  return t('asks.reactions.otherPlayer', { name: other.displayName });
+  return { key: 'asks.reactions.otherPlayer', name: other.displayName };
 }
 
 export function useReactionBubble(
@@ -84,10 +84,12 @@ export function useReactionBubble(
   if (!move || shown?.move !== move) return null;
   const seat = shown.seat;
   if (move.type !== 'ask_result') {
-    return { seat, variant: 'declared', text: _pickLine(DECLARED_LINES, `${move.declarerId}|${move.halfSuitId}`) };
+    return { seat, variant: 'declared', text: t(_pickLine(DECLARED_LINES, `${move.declarerId}|${move.halfSuitId}`)) };
   }
-  const line = _askReply(move, players);
-  const text = (move.batchCardIds?.length ?? 0) < 2 ? line :
+  const { key, name } = _askReply(move, players);
+  const line = t(key, { name });
+  const replyCard = (move.batchCardIds?.length ?? 0) >= 2 ? move.cardId : undefined;
+  const text = !replyCard ? line :
     t(move.success ? 'asks.reactions.batchYes' : 'asks.reactions.batchNo', { card: cardLabel(move.cardId), line });
-  return { seat, variant: move.success ? 'given' : 'denied', text };
+  return { seat, variant: move.success ? 'given' : 'denied', text, replyCard, replyName: name, replyKey: key };
 }

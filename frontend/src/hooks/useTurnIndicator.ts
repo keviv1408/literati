@@ -6,13 +6,13 @@ import { t } from '@/lib/i18n';
  *
  * Persists the glow visual until the player submits a valid
  * action, then clears it immediately (optimistic clear before the server
- * acknowledges the action). Audio and vibration fire once when the turn
+ * acknowledges the action). Vibration fires once when the turn
  * starts; the tab title flashes while the turn is pending and the tab is
  * in the background.
  *
  * ### Lifecycle
  * 1. When `isMyTurn` transitions **false → true**: activates the indicator,
- * plays a single turn-start chime and vibrates (where supported).
+ * and vibrates (where supported).
  * 2. When `clearIndicator()` is called (player taps Ask or Declare): the
  * indicator is cleared *immediately*, before the server responds.
  * 3. When `isMyTurn` transitions **true → false** (server confirmed the
@@ -37,7 +37,6 @@ import { t } from '@/lib/i18n';
  */
 
 import { useEffect, useRef, useCallback, useState } from 'react';
-import { playTurnChime } from '@/lib/audio';
 
 const TURN_VIBRATION_PATTERN = [200, 100, 200];
 const TITLE_FLASH_INTERVAL_MS = 1000;
@@ -94,7 +93,6 @@ export function useTurnIndicator(
     prevTurnRef.current = isMyTurn;
 
     if (isMyTurn && !wasMine) {
-      playTurnChime();
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         navigator.vibrate(TURN_VIBRATION_PATTERN);
       }

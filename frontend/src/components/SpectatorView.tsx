@@ -210,7 +210,7 @@ export default function SpectatorView({
     lastAsk: lastAskResult, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
     savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
-    declaration: lastDeclareResult, players, onReply: onAskReply,
+    declaration: lastDeclareResult, players, onReply: tableAsk?.isBatch ? onAskReply : undefined,
   });
   const selectedPlayer = selectedPlayerId
     && godModeEnabled

@@ -1,0 +1,77 @@
+Você tem o ás de espadas?
+Você tem o dois de espadas?
+Você tem o três de espadas?
+Você tem o quatro de espadas?
+Você tem o cinco de espadas?
+Você tem o seis de espadas?
+Você tem o sete de espadas?
+Você tem o oito de espadas?
+Você tem o nove de espadas?
+Você tem o dez de espadas?
+Você tem o valete de espadas?
+Você tem a dama de espadas?
+Você tem o rei de espadas?
+Você tem o ás de copas?
+Você tem o dois de copas?
+Você tem o três de copas?
+Você tem o quatro de copas?
+Você tem o cinco de copas?
+Você tem o seis de copas?
+Você tem o sete de copas?
+Você tem o oito de copas?
+Você tem o nove de copas?
+Você tem o dez de copas?
+Você tem o valete de copas?
+Você tem a dama de copas?
+Você tem o rei de copas?
+Você tem o ás de ouros?
+Você tem o dois de ouros?
+Você tem o três de ouros?
+Você tem o quatro de ouros?
+Você tem o cinco de ouros?
+Você tem o seis de ouros?
+Você tem o sete de ouros?
+Você tem o oito de ouros?
+Você tem o nove de ouros?
+Você tem o dez de ouros?
+Você tem o valete de ouros?
+Você tem a dama de ouros?
+Você tem o rei de ouros?
+Você tem o ás de paus?
+Você tem o dois de paus?
+Você tem o três de paus?
+Você tem o quatro de paus?
+Você tem o cinco de paus?
+Você tem o seis de paus?
+Você tem o sete de paus?
+Você tem o oito de paus?
+Você tem o nove de paus?
+Você tem o dez de paus?
+Você tem o valete de paus?
+Você tem a dama de paus?
+Você tem o rei de paus?
+[happy] Bateu na porta errada.
+[happy] Vai pescar. Opa, jogo errado.
+[happy] Quer olhar minhas mangas também?
+[happy] Não tenho. Mas que confiança!
+[happy] Não tenho. Meu advogado confirma.
+[happy] Essa eu não tenho!
+[happy] Só tenho pose, essa carta não.
+[happy] Tanto suspense pra um não.
+[happy] Tem outra teoria?
+É essa.
+Quase certeza.
+Seguindo as pistas.
+Lendo os sinais.
+Está quase.
+Hora de pressionar.
+É bem provável.
+Meu melhor palpite.
+Testando o terreno.
+Vale conferir.
+Só um palpite.
+Última tentativa.
+[happy] Pode pedir a
+[happy] também, viu?
+Pergunta de
+Pergunta para

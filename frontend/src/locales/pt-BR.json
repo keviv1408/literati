@@ -831,6 +831,9 @@
     },
     "connectionRetryWithError": "Erro de conexão: {{error}}. Recarregue para tentar de novo"
   },
+  "tableVoice": {
+    "error": "Voz indisponível ({{reason}})."
+  },
   "asks": {
     "AskCardModal": {
       "askForACard": "Pedir uma carta",

@@ -120,6 +120,7 @@
  */
 
 const { accountDisplayName } = require('../sessions/accountDisplayName');
+const { prepareTableVoice } = require('../lib/tableVoice');
 const { WebSocketServer, WebSocket } = require('ws');
 const url = require('url');
 const crypto = require('crypto');
@@ -3238,6 +3239,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       // Spin up a new game instance with the same team assignments and seat
       // positions — cards are freshly dealt but player identities, teams, and
       // seat indices are preserved exactly.
+      await prepareTableVoice(seats);
       const newGs = createGame({
         roomCode,
         roomId:      rematchRoomId,

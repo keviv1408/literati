@@ -36,6 +36,7 @@ export interface TableAsk {
   cards: CardId[];
   denied: CardId | null;
   exitMs?: number;
+  isBatch?: boolean;
 }
 
 interface AskFrame {
@@ -79,7 +80,7 @@ function _stableHash(input: string): number {
   return hash >>> 0;
 }
 
-function _botAskLeadIn(result: AskResultPayload): string {
+function _botAskLeadInKey(result: AskResultPayload): string {
   const narration = result.botAskNarration;
   if (!narration) return '';
 
@@ -92,8 +93,7 @@ function _botAskLeadIn(result: AskResultPayload): string {
   ].join('|');
 
   const leadIns = BOT_ASK_BUBBLE_LEAD_INS[narration.reason];
-  const leadIn = leadIns[_stableHash(templateKey) % leadIns.length];
-  return t(leadIn);
+  return leadIns[_stableHash(templateKey) % leadIns.length];
 }
 
 function _localAskTiming(speed: number, continuation: boolean, success: boolean, paced: boolean) {
@@ -136,7 +136,10 @@ export function useAskResultAnimations(
 
       const index = cards.indexOf(result.cardId);
       const remaining = index < 0 ? [result.cardId] : cards.slice(index);
-      const tableAsk = { askerId: result.askerId, targetId: result.targetId, cards: remaining, denied: null };
+      const tableAsk = {
+        askerId: result.askerId, targetId: result.targetId, cards: remaining, denied: null,
+        isBatch: cards.length > 1 || (result.batchCardIds?.length ?? 0) > 1,
+      };
       const reply: AskFrame = { result, tableAsk: result.success ? tableAsk : {
         ...tableAsk, cards: [result.cardId], denied: result.cardId,
       } };
@@ -185,9 +188,11 @@ export function useAskResultAnimations(
   if (active?.question) {
     const targetName = options.getPlayerDisplayName?.(active.result.targetId);
     const { seat, cards } = active.question;
+    const leadInKey = cards.length === 1 ? _botAskLeadInKey(active.result) : '';
     askSpeechBubble = {
       seat, variant: 'ask', text: '', cards, targetName,
-      leadIn: cards.length === 1 ? _botAskLeadIn(active.result) : '',
+      askerName: options.getPlayerDisplayName?.(active.result.askerId),
+      leadInKey, leadIn: leadInKey ? t(leadInKey) : '',
       questionKey: targetName ? 'named' : 'unnamed',
     };
   }

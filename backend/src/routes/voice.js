@@ -14,6 +14,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { requireAuth } = require('../middleware/auth');
 const { getGame } = require('../game/gameStore');
+const { readTableVoice } = require('../lib/tableVoice');
 const { joinRoom } = require('../lib/daily');
 
 const router = express.Router();
@@ -84,6 +85,18 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireAuth, async (req, 
           ? error.message
           : 'Could not create a voice session right now.',
     });
+  }
+});
+
+router.get('/:roomCode/table-voice', requireAuth, async (req, res, next) => {
+  const game = getGame(normalizeRoomCode(req.params.roomCode));
+  if (!game || !game.players.some(player => player.playerId === getRequesterPlayerId(req.user) && !player.isBot)) {
+    return res.sendStatus(403);
+  }
+  try {
+    res.set('Cache-Control', 'private, no-store').json(await readTableVoice(game.players));
+  } catch (error) {
+    next(error);
   }
 });
 

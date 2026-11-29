@@ -808,6 +808,9 @@
     },
     "connectionRetryWithError": "Error de conexión: {{error}}. Recarga la página para reintentar"
   },
+  "tableVoice": {
+    "error": "Voz no disponible ({{reason}})."
+  },
   "asks": {
     "AskCardModal": {
       "askForACard": "Pedir una carta",
