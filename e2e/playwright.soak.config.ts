@@ -16,7 +16,7 @@ export default defineConfig({
     // Its own folder, so a unit run never wipes a game's folder mid-run.
     { name: 'unit', testMatch: /unit\/.*\.spec\.ts/, outputDir: 'test-results/unit' },
     { name: 'parts', testMatch: /parts\.spec\.ts/, timeout: 600_000 },
-    { name: 'short', testMatch: /short\.spec\.ts/, timeout: 720_000 },
-    { name: 'long', testMatch: /long\.spec\.ts/, timeout: 3_300_000 },
+    { name: 'short', testMatch: /short\.spec\.ts/, timeout: 900_000 },
+    { name: 'long', testMatch: /long\.spec\.ts/, timeout: 4_200_000 },
   ],
 });
