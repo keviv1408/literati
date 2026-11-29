@@ -1,5 +1,6 @@
 'use client';
 
+import MoveSummaryContent from '@/components/MoveSummaryContent';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
@@ -126,7 +127,7 @@ export default function AvatarPreviewPage() {
           </div>
           <p role="status">
             {round.frames.length > 1 && `${Math.min(round.index + 1, round.frames.length)} of ${round.frames.length} · `}
-            {message ?? (busy ? '' : 'Choose an ask to play.')}
+            {message ? <MoveSummaryContent message={message} players={players} /> : (busy ? '' : 'Choose an ask to play.')}
           </p>
         </footer>
         {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}

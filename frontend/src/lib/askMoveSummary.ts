@@ -1,4 +1,4 @@
-import { cardLabel, type AskResultPayload, type CardId } from '@/types/game';
+import type { AskMoveSummary, AskResultPayload, CardId } from '@/types/game';
 
 export interface AskMoveBatch {
   askerId: string;
@@ -9,18 +9,11 @@ export interface AskMoveBatch {
   deniedCardIds: CardId[];
 }
 
-export function formatNaturalList(items: string[]): string {
-  if (items.length === 0) return '';
-  if (items.length === 1) return items[0];
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
-}
-
-function arraysEqual(left: CardId[], right: CardId[]): boolean {
+function _arraysEqual(left: CardId[], right: CardId[]): boolean {
   return left.length === right.length && left.every((cardId, index) => cardId === right[index]);
 }
 
-function getRequestedCardIds(result: AskResultPayload): {
+function _getRequestedCardIds(result: AskResultPayload): {
   cardIds: CardId[];
   hasExplicitBatch: boolean;
 } {
@@ -50,7 +43,7 @@ export function advanceAskMoveBatch(
   currentBatch: AskMoveBatch | null,
   result: AskResultPayload,
 ): AskMoveBatch {
-  const { cardIds: requestedCardIds, hasExplicitBatch } = getRequestedCardIds(result);
+  const { cardIds: requestedCardIds, hasExplicitBatch } = _getRequestedCardIds(result);
   const canAppend =
     currentBatch &&
     currentBatch.askerId === result.askerId &&
@@ -59,7 +52,7 @@ export function advanceAskMoveBatch(
     !currentBatch.successfulCardIds.includes(result.cardId) &&
     (
       currentBatch.hasExplicitBatch || hasExplicitBatch
-        ? arraysEqual(currentBatch.requestedCardIds, requestedCardIds)
+        ? _arraysEqual(currentBatch.requestedCardIds, requestedCardIds)
         : true
     );
 
@@ -92,40 +85,28 @@ export function advanceAskMoveBatch(
   return nextBatch;
 }
 
-export function buildAskMoveSummaryMessage(
+export function buildAskMoveSummary(
   batch: AskMoveBatch,
   lastResult: AskResultPayload,
-  askerName: string,
-  targetName: string,
-): string | null {
+): AskMoveSummary {
   const attemptedCardIds = [...batch.successfulCardIds, ...batch.deniedCardIds];
   const requestedCardIds = batch.requestedCardIds.length > 0
     ? batch.requestedCardIds
     : attemptedCardIds;
-  const isBatchStillRunning =
+  const inProgress =
     requestedCardIds.length > attemptedCardIds.length &&
     lastResult.success &&
     lastResult.newTurnPlayerId === lastResult.askerId &&
     batch.deniedCardIds.length === 0;
 
-  if (requestedCardIds.length > 1 && isBatchStillRunning) {
-    const requestedLabels = requestedCardIds.map((cardId) => cardLabel(cardId));
-    return `${askerName} asked ${targetName} for ${formatNaturalList(requestedLabels)} — got ${formatNaturalList(batch.successfulCardIds.map(cardLabel))}`;
-  }
-
-  if (attemptedCardIds.length <= 1) return null;
-
-  const attemptedLabels = attemptedCardIds.map((cardId) => cardLabel(cardId));
-  const successfulLabels = batch.successfulCardIds.map((cardId) => cardLabel(cardId));
-  const deniedLabels = batch.deniedCardIds.map((cardId) => cardLabel(cardId));
-
-  if (deniedLabels.length === 0) {
-    return `${askerName} asked ${targetName} for ${formatNaturalList(attemptedLabels)} — got them`;
-  }
-
-  if (successfulLabels.length === 0) {
-    return `${askerName} asked ${targetName} for ${formatNaturalList(attemptedLabels)} — denied`;
-  }
-
-  return `${askerName} asked ${targetName} for ${formatNaturalList(attemptedLabels)} — got ${formatNaturalList(successfulLabels)}; denied ${formatNaturalList(deniedLabels)}`;
+  return {
+    type: 'ask_summary',
+    askerId: batch.askerId,
+    targetId: batch.targetId,
+    requestedCardIds: inProgress ? requestedCardIds : attemptedCardIds,
+    successfulCardIds: [...batch.successfulCardIds],
+    deniedCardIds: [...batch.deniedCardIds],
+    pending: false,
+    inProgress,
+  };
 }

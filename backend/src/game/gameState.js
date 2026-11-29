@@ -246,6 +246,7 @@ function serializePublicState(gs) {
     ...(gs.askHandoff && { askHandoffFrom: gs.askHandoff.askerId }),
     scores:              { ...gs.scores },
     lastMove:            gs.lastMove,
+    lastMoveDetails:     _latestPublicMove(gs),
     winner:              gs.winner,
     tiebreakerWinner:    gs.tiebreakerWinner,
     declaredSuits:       declaredSuitsArr,
@@ -335,49 +336,48 @@ function serializeSpectatorHands(gs) {
   );
 }
 
-/**
- * Build a spectator-facing move log with preformatted messages.
- *
- * Uses the authoritative server move history but converts records into the
- * same human-friendly strings spectators already see in `lastMove`.
- *
- * @param {Object} gs
- * @returns {Array<{ type: string, ts: number, message: string }>}
- */
+function _publicMove(move) {
+  if (move?.type === 'ask' && typeof move.askerId === 'string' &&
+      typeof move.targetId === 'string' && typeof move.cardId === 'string' &&
+      typeof move.success === 'boolean') {
+    return { type: 'ask', askerId: move.askerId, targetId: move.targetId,
+      cardId: move.cardId, success: move.success };
+  }
+  if (move?.type === 'declaration' && typeof move.declarerId === 'string' &&
+      typeof move.halfSuitId === 'string' && typeof move.correct === 'boolean' &&
+      (move.winningTeam === 1 || move.winningTeam === 2)) {
+    return { type: 'declaration', declarerId: move.declarerId, halfSuitId: move.halfSuitId,
+      correct: move.correct, winningTeam: move.winningTeam, timedOut: move.timedOut === true };
+  }
+  return null;
+}
+
+function _serializeMove(gs, record) {
+  const move = _publicMove(record);
+  const _playerName = (playerId) => gs.players.find(player => player.playerId === playerId)?.displayName ?? playerId;
+  let message = 'Unknown move';
+  if (move?.type === 'ask') {
+    message = `${_playerName(move.askerId)} asked ${_playerName(move.targetId)} for ${cardLabel(move.cardId)} — ${move.success ? 'got it' : 'denied'}`;
+  } else if (move?.type === 'declaration') {
+    const teamScore = `Team ${move.winningTeam} scores`;
+    const suitName = halfSuitLabel(move.halfSuitId);
+    message = move.timedOut
+      ? `${_playerName(move.declarerId)} ran out of time declaring ${suitName} — ${teamScore}`
+      : `${_playerName(move.declarerId)} declared ${suitName} — ${move.correct ? 'correct!' : 'incorrect!'} ${teamScore}`;
+  }
+  return { type: record.type ?? 'unknown', ts: record.ts ?? Date.now(), message, move };
+}
+
+function _latestPublicMove(gs) {
+  const record = gs.moveHistory?.[gs.moveHistory.length - 1];
+  if (!record || !gs.lastMove || gs.status === 'abandoned') return null;
+  const entry = _serializeMove(gs, record);
+  // Exceptional messages can supersede history without recording a game action.
+  return entry.message === gs.lastMove ? entry.move : null;
+}
+
 function serializeSpectatorMoveHistory(gs) {
-  const playerName = (playerId) => {
-    const player = gs.players.find((entry) => entry.playerId === playerId);
-    return player?.displayName ?? 'Unknown player';
-  };
-
-  return (gs.moveHistory ?? []).map((move) => {
-    if (move.type === 'ask') {
-      return {
-        type: move.type,
-        ts: move.ts,
-        message: `${playerName(move.askerId)} asked ${playerName(move.targetId)} for ${cardLabel(move.cardId)} — ${move.success ? 'got it' : 'denied'}`,
-      };
-    }
-
-    if (move.type === 'declaration') {
-      const teamScore = `Team ${move.winningTeam} scores`;
-      const suitName = halfSuitLabel(move.halfSuitId);
-
-      return {
-        type: move.type,
-        ts: move.ts,
-        message: move.timedOut
-          ? `${playerName(move.declarerId)} ran out of time declaring ${suitName} — ${teamScore}`
-          : `${playerName(move.declarerId)} declared ${suitName} — ${move.correct ? 'correct!' : 'incorrect!'} ${teamScore}`,
-      };
-    }
-
-    return {
-      type: move.type ?? 'unknown',
-      ts: move.ts ?? Date.now(),
-      message: 'Unknown move',
-    };
-  });
+  return (gs.moveHistory ?? []).map(move => _serializeMove(gs, move));
 }
 
 /**

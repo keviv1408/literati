@@ -49,6 +49,30 @@ export interface DeclaredSuit {
   declaredBy: string;
 }
 
+export type PublicMove =
+  | ({ type: 'ask' } & AskRecord)
+  | {
+      type: 'declaration';
+      declarerId: string;
+      halfSuitId: HalfSuitId;
+      correct: boolean;
+      winningTeam: 1 | 2;
+      timedOut?: boolean;
+    };
+
+export interface AskMoveSummary {
+  type: 'ask_summary';
+  askerId: string;
+  targetId: string;
+  requestedCardIds: CardId[];
+  successfulCardIds: CardId[];
+  deniedCardIds: CardId[];
+  pending: boolean;
+  inProgress: boolean;
+}
+
+export type MovePresentation = PublicMove | AskMoveSummary | string;
+
 export const DEFAULT_BOT_DELAY_MS = 5000;
 
 /** Public game state broadcast to all players. */
@@ -59,6 +83,7 @@ export interface PublicGameState {
   askHandoffFrom?: string;
   scores: { team1: number; team2: number };
   lastMove: string | null;
+  lastMoveDetails?: PublicMove | null;
   winner: 1 | 2 | null;
   tiebreakerWinner: 1 | 2 | null;
   declaredSuits: DeclaredSuit[];
@@ -95,6 +120,7 @@ export interface SpectatorMoveEntry {
   type: string;
   ts: number;
   message: string;
+  move?: PublicMove | null;
 }
 
 /** Read-only init payload sent to spectator connections on connect/rematch. */

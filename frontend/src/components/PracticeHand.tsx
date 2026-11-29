@@ -8,7 +8,7 @@ import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import { playAskFail, playAskSuccess, playDeclarationSuccess, unlockGameAudio } from '@/lib/audio';
 import { DECLARATION_REVEAL_MS } from '@/lib/declarationSeatReveal';
-import { applyStep, computeState, declareIsCorrect, sortHand, TUTORIAL_VARIANT } from '@/lib/tutorial/engine';
+import { applyStep, askSucceeds, computeState, declareIsCorrect, sortHand, TUTORIAL_VARIANT } from '@/lib/tutorial/engine';
 import type { Step } from '@/lib/tutorial/engine';
 import { PRACTICE_ASKS, PRACTICE_DEAL } from '@/lib/tutorial/quickTurn';
 import { PLAYERS } from '@/lib/tutorial/script';
@@ -63,6 +63,13 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const state = useMemo(() => computeState(PRACTICE_DEAL, PRACTICE_ASKS, played - 1, PLAYERS), [played]);
   const next = PRACTICE_ASKS[played];
   const previous = PRACTICE_ASKS[played - 1];
+  const previousMove = useMemo(() => previous ? {
+    type: 'ask' as const,
+    askerId: previous.asker,
+    targetId: previous.target,
+    cardId: previous.card,
+    success: askSucceeds(computeState(PRACTICE_DEAL, PRACTICE_ASKS, played - 2, PLAYERS), previous),
+  } : null, [played, previous]);
   const atDeclaration = !next;
   const watching = stage === 'play' && next?.asker === 'lin';
   const canAct = stage === 'play' && state.turn === 'you' && !resolving && !declarationResult;
@@ -89,7 +96,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const lastMove = useLastMoveRibbon({
     lastAsk: askResult, pendingAsk: askResult, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined, players,
-    savedMove: declarationResult?.lastMove ?? previous?.text,
+    savedMove: previous?.text, savedDetails: previousMove, declaration: declarationResult,
     onReply: success => success ? playAskSuccess() : playAskFail(),
   });
 

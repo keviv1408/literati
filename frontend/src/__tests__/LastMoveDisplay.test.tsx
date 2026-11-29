@@ -96,14 +96,14 @@ describe('LastMoveDisplay', () => {
 
   it('renders ask-success message: "[player] asked [player] for [card] — got it"', () => {
     const msg = 'Alice asked Dave for 9♠ — got it';
-    render(<LastMoveDisplay message={msg} />);
+    render(<LastMoveDisplay message={{ type: 'ask', askerId: 'p1', targetId: 'p2', cardId: '9_s', success: true }} players={[PLAYERS[0], { ...PLAYERS[1], displayName: 'Dave' }]} />);
     expect(screen.getByTestId('last-move-display')).toHaveTextContent(msg);
     expect(screen.getByLabelText('Last move').querySelector('[data-ask-result="received"]')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('renders combined ask-success message with multiple cards', () => {
     const msg = 'Alice asked Bob for 8♣, 10♣, and J♣ — got them';
-    render(<LastMoveDisplay message={msg} players={PLAYERS} />);
+    render(<LastMoveDisplay message={{ type: 'ask_summary', askerId: 'p1', targetId: 'p2', requestedCardIds: ['8_c', '10_c', '11_c'], successfulCardIds: ['8_c', '10_c', '11_c'], deniedCardIds: [], pending: false, inProgress: false }} players={PLAYERS} />);
     expect(screen.getByTestId('last-move-display')).toHaveTextContent(msg);
     expect(screen.getByText('8♣').className).toContain('text-slate-900');
     expect(screen.getByText('10♣').className).toContain('text-slate-900');
@@ -112,14 +112,14 @@ describe('LastMoveDisplay', () => {
 
   it('renders combined ask message with mixed got and denied cards', () => {
     const msg = 'Alice asked Bob for 8♣ and 10♣ — got 8♣; denied 10♣';
-    render(<LastMoveDisplay message={msg} players={PLAYERS} />);
+    render(<LastMoveDisplay message={{ type: 'ask_summary', askerId: 'p1', targetId: 'p2', requestedCardIds: ['8_c', '10_c'], successfulCardIds: ['8_c'], deniedCardIds: ['10_c'], pending: false, inProgress: false }} players={PLAYERS} />);
     expect(screen.getByTestId('last-move-display')).toHaveTextContent(msg);
     expect(screen.getByLabelText('Last move').querySelectorAll('[data-ask-result]')).toHaveLength(2);
   });
 
   it('renders a multi-card ask preview without an outcome', () => {
     const msg = 'Alice asked Bob for 8♣, 10♣, and J♣';
-    render(<LastMoveDisplay message={msg} players={PLAYERS} />);
+    render(<LastMoveDisplay message={{ type: 'ask_summary', askerId: 'p1', targetId: 'p2', requestedCardIds: ['8_c', '10_c', '11_c'], successfulCardIds: [], deniedCardIds: [], pending: true, inProgress: false }} players={PLAYERS} />);
     expect(screen.getByTestId('last-move-display').textContent).toContain(msg);
     expect(screen.getByText('8♣').className).toContain('text-slate-900');
   });
@@ -144,7 +144,7 @@ describe('LastMoveDisplay', () => {
 
   it('spectator testId "spectator-last-move" works correctly', () => {
     const msg = 'Bob asked Eve for K♦ — denied';
-    render(<LastMoveDisplay message={msg} testId="spectator-last-move" />);
+    render(<LastMoveDisplay message={{ type: 'ask', askerId: 'p1', targetId: 'p2', cardId: '13_d', success: false }} players={[{ ...PLAYERS[0], displayName: 'Bob' }, { ...PLAYERS[1], displayName: 'Eve' }]} testId="spectator-last-move" />);
     const el = screen.getByTestId('spectator-last-move');
     expect(el.textContent).toBe(msg);
     expect(el.querySelector('[data-ask-result="denied"]')).toHaveAttribute('aria-hidden', 'true');
@@ -170,7 +170,7 @@ describe('LastMoveDisplay', () => {
   it('uses the seat team colours for names in ask messages', () => {
     render(
       <LastMoveDisplay
-        message="Alice asked Bob for 9♠ — denied"
+        message={{ type: 'ask', askerId: 'p1', targetId: 'p2', cardId: '9_s', success: false }}
         players={PLAYERS}
       />
     );
@@ -182,7 +182,7 @@ describe('LastMoveDisplay', () => {
   it('colors card tokens by suit (red for hearts/diamonds)', () => {
     render(
       <LastMoveDisplay
-        message="Alice asked Bob for 6♦ — got it"
+        message={{ type: 'ask', askerId: 'p1', targetId: 'p2', cardId: '6_d', success: true }}
         players={PLAYERS}
       />
     );
@@ -196,5 +196,32 @@ describe('LastMoveDisplay', () => {
     expect(panel.className).toContain('bg-slate-100/95');
     expect(panel.className).toContain('text-base');
     expect(panel.className).toContain('sm:text-lg');
+  });
+});
+
+describe('structured move rendering', () => {
+  it('styles names by ID even when display names contain English move phrases', () => {
+    const players = PLAYERS.map(p => ({ ...p, displayName: 'asked Bob for' }));
+    render(<LastMoveDisplay players={players} message={{ type: 'ask', askerId: 'p1', targetId: 'p2', cardId: '6_d', success: false }} />);
+    const names = screen.getAllByText('asked Bob for');
+    expect(names[0]).toHaveClass('name-coral');
+    expect(names[1]).toHaveClass('text-violet-700');
+    expect(screen.getByText('6♦')).toHaveClass('text-red-600');
+    expect(screen.getByLabelText('Last move')).toHaveTextContent('asked Bob for asked asked Bob for for 6♦ — denied');
+  });
+
+  it.each([false, true])('renders a declaration with timedOut=%s from IDs', timedOut => {
+    render(<LastMoveDisplay players={PLAYERS} message={{ type: 'declaration', declarerId: 'p1', halfSuitId: 'high_h', correct: false, winningTeam: 2, timedOut }} />);
+    expect(screen.getByText('Hearts')).toHaveClass('text-red-600');
+    expect(screen.getByText('Team 2 scores')).toHaveClass('text-violet-700');
+    expect(screen.getByLabelText('Last move')).toHaveTextContent(timedOut
+      ? 'Alice ran out of time declaring High Hearts — Team 2 scores'
+      : 'Alice declared High Hearts — incorrect! Team 2 scores');
+  });
+
+  it('keeps legacy text as plain text', () => {
+    render(<LastMoveDisplay players={PLAYERS} message="Alice asked Bob for 9♠ — got it" />);
+    expect(screen.getByLabelText('Last move').querySelector('[data-ask-result]')).toBeNull();
+    expect(screen.getByLabelText('Last move')).toHaveTextContent('Alice asked Bob for 9♠ — got it');
   });
 });
