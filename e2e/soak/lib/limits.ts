@@ -31,7 +31,8 @@ export const MOVES_WHILE_DOWN = [1, 4] as const;
 
 // Under the server's 60 s turn timer.
 export const STEP_WAIT_MS = 50_000;
-export const GAME_CAP_MS = { short: 360_000, long: 600_000 };
+// A six-player game at the default ask pace can take nine minutes.
+export const GAME_CAP_MS = 600_000;
 export const LOST_MOVES_MAX = 2;
 export const AFTER_MOVE_POLL_MS = 5_000;
 // The summary follows the seven-second final declaration reveal.
