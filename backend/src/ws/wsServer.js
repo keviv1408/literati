@@ -42,7 +42,8 @@
  */
 
 const { queueTableVoice } = require('../lib/tableVoice');
-const { accountDisplayName } = require('../sessions/accountDisplayName');
+const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
+const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer, WebSocket } = require('ws');
 const url = require('url');
 const { v4: uuidv4 } = require('uuid');
@@ -115,8 +116,7 @@ async function resolveTokenToUser(token) {
     const { user } = data;
     return {
       playerId: user.id,
-      displayName: accountDisplayName(user),
-      avatarId: user.user_metadata?.avatar_id || null,
+      ...await getSocketProfile(supabase, user),
       isGuest: false,
     };
   } catch {
@@ -493,9 +493,14 @@ async function handleJoinRoom(ws, connectionId, user, msg) {
   const hostId = room.host_user_id;
 
   // Detect whether this player is already in the lobby (reconnect).
-  const alreadyInLobby = existingPlayersBeforeJoin.some(
+  const previousSeat = existingPlayersBeforeJoin.find(
     (p) => p.playerId === user.playerId
   );
+
+  const joiningPlayer = {
+    ...user,
+    avatarId: previousSeat?.avatarId ?? chooseLobbyAvatar(user.avatarId, existingPlayersBeforeJoin),
+  };
 
   /**
    * Build a wire-safe player snapshot that includes the isHost flag.
@@ -518,14 +523,14 @@ async function handleJoinRoom(ws, connectionId, user, msg) {
     connectionId,
     playerId:    user.playerId,
     displayName: user.displayName,
-    avatarId:    user.avatarId,
+    avatarId:    joiningPlayer.avatarId,
     isGuest:     user.isGuest,
     ...(user.guestRecoveryKey ? { guestRecoveryKey: user.guestRecoveryKey } : {}),
     ws,
   });
 
   // lobbyManager (for seat/team tracking + timer expiry bot-fill)
-  if (!alreadyInLobby) {
+  if (!previousSeat) {
     const lobbyRoom = lobbyManager.getLobbyRoom(upperCode);
     const seatIndex = _nextAvailableSeat(lobbyRoom.seats, room.player_count);
 
@@ -534,7 +539,7 @@ async function handleJoinRoom(ws, connectionId, user, msg) {
         seatIndex,
         playerId:    user.playerId,
         displayName: user.displayName,
-        avatarId:    user.avatarId ?? null,
+        avatarId:    joiningPlayer.avatarId ?? null,
         teamId:      /** @type {1|2} */ (seatIndex % 2 === 0 ? 1 : 2),
         isBot:       false,
         isGuest:     user.isGuest,
@@ -548,10 +553,7 @@ async function handleJoinRoom(ws, connectionId, user, msg) {
   lobbyManager.setPlayerConnection(upperCode, user.playerId, ws);
 
   // ── Build the full snapshot: everyone who was already here + the new joiner ─
-  const allPlayersSnapshot = [
-    ...existingPlayersBeforeJoin.map(toPlayerSnapshot),
-    toPlayerSnapshot(user),
-  ];
+  const allPlayersSnapshot = getLobbyPlayers(upperCode).map(toPlayerSnapshot);
 
   // Confirm join to the new player AND deliver the complete current roster.
   sendJson(ws, {
@@ -567,14 +569,14 @@ async function handleJoinRoom(ws, connectionId, user, msg) {
     {
       type:     'player-joined',
       roomCode: upperCode,
-      player:   toPlayerSnapshot(user),
+      player:   toPlayerSnapshot(joiningPlayer),
     },
     connectionId,
   );
 
   // ── Lobby fill timer logic ─────────────────────────────────────
   // Only run timer logic when a genuinely new player joined (not a reconnect).
-  if (!alreadyInLobby) {
+  if (!previousSeat) {
     const currentCount = getLobbyPlayers(upperCode).length;
 
     if (currentCount >= room.player_count) {

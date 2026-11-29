@@ -26,6 +26,7 @@
   background: linear-gradient(0deg, #10b98123, transparent);
   box-shadow: inset 0 -2px #34d399;
 }
+.option:disabled { opacity: .4; cursor: default; }
 .option:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 1px; }
 .option .platform { width: 100%; height: auto; aspect-ratio: 1; }
 @media (prefers-reduced-motion: no-preference) {

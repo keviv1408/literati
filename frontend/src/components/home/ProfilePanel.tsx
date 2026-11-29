@@ -3,6 +3,8 @@
 import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAccount } from '@/contexts/AccountContext';
+import AccountPreferences from '@/components/AccountPreferences';
 import AccountControls from '@/components/AccountControls';
 import LanguageControl from '@/components/LanguageControl';
 import { isAndroidBuild } from '@/lib/appPaths';
@@ -13,6 +15,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
   changeDisabled: boolean;
   onChangeName: () => void;
 }) {
+  const { session } = useAccount();
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -50,7 +53,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
         </svg>
       </button>
       <div id="home-profile" className={styles.profilePanel} hidden={!open}>
-        <LanguageControl />
+        {session ? (open && <AccountPreferences />) : <LanguageControl />}
         {guestName && (
           <div className={styles.guest}>
             <span><Translate i18nKey="account.playingAs" values={{ name: guestName }} components={{ name: <strong /> }} /></span>

@@ -335,6 +335,13 @@
     "change": "Changer"
   },
   "account": {
+    "defaultLanguage": "Langue par défaut",
+    "defaultAvatar": "Avatar par défaut",
+    "saveSettings": "Enregistrer",
+    "settingsSaved": "Paramètres enregistrés.",
+    "saveFailed": "Impossible d’enregistrer les paramètres. Réessayez.",
+    "retrySettings": "Recharger les paramètres",
+    "avatarTaken": "Un autre joueur utilise cet avatar.",
     "signedInAs": "Compte : {{name}}",
     "playingAs": "Tu joues sous le nom <name>{{name}}</name>",
     "googleSignInDidnTFinishYou": "La connexion avec Google n’a pas abouti. Tu peux réessayer.",

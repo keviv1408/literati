@@ -49,6 +49,7 @@ describe('lobby socket lifecycle', () => {
   let hostToken, hostId, friendToken;
   let lookups = 0;
   let chain;
+  let memberProfile = null;
   let nextLookup = null;
   const sockets = [];
 
@@ -87,7 +88,9 @@ describe('lobby socket lifecycle', () => {
       return nextLookup ? nextLookup() : Promise.resolve({ data: ROOM_ROW, error: null });
     });
     const supabase = {
-      from: jest.fn(() => chain),
+      from: jest.fn(table => table === 'user_profiles'
+        ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: memberProfile }) }) }) }
+        : chain),
       auth: {
         getUser: jest.fn(async (token) => (token === MEMBER_TOKEN
           ? { data: { user: { id: MEMBER_ID, user_metadata: { display_name: 'Member' } } }, error: null }
@@ -115,6 +118,7 @@ describe('lobby socket lifecycle', () => {
   });
 
   afterEach(async () => {
+    memberProfile = null;
     nextLookup = null;
     for (const ws of sockets.splice(0)) ws.terminate();
     await until(() => wss.clients.size === 0);
@@ -128,6 +132,35 @@ describe('lobby socket lifecycle', () => {
     logSpy.mockRestore();
     wss.close();
     httpServer.close(done);
+  });
+
+  it('assigns the saved avatar and name on entry', async () => {
+    memberProfile = { display_name: 'Renamed', avatar_id: 'avatar-6' };
+    const member = connect(MEMBER_TOKEN);
+    await received(member, 'room_players');
+    expect(players(member)).toEqual([expect.objectContaining({ displayName: 'Renamed', avatarId: 'avatar-6' })]);
+  });
+
+  it('keeps the first pick and assigns an available avatar for this lobby only', async () => {
+    memberProfile = { display_name: 'Renamed', avatar_id: 'avatar-1' };
+    const host = connect(hostToken);
+    await received(host, 'room_players');
+    const member = connect(MEMBER_TOKEN);
+    await received(member, 'room_players');
+    const assigned = players(member).find(p => p.userId === MEMBER_ID).avatarId;
+    expect(assigned).toMatch(/^avatar-(?:[2-9]|1[0-2])$/);
+    member.ws.send(JSON.stringify({ type: 'set_avatar', avatarId: 'avatar-1' }));
+    await received(member, 'error');
+    expect(players(member).find(p => p.userId === hostId).avatarId).toBe('avatar-1');
+    const secondTab = connect(MEMBER_TOKEN);
+    await received(secondTab, 'room_players');
+    expect(players(secondTab).find(p => p.userId === MEMBER_ID).avatarId).toBe(assigned);
+    secondTab.ws.close();
+    host.ws.close();
+    await until(() => wss.clients.size === 0);
+    const fresh = connect(MEMBER_TOKEN);
+    await received(fresh, 'room_players');
+    expect(players(fresh)[0].avatarId).toBe('avatar-1');
   });
 
   it('keeps the lobby registered when a replaced socket closes late', async () => {

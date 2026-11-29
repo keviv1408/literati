@@ -20,6 +20,7 @@
  *   requireRegisteredUser — 401 if unauthenticated, 403 if guest
  */
 
+const { getAccountProfile } = require('../sessions/accountProfile');
 const { accountDisplayName } = require('../sessions/accountDisplayName');
 const { getSupabaseClient } = require('../db/supabase');
 const { getGuestSession } = require('../sessions/guestSessionStore');
@@ -191,6 +192,14 @@ async function requireRegisteredUser(req, res, next) {
   }
 }
 
+async function loadPlayerProfile(req, res, next) {
+  if (!req.user.isGuest) {
+    const { id, displayName, avatarId } = req.user;
+    Object.assign(req.user, await getAccountProfile(getSupabaseClient(), id, { displayName, avatarId }));
+  }
+  next();
+}
+
 // ---------------------------------------------------------------------------
 // Exports
 // ---------------------------------------------------------------------------
@@ -198,6 +207,7 @@ async function requireRegisteredUser(req, res, next) {
 module.exports = {
   requireAuth,
   optionalAuth,
+  loadPlayerProfile,
   requireRegisteredUser,
   // Exported for testing:
   resolveUser,

@@ -60,7 +60,8 @@
  */
 
 const { queueTableVoice } = require('../lib/tableVoice');
-const { accountDisplayName } = require('../sessions/accountDisplayName');
+const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
+const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer } = require('ws');
 const url = require('url');
 const { getGuestSession, updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
@@ -548,11 +549,9 @@ async function resolveUserFromToken(token) {
     if (error || !data?.user) return null;
 
     const { user } = data;
-    const displayName = accountDisplayName(user);
     return {
       userId: user.id,
-      displayName,
-      avatarId: user.user_metadata?.avatar_id || null,
+      ...await getSocketProfile(supabase, user),
       isGuest: false,
     };
   } catch {
@@ -847,6 +846,11 @@ function handleSetAvatar(ctx, message) {
   }
 
   if (entry.avatarId === avatarId) return;
+
+  if (Array.from(clients.values()).some(player => player.avatarId === avatarId)) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Avatar already taken' }));
+    return;
+  }
 
   entry.avatarId = avatarId;
   if (entry.isGuest) updateGuestAvatar(userId, avatarId);
@@ -1985,7 +1989,7 @@ function attachRoomSocketServer(httpServer) {
       ws,
       userId,
       displayName,
-      avatarId,
+      avatarId: existingEntry?.avatarId ?? chooseLobbyAvatar(avatarId, clients.values()),
       isGuest,
       isHost,
       teamId,

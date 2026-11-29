@@ -334,6 +334,13 @@
     "change": "変更"
   },
   "account": {
+    "defaultLanguage": "既定の言語",
+    "defaultAvatar": "既定のアバター",
+    "saveSettings": "設定を保存",
+    "settingsSaved": "設定を保存しました。",
+    "saveFailed": "設定を保存できませんでした。もう一度お試しください。",
+    "retrySettings": "設定を再読み込み",
+    "avatarTaken": "他のプレイヤーがこのアバターを使っています。",
     "signedInAs": "{{name}}でログイン中",
     "playingAs": "<name>{{name}}</name>として参加中",
     "googleSignInDidnTFinishYou": "Googleでのログインが完了しませんでした。もう一度お試しください。",

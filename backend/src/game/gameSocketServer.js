@@ -119,7 +119,7 @@
  * turn timer so clients can resync their turn-countdown display.
  */
 
-const { accountDisplayName } = require('../sessions/accountDisplayName');
+const { getSocketProfile } = require('../sessions/accountProfile');
 const { queueTableVoice, logTableVoice } = require('../lib/tableVoice');
 const { WebSocketServer, WebSocket } = require('ws');
 const url = require('url');
@@ -458,8 +458,7 @@ async function resolveUser(token) {
     const { user } = data;
     return {
       playerId:    user.id,
-      displayName: accountDisplayName(user),
-      avatarId:    user.user_metadata?.avatar_id || null,
+      ...await getSocketProfile(supabase, user),
       isGuest:     false,
     };
   } catch {

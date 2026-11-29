@@ -11,7 +11,7 @@
 
 const express = require('express');
 const router = express.Router();
-const { requireAuth } = require('../middleware/auth');
+const { loadPlayerProfile, requireAuth } = require('../middleware/auth');
 const {
   joinQueue,
   leaveQueue,
@@ -59,7 +59,7 @@ const {
  * Response 400: validation error
  * Response 401: unauthenticated
  */
-router.post('/join', requireAuth, (req, res) => {
+router.post('/join', requireAuth, loadPlayerProfile, (req, res) => {
   const { cardVariant, playerCount } = req.body;
 
   // ── Validation ─────────────────────────────────────────────────────────────
