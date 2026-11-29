@@ -7,9 +7,9 @@ import {
   TUTORIAL_VARIANT,
 } from '@/lib/tutorial/engine';
 import type { Step, TableState } from '@/lib/tutorial/engine';
-import { INITIAL_STATE, PLAYERS, SCRIPT } from '@/lib/tutorial/script';
+import { LESSON_PLAYERS, LESSONS, PLAYERS } from '@/lib/tutorial/script';
 import { PRACTICE_ASKS, PRACTICE_DEAL } from '@/lib/tutorial/quickTurn';
-import { getCardHalfSuit, getHalfSuitCards } from '@/types/game';
+import { getCardHalfSuit } from '@/types/game';
 
 function allCards(state: TableState): string[] {
   return Object.values(state.hands).flat();
@@ -27,77 +27,52 @@ function expectConsistentDeal(state: TableState) {
   }
 }
 
-describe('tutorial script', () => {
-  it('deals 48 unique cards, 8 per player', () => {
-    expectConsistentDeal(INITIAL_STATE);
-    for (const player of PLAYERS) {
-      expect(INITIAL_STATE.hands[player.id]).toHaveLength(8);
+describe('tutorial hands', () => {
+  it.each(Object.entries(LESSONS))('%s starts midgame and plays legal asks', (_, lesson) => {
+    let state = lesson.deal;
+    expectConsistentDeal(state);
+    expect(state.declared.length).toBeGreaterThan(0);
+    for (const ask of lesson.asks) {
+      expect(state.turn).toBe(ask.asker);
+      expect(teamOf(LESSON_PLAYERS, ask.asker)).not.toBe(teamOf(LESSON_PLAYERS, ask.target));
+      expect(state.hands[ask.target].length).toBeGreaterThan(0);
+      expect(state.hands[ask.asker]).not.toContain(ask.card);
+      const suit = getCardHalfSuit(ask.card, TUTORIAL_VARIANT);
+      expect(state.hands[ask.asker].some(card => getCardHalfSuit(card, TUTORIAL_VARIANT) === suit)).toBe(true);
+      state = applyStep(state, ask, LESSON_PLAYERS);
+      expectConsistentDeal(state);
     }
   });
 
-  it('every ask and declaration is legal at the moment it happens', () => {
-    let state = INITIAL_STATE;
-    SCRIPT.forEach((step: Step) => {
-      switch (step.kind) {
-        case 'ask': {
-          expect(state.turn).toBe(step.asker);
-          expect(teamOf(PLAYERS, step.asker)).not.toBe(teamOf(PLAYERS, step.target));
-          expect(state.hands[step.asker]).not.toContain(step.card);
-          const halfSuit = getCardHalfSuit(step.card, TUTORIAL_VARIANT)!;
-          const holdsOneOfHalfSuit = state.hands[step.asker].some(
-            (c) => getCardHalfSuit(c, TUTORIAL_VARIANT) === halfSuit,
-          );
-          expect(holdsOneOfHalfSuit).toBe(true);
-          break;
-        }
-        case 'declare': {
-          expect(state.turn).toBe(step.declarer);
-          expect(state.declared.map((d) => d.halfSuitId)).not.toContain(step.halfSuit);
-          const cards = getHalfSuitCards(step.halfSuit, TUTORIAL_VARIANT);
-          expect(Object.keys(step.assignment).sort()).toEqual([...cards].sort());
-          const team = teamOf(PLAYERS, step.declarer);
-          for (const holder of Object.values(step.assignment)) {
-            expect(teamOf(PLAYERS, holder)).toBe(team);
-          }
-          break;
-        }
-        case 'turn':
-          expect(PLAYERS.map((p) => p.id)).toContain(step.to);
-          break;
-        case 'snapshot':
-          expectConsistentDeal(step.state);
-          break;
-        case 'choice':
-          expect(step.options.filter((o) => o.correct)).toHaveLength(1);
-          break;
-        default:
-          break;
-      }
-      state = applyStep(state, step, PLAYERS);
-      expectConsistentDeal(state);
-    });
+  it('uses the observed queen to complete the declaration', () => {
+    const { deal, asks } = LESSONS.declaration;
+    expect(asks[0]).toMatchObject({ asker: 'maya', target: 'raj', card: '12_c' });
+    expect(deal.hands.raj).toContain('12_c');
+    expect(deal.hands.maya).toContain('11_c');
+    const state = computeState(deal, asks, asks.length - 1, LESSON_PLAYERS);
+    expect(state.turn).toBe('you');
+    const declaration: Step = {
+      kind: 'declare', declarer: 'you', halfSuit: 'high_c', text: '',
+      assignment: { '8_c': 'you', '9_c': 'you', '10_c': 'you', '11_c': 'maya', '12_c': 'maya', '13_c': 'you' },
+    };
+    expect(declareIsCorrect(state, declaration)).toBe(true);
+    expect(declareIsCorrect(state, { ...declaration, assignment: { ...declaration.assignment, '12_c': 'ana' } })).toBe(false);
+    const scored = applyStep(state, declaration, LESSON_PLAYERS);
+    expect(scored.scores.team1).toBe(deal.scores.team1 + 1);
+    expectConsistentDeal(scored);
   });
 
-  it('tells the intended story', () => {
-    const outcomes = SCRIPT.flatMap((step, index) => {
-      if (step.kind !== 'declare') return [];
-      const before = computeState(INITIAL_STATE, SCRIPT, index - 1, PLAYERS);
-      return [[step.declarer, step.halfSuit, declareIsCorrect(before, step)]];
-    });
-    expect(outcomes).toEqual([
-      ['you', 'low_d', true],
-      ['raj', 'high_c', true],
-      ['omar', 'low_h', false],
-    ]);
+  it('lets the learner signal with a miss and block by recovering the observed card', () => {
+    const signal = LESSONS.signaling;
+    expect(signal.asks[0].asker).toBe('you');
+    expect(signal.deal.hands.maya).toContain(signal.asks[0].card);
+    expect(askSucceeds(signal.deal, signal.asks[0])).toBe(false);
 
-    const blockIndex = SCRIPT.findIndex(
-      (s) => s.kind === 'ask' && s.asker === 'you' && s.card === '9_s',
-    );
-    const blockStep = SCRIPT[blockIndex] as Extract<Step, { kind: 'ask' }>;
-    expect(askSucceeds(computeState(INITIAL_STATE, SCRIPT, blockIndex - 1, PLAYERS), blockStep)).toBe(true);
-
-    const final = computeState(INITIAL_STATE, SCRIPT, SCRIPT.length - 1, PLAYERS);
-    expect(final.scores).toEqual({ team1: 3, team2: 2 });
+    const block = LESSONS.blocking;
+    const final = computeState(block.deal, block.asks, block.asks.length - 1, LESSON_PLAYERS);
+    expect(block.deal.hands.maya).toContain('12_c');
+    expect(final.hands.you).toContain('12_c');
+    expect(final.turn).toBe('you');
   });
 });
 

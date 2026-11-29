@@ -132,9 +132,9 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
       </section>
       <footer id="full-tutorial" className={styles.footer}>
         <div>
-          <h2>Still don’t understand?</h2>
-          <a href={tutorialPath()}>Do the full interactive tutorial <span aria-hidden="true">↗</span></a>
-          <small>10–15 min</small>
+          <h2>Try a practice hand</h2>
+          <a href={tutorialPath()}>Play the Q♣ tutorial <span aria-hidden="true">↗</span></a>
+          <small>One declaration, then optional practice.</small>
         </div>
         <div>
           <h2>The easiest way to learn is to play once.</h2>

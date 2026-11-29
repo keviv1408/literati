@@ -2,8 +2,8 @@ import type { AskResultPayload, GamePlayer } from '@/types/game';
 import { askSucceeds, type Step, type TableState } from './engine';
 import { PLAYERS } from './script';
 
-export function toGamePlayers(state: TableState): GamePlayer[] {
-  return PLAYERS.map((p, seatIndex) => ({
+export function toGamePlayers(state: TableState, players = PLAYERS): GamePlayer[] {
+  return players.map((p, seatIndex) => ({
     playerId: p.id,
     displayName: p.name,
     avatarId: p.avatarId ?? null,

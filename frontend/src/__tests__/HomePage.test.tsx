@@ -61,7 +61,7 @@ describe('Home wake-up notice', () => {
 
   it('shows the tutorial link without advertising the avatar demo', () => {
     render(<Home />);
-    expect(screen.getByRole('link', { name: /full interactive tutorial/i })).toBeVisible();
+    expect(screen.getByRole('link', { name: /play the Q♣ tutorial/i })).toBeVisible();
     expect(screen.queryByRole('link', { name: /preview avatar animations/i })).toBeNull();
   });
 
@@ -146,14 +146,14 @@ describe('Home entry points', () => {
     expect(screen.queryByText('Spectators')).toBeNull();
     expect(screen.queryByText('Smart Bots')).toBeNull();
     expect(screen.getByText('Play with friends or bots in a private room.')).toBeVisible();
-    expect(screen.getByText('10–15 min')).toBeVisible();
+    expect(screen.getByText('One declaration, then optional practice.')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Literature', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /short tutorial/i })).toBeNull();
     expect(screen.getAllByRole('article')).toHaveLength(10);
     expect(screen.queryByRole('link', { name: 'How to play' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Scroll to learn the game' })).toHaveAttribute('href', '#lesson-1');
     expect(screen.queryByTitle(/tutorial video/i)).toBeNull();
-    expect(screen.getByRole('link', { name: /full interactive tutorial/i })).toHaveAttribute('href', '/tutorial');
+    expect(screen.getByRole('link', { name: /play the Q♣ tutorial/i })).toHaveAttribute('href', '/tutorial');
   });
 
   it.each([

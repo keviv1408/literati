@@ -1,9 +1,3 @@
-/**
- * Tutorial engine: a scripted Literature hand replayed as a pure reducer.
- * The UI only stores the step index; the table state at any step is
- * `computeState(script, index)`, which makes Back/Next trivial.
- */
-
 import { getHalfSuitCards, parseCard } from '@/types/game';
 import type { CardId, DeclaredSuit, HalfSuitId } from '@/types/game';
 
@@ -28,15 +22,7 @@ export interface TableState {
   declared: DeclaredSuit[];
 }
 
-export interface ChoiceOption {
-  label: string;
-  correct?: boolean;
-  feedback: string;
-}
-
 export type Step =
-  | { kind: 'intro'; title: string; body: string[]; showHalfSuits?: boolean; final?: boolean }
-  | { kind: 'note'; text: string; focus?: string[]; cards?: CardId[] }
   | { kind: 'ask'; asker: string; target: string; card: CardId; text: string }
   | {
       kind: 'declare';
@@ -44,10 +30,7 @@ export type Step =
       halfSuit: HalfSuitId;
       assignment: Record<CardId, string>;
       text: string;
-    }
-  | { kind: 'turn'; to: string; text: string }
-  | { kind: 'choice'; prompt: string; options: ChoiceOption[]; focus?: string[]; cards?: CardId[] }
-  | { kind: 'snapshot'; state: TableState; text: string };
+    };
 
 const SUIT_ORDER: Record<string, number> = { s: 0, h: 1, d: 2, c: 3 };
 
@@ -113,12 +96,6 @@ export function applyStep(state: TableState, step: Step, players: TutorialPlayer
         ],
       };
     }
-    case 'turn':
-      return { ...state, turn: step.to };
-    case 'snapshot':
-      return step.state;
-    default:
-      return state;
   }
 }
 
@@ -133,14 +110,4 @@ export function computeState(
     state = applyStep(state, script[i], players);
   }
   return state;
-}
-
-/** State just before `index` was applied; used to describe what an ask/declare did. */
-export function stateBefore(
-  initial: TableState,
-  script: Step[],
-  index: number,
-  players: TutorialPlayer[],
-): TableState {
-  return computeState(initial, script, index - 1, players);
 }
