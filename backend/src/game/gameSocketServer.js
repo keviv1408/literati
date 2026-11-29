@@ -126,6 +126,7 @@ const crypto = require('crypto');
 
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const rateLimiter = require('../ws/rateLimiter');
+const { getAskTiming } = require('./askTiming');
 const { closeWithNotice } = require('../ws/closeWs');
 const { getSupabaseClient } = require('../db/supabase');
 const liveGamesStore = require('../liveGames/liveGamesStore');
@@ -237,7 +238,6 @@ const MAX_BOT_DELAY_MS = 12_000;
 
 /** Time a human player has to act before the server auto-moves for them (ms) */
 const HUMAN_TURN_TIMEOUT_MS = 60_000;
-const AFTER_ASK_PAUSE_MS = 2_000;
 
 /**
  * Time the declaring team has to choose which teammate takes the next turn
@@ -1953,14 +1953,7 @@ function _cancelAskHandoff(gs) {
 function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
   const speed = gs.botDelayMs ?? BOT_TURN_DELAY_MS;
   const previous = gs.askHandoff;
-  const continuation = Boolean(previous);
-  const checkMs = continuation ? 0 : Math.min(1400, Math.max(1000, speed - 2000));
-  const replyLeadMs = Math.min(400, Math.max(150, speed - 3000));
-  const readMs = speed - 1000;
-  const replyMs = success && !continuation ? readMs - checkMs : replyLeadMs;
-  // The denied card stays readable until its final 440ms fade starts.
-  const denialMs = continuation ? 1750 : readMs + 440 - checkMs - replyMs;
-  const motionMs = success ? 2000 : denialMs;
+  const { checkMs, replyMs, motionMs, pauseMs } = getAskTiming(speed, Boolean(previous), success);
   const now = Date.now();
   const playbackEndsAt = Math.max(now, previous?.playbackEndsAt ?? now) + checkMs + replyMs + motionMs;
   const nextCardId = success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
@@ -1974,7 +1967,7 @@ function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
     broadcastToGame(roomCode, { type: 'game_state', state: serializePublicState(gs) });
     scheduleBotTurnIfNeeded(gs, Date.now() - now);
     scheduleTurnTimerIfNeeded(gs);
-  }, playbackEndsAt + AFTER_ASK_PAUSE_MS - now);
+  }, playbackEndsAt + pauseMs - now);
   gs.askHandoff = { askerId, targetId, batch, nextCardId, playbackEndsAt, timer };
   return { checkMs, replyMs, motionMs };
 }
