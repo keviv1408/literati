@@ -81,9 +81,8 @@ export default function PlayingCard({
         }
       }}
     >
-      <div className="absolute inset-0 pointer-events-none">
+      <div className="absolute inset-0 pointer-events-none" style={cardBackground(rank, suit)}>
         <CardMarkings rank={rankStr} suit={suit} />
-        <div aria-hidden="true" className="absolute inset-0" style={cardBackground(rank, suit)} />
       </div>
     </div>
   );
