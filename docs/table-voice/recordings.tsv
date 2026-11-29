@@ -60,21 +60,15 @@ en	deny/denied_lines5	denial	happy	Fresh out of those.	[happy] Fresh out of thos
 en	deny/denied_lines6	denial	happy	All vibes, no cards.	[happy] All vibes, no cards.
 en	deny/denied_lines7	denial	happy	All that suspense for a nope.	[happy] All that suspense for a nope.
 en	deny/denied_lines8	denial	happy	Got any other theories?	[happy] Got any other theories?
-en	lead-in/locking_in	lead-in	natural	Locking in.	Locking in.
-en	lead-in/pretty_sure	lead-in	natural	Pretty sure.	Pretty sure.
-en	lead-in/following_clues	lead-in	natural	Following clues.	Following clues.
-en	lead-in/reading_signals	lead-in	natural	Reading signals.	Reading signals.
-en	lead-in/closing_in	lead-in	natural	Closing in.	Closing in.
-en	lead-in/pressing_now	lead-in	natural	Pressing now.	Pressing now.
-en	lead-in/highly_likely	lead-in	natural	Highly likely.	Highly likely.
-en	lead-in/best_guess	lead-in	natural	Best guess.	Best guess.
-en	lead-in/testing_waters	lead-in	natural	Testing waters.	Testing waters.
-en	lead-in/worth_probing	lead-in	natural	Worth probing.	Worth probing.
-en	lead-in/just_guessing	lead-in	natural	Just guessing.	Just guessing.
-en	lead-in/last_resort	lead-in	natural	Last resort.	Last resort.
-en	deny/other-player-before-name	denial	happy	You can ask	[happy] You can ask
-en	deny/other-player-after-name	denial	happy	too, y’know.	[happy] too, y’know.
-en	role/asks	name cue	natural	asks	asks
+en	given/given_lines0	success	natural	Good game, well played. All yours.	Good game, well played. All yours.
+en	given/given_lines1	success	natural	How did you know?	How did you know?
+en	given/given_lines2	success	playful	Can I pay in snacks?	[playful] Can I pay in snacks?
+en	given/given_lines3	success	natural	Fine. Take good care of it.	Fine. Take good care of it.
+en	given/given_lines4	success	natural	You got me. Here you go.	You got me. Here you go.
+en	given/given_lines5	success	playful	Is my hand face up?	[playful] Is my hand face up?
+en	given/given_lines6	success	playful	I want visitation rights.	[playful] I want visitation rights.
+en	given/given_lines7	success	natural	There goes my whole plan.	There goes my whole plan.
+en	given/given_lines8	success	playful	Do I get a receipt?	[playful] Do I get a receipt?
 ja	ask/1_s	ask	natural	スペードのエースをくれる？	スペードのエースをくれる？
 ja	ask/2_s	ask	natural	スペードのにをくれる？	スペードのにをくれる？
 ja	ask/3_s	ask	natural	スペードのさんをくれる？	スペードのさんをくれる？
@@ -136,21 +130,6 @@ ja	deny/denied_lines5	denial	happy	あいにく品切れです。	[happy] あい
 ja	deny/denied_lines6	denial	happy	ノリはあるけど、それはない。	[happy] ノリはあるけど、それはない。
 ja	deny/denied_lines7	denial	happy	こんなにためておいて、答えはノー。	[happy] こんなにためておいて、答えはノー。
 ja	deny/denied_lines8	denial	happy	ほかに名推理はある？	[happy] ほかに名推理はある？
-ja	lead-in/locking_in	lead-in	natural	これで決まり。	これで決まり。
-ja	lead-in/pretty_sure	lead-in	natural	たぶん当たってる。	たぶん当たってる。
-ja	lead-in/following_clues	lead-in	natural	手がかりをたどるとこうだ。	手がかりをたどるとこうだ。
-ja	lead-in/reading_signals	lead-in	natural	今の反応で読めたよ。	今の反応で読めたよ。
-ja	lead-in/closing_in	lead-in	natural	だいぶ絞れたよ。	だいぶ絞れたよ。
-ja	lead-in/pressing_now	lead-in	natural	ここは攻めよう。	ここは攻めよう。
-ja	lead-in/highly_likely	lead-in	natural	かなり自信あるよ。	かなり自信あるよ。
-ja	lead-in/best_guess	lead-in	natural	これが一番ありそう。	これが一番ありそう。
-ja	lead-in/testing_waters	lead-in	natural	ちょっと聞いてみよう。	ちょっと聞いてみよう。
-ja	lead-in/worth_probing	lead-in	natural	ここは探ってみよう。	ここは探ってみよう。
-ja	lead-in/just_guessing	lead-in	natural	ただの勘だけど。	ただの勘だけど。
-ja	lead-in/last_resort	lead-in	natural	これが最後の手だ。	これが最後の手だ。
-ja	deny/other-player-after-name	denial	happy	にも聞いてみたら？	[happy] にも聞いてみたら？
-ja	role/asker	name cue	natural	質問するのは、	質問するのは、
-ja	role/target	name cue	natural	答えるのは、	答えるのは、
 es	ask/1_s	ask	natural	¿Tienes el as de picas?	¿Tienes el as de picas?
 es	ask/2_s	ask	natural	¿Tienes el dos de picas?	¿Tienes el dos de picas?
 es	ask/3_s	ask	natural	¿Tienes el tres de picas?	¿Tienes el tres de picas?
@@ -212,21 +191,6 @@ es	deny/denied_lines5	denial	happy	De esas no me quedan.	[happy] De esas no me q
 es	deny/denied_lines6	denial	happy	¡Qué energía! Esa no.	[happy] ¡Qué energía! Esa no.
 es	deny/denied_lines7	denial	happy	Tanto suspenso… y no.	[happy] Tanto suspenso… y no.
 es	deny/denied_lines8	denial	happy	¿Otra teoría? Esa no.	[happy] ¿Otra teoría? Esa no.
-es	lead-in/locking_in	lead-in	natural	Voy a lo seguro.	Voy a lo seguro.
-es	lead-in/pretty_sure	lead-in	natural	Casi seguro.	Casi seguro.
-es	lead-in/following_clues	lead-in	natural	Siguiendo las pistas.	Siguiendo las pistas.
-es	lead-in/reading_signals	lead-in	natural	Leyendo las señales.	Leyendo las señales.
-es	lead-in/closing_in	lead-in	natural	Ya casi lo tengo.	Ya casi lo tengo.
-es	lead-in/pressing_now	lead-in	natural	Voy con todo.	Voy con todo.
-es	lead-in/highly_likely	lead-in	natural	Todo apunta a ti.	Todo apunta a ti.
-es	lead-in/best_guess	lead-in	natural	Mi mejor apuesta.	Mi mejor apuesta.
-es	lead-in/testing_waters	lead-in	natural	A ver qué sale.	A ver qué sale.
-es	lead-in/worth_probing	lead-in	natural	Vale la pena probar.	Vale la pena probar.
-es	lead-in/just_guessing	lead-in	natural	Por pura intuición.	Por pura intuición.
-es	lead-in/last_resort	lead-in	natural	Mi último recurso.	Mi último recurso.
-es	deny/other-player-before-name	denial	happy	También puedes pedirle a	[happy] También puedes pedirle a
-es	role/asker	name cue	natural	Pregunta de	Pregunta de
-es	role/target	name cue	natural	Pregunta para	Pregunta para
 pt-BR	ask/1_s	ask	natural	Você tem o ás de espadas?	Você tem o ás de espadas?
 pt-BR	ask/2_s	ask	natural	Você tem o dois de espadas?	Você tem o dois de espadas?
 pt-BR	ask/3_s	ask	natural	Você tem o três de espadas?	Você tem o três de espadas?
@@ -288,22 +252,6 @@ pt-BR	deny/denied_lines5	denial	happy	Essa eu não tenho!	[happy] Essa eu não t
 pt-BR	deny/denied_lines6	denial	happy	Só tenho pose, essa carta não.	[happy] Só tenho pose, essa carta não.
 pt-BR	deny/denied_lines7	denial	happy	Tanto suspense pra um não.	[happy] Tanto suspense pra um não.
 pt-BR	deny/denied_lines8	denial	happy	Tem outra teoria?	[happy] Tem outra teoria?
-pt-BR	lead-in/locking_in	lead-in	natural	É essa.	É essa.
-pt-BR	lead-in/pretty_sure	lead-in	natural	Quase certeza.	Quase certeza.
-pt-BR	lead-in/following_clues	lead-in	natural	Seguindo as pistas.	Seguindo as pistas.
-pt-BR	lead-in/reading_signals	lead-in	natural	Lendo os sinais.	Lendo os sinais.
-pt-BR	lead-in/closing_in	lead-in	natural	Está quase.	Está quase.
-pt-BR	lead-in/pressing_now	lead-in	natural	Hora de pressionar.	Hora de pressionar.
-pt-BR	lead-in/highly_likely	lead-in	natural	É bem provável.	É bem provável.
-pt-BR	lead-in/best_guess	lead-in	natural	Meu melhor palpite.	Meu melhor palpite.
-pt-BR	lead-in/testing_waters	lead-in	natural	Testando o terreno.	Testando o terreno.
-pt-BR	lead-in/worth_probing	lead-in	natural	Vale conferir.	Vale conferir.
-pt-BR	lead-in/just_guessing	lead-in	natural	Só um palpite.	Só um palpite.
-pt-BR	lead-in/last_resort	lead-in	natural	Última tentativa.	Última tentativa.
-pt-BR	deny/other-player-before-name	denial	happy	Pode pedir a	[happy] Pode pedir a
-pt-BR	deny/other-player-after-name	denial	happy	também, viu?	[happy] também, viu?
-pt-BR	role/asker	name cue	natural	Pergunta de	Pergunta de
-pt-BR	role/target	name cue	natural	Pergunta para	Pergunta para
 fr	ask/1_s	ask	natural	Tu as l’as de pique ?	Tu as l’as de pique ?
 fr	ask/2_s	ask	natural	Tu as le deux de pique ?	Tu as le deux de pique ?
 fr	ask/3_s	ask	natural	Tu as le trois de pique ?	Tu as le trois de pique ?
@@ -365,18 +313,3 @@ fr	deny/denied_lines5	denial	happy	Plus ça en stock !	[happy] Plus ça en stock
 fr	deny/denied_lines6	denial	happy	De l’ambiance, mais pas cette carte !	[happy] De l’ambiance, mais pas cette carte !
 fr	deny/denied_lines7	denial	happy	Tout ce suspense pour un non.	[happy] Tout ce suspense pour un non.
 fr	deny/denied_lines8	denial	happy	Je l’ai pas. Une autre théorie ?	[happy] Je l’ai pas. Une autre théorie ?
-fr	lead-in/locking_in	lead-in	natural	Je me lance.	Je me lance.
-fr	lead-in/pretty_sure	lead-in	natural	Ça doit être ça.	Ça doit être ça.
-fr	lead-in/following_clues	lead-in	natural	Je suis les indices.	Je suis les indices.
-fr	lead-in/reading_signals	lead-in	natural	Je décode les signes.	Je décode les signes.
-fr	lead-in/closing_in	lead-in	natural	Ça se précise.	Ça se précise.
-fr	lead-in/pressing_now	lead-in	natural	On accélère.	On accélère.
-fr	lead-in/highly_likely	lead-in	natural	Il y a de grandes chances.	Il y a de grandes chances.
-fr	lead-in/best_guess	lead-in	natural	C’est ma meilleure piste.	C’est ma meilleure piste.
-fr	lead-in/testing_waters	lead-in	natural	Je tente le coup.	Je tente le coup.
-fr	lead-in/worth_probing	lead-in	natural	Ça vaut le coup d’essayer.	Ça vaut le coup d’essayer.
-fr	lead-in/just_guessing	lead-in	natural	Au hasard.	Au hasard.
-fr	lead-in/last_resort	lead-in	natural	Dernier recours.	Dernier recours.
-fr	deny/other-player-before-name	denial	happy	Tu peux aussi demander à	[happy] Tu peux aussi demander à
-fr	role/asker	name cue	natural	Qui pose la question ?	Qui pose la question ?
-fr	role/target	name cue	natural	Qui répond ?	Qui répond ?

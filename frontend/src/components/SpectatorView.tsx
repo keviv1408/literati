@@ -55,6 +55,8 @@ import CardHand from '@/components/CardHand';
 import type { GameWsStatus, TurnTimerPayload, DeclarationTimerPayload, PostDeclarationTimerPayload } from '@/hooks/useGameSocket';
 import DeclarationTimerBar from '@/components/DeclarationTimerBar';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
+import TableVoiceControl from '@/components/TableVoiceControl';
+import MuteToggle from '@/components/MuteToggle';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import type {
   CardId,
@@ -76,6 +78,8 @@ import CountdownTimer from '@/components/CountdownTimer';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
+import { useLanguage } from '@/hooks/useLanguage';
+import { tableVoiceRosterKey } from '@/lib/tableSpeech';
 
 // ── Variant display helpers ────────────────────────────────────────────────────
 
@@ -88,6 +92,9 @@ const VARIANT_LABEL_KEYS: Record<string, string> = {
 // ── Props ──────────────────────────────────────────────────────────────────────
 
 export interface SpectatorViewProps {
+  spectatorToken: string | null;
+  muted: boolean;
+  onToggleMute: () => void;
   /** Current WebSocket connection status. */
   wsStatus: GameWsStatus;
   /** All players in the game, from the WebSocket `spectator_init` / `game_players` messages. */
@@ -153,6 +160,9 @@ export interface SpectatorViewProps {
  * SpectatorView renders the full read-only game table for spectators.
  */
 export default function SpectatorView({
+  spectatorToken,
+  muted,
+  onToggleMute,
   wsStatus,
   players,
   spectatorHands,
@@ -177,6 +187,7 @@ export default function SpectatorView({
   onGoHome,
   onRetry,
 }: SpectatorViewProps) {
+  const language = useLanguage();
   const [godModeEnabled, setGodModeEnabled] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
 
@@ -210,7 +221,7 @@ export default function SpectatorView({
     lastAsk: lastAskResult, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
     savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
-    declaration: lastDeclareResult, players, onReply: tableAsk?.isBatch ? onAskReply : undefined,
+    declaration: lastDeclareResult, players, onReply: language !== 'en' || tableAsk?.isBatch ? onAskReply : undefined,
   });
   const selectedPlayer = selectedPlayerId
     && godModeEnabled
@@ -300,6 +311,22 @@ export default function SpectatorView({
         wsStatus={wsStatus}
         scores={gameState?.scores ?? null}
         onGoHome={onGoHome}
+        soundControl={<MuteToggle muted={muted} onToggle={onToggleMute} />}
+      />
+
+      <TableVoiceControl
+        bubble={speechBubble}
+        muted={muted}
+        isBatch={tableAsk?.isBatch}
+        roomCode={roomCode}
+        bearerToken={null}
+        spectatorToken={spectatorToken}
+        rosterKey={tableVoiceRosterKey(players)}
+        move={reactionBubble ? reactionAsk : nextAskAnimation ?? null}
+        latestAskId={lastAskResult?.voiceEventId}
+        declarationActive={!!lastDeclareResult && !lastAskResult}
+        currentTurnId={gameState?.currentTurnPlayerId}
+        getDisplayName={getPlayerDisplayName}
       />
 
       {wsStatus === 'reconnecting' && <ReconnectBar onRetry={onRetry} />}
@@ -597,6 +624,7 @@ function SpectatorHeader({
   wsStatus,
   scores,
   onGoHome,
+  soundControl,
 }: {
   roomCode: string;
   effectiveVariant: string;
@@ -604,6 +632,7 @@ function SpectatorHeader({
   wsStatus: GameWsStatus;
   scores: { team1: number; team2: number } | null;
   onGoHome: () => void;
+  soundControl?: React.ReactNode;
 }) {
   return (
     <header
@@ -648,7 +677,7 @@ function SpectatorHeader({
         </div>
       )}
 
-      {/* Right: connection status dot */}
+      {soundControl}
       <div
         className="flex items-center gap-1.5"
         title={t('spectator.connection', { status: t('game.connection.' + wsStatus) })}

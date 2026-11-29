@@ -1,6 +1,6 @@
 'use client';
 import { useLanguage } from '@/hooks/useLanguage';
-import { t } from '@/lib/i18n';
+import { t, type Language } from '@/lib/i18n';
 
 import { useEffect, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
@@ -39,20 +39,23 @@ function _pickLine(lines: readonly string[], key: string): string {
   return lines[hashString(key) % lines.length];
 }
 
-function _askReply(move: AskResultPayload, players: readonly GamePlayer[]): { key: string; name?: string } {
+function _askReply(move: AskResultPayload, players: readonly GamePlayer[], language: Language) {
   const lines = move.success ? GIVEN_LINES : DENIED_LINES;
-  const key = `${move.askerId}|${move.targetId}|${move.cardId}`;
-  const line = lines[hashString(key) % (lines.length + 1)];
-  if (line) return { key: line };
+  const seed = hashString(`${move.askerId}|${move.targetId}|${move.cardId}`);
+  const key = lines[seed % (language === 'en' ? lines.length : lines.length + 1)];
+  if (key) return { line: t(key), replyKey: key };
 
   const asker = players.find(player => player.playerId === move.askerId);
   const alternatives = players.filter(player =>
     asker && player.teamId !== asker.teamId && player.playerId !== move.targetId &&
     player.cardCount > 0 && !player.isEliminated,
   ).sort((a, b) => a.seatIndex - b.seatIndex);
-  if (!alternatives.length) return { key: _pickLine(lines, key) };
-  const other = alternatives[hashString(key) % alternatives.length];
-  return { key: 'asks.reactions.otherPlayer', name: other.displayName };
+  if (!alternatives.length) {
+    const fallback = lines[seed % lines.length];
+    return { line: t(fallback), replyKey: fallback };
+  }
+  const other = alternatives[seed % alternatives.length];
+  return { line: t('asks.reactions.otherPlayer', { name: other.displayName }) };
 }
 
 export function useReactionBubble(
@@ -61,7 +64,7 @@ export function useReactionBubble(
   players: readonly GamePlayer[],
 ): AskSpeechBubbleState | null {
   const move = reactionAsk ?? lastDeclareResult;
-  useLanguage();
+  const language = useLanguage();
   const [shown, setShown] = useState<{ move: typeof move; seat: HTMLElement } | null>(null);
 
   useEffect(() => {
@@ -86,10 +89,9 @@ export function useReactionBubble(
   if (move.type !== 'ask_result') {
     return { seat, variant: 'declared', text: t(_pickLine(DECLARED_LINES, `${move.declarerId}|${move.halfSuitId}`)) };
   }
-  const { key, name } = _askReply(move, players);
-  const line = t(key, { name });
+  const { line, replyKey } = _askReply(move, players, language);
   const replyCard = (move.batchCardIds?.length ?? 0) >= 2 ? move.cardId : undefined;
   const text = !replyCard ? line :
     t(move.success ? 'asks.reactions.batchYes' : 'asks.reactions.batchNo', { card: cardLabel(move.cardId), line });
-  return { seat, variant: move.success ? 'given' : 'denied', text, replyCard, replyName: name, replyKey: key };
+  return { seat, variant: move.success ? 'given' : 'denied', text, replyCard, replyKey };
 }

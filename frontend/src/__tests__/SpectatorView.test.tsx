@@ -133,6 +133,9 @@ function buildProps(
   overrides: Partial<SpectatorViewProps> = {},
 ): SpectatorViewProps {
   return {
+    spectatorToken: null,
+    muted: false,
+    onToggleMute: jest.fn(),
     wsStatus: 'connected',
     players: SIX_PLAYERS,
     spectatorHands: SPECTATOR_HANDS,

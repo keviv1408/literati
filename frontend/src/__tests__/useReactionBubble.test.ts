@@ -106,22 +106,30 @@ describe('useReactionBubble', () => {
     expect(result.current).toBeNull();
   });
 
-  it('names another eligible opponent using only the public seats', () => {
+  it('keeps the named opponent quip in the four other languages and uses a recorded denial in English', async () => {
     mountSeat('t', {});
     const ask = { ...deniedAsk, cardId: '9_s' };
-    const base: GamePlayer = {
+    const asker: GamePlayer = {
       playerId: 'a', displayName: 'Asker', teamId: 1, seatIndex: 0, avatarId: null,
       cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: true,
     };
     const players: GamePlayer[] = [
-      base, { ...base, playerId: 't', teamId: 2 },
-      { ...base, playerId: 'out', teamId: 2, cardCount: 0 },
-      { ...base, playerId: 'gone', teamId: 2, isEliminated: true },
-      { ...base, playerId: 'other', teamId: 2, displayName: 'Echo' },
+      asker, { ...asker, playerId: 't', teamId: 2 },
+      { ...asker, playerId: 'out', teamId: 2, cardCount: 0 },
+      { ...asker, playerId: 'gone', teamId: 2, isEliminated: true },
+      { ...asker, playerId: 'other', teamId: 2, displayName: 'Echo' },
     ];
     const { result } = renderHook(() => useReactionBubble(ask, null, players));
     act(() => jest.advanceTimersByTime(0));
-    expect(result.current?.text).toBe('You can ask Echo too, y’know.');
+    expect(result.current).toMatchObject({ variant: 'denied', replyKey: expect.stringMatching(/denied_lines/) });
+    try {
+      for (const language of ['es', 'fr', 'ja', 'pt-BR']) {
+        await act(async () => { await i18n.changeLanguage(language); });
+        expect(result.current?.text).toBe(i18n.t('asks.reactions.otherPlayer', { name: 'Echo' }));
+      }
+    } finally {
+      await act(async () => { await i18n.changeLanguage('en'); });
+    }
   });
 
   it('shows a declared bubble immediately for a correct declaration only', () => {

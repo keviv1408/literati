@@ -10,7 +10,7 @@
  * • `clearIndicator()` sets `indicatorActive` to false immediately
  * • No periodic reminder chime fires while waiting on your turn
  * • When `isMyTurn` becomes false, indicator is cleared automatically
- * • `playTurnChime` is silent when the turn starts
+ * • `playTurnChime` is called exactly once when the turn starts
  * • `playTurnChime` does NOT fire repeatedly while `isMyTurn` remains true
  * • Cleanup: no extra chimes fire after unmount
  * • `navigator.vibrate` fires once when the turn starts
@@ -94,7 +94,7 @@ describe('useTurnIndicator — turn start', () => {
     expect(result.current.indicatorActive).toBe(true);
   });
 
-  it('keeps turn starts silent', () => {
+  it('plays one chime when the turn starts', () => {
     const { rerender } = renderHook(
       ({ isMyTurn }: { isMyTurn: boolean }) => useTurnIndicator(isMyTurn),
       { initialProps: { isMyTurn: false } },
@@ -104,7 +104,7 @@ describe('useTurnIndicator — turn start', () => {
       rerender({ isMyTurn: true });
     });
 
-    expect(mockPlayTurnChime).not.toHaveBeenCalled();
+    expect(mockPlayTurnChime).toHaveBeenCalledTimes(1);
   });
 
   it('does NOT re-fire playTurnChime on re-render while isMyTurn remains true', () => {
@@ -315,7 +315,7 @@ describe('useTurnIndicator — turn end (isMyTurn → false)', () => {
     // Second turn starts
     act(() => { rerender({ isMyTurn: true }); });
     expect(result.current.indicatorActive).toBe(true);
-    expect(mockPlayTurnChime).not.toHaveBeenCalled();
+    expect(mockPlayTurnChime).toHaveBeenCalledTimes(2);
   });
 });
 
