@@ -8,7 +8,7 @@ Games load a shared snapshot at start. Custom lines replace stock replies for th
 
 ## Release setup
 
-- Apply `backend/supabase/migrations/20261129132839_custom_taunts.sql` to the application database before deploying this feature. It creates server-managed quota/retirement tables, service-only RPCs, and the public `custom-taunts` media bucket.
+- Migration `backend/supabase/migrations/20261129135105_custom_taunts.sql` was applied to the `literati` Supabase project through MCP on 2026-11-29. It creates server-managed quota/retirement tables, service-only RPCs, and the public `custom-taunts` media bucket. Other environments must apply it before deployment.
 - Set `ELEVENLABS_API_KEY` on the backend. It is never sent to the browser. No new frontend secret is required.
 - Deploy the backend and frontend together after the avatar-turn-timing parent changes. Existing games continue with their original snapshots.
 - Verify a real signed-in account can save and replay a short line after deployment. Automated suites mock external synthesis. A separate live test through the backend generator produced a valid 0.96-second frog WAV for “Enjoy!” using the supplied local key; hosted saving/storage still needs release verification.
