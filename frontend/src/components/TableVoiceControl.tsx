@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
-import type { AskResultPayload } from '@/types/game';
+import type { AskResultPayload, GamePlayer } from '@/types/game';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getTableAudioContext, unlockGameAudio } from '@/lib/audio';
 import { HTTP_API_URL } from '@/lib/api';
@@ -17,6 +17,7 @@ type Props = {
   bearerToken: string | null;
   spectatorToken?: string | null;
   rosterKey: string;
+  players: readonly GamePlayer[];
   move: AskResultPayload | null;
   latestAskId?: string;
   currentTurnId?: string | null;
@@ -56,7 +57,7 @@ function _loadRoomPack(roomCode: string, authorization: string, rosterKey: strin
   return result;
 }
 
-export default function TableVoiceControl({ bubble, muted, isBatch = false, roomCode, bearerToken, spectatorToken, rosterKey, move, latestAskId, currentTurnId, declarationActive, getDisplayName }: Props) {
+export default function TableVoiceControl({ bubble, muted, isBatch = false, roomCode, bearerToken, spectatorToken, rosterKey, players, move, latestAskId, currentTurnId, declarationActive, getDisplayName }: Props) {
   const language = useLanguage();
   const authorization = spectatorToken ? 'Spectator ' + spectatorToken : bearerToken ? 'Bearer ' + bearerToken : null;
   const pack = useRef<VoicePack | null>(null);
@@ -65,7 +66,8 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
   const playback = useRef<AbortController | null>(null);
   const queue = useRef(Promise.resolve());
   const active = !muted && language === 'en';
-  const parts = JSON.stringify(active && !isBatch && bubble ? tableSpeechParts(bubble, language) : []);
+  const asker = players.find(player => player.playerId === move?.askerId);
+  const parts = JSON.stringify(active && !isBatch && bubble ? tableSpeechParts(bubble, language, asker) : []);
   const phase = bubble?.variant;
   const eventId = move?.voiceEventId;
   const readMove = useEffectEvent(() => ({
@@ -108,7 +110,7 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
         const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
         return audio.decodeAudioData(bytes.buffer);
       }
-      const response = await fetch('/sounds/table/en/amuro/' + clip + '.wav');
+      const response = await fetch('/sounds/table/en/' + clip + '.wav');
       if (!response.ok) throw new Error('Recording unavailable');
       return audio.decodeAudioData(await response.arrayBuffer());
     })().catch(cause => { buffers.current.delete(id); throw cause; });

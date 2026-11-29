@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import * as avatar from '@/utils/avatar';
 import { i18n } from '@/lib/i18n';
 import { act, renderHook } from '@testing-library/react';
 import {
@@ -8,6 +9,10 @@ import {
   useReactionBubble,
 } from '@/hooks/useReactionBubble';
 import type { AskResultPayload, DeclarationResultPayload, GamePlayer } from '@/types/game';
+import replies from '@/locales/en-avatar-replies.json';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { AVATAR_VOICES } from '../../test/avatarVoices';
 
 function mountSeat(playerId: string, rect: Partial<DOMRect>) {
   const el = document.createElement('div');
@@ -106,6 +111,66 @@ describe('useReactionBubble', () => {
     expect(result.current).toBeNull();
   });
 
+  it.each([true, false])('matches all nine raccoon bubbles to their Amuro recordings (success=%s)', success => {
+    mountSeat('t', {});
+    const raccoon: GamePlayer = {
+      playerId: 't', displayName: 'Jinx', teamId: 2, seatIndex: 0, avatarId: 'avatar-1',
+      cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false,
+    };
+    const kind = success ? 'given' : 'denied';
+    const folder = success ? 'given' : 'deny';
+    const { result, rerender } = renderHook(
+      ({ ask }) => useReactionBubble(ask, null, [raccoon]),
+      { initialProps: { ask: { ...deniedAsk, success } } },
+    );
+    const seed = jest.spyOn(avatar, 'hashString');
+    try {
+      for (let index = 0; index < 9; index++) {
+        seed.mockReturnValue(index);
+        rerender({ ask: { ...deniedAsk, success } });
+        act(() => jest.advanceTimersByTime(0));
+        const key = kind + '_lines' + index;
+        expect(result.current).toMatchObject({
+          variant: kind, text: i18n.t('asks.reactions.' + key), replyClip: 'amuro/' + folder + '/' + key,
+        });
+      }
+    } finally {
+      seed.mockRestore();
+    }
+  });
+
+  it.each(AVATAR_VOICES)('matches every %s (%s) reply to its text and recording', (avatarId, creature, folder) => {
+    mountSeat('t', {});
+    const target: GamePlayer = {
+      playerId: 't', displayName: 'Jinx', avatarId, teamId: 2, seatIndex: 0,
+      cardCount: 2, isBot: true, isGuest: false, isCurrentTurn: false,
+    };
+    const { result, rerender } = renderHook(
+      ({ ask }) => useReactionBubble(ask, null, [target]),
+      { initialProps: { ask: deniedAsk } },
+    );
+    const seed = jest.spyOn(avatar, 'hashString');
+    try {
+      for (const success of [true, false]) {
+        const kind = success ? 'given' : 'denied';
+        const count = creature === 'raccoon' ? 9 : 5;
+        if (creature !== 'raccoon') expect(replies[creature][kind]).toHaveLength(count);
+        for (let index = 0; index < count * 2; index++) {
+          seed.mockReturnValue(index);
+          rerender({ ask: { ...deniedAsk, success } });
+          act(() => jest.advanceTimersByTime(0));
+          const key = `${kind}_lines${index % count}`;
+          const text = creature === 'raccoon' ? i18n.t('asks.reactions.' + key) : replies[creature][kind][index % count];
+          const clip = `${folder}/${success ? 'given' : 'deny'}/${key}`;
+          expect(result.current).toMatchObject({ text, replyClip: clip, variant: kind });
+          expect(existsSync(path.join(process.cwd(), 'public/sounds/table/en', clip + '.wav'))).toBe(true);
+        }
+      }
+    } finally {
+      seed.mockRestore();
+    }
+  });
+
   it('keeps the named opponent quip in the four other languages and uses a recorded denial in English', async () => {
     mountSeat('t', {});
     const ask = { ...deniedAsk, cardId: '9_s' };
@@ -121,7 +186,7 @@ describe('useReactionBubble', () => {
     ];
     const { result } = renderHook(() => useReactionBubble(ask, null, players));
     act(() => jest.advanceTimersByTime(0));
-    expect(result.current).toMatchObject({ variant: 'denied', replyKey: expect.stringMatching(/denied_lines/) });
+    expect(result.current).toMatchObject({ variant: 'denied', replyClip: expect.stringMatching(/denied_lines/) });
     try {
       for (const language of ['es', 'fr', 'ja', 'pt-BR']) {
         await act(async () => { await i18n.changeLanguage(language); });
@@ -129,6 +194,30 @@ describe('useReactionBubble', () => {
       }
     } finally {
       await act(async () => { await i18n.changeLanguage('en'); });
+    }
+  });
+
+  it.each(['Ziggy', 'Mochi', 'Nova', 'Tango', 'Pebble', 'Echo', 'Jinx', 'Vega', 'Kalven Legacy'])('matches replies to the visible legacy avatar for %s', displayName => {
+    mountSeat('t', {});
+    const target: GamePlayer = {
+      playerId: 't', displayName, avatarId: null, teamId: 2, seatIndex: 0,
+      cardCount: 2, isBot: true, isGuest: false, isCurrentTurn: false,
+    };
+    const { result, rerender } = renderHook(
+      ({ ask }) => useReactionBubble(ask, null, [target]),
+      { initialProps: { ask: deniedAsk } },
+    );
+    const creature = avatar.getAvatarCreature(target.avatarId, displayName);
+    const seed = avatar.hashString(`${deniedAsk.askerId}|${deniedAsk.targetId}|${deniedAsk.cardId}`);
+    for (const success of [true, false]) {
+      rerender({ ask: { ...deniedAsk, success } });
+      act(() => jest.advanceTimersByTime(0));
+      const kind = success ? 'given' : 'denied';
+      const index = seed % (creature === 'raccoon' ? 9 : 5);
+      expect(result.current).toMatchObject({
+        text: creature === 'raccoon' ? i18n.t(`asks.reactions.${kind}_lines${index}`) : replies[creature][kind][index],
+        replyClip: `${creature === 'raccoon' ? 'amuro' : creature}/${success ? 'given' : 'deny'}/${kind}_lines${index}`,
+      });
     }
   });
 

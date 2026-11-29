@@ -24,6 +24,7 @@ import { i18n } from '@/lib/i18n';
 import { queueOpeningDeal } from '@/lib/openingDeal';
 import type { ReconnectResult } from '@/hooks/useReconnect';
 import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
+import avatarReplies from '@/locales/en-avatar-replies.json';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -1006,12 +1007,12 @@ function makePlayer(
   displayName: string,
   teamId: 1 | 2,
   seatIndex: number,
-  opts: { isBot?: boolean; cardCount?: number } = {}
+  opts: { isBot?: boolean; cardCount?: number; avatarId?: string } = {}
 ) {
   return {
     playerId,
     displayName,
-    avatarId: null,
+    avatarId: opts.avatarId ?? null,
     teamId,
     seatIndex,
     cardCount: opts.cardCount ?? 5,
@@ -1061,14 +1062,22 @@ describe('queued ask animations', () => {
 
   it.each([
     ['player', 'fr', false], ['spectator', 'ja', true],
+    ['player', 'en', true], ['player', 'en', false],
     ['spectator', 'en', true], ['spectator', 'en', false],
   ] as const)('routes a single-card reply for a %s in %s (success=%s)', async (viewer, language, success) => {
     await i18n.changeLanguage(language);
     if (viewer === 'spectator') mockSpectatorToken = (success ? 'A' : 'B').repeat(32);
+    else mockReconnect = {
+      status: 'ready', sessionId: 'me', bearerToken: 'voice-player-' + success, isGuest: true,
+      displayName: 'Me', errorMessage: null, retry: jest.fn(),
+    };
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     const { unmount } = render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
-    const init = makeGameInit('me', [makePlayer('me', 'Me', 1, 0), makePlayer('p2', 'Alice', 2, 1)]);
+    const init = makeGameInit('me', [
+      makePlayer('me', 'Me', 1, 0, { avatarId: 'avatar-10' }),
+      makePlayer('p2', 'Alice', 2, 1, { avatarId: 'avatar-6', isBot: true }),
+    ]);
     act(() => {
       openWs();
       sendWsMessage(viewer === 'player' ? init : { ...init, type: 'spectator_init', hands: {} });
@@ -1077,7 +1086,7 @@ describe('queued ask animations', () => {
     const start = jest.fn();
     if (language === 'en') {
       expect(mockFetch).toHaveBeenCalledWith('http://localhost:3001/api/rooms/ABC123/table-voice/mp3', {
-        headers: { Authorization: 'Spectator ' + mockSpectatorToken },
+        headers: { Authorization: viewer === 'spectator' ? 'Spectator ' + mockSpectatorToken : 'Bearer voice-player-' + success },
       });
       jest.mocked(getTableAudioContext).mockReturnValue({
         currentTime: 0,
@@ -1100,14 +1109,18 @@ describe('queued ask animations', () => {
       await _advanceTime(20);
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
       if (language === 'en') {
-        expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/amuro/ask/5_h.wav');
+        expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/gecko/ask/5_h.wav');
         expect(start).toHaveBeenCalledTimes(2);
       }
       await _advanceTime(1400);
       await _advanceTime(1);
       expect(screen.getByTestId((success ? 'given' : 'denied') + '-speech-bubble-overlay')).toBeInTheDocument();
       if (language === 'en') {
-        expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/' + (success ? 'given' : 'deny') + '/'));
+        const kind = success ? 'given' : 'denied';
+        const text = screen.getByTestId(kind + '-speech-bubble-text').textContent!;
+        const index = avatarReplies.elephant[kind].indexOf(text);
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.wav`);
         expect(start).toHaveBeenCalledTimes(3);
         expect(playAskSuccess).not.toHaveBeenCalled();
         expect(playAskFail).not.toHaveBeenCalled();

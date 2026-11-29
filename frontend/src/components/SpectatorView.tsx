@@ -322,6 +322,7 @@ export default function SpectatorView({
         bearerToken={null}
         spectatorToken={spectatorToken}
         rosterKey={tableVoiceRosterKey(players)}
+        players={players}
         move={reactionBubble ? reactionAsk : nextAskAnimation ?? null}
         latestAskId={lastAskResult?.voiceEventId}
         declarationActive={!!lastDeclareResult && !lastAskResult}
