@@ -22,6 +22,7 @@ const BACKEND_DIR = path.resolve(__dirname, '../../../backend');
 const STANDIN_SCRIPT = path.resolve(__dirname, '../standin.js');
 // Every child is started with this preload and a stdin pipe, so it dies with the test worker even when Playwright SIGKILLs it.
 const LEASH = path.resolve(__dirname, '../leash.js');
+const FAST_ASKS = path.resolve(__dirname, '../fastAsks.js');
 const BACKEND_PORT = Number(new URL(BACKEND_URL).port);
 const FRONTEND_PORT = Number(new URL(FRONTEND_URL).port);
 const STANDIN_PORT = Number(new URL(STANDIN_URL).port);
@@ -82,7 +83,7 @@ export async function startStack(mode: DbMode, outDir: string): Promise<Stack> {
       const log = openSync(backendLog, 'a');
       let child: ChildProcess;
       try {
-        child = spawn(process.execPath, ['--require', LEASH, 'src/index.js'], {
+        child = spawn(process.execPath, ['--require', LEASH, '--require', FAST_ASKS, 'src/index.js'], {
           cwd: BACKEND_DIR,
           env: backendEnv(mode),
           stdio: ['pipe', log, log],

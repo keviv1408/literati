@@ -40,7 +40,7 @@ jobs:
     # The filter's step timeout fails the job instead of cancelling it, so the output is empty and the soak runs.
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,12 +61,15 @@ jobs:
           for _ in $(seq 1 60); do curl -sf http://localhost:3011 > /dev/null && exit 0; sleep 1; done
           cat ../frontend.log; exit 1
         working-directory: frontend
+      - name: Check normal ask and turn timing
+        run: npm test -- --runTestsByPath src/__tests__/turnTimer.test.js src/__tests__/failedAskTurnPass.test.js --no-coverage
+        working-directory: backend
       - run: npm run soak:unit
         working-directory: e2e
       - run: npm run soak:short
         working-directory: e2e
         # Stops the soak before the job timeout does, because a cancelled job skips the upload.
-        timeout-minutes: 16
+        timeout-minutes: 9
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
