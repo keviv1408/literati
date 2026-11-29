@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { cardLabel, parseCard, SUIT_COLORS, type CardId } from '@/types/game';
 
 export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
-  | { variant: 'ask'; cards: CardId[]; targetName?: string; askerName?: string; leadInKey?: string; leadIn?: string; questionKey?: string }
+  | { variant: 'ask'; cards: CardId[]; targetName?: string; leadInKey?: string; leadIn?: string; questionKey?: string }
   | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyClip?: string }
 );
 

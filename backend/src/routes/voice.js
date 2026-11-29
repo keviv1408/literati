@@ -12,10 +12,8 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { optionalAuth, requireAuth } = require('../middleware/auth');
-const { resolveSpectatorToken } = require('../game/gameSocketServer');
+const { requireAuth } = require('../middleware/auth');
 const { getGame } = require('../game/gameStore');
-const { readTableVoice } = require('../lib/tableVoice');
 const { joinRoom } = require('../lib/daily');
 
 const router = express.Router();
@@ -86,25 +84,6 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireAuth, async (req, 
           ? error.message
           : 'Could not create a voice session right now.',
     });
-  }
-});
-
-router.get('/:roomCode/table-voice/:format(mp3)?', optionalAuth, async (req, res, next) => {
-  try {
-    const roomCode = normalizeRoomCode(req.params.roomCode);
-    const spectatorToken = req.get('Authorization')?.match(/^Spectator (\S+)$/i)?.[1];
-    if (!req.user && !spectatorToken) return res.sendStatus(401);
-    const game = getGame(roomCode);
-    if (!game) return res.sendStatus(403);
-    const authorized = spectatorToken
-      ? await resolveSpectatorToken(roomCode, spectatorToken)
-      : game.players.some(player => player.playerId === getRequesterPlayerId(req.user) && !player.isBot);
-    if (!authorized) return res.sendStatus(403);
-    // Older clients interpret every byte as PCM and cannot play an MP3 pack.
-    const recordings = req.params.format ? await readTableVoice(game.players, roomCode) : {};
-    res.set('Cache-Control', 'private, no-cache').json(recordings);
-  } catch (error) {
-    next(error);
   }
 });
 

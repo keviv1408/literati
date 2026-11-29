@@ -120,7 +120,6 @@
  */
 
 const { getSocketProfile } = require('../sessions/accountProfile');
-const { queueTableVoice, logTableVoice } = require('../lib/tableVoice');
 const { WebSocketServer, WebSocket } = require('ws');
 const url = require('url');
 const crypto = require('crypto');
@@ -1953,7 +1952,9 @@ function _cancelAskHandoff(gs) {
 function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
   const speed = gs.botDelayMs ?? BOT_TURN_DELAY_MS;
   const previous = gs.askHandoff;
-  const { checkMs, replyMs, motionMs, pauseMs } = getAskTiming(speed, Boolean(previous), success);
+  const nextPlayer = gs.players.find(player => player.playerId === gs.currentTurnPlayerId);
+  const spokenBotHandoff = !batch && nextPlayer?.isBot;
+  const { checkMs, replyMs, motionMs, pauseMs } = getAskTiming(speed, Boolean(previous), success, spokenBotHandoff);
   const now = Date.now();
   const playbackEndsAt = Math.max(now, previous?.playbackEndsAt ?? now) + checkMs + replyMs + motionMs;
   const nextCardId = success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
@@ -2076,11 +2077,12 @@ async function handleAskCard(
   const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success);
   const voiceEventId = crypto.randomUUID();
   const serverTime = Date.now();
-  logTableVoice('ask-result', {
+  console.info('[table-voice]', JSON.stringify({
+    at: new Date(serverTime).toISOString(), event: 'ask-result',
     roomCode, voiceEventId, serverTime, askerId, asker: gs.players.find(p => p.playerId === askerId)?.displayName,
     targetId, target: gs.players.find(p => p.playerId === targetId)?.displayName, cardId, success, newTurnPlayerId,
     botDelayMs: gs.botDelayMs, batchSize: publicBatchCardIds?.length ?? 1,
-  });
+  }));
   broadcastToGame(roomCode, {
     type:            'ask_result',
     voiceEventId, serverTime,
@@ -3245,7 +3247,6 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       // Spin up a new game instance with the same team assignments and seat
       // positions — cards are freshly dealt but player identities, teams, and
       // seat indices are preserved exactly.
-      queueTableVoice(seats, roomCode);
       const newGs = createGame({
         roomCode,
         roomId:      rematchRoomId,

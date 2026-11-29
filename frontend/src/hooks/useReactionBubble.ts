@@ -40,22 +40,26 @@ function _pickLine(lines: readonly string[], key: string): string {
   return lines[hashString(key) % lines.length];
 }
 
-function _askReply(move: AskResultPayload, players: readonly GamePlayer[], language: Language) {
+export function englishAskReply(move: AskResultPayload, players: readonly GamePlayer[]) {
+  const seed = hashString(`${move.askerId}|${move.targetId}|${move.cardId}`);
+  const target = players.find(player => player.playerId === move.targetId);
+  const creature = target && getAvatarCreature(target.avatarId, target.displayName);
+  const folder = move.success ? 'given' : 'deny';
+  if (creature && creature !== 'raccoon') {
+    const kind = move.success ? 'given' : 'denied';
+    const replies = avatarReplies[creature][kind];
+    const index = seed % replies.length;
+    return { line: replies[index], replyClip: `${creature}/${folder}/${kind}_lines${index}` };
+  }
+  const lines = move.success ? GIVEN_LINES : DENIED_LINES;
+  const key = lines[seed % lines.length];
+  return { line: t(key), replyClip: 'amuro/' + folder + '/' + key.split('.').pop() };
+}
+
+function _askReply(move: AskResultPayload, players: readonly GamePlayer[], language: Language): { line: string; replyClip?: string } {
+  if (language === 'en') return englishAskReply(move, players);
   const lines = move.success ? GIVEN_LINES : DENIED_LINES;
   const seed = hashString(`${move.askerId}|${move.targetId}|${move.cardId}`);
-  if (language === 'en') {
-    const target = players.find(player => player.playerId === move.targetId);
-    const creature = target && getAvatarCreature(target.avatarId, target.displayName);
-    const folder = move.success ? 'given' : 'deny';
-    if (creature && creature !== 'raccoon') {
-      const kind = move.success ? 'given' : 'denied';
-      const replies = avatarReplies[creature][kind];
-      const index = seed % replies.length;
-      return { line: replies[index], replyClip: `${creature}/${folder}/${kind}_lines${index}` };
-    }
-    const key = lines[seed % lines.length];
-    return { line: t(key), replyClip: 'amuro/' + folder + '/' + key.split('.').pop() };
-  }
   const key = lines[seed % (lines.length + 1)];
   if (key) return { line: t(key) };
 

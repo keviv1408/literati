@@ -59,7 +59,6 @@
  * 4010 — Kicked by host
  */
 
-const { queueTableVoice } = require('../lib/tableVoice');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
 const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer } = require('ws');
@@ -1276,7 +1275,6 @@ async function handleStartGame(ctx) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
-      queueTableVoice(allSeats, roomCode);
       gameState = gameServer.createGame({
         roomCode,
         roomId,
@@ -1408,7 +1406,6 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
   let gameState = null;
   try {
     const gameServer = _getGameServer();
-    queueTableVoice(allSeats, roomCode);
     gameState = gameServer.createGame({
       roomCode,
       roomId,
@@ -1684,7 +1681,6 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
-      queueTableVoice(allSeats, code);
       gameState = gameServer.createGame({
         roomCode:    code,
         roomId,

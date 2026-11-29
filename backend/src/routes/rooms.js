@@ -7,7 +7,6 @@
  * POST /api/rooms/:code/kick — Host kicks a player (adds them to per-room blocklist)
  */
 
-const { queueTableVoice } = require('../lib/tableVoice');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
@@ -828,7 +827,6 @@ router.post('/:code/start', requireAuth, async (req, res) => {
     claimed = await roomHost._claimRoomStart(supabase, roomCode, 'waiting', 'host_user_id', getPlayerIdentifier(req.user));
     if (!claimed) return res.status(409).json({ error: 'Room or host changed before the game could start.' });
     const { createGame, clearPendingRematchSettings } = require('../game/gameSocketServer');
-    queueTableVoice(allSeats, roomCode);
     gameState = createGame({
       roomCode,
       roomId:      room.id,

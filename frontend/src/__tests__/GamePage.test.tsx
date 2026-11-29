@@ -76,7 +76,7 @@ const mockGetRoomByCode = jest.fn();
 const mockGetGameSummary = jest.fn();
 const mockFetch = jest.fn().mockResolvedValue({
   ok: true,
-  json: async () => ({ 'Me asks Alice': 'YQ==' }),
+  json: async () => ({}),
   arrayBuffer: async () => new ArrayBuffer(1),
 });
 jest.mock('@/lib/api', () => ({
@@ -1085,9 +1085,6 @@ describe('queued ask animations', () => {
     await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
     const start = jest.fn();
     if (language === 'en') {
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:3001/api/rooms/ABC123/table-voice/mp3', {
-        headers: { Authorization: viewer === 'spectator' ? 'Spectator ' + mockSpectatorToken : 'Bearer voice-player-' + success },
-      });
       jest.mocked(getTableAudioContext).mockReturnValue({
         currentTime: 0,
         decodeAudioData: async () => ({ duration: 0.1 }),
@@ -1110,7 +1107,7 @@ describe('queued ask animations', () => {
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
       if (language === 'en') {
         expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/gecko/ask/5_h.wav');
-        expect(start).toHaveBeenCalledTimes(2);
+        expect(start).toHaveBeenCalledTimes(1);
       }
       await _advanceTime(1400);
       await _advanceTime(1);
@@ -1121,7 +1118,8 @@ describe('queued ask animations', () => {
         const index = avatarReplies.elephant[kind].indexOf(text);
         expect(index).toBeGreaterThanOrEqual(0);
         expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.wav`);
-        expect(start).toHaveBeenCalledTimes(3);
+        expect(start).toHaveBeenCalledTimes(2);
+        expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/table-voice'))).toBe(false);
         expect(playAskSuccess).not.toHaveBeenCalled();
         expect(playAskFail).not.toHaveBeenCalled();
       } else {

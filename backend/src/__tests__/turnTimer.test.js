@@ -376,12 +376,12 @@ describe('scheduleBotTurnIfNeeded', () => {
     try {
       await handleAskCard('TIMER1', 'p1', 'p2', '2_h', undefined, null, true);
       const { animation } = ws._messages.find(m => m.type === 'ask_result');
-      expect(animation.checkMs + animation.replyMs).toBe(speed - 1000);
-      jest.advanceTimersByTime(speed - 1000 + animation.motionMs);
+      expect(animation.checkMs + animation.replyMs).toBe(2500 + speed - 1000);
+      jest.advanceTimersByTime(animation.checkMs + animation.replyMs + animation.motionMs);
       expect(mockDecideBotMove).not.toHaveBeenCalled();
       jest.advanceTimersByTime(1999);
       expect(mockDecideBotMove).not.toHaveBeenCalled();
-      jest.advanceTimersByTime(2);
+      jest.advanceTimersByTime(1);
       expect(mockDecideBotMove).toHaveBeenCalledTimes(1);
     } finally {
       removeConnection('TIMER1', 'p2');
@@ -417,9 +417,13 @@ describe('scheduleBotTurnIfNeeded', () => {
     }
   });
 
-  it.each([false, true])('hands over at denial exit and paces the next bot (respondent is a bot: %s)', async isBot => {
+  it.each([
+    { isBot: false, speed: 5000, checkMs: 1400, nextBotMs: null },
+    { isBot: true, speed: 3000, checkMs: 3500, nextBotMs: 8000 },
+    { isBot: true, speed: 5000, checkMs: 3900, nextBotMs: 8940 },
+  ])('finishes a denial before the next turn (bot=$isBot, speed=$speed)', async ({ isBot, speed, checkMs, nextBotMs }) => {
     const gs = makeGame({ botPlayers: isBot ? ['p2'] : [] });
-    gs.botDelayMs = 5000;
+    gs.botDelayMs = speed;
     gs.hands.set('p1', new Set(['1_h']));
     gs.hands.set('p2', new Set(['3_h']));
     setGame('TIMER1', gs);
@@ -428,13 +432,16 @@ describe('scheduleBotTurnIfNeeded', () => {
     try {
       await handleAskCard('TIMER1', 'p1', 'p2', '2_h', undefined, ws, false);
       const { animation } = ws._messages.find(m => m.type === 'ask_result');
-      jest.advanceTimersByTime(animation.checkMs + animation.replyMs + animation.motionMs - 1);
+      expect(animation.checkMs).toBe(checkMs);
+      const animationEndsMs = animation.checkMs + animation.replyMs + animation.motionMs;
+      jest.advanceTimersByTime(animationEndsMs - 1);
       expect(gs.askHandoff).toBeDefined();
       jest.advanceTimersByTime(1);
       expect(gs.askHandoff).toBeUndefined();
       expect(gs.currentTurnPlayerId).toBe('p2');
       if (isBot) {
-        jest.advanceTimersByTime(1999);
+        expect(nextBotMs).toBeGreaterThan(animation.checkMs + 4240);
+        jest.advanceTimersByTime(nextBotMs - animationEndsMs - 1);
         expect(mockDecideBotMove).not.toHaveBeenCalled();
         jest.advanceTimersByTime(1);
         expect(mockDecideBotMove).toHaveBeenCalledTimes(1);

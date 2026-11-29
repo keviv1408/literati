@@ -79,7 +79,6 @@ import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import { useLanguage } from '@/hooks/useLanguage';
-import { tableVoiceRosterKey } from '@/lib/tableSpeech';
 
 // ── Variant display helpers ────────────────────────────────────────────────────
 
@@ -92,7 +91,6 @@ const VARIANT_LABEL_KEYS: Record<string, string> = {
 // ── Props ──────────────────────────────────────────────────────────────────────
 
 export interface SpectatorViewProps {
-  spectatorToken: string | null;
   muted: boolean;
   onToggleMute: () => void;
   /** Current WebSocket connection status. */
@@ -160,7 +158,6 @@ export interface SpectatorViewProps {
  * SpectatorView renders the full read-only game table for spectators.
  */
 export default function SpectatorView({
-  spectatorToken,
   muted,
   onToggleMute,
   wsStatus,
@@ -319,9 +316,6 @@ export default function SpectatorView({
         muted={muted}
         isBatch={tableAsk?.isBatch}
         roomCode={roomCode}
-        bearerToken={null}
-        spectatorToken={spectatorToken}
-        rosterKey={tableVoiceRosterKey(players)}
         players={players}
         move={reactionBubble ? reactionAsk : nextAskAnimation ?? null}
         latestAskId={lastAskResult?.voiceEventId}

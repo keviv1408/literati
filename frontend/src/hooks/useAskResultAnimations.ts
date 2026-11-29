@@ -191,7 +191,6 @@ export function useAskResultAnimations(
     const leadInKey = cards.length === 1 ? _botAskLeadInKey(active.result) : '';
     askSpeechBubble = {
       seat, variant: 'ask', text: '', cards, targetName,
-      askerName: options.getPlayerDisplayName?.(active.result.askerId),
       leadInKey, leadIn: leadInKey ? t(leadInKey) : '',
       questionKey: targetName ? 'named' : 'unnamed',
     };
