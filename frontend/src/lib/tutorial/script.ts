@@ -1,4 +1,4 @@
-import type { Step, TableState, TutorialPlayer } from './engine';
+import { computeState, type Step, type TableState, type TutorialPlayer } from './engine';
 
 export const PLAYERS: TutorialPlayer[] = [
   { id: 'you', name: 'You', teamId: 1, avatarId: 'avatar-3' },
@@ -47,15 +47,19 @@ const deal: TableState = {
   ],
 };
 
+const leadIn: Ask[] = [
+  { kind: 'ask', asker: 'maya', target: 'raj', card: '12_c', text: 'Raj gives Maya the Q♣. Maya asks again.' },
+  { kind: 'ask', asker: 'maya', target: 'raj', card: '13_c', text: 'Raj has no K♣. He gets the turn.' },
+  { kind: 'ask', asker: 'raj', target: 'you', card: '13_s', text: 'You have no K♠. Your turn.' },
+];
+
 export const LESSONS = {
   declaration: {
     title: 'Follow the queen',
-    opening: 'You, Maya and Ana are a team. Maya just won J♣. Watch her next ask.',
+    opening: 'Maya holds J♣, so she can ask Raj for another High Club. Watch the queen.',
     deal,
     asks: [
-      { kind: 'ask', asker: 'maya', target: 'raj', card: '12_c', text: 'Raj gives Maya the Q♣. Maya asks again.' },
-      { kind: 'ask', asker: 'maya', target: 'raj', card: '13_c', text: 'Raj has no K♣. He gets the turn.' },
-      { kind: 'ask', asker: 'raj', target: 'you', card: '13_s', text: 'You have no K♠. Your turn.' },
+      ...leadIn,
       { kind: 'ask', asker: 'you', target: 'omar', card: '13_c', text: 'Omar gives you K♣. You keep the turn.' },
     ],
     instruction: 'Try Omar for the K♣. Pick High Clubs in your hand.',
@@ -63,13 +67,13 @@ export const LESSONS = {
   },
   signaling: {
     title: 'Signal to Maya',
-    opening: 'Maya just picked up J♣. Let her know you hold High Clubs too.',
-    deal: { ...deal, turn: 'you' },
+    opening: 'Maya has the Q♣. Let her know you hold High Clubs too.',
+    deal: computeState(deal, leadIn, leadIn.length - 1, LESSON_PLAYERS),
     asks: [
-      { kind: 'ask', asker: 'you', target: 'raj', card: '11_c', text: 'Raj has no J♣. Raj asks next.' },
+      { kind: 'ask', asker: 'you', target: 'raj', card: '12_c', text: 'Raj has no Q♣. Raj asks next.' },
     ],
-    instruction: 'Ask Raj for the J♣ you saw Maya take. Pick High Clubs.',
-    takeaway: 'Maya knew Raj would say no. Hearing you ask for J♣ told her you must hold a High Club. The signal cost you the turn.',
+    instruction: 'It’s your turn now. Pick High Clubs and ask Raj for the Q♣ he gave Maya.',
+    takeaway: 'Maya holds the queen, so she knew Raj would say no. Your ask told her you hold another High Club. The signal cost you the turn.',
   },
   blocking: {
     title: 'Block Raj',

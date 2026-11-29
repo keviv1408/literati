@@ -64,6 +64,7 @@ describe('tutorial hands', () => {
 
   it('lets the learner signal with a miss and block by recovering the observed card', () => {
     const signal = LESSONS.signaling;
+    expect(signal.asks[0].card).toBe(LESSONS.declaration.asks[0].card);
     expect(signal.asks[0].asker).toBe('you');
     expect(signal.deal.hands.maya).toContain(signal.asks[0].card);
     expect(askSucceeds(signal.deal, signal.asks[0])).toBe(false);
