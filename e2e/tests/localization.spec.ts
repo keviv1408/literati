@@ -96,3 +96,43 @@ test('localized preview summaries preserve readable footer contrast', async ({ p
   await expect(status.getByText('2♦', { exact: true })).toHaveCSS('color', 'rgb(207, 223, 213)');
   await expect(status.locator('[data-ask-result]')).toHaveCSS('display', 'none');
 });
+
+test('Japanese declarations describe keyboard assignment and announce the drop target', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('literati_language', 'ja'));
+  await page.goto('/tutorial');
+  const dialog = page.getByRole('dialog');
+  const button = (name: string) => dialog.getByRole('button', { name, exact: true });
+  for (const name of ['始めよう！', 'Ana', 'わかった', 'わかった！', '対局で要求してみる']) {
+    await button(name).click();
+  }
+  for (const [card, player] of [['6♦', 'Maya'], ['2♦', 'Lin']]) {
+    await button('ダイヤのロー').click();
+    await button(card + 'を選択').click();
+    await dialog.getByRole('button', { name: new RegExp(player + '.*要求する相手') }).click();
+  }
+  await expect(dialog.getByText(/味方にダイヤのローが6枚そろいました/)).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole('radio', { name: '宣言', exact: true }).click();
+  await button('ダイヤのロー').click();
+
+  const card = button('2♦。味方にドラッグしてください');
+  await expect(card).toHaveAccessibleDescription(/Enterキーかスペースキーで未割り当てのカードを選びます。/);
+  await card.press('Space');
+  await button('選んだカードをAnaに割り当てる').press('Enter');
+  await button('Anaから2♦の割り当てを外すか、別の味方にドラッグしてください').press('Space');
+  await expect(card).toBeVisible();
+
+  const seat = dialog.getByRole('img', { name: 'Anaのアバター' });
+  const start = (await card.boundingBox())!;
+  const end = (await seat.boundingBox())!;
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  const announcement = dialog.locator('[aria-live="assertive"]');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 12, y);
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 8 });
+  await expect(announcement).toHaveText('2♦はAnaの上にあります。');
+  await page.mouse.up();
+  await expect(announcement).toHaveText('2♦をAnaにドロップしました。');
+  await expect(button('Anaから2♦の割り当てを外すか、別の味方にドラッグしてください')).toBeVisible();
+});

@@ -2,8 +2,9 @@
 
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { t } from '@/lib/i18n';
+import DeclarationDndContext from '@/components/DeclarationDndContext';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DndContext, DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
+import { DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import { VoiceProvider } from '@/contexts/VoiceContext';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
@@ -242,7 +243,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
         </header>
         <LastMoveDisplay message={lastMove} players={players} />
         <DeclarationCardReveal reveal={stage === 'play' ? declarationResult : null} players={players} variant={TUTORIAL_VARIANT} />
-        <DndContext sensors={sensors} collisionDetection={pointerWithin}
+        <DeclarationDndContext sensors={sensors} collisionDetection={pointerWithin}
           onDragStart={({ active }) => { setDragged(String(active.id).replace(/^declare-/, '')); setSelected(null); }}
           onDragEnd={({ active, over }) => {
             setDragged(null);
@@ -287,7 +288,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
             </div>
           </footer>
           <DragOverlay dropAnimation={null}>{dragged && <PlayingCard cardId={dragged} size="md" selected />}</DragOverlay>
-        </DndContext>
+        </DeclarationDndContext>
         {bubble && <AskSpeechBubbleOverlay bubble={bubble} />}
       </div>
       {stage === 'intro' && <div className={styles.popupOverlay}>

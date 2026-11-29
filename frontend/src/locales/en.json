@@ -962,7 +962,17 @@
     "progress": "<name>{{name}}</name> is declaring <halfSuit>{{halfSuit}}</halfSuit>",
     "heldBy": "<hint>Held by </hint>{{name}}",
     "guessedFor": "<hint>Guessed for </hint><name>{{name}}</name>",
-    "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit> · <progress>{{assigned}}/{{total}} assigned</progress>"
+    "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit> · <progress>{{assigned}}/{{total}} assigned</progress>",
+    "drag": {
+      "role": "Draggable card",
+      "instructions": "Press Enter or Space to select an unassigned card. Tab to a teammate and press Enter or Space to assign it. To remove an assigned card, focus it and press Enter or Space.",
+      "start": "Picked up {{card}}.",
+      "over": "{{card}} is over {{target}}.",
+      "outside": "{{card}} is outside a drop target.",
+      "drop": "Dropped {{card}} on {{target}}.",
+      "cancel": "Cancelled dragging {{card}}.",
+      "pool": "the unassigned cards"
+    }
   },
   "knowledge": {
     "KnowledgePanel": {

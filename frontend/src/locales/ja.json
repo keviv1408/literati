@@ -962,7 +962,17 @@
     "progress": "<name>{{name}}</name>が<halfSuit>{{halfSuit}}</halfSuit>を宣言中",
     "heldBy": "<hint>持ち主：</hint>{{name}}",
     "guessedFor": "<hint>予想した持ち主：</hint><name>{{name}}</name>",
-    "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit>・<progress>{{assigned}}/{{total}}枚を割り当て済み</progress>"
+    "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit>・<progress>{{assigned}}/{{total}}枚を割り当て済み</progress>",
+    "drag": {
+      "role": "ドラッグできるカード",
+      "instructions": "Enterキーかスペースキーで未割り当てのカードを選びます。Tabキーで味方に移動し、Enterキーかスペースキーで割り当てます。割り当てを外すには、割り当て済みのカードに移動してEnterキーかスペースキーを押します。",
+      "start": "{{card}}をつかみました。",
+      "over": "{{card}}は{{target}}の上にあります。",
+      "outside": "{{card}}はドロップ先の外にあります。",
+      "drop": "{{card}}を{{target}}にドロップしました。",
+      "cancel": "{{card}}のドラッグを取り消しました。",
+      "pool": "未割り当てのカード置き場"
+    }
   },
   "knowledge": {
     "KnowledgePanel": {

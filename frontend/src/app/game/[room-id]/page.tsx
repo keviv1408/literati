@@ -1,6 +1,7 @@
 'use client';
 import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
+import DeclarationDndContext from '@/components/DeclarationDndContext';
 
 import Translate from '@/components/Translate';
 
@@ -43,7 +44,6 @@ import HalfSuitHand from '@/components/HalfSuitHand';
 import PlayingCard from '@/components/PlayingCard';
 import InlineAskTray, { getAvailableAskHalfSuits } from '@/components/InlineAskTray';
 import {
-  DndContext,
   DragEndEvent,
   DragOverlay,
   DragStartEvent,
@@ -1384,7 +1384,7 @@ export default function GamePage({ params }: PageProps) {
 
         if (declareMode && declareSelectedSuit) {
           return (
-            <DndContext
+            <DeclarationDndContext
               sensors={declareSensors}
               collisionDetection={pointerWithin}
               onDragStart={handleDeclareDragStart}
@@ -1400,7 +1400,7 @@ export default function GamePage({ params }: PageProps) {
                   </div>
                 ) : null}
               </DragOverlay>
-            </DndContext>
+            </DeclarationDndContext>
           );
         }
 
