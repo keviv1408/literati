@@ -65,7 +65,6 @@ import SpectatorView from '@/components/SpectatorView';
 import { takeOpeningDeal } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import TableVoiceControl from '@/components/TableVoiceControl';
-import { tableVoiceRosterKey } from '@/lib/tableSpeech';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import CountdownTimer from '@/components/CountdownTimer';
@@ -1037,7 +1036,6 @@ export default function GamePage({ params }: PageProps) {
         canJoin={false}
       >
         <SpectatorView
-          spectatorToken={spectatorToken}
           muted={muted}
           onToggleMute={toggleMute}
           wsStatus={wsStatus}
@@ -1102,8 +1100,7 @@ export default function GamePage({ params }: PageProps) {
       />
 
       <VoiceAudioLayer />
-      {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code} bearerToken={gameBearerToken}
-        rosterKey={tableVoiceRosterKey(players)}
+      {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code}
         players={players}
         move={reactionBubble ? reactionAsk : nextAskAnimation} latestAskId={lastAskResult?.voiceEventId}
         declarationActive={!!lastDeclareResult && !lastAskResult} currentTurnId={gameState?.currentTurnPlayerId} getDisplayName={getPlayerDisplayName} />}

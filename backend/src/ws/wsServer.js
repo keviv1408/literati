@@ -41,7 +41,6 @@
  * { type: 'lobby-starting', roomCode, seats, botsAdded: string[] }
  */
 
-const { queueTableVoice } = require('../lib/tableVoice');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
 const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer, WebSocket } = require('ws');
@@ -238,7 +237,6 @@ async function _handleGameStart(roomCode, playerCount) {
   let gameState = null;
   try {
     const gameServer = _getGameServer();
-    queueTableVoice(snapshotSeats, roomCode);
     gameState = gameServer.createGame({
       roomCode,
       roomId:      roomId ?? roomCode, // fallback if DB fetch failed
