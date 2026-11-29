@@ -3,11 +3,12 @@
 const { createHash, randomUUID } = require('node:crypto');
 const { mkdir, readFile, rename, writeFile } = require('node:fs/promises');
 const path = require('node:path');
+const limit = require('p-limit');
 const { MAX_DISPLAY_NAME_LENGTH } = require('../sessions/guestSessionStore');
 
-const cache = path.join(__dirname, '../../.cache/table-voice-amuro-en-v4-pcm24');
+const cache = path.join(__dirname, '../../.cache/table-voice-amuro-en-v4-mp3-44100-128-pairs');
 const voice = '9wuWjGIR6FYAWDzxx9um';
-const sampleRate = 24000;
+const recordSlot = limit(2);
 const pending = new Map();
 
 function _lines(players) {
@@ -15,7 +16,6 @@ function _lines(players) {
     && name.length <= MAX_DISPLAY_NAME_LENGTH && /^[\p{L}\p{M}\p{N}\p{Zs}_.’'\-\u200c\u200d]+$/u.test(name));
   const lines = new Set();
   for (const asker of seats) {
-    lines.add(asker.displayName);
     for (const target of seats) {
       if (asker.teamId !== target.teamId) lines.add(asker.displayName + ' asks ' + target.displayName);
     }
@@ -24,7 +24,7 @@ function _lines(players) {
 }
 
 function _file(line) {
-  return path.join(cache, createHash('sha256').update(line).digest('hex') + '.pcm');
+  return path.join(cache, createHash('sha256').update(line).digest('hex') + '.mp3');
 }
 
 async function _read(line) {
@@ -36,74 +36,68 @@ async function _read(line) {
   }
 }
 
-async function _record(lines) {
-  const sentences = lines.map(line => line + '.');
-  const text = sentences.join(' ');
-  const response = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + voice + '/with-timestamps?output_format=pcm_24000', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'xi-api-key': process.env.ELEVENLABS_API_KEY },
-    body: JSON.stringify({ text, model_id: 'eleven_v4_turbo', language_code: 'en' }),
-    signal: AbortSignal.timeout(30000),
-  });
-  if (!response.ok) throw new Error('ElevenLabs HTTP ' + response.status);
-  const { audio_base64, alignment } = await response.json();
-  const pcm = Buffer.from(audio_base64, 'base64');
-  const chars = alignment?.characters;
-  if (!chars || chars.join('') !== text) throw new Error('Missing original speech timing');
-  const starts = alignment.character_start_times_seconds;
-  const ends = alignment.character_end_times_seconds;
-  const duration = pcm.length / (2 * sampleRate);
-  let index = 0;
-  let previousCut = 0;
-  const clips = sentences.map((sentence, i) => {
-    index += Array.from(sentence).length;
-    const end = ends[index - 1];
-    const nextStart = i + 1 < sentences.length ? starts[index + 1] : duration;
-    const cut = i + 1 === sentences.length ? pcm.length : Math.round((end + nextStart) * sampleRate / 2) * 2;
-    if (!Number.isFinite(end) || !Number.isFinite(nextStart) || !Number.isFinite(cut) ||
-        cut <= previousCut || cut > pcm.length) throw new Error('Incomplete speech timing');
-    const clip = pcm.subarray(previousCut, cut);
-    previousCut = cut;
-    index += 1;
-    return clip;
-  });
-  await mkdir(cache, { recursive: true });
-  await Promise.all(lines.map(async (line, i) => {
+function logTableVoice(event, fields) {
+  console.info('[table-voice]', JSON.stringify({ at: new Date().toISOString(), event, ...fields }));
+}
+
+async function _preparePair(line, roomCode, controller) {
+  const signal = controller.signal;
+  if (await _read(line)) {
+    logTableVoice('cache-hit', { roomCode, text: line });
+    return;
+  }
+  await recordSlot(async () => {
+    signal.throwIfAborted();
+    const text = line + '.';
+    logTableVoice('tts-request', { roomCode, voice, model: 'eleven_v4_turbo', text });
+    const response = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + voice + '?output_format=mp3_44100_128', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'xi-api-key': process.env.ELEVENLABS_API_KEY },
+      body: JSON.stringify({ text, model_id: 'eleven_v4_turbo', language_code: 'en' }),
+      signal,
+    });
+    if (!response.ok) {
+      const error = new Error('ElevenLabs HTTP ' + response.status);
+      if ([401, 402, 403, 429].includes(response.status)) controller.abort(error);
+      throw error;
+    }
+    const mp3 = Buffer.from(await response.arrayBuffer());
+    if (!mp3.length) throw new Error('Invalid speech audio');
+    await mkdir(cache, { recursive: true });
     const file = _file(line);
     const temporary = file + '.' + randomUUID();
-    await writeFile(temporary, clips[i]);
+    await writeFile(temporary, mp3);
     await rename(temporary, file);
-  }));
-}
-
-async function _prepare(lines) {
-  const recordings = await Promise.all(lines.map(_read));
-  const missing = lines.filter((_, i) => !recordings[i]);
-  if (missing.length) await _record(missing);
-}
-
-async function prepareTableVoice(players) {
-  if (!process.env.ELEVENLABS_API_KEY) return;
-  const lines = _lines(players);
-  const jobs = new Set(lines.map(line => pending.get(line)).filter(Boolean));
-  const fresh = lines.filter(line => !pending.has(line));
-  if (fresh.length) {
-    const job = _prepare(fresh).finally(() => fresh.forEach(line => pending.delete(line)));
-    fresh.forEach(line => pending.set(line, job));
-    jobs.add(job);
-  }
-  // A voice outage must still let the lobby deal the cards.
-  await Promise.allSettled(jobs).then(results => {
-    if (results.some(result => result.status === 'rejected')) console.warn('[table-voice] Lobby audio preparation failed');
+    logTableVoice('tts-saved', { roomCode, text, bytes: mp3.length });
   });
+}
+
+function queueTableVoice(players, roomCode) {
+  if (!process.env.ELEVENLABS_API_KEY) return;
+  const fresh = _lines(players).filter(line => !pending.has(line));
+  if (!fresh.length) return;
+  const controller = new AbortController();
+  const expired = new Promise(resolve => controller.signal.addEventListener('abort', resolve, { once: true }));
+  const timeout = setTimeout(() => controller.abort(new Error('Lobby voice preparation timed out')), 30000);
+  const jobs = fresh.map(line => {
+    const job = _preparePair(line, roomCode, controller)
+      .catch(error => logTableVoice('tts-failed', { roomCode, text: line, reason: error.message }))
+      .finally(() => pending.delete(line));
+    pending.set(line, Promise.race([job, expired]));
+    return job;
+  });
+  void Promise.all(jobs).finally(() => clearTimeout(timeout));
 }
 
 async function readTableVoice(players) {
-  const entries = await Promise.all(_lines(players).map(async line => {
-    const pcm = await _read(line);
-    return [line, pcm?.toString('base64')];
+  const lines = _lines(players);
+  // A player joining just after the deal can still receive clips the lobby queued.
+  await Promise.all(lines.map(line => pending.get(line)));
+  const entries = await Promise.all(lines.map(async line => {
+    const mp3 = await _read(line);
+    return [line, mp3?.toString('base64')];
   }));
   return Object.fromEntries(entries.filter(([, audio]) => audio));
 }
 
-module.exports = { prepareTableVoice, readTableVoice };
+module.exports = { queueTableVoice, readTableVoice, logTableVoice };

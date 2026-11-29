@@ -65,6 +65,7 @@ import SpectatorView from '@/components/SpectatorView';
 import { takeOpeningDeal } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import TableVoiceControl from '@/components/TableVoiceControl';
+import { tableVoiceRosterKey } from '@/lib/tableSpeech';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import CountdownTimer from '@/components/CountdownTimer';
@@ -110,7 +111,7 @@ function _askPartial(halfSuitId: HalfSuitId, cardIds: CardId[]): PartialSelectio
 }
 
 export default function GamePage({ params }: PageProps) {
-  useLanguage();
+  const language = useLanguage();
   const canShowCards = useCardDeck();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -312,7 +313,7 @@ export default function GamePage({ params }: PageProps) {
     };
   }, [roomCode, shouldLoadGameSummary]);
 
-  const { muted, toggleMute, preload, playAskSuccess, playAskFail } = useAudio();
+  const { muted, toggleMute, preload, playDealSound, playAskSuccess, playAskFail, playDeclarationSuccess, playDeclarationFail } = useAudio();
 
   const getAskBubbleCardIds = useCallback((result: { targetId: string; cardId: CardId }) => {
     const activeBatch = pendingAskBatchRef.current;
@@ -356,7 +357,7 @@ export default function GamePage({ params }: PageProps) {
     lastAsk: myPlayerId ? lastAskResult : null, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
     savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
-    declaration: lastDeclareResult, players, onReply: tableAsk?.isBatch ? playReply : undefined,
+    declaration: lastDeclareResult, players, onReply: language !== 'en' || tableAsk?.isBatch ? playReply : undefined,
   });
 
   const updatePendingAskBatch = useCallback((nextBatch: PendingAskBatch | null) => {
@@ -434,6 +435,8 @@ export default function GamePage({ params }: PageProps) {
 
   useEffect(() => {
     if (lastDeclareResult) {
+      if (lastDeclareResult.correct) playDeclarationSuccess();
+      else playDeclarationFail();
       updatePendingAskBatch(null);
       setActionLoading(false);
       setDeclareMode(false);
@@ -445,13 +448,14 @@ export default function GamePage({ params }: PageProps) {
       setSelectedAskHalfSuit(null);
       setShowAskInline(false);
     }
-  }, [lastDeclareResult, updatePendingAskBatch]);
+  }, [lastDeclareResult, playDeclarationSuccess, playDeclarationFail, updatePendingAskBatch]);
 
   useEffect(() => {
     if (!roomCode || !canShowCards || !myPlayerId || !myHand.length || !takeOpeningDeal(roomCode)) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     setIsDealAnimating(true);
-  }, [roomCode, canShowCards, myPlayerId, myHand.length]);
+    playDealSound();
+  }, [roomCode, canShowCards, myPlayerId, myHand.length, playDealSound]);
 
   // Redirect to room lobby when rematch is accepted
   useEffect(() => {
@@ -1033,6 +1037,9 @@ export default function GamePage({ params }: PageProps) {
         canJoin={false}
       >
         <SpectatorView
+          spectatorToken={spectatorToken}
+          muted={muted}
+          onToggleMute={toggleMute}
           wsStatus={wsStatus}
           players={players}
           spectatorHands={spectatorHands}
@@ -1095,7 +1102,10 @@ export default function GamePage({ params }: PageProps) {
       />
 
       <VoiceAudioLayer />
-      <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code} bearerToken={gameBearerToken} />
+      {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code} bearerToken={gameBearerToken}
+        rosterKey={tableVoiceRosterKey(players)}
+        move={reactionBubble ? reactionAsk : nextAskAnimation} latestAskId={lastAskResult?.voiceEventId}
+        declarationActive={!!lastDeclareResult && !lastAskResult} currentTurnId={gameState?.currentTurnPlayerId} getDisplayName={getPlayerDisplayName} />}
 
       {/*
        * Bot-takeover banner

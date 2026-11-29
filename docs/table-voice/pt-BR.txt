@@ -59,19 +59,3 @@ Você tem o rei de paus?
 [happy] Só tenho pose, essa carta não.
 [happy] Tanto suspense pra um não.
 [happy] Tem outra teoria?
-É essa.
-Quase certeza.
-Seguindo as pistas.
-Lendo os sinais.
-Está quase.
-Hora de pressionar.
-É bem provável.
-Meu melhor palpite.
-Testando o terreno.
-Vale conferir.
-Só um palpite.
-Última tentativa.
-[happy] Pode pedir a
-[happy] também, viu?
-Pergunta de
-Pergunta para

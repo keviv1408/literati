@@ -6,8 +6,14 @@ const request = require('supertest');
 let mockUser = null;
 const mockGetGame = jest.fn();
 const mockJoinRoom = jest.fn();
+const mockResolveSpectatorToken = jest.fn();
+const mockReadTableVoice = jest.fn();
 
 jest.mock('../middleware/auth', () => ({
+  optionalAuth: (req, res, next) => {
+    req.user = req.get('Authorization')?.startsWith('Bearer ') ? mockUser : null;
+    next();
+  },
   requireAuth: (req, res, next) => {
     if (!mockUser) {
       return res.status(401).json({ error: 'Unauthorized' });
@@ -15,6 +21,14 @@ jest.mock('../middleware/auth', () => ({
     req.user = mockUser;
     return next();
   },
+}));
+
+jest.mock('../game/gameSocketServer', () => ({
+  resolveSpectatorToken: (...args) => mockResolveSpectatorToken(...args),
+}));
+
+jest.mock('../lib/tableVoice', () => ({
+  readTableVoice: (...args) => mockReadTableVoice(...args),
 }));
 
 jest.mock('../game/gameStore', () => ({
@@ -172,5 +186,73 @@ describe('voice route', () => {
     expect(response.status).toBe(503);
     expect(response.body.error).toBe('Voice unavailable');
     expect(response.body.message).toMatch(/configured/i);
+  });
+});
+
+describe('table voice recordings', () => {
+  const players = [
+    { playerId: 'player-1', isBot: false },
+    { playerId: 'bot-1', isBot: true },
+  ];
+  const spectatorToken = '0123456789ABCDEF0123456789ABCDEF';
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockUser = null;
+    mockGetGame.mockReturnValue(buildGame(players));
+    mockReadTableVoice.mockResolvedValue({ 'Alice asks Bob': 'YQ==' });
+    mockResolveSpectatorToken.mockImplementation(async (room, token) =>
+      room === 'ABC123' && token === spectatorToken ? { code: room } : null);
+  });
+
+  it('returns the pack with a spectator link for the requested room', async () => {
+    const response = await request(buildApp()).get('/api/rooms/abc123/table-voice/mp3')
+      .set('Authorization', 'Spectator ' + spectatorToken);
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('private, no-cache');
+    expect(response.body).toEqual({ 'Alice asks Bob': 'YQ==' });
+    expect(mockResolveSpectatorToken).toHaveBeenCalledWith('ABC123', spectatorToken);
+    expect(mockReadTableVoice).toHaveBeenCalledWith(players, 'ABC123');
+  });
+
+  it('returns an empty pack to older PCM players after checking membership', async () => {
+    const app = buildApp();
+    const denied = await request(app).get('/api/rooms/ABC123/table-voice');
+    expect(denied.status).toBe(401);
+    mockUser = { id: 'player-1' };
+    const response = await request(app).get('/api/rooms/ABC123/table-voice')
+      .set('Authorization', 'Bearer test-token');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({});
+    expect(mockReadTableVoice).not.toHaveBeenCalled();
+  });
+
+  it('rejects the same spectator token in another room', async () => {
+    const response = await request(buildApp()).get('/api/rooms/XYZ789/table-voice/mp3')
+      .set('Authorization', 'Spectator ' + spectatorToken);
+    expect(response.status).toBe(403);
+    expect(mockReadTableVoice).not.toHaveBeenCalled();
+  });
+
+  it('keeps voice chat restricted to players', async () => {
+    const response = await request(buildApp()).post('/api/rooms/ABC123/voice/join')
+      .set('Authorization', 'Spectator ' + spectatorToken);
+    expect(response.status).toBe(401);
+    expect(mockJoinRoom).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [null, 401],
+    [{ id: 'outsider' }, 403],
+    [{ id: 'bot-1' }, 403],
+    [{ id: 'player-1' }, 200],
+    [{ isGuest: true, sessionId: 'player-1' }, 200],
+  ])('checks player membership for %j', async (user, status) => {
+    mockUser = user;
+    const response = await request(buildApp()).get('/api/rooms/ABC123/table-voice/mp3')
+      .set('Authorization', 'Bearer test-token');
+    expect(response.status).toBe(status);
+    expect(mockReadTableVoice).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+    expect(mockResolveSpectatorToken).not.toHaveBeenCalled();
   });
 });

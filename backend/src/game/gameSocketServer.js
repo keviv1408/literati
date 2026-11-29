@@ -120,7 +120,7 @@
  */
 
 const { accountDisplayName } = require('../sessions/accountDisplayName');
-const { prepareTableVoice } = require('../lib/tableVoice');
+const { queueTableVoice, logTableVoice } = require('../lib/tableVoice');
 const { WebSocketServer, WebSocket } = require('ws');
 const url = require('url');
 const crypto = require('crypto');
@@ -2075,9 +2075,16 @@ async function handleAskCard(
   updateTeamIntentAfterAsk(gs, askerId, cardId, success);
 
   const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success);
-  // Broadcast ask result to all players
+  const voiceEventId = crypto.randomUUID();
+  const serverTime = Date.now();
+  logTableVoice('ask-result', {
+    roomCode, voiceEventId, serverTime, askerId, asker: gs.players.find(p => p.playerId === askerId)?.displayName,
+    targetId, target: gs.players.find(p => p.playerId === targetId)?.displayName, cardId, success, newTurnPlayerId,
+    botDelayMs: gs.botDelayMs, batchSize: publicBatchCardIds?.length ?? 1,
+  });
   broadcastToGame(roomCode, {
     type:            'ask_result',
+    voiceEventId, serverTime,
     animation,
     askerId,
     targetId,
@@ -3239,7 +3246,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       // Spin up a new game instance with the same team assignments and seat
       // positions — cards are freshly dealt but player identities, teams, and
       // seat indices are preserved exactly.
-      await prepareTableVoice(seats);
+      queueTableVoice(seats, roomCode);
       const newGs = createGame({
         roomCode,
         roomId:      rematchRoomId,

@@ -19,7 +19,9 @@
 import React from 'react';
 import { render, screen, waitFor, act, fireEvent, within, cleanup } from '@testing-library/react';
 import type { useGameSocket, UseGameSocketReturn } from '@/hooks/useGameSocket';
-import { playAskFail, playAskSuccess } from '@/lib/audio';
+import { getTableAudioContext, playAskFail, playAskSuccess, playDealSound } from '@/lib/audio';
+import { i18n } from '@/lib/i18n';
+import { queueOpeningDeal } from '@/lib/openingDeal';
 import type { ReconnectResult } from '@/hooks/useReconnect';
 import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
 
@@ -29,17 +31,20 @@ import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
 
 jest.mock('@/lib/audio', () => ({
   ...jest.requireActual('@/lib/audio'),
+  getTableAudioContext: jest.fn().mockReturnValue(null),
   playAskFail: jest.fn(),
   playAskSuccess: jest.fn(),
+  playDealSound: jest.fn(),
 }));
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+let mockSpectatorToken: string | null = null;
 // The real router is stable across renders; a new object each render would refetch the room.
 const mockRouter = { push: mockPush, replace: mockReplace };
 jest.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
-  useSearchParams: () => ({ get: () => null }),
+  useSearchParams: () => ({ get: (key: string) => key === 'spectatorToken' ? mockSpectatorToken : null }),
 }));
 
 type GameSocketOptions = Parameters<typeof useGameSocket>[0];
@@ -68,6 +73,11 @@ jest.mock('@/hooks/useReconnect', () => {
 // Mock the API module
 const mockGetRoomByCode = jest.fn();
 const mockGetGameSummary = jest.fn();
+const mockFetch = jest.fn().mockResolvedValue({
+  ok: true,
+  json: async () => ({ 'Me asks Alice': 'YQ==' }),
+  arrayBuffer: async () => new ArrayBuffer(1),
+});
 jest.mock('@/lib/api', () => ({
   getRoomByCode: (...args: unknown[]) => mockGetRoomByCode(...args),
   getGameSummary: (...args: unknown[]) => mockGetGameSummary(...args),
@@ -83,6 +93,7 @@ jest.mock('@/lib/api', () => ({
     }
   },
   API_URL: 'http://localhost:3001',
+  HTTP_API_URL: 'http://localhost:3001',
 }));
 
 // Mock backendSession
@@ -151,11 +162,15 @@ function sendWsMessage(msg: Record<string, unknown>) {
 
 // Dynamic import to allow mock hoisting to work properly
 let GamePage: React.ComponentType<{ params: Promise<{ 'room-id': string }> }>;
+const originalFetch = global.fetch;
 
 beforeAll(async () => {
+  global.fetch = mockFetch;
   const mod = await import('@/app/game/[room-id]/page');
   GamePage = mod.default;
 });
+
+afterAll(() => { global.fetch = originalFetch; });
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -197,6 +212,7 @@ async function _advanceTime(ms: number) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSpectatorToken = null;
   lastMockWsInstance = null;
   mockGameSocket = null;
   mockReconnect = null;
@@ -1031,6 +1047,82 @@ function makeGameInit(
 }
 
 describe('queued ask animations', () => {
+  it('plays the queued opening deal once, even if the seat reconnects', async () => {
+    queueOpeningDeal('ABC123');
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    const init = makeGameInit('me', [makePlayer('me', 'Me', 1, 0), makePlayer('p2', 'Alice', 2, 1)]);
+    act(() => { openWs(); sendWsMessage(init); });
+    expect(playDealSound).toHaveBeenCalledTimes(1);
+    act(() => { sendWsMessage(init); });
+    expect(playDealSound).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['player', 'fr', false], ['spectator', 'ja', true],
+    ['spectator', 'en', true], ['spectator', 'en', false],
+  ] as const)('routes a single-card reply for a %s in %s (success=%s)', async (viewer, language, success) => {
+    await i18n.changeLanguage(language);
+    if (viewer === 'spectator') mockSpectatorToken = (success ? 'A' : 'B').repeat(32);
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    const { unmount } = render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    const init = makeGameInit('me', [makePlayer('me', 'Me', 1, 0), makePlayer('p2', 'Alice', 2, 1)]);
+    act(() => {
+      openWs();
+      sendWsMessage(viewer === 'player' ? init : { ...init, type: 'spectator_init', hands: {} });
+    });
+    await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
+    const start = jest.fn();
+    if (language === 'en') {
+      expect(mockFetch).toHaveBeenCalledWith('http://localhost:3001/api/rooms/ABC123/table-voice/mp3', {
+        headers: { Authorization: 'Spectator ' + mockSpectatorToken },
+      });
+      jest.mocked(getTableAudioContext).mockReturnValue({
+        currentTime: 0,
+        decodeAudioData: async () => ({ duration: 0.1 }),
+        createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
+        createBufferSource: () => ({
+          onended: null as (() => void) | null,
+          start() { start(); this.onended?.(); },
+          connect() {}, disconnect() {}, stop() {},
+        }),
+      } as unknown as AudioContext);
+    }
+    jest.useFakeTimers();
+    try {
+      act(() => sendWsMessage({
+        type: 'ask_result', voiceEventId: 'test-move', serverTime: Date.now(),
+        askerId: 'me', targetId: 'p2', cardId: '5_h', success,
+        newTurnPlayerId: success ? 'me' : 'p2', lastMove: '5',
+      }));
+      await _advanceTime(20);
+      expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
+      if (language === 'en') {
+        expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/amuro/ask/5_h.wav');
+        expect(start).toHaveBeenCalledTimes(2);
+      }
+      await _advanceTime(1400);
+      await _advanceTime(1);
+      expect(screen.getByTestId((success ? 'given' : 'denied') + '-speech-bubble-overlay')).toBeInTheDocument();
+      if (language === 'en') {
+        expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/' + (success ? 'given' : 'deny') + '/'));
+        expect(start).toHaveBeenCalledTimes(3);
+        expect(playAskSuccess).not.toHaveBeenCalled();
+        expect(playAskFail).not.toHaveBeenCalled();
+      } else {
+        expect(getTableAudioContext).not.toHaveBeenCalled();
+        expect(success ? playAskSuccess : playAskFail).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      jest.mocked(getTableAudioContext).mockReturnValue(null);
+      unmount();
+      jest.useRealTimers();
+      await act(async () => { await i18n.changeLanguage('en'); });
+    }
+  });
+
   it.each([false, true])('unlocks Maya’s hand with her badge after a denial (rejoined: %s)', async rejoined => {
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);
@@ -1171,6 +1263,8 @@ describe('queued ask animations', () => {
       act(() => sendWsMessage({ type: 'game_state', state: { ...state, currentTurnPlayerId: finalTurn } }));
       expect(document.querySelector('.asked-seat')).toBeNull();
       expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', finalTurn);
+      expect(playAskSuccess).toHaveBeenCalledTimes(allGiven ? 5 : 4);
+      expect(playAskFail).toHaveBeenCalledTimes(allGiven ? 0 : 1);
     } finally {
       jest.useRealTimers();
     }

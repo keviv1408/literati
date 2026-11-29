@@ -59,18 +59,3 @@ Tu as le roi de trèfle ?
 [happy] De l’ambiance, mais pas cette carte !
 [happy] Tout ce suspense pour un non.
 [happy] Je l’ai pas. Une autre théorie ?
-Je me lance.
-Ça doit être ça.
-Je suis les indices.
-Je décode les signes.
-Ça se précise.
-On accélère.
-Il y a de grandes chances.
-C’est ma meilleure piste.
-Je tente le coup.
-Ça vaut le coup d’essayer.
-Au hasard.
-Dernier recours.
-[happy] Tu peux aussi demander à
-Qui pose la question ?
-Qui répond ?

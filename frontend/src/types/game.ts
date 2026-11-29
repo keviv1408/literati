@@ -154,6 +154,8 @@ export interface BotAskNarration {
 /** Result of an ask-card action. */
 export interface AskResultPayload {
   type: 'ask_result';
+  voiceEventId?: string;
+  serverTime?: number;
   askerId: string;
   targetId: string;
   cardId: CardId;
