@@ -237,6 +237,7 @@ const MAX_BOT_DELAY_MS = 12_000;
 
 /** Time a human player has to act before the server auto-moves for them (ms) */
 const HUMAN_TURN_TIMEOUT_MS = 60_000;
+const AFTER_ASK_PAUSE_MS = 2_000;
 
 /**
  * Time the declaring team has to choose which teammate takes the next turn
@@ -644,7 +645,8 @@ async function updateStats(gs) {
  * Schedule a bot turn if the current-turn player is a bot.
  * @param {Object} gs
  */
-function scheduleBotTurnIfNeeded(gs) {
+function scheduleBotTurnIfNeeded(gs, elapsedMs = 0) {
+  if (gs.askHandoff) return;
   if (gs.status !== 'active') return;
 
   if (getCardCount(gs, gs.currentTurnPlayerId) === 0) {
@@ -682,10 +684,11 @@ function scheduleBotTurnIfNeeded(gs) {
     clearTimeout(existingTimer);
   }
 
+  const botDelayMs = (gs.botDelayMs ?? BOT_TURN_DELAY_MS) - elapsedMs;
   const timer = setTimeout(() => {
     _botTimers.delete(gs.roomCode);
     executeBotTurn(gs.roomCode, gs.currentTurnPlayerId);
-  }, gs.botDelayMs ?? BOT_TURN_DELAY_MS);
+  }, Math.max(0, botDelayMs));
 
   _botTimers.set(gs.roomCode, timer);
 }
@@ -705,6 +708,7 @@ function scheduleBotTurnIfNeeded(gs) {
  * @param {Object} gs
  */
 function scheduleTurnTimerIfNeeded(gs) {
+  if (gs.askHandoff) return;
   if (gs.status !== 'active') return;
 
   const currentPlayer = gs.players.find((p) => p.playerId === gs.currentTurnPlayerId);
@@ -915,6 +919,7 @@ function _hasReconnectWindowsForRoom(roomCode) {
  * @param {string} roomCode
  */
 function _clearRoomRuntimeState(roomCode) {
+  _cancelAskHandoff(getGame(roomCode));
   cancelTurnTimer(roomCode);
   cancelBotTimer(roomCode);
   cancelBotDeclarationTimer(roomCode);
@@ -1664,6 +1669,7 @@ function handlePlayerDisconnect(roomCode, playerId, isSpectator) {
 function handleDeclareSelecting(roomCode, playerId, halfSuitId) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
+  if (gs.askHandoff) return;
   if (gs.currentTurnPlayerId !== playerId) return; // only active player
 
   const key = `${roomCode}:${playerId}`;
@@ -1699,6 +1705,8 @@ function handleDeclareSelecting(roomCode, playerId, halfSuitId) {
 async function executeTimedOutTurn(roomCode, playerId) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active' || gs.currentTurnPlayerId !== playerId) return;
+
+  if (gs.askHandoff) return;
 
   console.log(`[game-ws] Turn timeout for player ${playerId} in room ${roomCode} — auto-moving`);
 
@@ -1812,6 +1820,7 @@ async function executeTimedOutTurn(roomCode, playerId) {
 function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, assignment) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
+  if (gs.askHandoff) return;
   if (gs.currentTurnPlayerId !== playerId) return; // ignore if not their turn
   if (flow !== 'ask' && flow !== 'declare') return; // ignore unknown flows
   if (!halfSuitId) return; // half-suit is the minimum required context
@@ -1854,6 +1863,7 @@ function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, as
 async function executeBotTurn(roomCode, botId) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
+  if (gs.askHandoff) return;
   if (gs.currentTurnPlayerId !== botId) return; // Turn changed since scheduled
 
   // Guard: if a disconnected human player reclaimed their seat while this
@@ -1934,6 +1944,47 @@ function sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds) {
   return sanitizedCardIds.length > 1 ? sanitizedCardIds : undefined;
 }
 
+function _cancelAskHandoff(gs) {
+  if (!gs) return;
+  clearTimeout(gs.askHandoff?.timer);
+  delete gs.askHandoff;
+}
+
+function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
+  const speed = gs.botDelayMs ?? BOT_TURN_DELAY_MS;
+  const previous = gs.askHandoff;
+  const continuation = Boolean(previous);
+  const checkMs = continuation ? 0 : Math.min(1400, Math.max(1000, speed - 2000));
+  const replyLeadMs = Math.min(400, Math.max(150, speed - 3000));
+  const readMs = speed - 1000;
+  const replyMs = success && !continuation ? readMs - checkMs : replyLeadMs;
+  // The denied card stays readable until its final 440ms fade starts.
+  const denialMs = continuation ? 1750 : readMs + 440 - checkMs - replyMs;
+  const motionMs = success ? 2000 : denialMs;
+  const now = Date.now();
+  const playbackEndsAt = Math.max(now, previous?.playbackEndsAt ?? now) + checkMs + replyMs + motionMs;
+  const nextCardId = success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
+  const roomCode = gs.roomCode;
+  // A continuation replaces the same fan's deadline, so only its final card pays the pause.
+  clearTimeout(previous?.timer);
+  const timer = setTimeout(() => {
+    if (getGame(roomCode) !== gs || gs.askHandoff?.timer !== timer) return;
+    _cancelAskHandoff(gs);
+    if (gs.status !== 'active') return;
+    broadcastToGame(roomCode, { type: 'game_state', state: serializePublicState(gs) });
+    scheduleBotTurnIfNeeded(gs, Date.now() - now);
+    scheduleTurnTimerIfNeeded(gs);
+  }, playbackEndsAt + AFTER_ASK_PAUSE_MS - now);
+  gs.askHandoff = { askerId, targetId, batch, nextCardId, playbackEndsAt, timer };
+  return { checkMs, replyMs, motionMs };
+}
+
+function _turnOnHold(gs, ws) {
+  if (!gs.askHandoff) return false;
+  if (ws) sendJson(ws, { type: 'error', code: 'ASK_RESOLVING', message: 'Let this ask finish first.' });
+  return true;
+}
+
 /**
  * Handle an ask-card action.
  *
@@ -1995,6 +2046,10 @@ async function handleAskCard(
     return;
   }
 
+  const held = gs.askHandoff;
+  const continuesFan = held && held.askerId === askerId && held.targetId === targetId &&
+    held.nextCardId === cardId && Array.isArray(batchCardIds) && batchCardIds.includes(cardId);
+  if (!continuesFan && _turnOnHold(gs, ws)) return;
   const validation = validateAsk(gs, askerId, targetId, cardId);
   if (!validation.valid) {
     if (ws) sendJson(ws, { type: 'error', message: validation.error, code: validation.errorCode });
@@ -2016,7 +2071,7 @@ async function handleAskCard(
 
   // Track which hands changed
   const changedHands = new Set([askerId, targetId]);
-  const publicBatchCardIds = sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds);
+  const publicBatchCardIds = continuesFan ? held.batch : sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds);
 
   // Apply the ask (mutates gs)
   const { success, newTurnPlayerId, lastMove } = applyAsk(gs, askerId, targetId, cardId);
@@ -2025,9 +2080,11 @@ async function handleAskCard(
   updateKnowledgeAfterAsk(gs, askerId, targetId, cardId, success);
   updateTeamIntentAfterAsk(gs, askerId, cardId, success);
 
+  const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success);
   // Broadcast ask result to all players
   broadcastToGame(roomCode, {
     type:            'ask_result',
+    animation,
     askerId,
     targetId,
     cardId,
@@ -2041,13 +2098,7 @@ async function handleAskCard(
   // Broadcast updated state + personalized hands
   broadcastStateUpdate(gs, changedHands);
 
-  // Persist to Supabase
-  const supabase = getSupabaseClient();
-  await persistGameState(gs, supabase);
-
-  // Schedule next bot turn or human turn timer as needed
-  scheduleBotTurnIfNeeded(gs);
-  scheduleTurnTimerIfNeeded(gs);
+  await persistGameState(gs, getSupabaseClient());
 }
 
 // ---------------------------------------------------------------------------
@@ -2217,6 +2268,7 @@ function handleChooseTurnRecipient(roomCode, playerId, recipientId) {
 function handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
+  if (_turnOnHold(gs, ws)) return;
 
   // Only the current turn player may redirect the turn.
   if (gs.currentTurnPlayerId !== requesterId) {
@@ -2320,6 +2372,7 @@ function handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) {
 function handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
+  if (_turnOnHold(gs, ws)) return;
 
   // 1. Only the current turn player may pass the turn (declarant eligibility).
   if (gs.currentTurnPlayerId !== requesterId) {
@@ -2502,6 +2555,7 @@ async function handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, i
     return;
   }
 
+  if (_turnOnHold(gs, ws)) return;
   const validation = validateDeclaration(gs, declarerId, halfSuitId, assignment);
   if (!validation.valid) {
     if (ws) sendJson(ws, { type: 'error', message: validation.error, code: validation.errorCode });
@@ -2697,6 +2751,7 @@ async function handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, i
 function handleDeclareProgress(roomCode, declarerId, halfSuitId, assignment) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
+  if (gs.askHandoff) return;
 
   // Only the current-turn player may send declaration progress.
   if (gs.currentTurnPlayerId !== declarerId) return;
@@ -4003,6 +4058,7 @@ module.exports = {
   _handleRematchTimeout,
   cancelBotTimer,
   // Exported for unit testing:
+  _cancelAskHandoff,
   resolveSpectatorToken,
   executeTimedOutTurn,
   sanitizePartialStateForBroadcast,

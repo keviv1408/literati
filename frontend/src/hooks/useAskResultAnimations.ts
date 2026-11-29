@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { DEFAULT_BOT_DELAY_MS, type AskResultPayload, type CardId } from '@/types/game';
 
 export interface CardFlightState {
   askerId: string;
   cardId: CardId;
+  durationMs?: number;
   fromX: number;
   fromY: number;
   toX: number;
@@ -23,8 +24,25 @@ export interface AskDeniedCueState {
 
 export type { AskSpeechBubbleState };
 
-export const DENIED_REPLY_MS = 1000;
-const ASKER_BUBBLE_MS = 2400;
+const CHECK_HAND_MS = 1400;
+const REPLY_LEAD_MS = 400;
+const DENIAL_MS = 1750;
+
+export interface TableAsk {
+  askerId: string;
+  targetId: string;
+  cards: CardId[];
+  denied: CardId | null;
+  exitMs?: number;
+}
+
+interface AskFrame {
+  result: AskResultPayload;
+  tableAsk: TableAsk;
+  question?: AskSpeechBubbleState;
+  flight?: CardFlightState;
+  denial?: AskDeniedCueState;
+}
 
 interface UseAskResultAnimationsOptions {
   botDelayMs?: number;
@@ -48,7 +66,7 @@ const BOT_ASK_BUBBLE_LEAD_INS = {
   emergency_guess: ['Just guessing', 'Last resort'],
 } as const;
 
-function stableHash(input: string): number {
+function _stableHash(input: string): number {
   let hash = 2166136261;
 
   for (let index = 0; index < input.length; index += 1) {
@@ -72,142 +90,103 @@ function _botAskLeadIn(result: AskResultPayload): string {
   ].join('|');
 
   const leadIns = BOT_ASK_BUBBLE_LEAD_INS[narration.reason];
-  const leadIn = leadIns[stableHash(templateKey) % leadIns.length];
+  const leadIn = leadIns[_stableHash(templateKey) % leadIns.length];
   return `${leadIn}. `;
 }
 
-/**
- * Derives ask-result visual overlays from the live `ask_result` payload.
- *
- * Successful asks produce a card-flight from target → asker.
- * Denied asks produce a temporary denial cue over the asked player's seat.
- */
+function _localAskTiming(speed: number, continuation: boolean, success: boolean, paced: boolean) {
+  const checkMs = continuation ? 0 : Math.min(CHECK_HAND_MS, Math.max(1000, speed - 2000));
+  const leadMs = Math.min(REPLY_LEAD_MS, Math.max(150, speed - 3000));
+  const readMs = speed - 1000;
+  const holdFan = paced && !continuation;
+  const replyMs = holdFan && success ? readMs - checkMs : leadMs;
+  const denialMs = holdFan ? readMs + 440 - checkMs - replyMs : DENIAL_MS;
+  return { checkMs, replyMs, motionMs: success ? 2000 : denialMs };
+}
+
 export function useAskResultAnimations(
   lastAskResult: AskResultPayload | null,
   options: UseAskResultAnimationsOptions = {},
 ) {
   const readAskContext = useEffectEvent((result: AskResultPayload) => ({
-    overrideBubbleCardIds: options.getAskBubbleCardIds?.(result),
+    cards: options.getAskBubbleCardIds?.(result) ?? result.batchCardIds ?? [result.cardId],
     targetName: options.getPlayerDisplayName?.(result.targetId),
+    botDelayMs: options.botDelayMs ?? DEFAULT_BOT_DELAY_MS,
   }));
-  // The server applies speed changes to the next bot turn, so snapshot the delay for each reveal.
-  const readDeniedCardDuration = useEffectEvent(() => (options.botDelayMs ?? DEFAULT_BOT_DELAY_MS) - DENIED_REPLY_MS);
   const { nextAskAnimation, finishAskAnimation } = options;
-  const animationResult = nextAskAnimation === undefined ? lastAskResult : nextAskAnimation;
-  const speechResult = nextAskAnimation ?? lastAskResult;
-  const [visual, setVisual] = useState<{
-    result: AskResultPayload;
-    flight?: CardFlightState;
-    denial?: AskDeniedCueState;
-    denialComplete?: true;
-  } | null>(null);
-  const [speech, setSpeech] = useState<{ result: AskResultPayload; bubble: AskSpeechBubbleState } | null>(null);
-
-  const batchStart = useRef<{ key: string; time: number } | null>(null);
-  useEffect(() => {
-    if (!speechResult) {
-      batchStart.current = null;
-      return;
-    }
-
-    const { overrideBubbleCardIds, targetName } = readAskContext(speechResult);
-    const receivedAt = Date.now();
-    let bubbleTimer: ReturnType<typeof setTimeout> | undefined;
-    const frameId = requestAnimationFrame(() => {
-      const askerEl = getPlayerSeatElement(speechResult.askerId);
-      if (askerEl) {
-        const bubbleCardIds =
-          overrideBubbleCardIds?.length
-            ? overrideBubbleCardIds
-            : speechResult.batchCardIds?.length
-              ? speechResult.batchCardIds
-              : [speechResult.cardId];
-        const leadIn = bubbleCardIds.length === 1 && !speechResult.batchCardIds?.length
-          ? _botAskLeadIn(speechResult)
-          : '';
-        const question = targetName ? `${targetName}, can I have the` : 'Can I have the';
-        // A multi-card ask receives a separate result for each card.
-        const batchKey = bubbleCardIds.length > 1
-          ? JSON.stringify([speechResult.askerId, speechResult.targetId, ...bubbleCardIds])
-          : null;
-        if (!batchKey) {
-          batchStart.current = null;
-        } else if (batchStart.current?.key !== batchKey || speechResult.cardId === bubbleCardIds[0]) {
-          batchStart.current = { key: batchKey, time: receivedAt };
-        }
-        const expiresAt = (batchStart.current?.time ?? receivedAt) + ASKER_BUBBLE_MS;
-        const remaining = expiresAt - Date.now();
-        if (remaining > 0) {
-          setSpeech({
-            result: speechResult,
-            bubble: { seat: askerEl, variant: 'ask', text: leadIn + question, cards: bubbleCardIds },
-          });
-          bubbleTimer = setTimeout(() => setSpeech(null), remaining);
-        } else {
-          setSpeech(null);
-        }
-      } else {
-        setSpeech(null);
-      }
-    });
-    return () => {
-      cancelAnimationFrame(frameId);
-      clearTimeout(bubbleTimer);
-    };
-  }, [speechResult]);
+  const paced = nextAskAnimation !== undefined;
+  const result = paced ? nextAskAnimation : lastAskResult;
+  const [frame, setFrame] = useState<AskFrame | null>(null);
 
   useEffect(() => {
-    if (!animationResult) return;
-    const frameId = requestAnimationFrame(() => {
-      const fromEl = getPlayerSeatElement(animationResult.targetId);
-      const toEl = getPlayerSeatElement(animationResult.askerId);
-      const table = fromEl?.closest('.game-table-space');
-      if (!fromEl || !toEl || !table) {
-        finishAskAnimation?.(animationResult);
+    if (!result) return;
+    const { cards, targetName, botDelayMs } = readAskContext(result);
+    let replyTimer: ReturnType<typeof setTimeout>;
+    let actionTimer: ReturnType<typeof setTimeout>;
+    const raf = requestAnimationFrame(() => {
+      const asker = getPlayerSeatElement(result.askerId);
+      const target = getPlayerSeatElement(result.targetId);
+      const space = target?.closest('.game-table-space');
+      if (!asker || !target || !space) {
+        finishAskAnimation?.(result);
         return;
       }
 
-      const { cardId, askerId, targetId } = animationResult;
-      if (animationResult.success) {
-        const fromRect = fromEl.getBoundingClientRect();
-        const bounds = table.getBoundingClientRect();
-        const toRect = toEl.getBoundingClientRect();
-        setVisual({
-          result: animationResult,
-          flight: {
-            askerId, cardId,
-            fromX: fromRect.left - bounds.left + fromRect.width / 2,
-            fromY: fromRect.top - bounds.top + fromRect.height / 2,
-            toX: toRect.left - bounds.left + toRect.width / 2,
-            toY: toRect.top - bounds.top + toRect.height / 2,
-          },
-        });
+      const index = cards.indexOf(result.cardId);
+      const remaining = index < 0 ? [result.cardId] : cards.slice(index);
+      const tableAsk = { askerId: result.askerId, targetId: result.targetId, cards: remaining, denied: null };
+      const reply: AskFrame = { result, tableAsk: result.success ? tableAsk : {
+        ...tableAsk, cards: [result.cardId], denied: result.cardId,
+      } };
+      // A batch has one question and one answer per attempted card.
+      const { checkMs, replyMs, motionMs } = result.animation ?? _localAskTiming(botDelayMs, index > 0, result.success, paced);
+      if (checkMs) {
+        const question = targetName ? targetName + ', can I have the' : 'Can I have the';
+        const leadIn = cards.length === 1 ? _botAskLeadIn(result) : '';
+        setFrame({ result, tableAsk, question: { seat: asker, variant: 'ask', text: leadIn + question, cards } });
+        replyTimer = setTimeout(() => setFrame(reply), checkMs);
       } else {
-        setVisual({
-          result: animationResult,
-          denial: { askerId, targetId, cardId, seat: fromEl, durationMs: readDeniedCardDuration() },
-        });
+        setFrame(reply);
       }
+      actionTimer = setTimeout(() => {
+        const { askerId, targetId, cardId } = result;
+        if (result.success) {
+          const from = target.getBoundingClientRect();
+          const to = asker.getBoundingClientRect();
+          const bounds = space.getBoundingClientRect();
+          setFrame({ result, tableAsk: { ...tableAsk, cards: remaining.slice(1) }, flight: {
+            askerId, cardId, durationMs: motionMs,
+            fromX: from.left - bounds.left + from.width / 2,
+            fromY: from.top - bounds.top + from.height / 2,
+            toX: to.left - bounds.left + to.width / 2,
+            toY: to.top - bounds.top + to.height / 2,
+          } });
+        } else {
+          setFrame({ ...reply, tableAsk: { ...reply.tableAsk, exitMs: motionMs },
+            denial: { askerId, targetId, cardId, seat: target, durationMs: motionMs } });
+        }
+      }, checkMs + replyMs);
     });
-    return () => cancelAnimationFrame(frameId);
-  }, [animationResult, finishAskAnimation]);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(replyTimer);
+      clearTimeout(actionTimer);
+    };
+  }, [result, finishAskAnimation, paced]);
 
-  const clearAnimation = useCallback(() => {
-    if (!animationResult) return;
-    setVisual(current => {
-      if (current?.result !== animationResult) return current;
-      return current.denial ? { result: animationResult, denialComplete: true } : null;
-    });
-    finishAskAnimation?.(animationResult);
-  }, [animationResult, finishAskAnimation]);
+  const clearAskAnimation = useCallback(() => {
+    if (!result) return;
+    setFrame(current => current?.result === result ? null : current);
+    finishAskAnimation?.(result);
+  }, [result, finishAskAnimation]);
 
-  const canReplyToDenial = visual?.denialComplete && visual.result === speechResult && speechResult === lastAskResult;
-
+  const active = frame?.result === result ? frame : null;
   return {
-    cardFlight: visual?.result === animationResult ? visual.flight ?? null : null,
-    askDeniedCue: visual?.result === animationResult ? visual.denial ?? null : null,
-    askSpeechBubble: speech?.result === speechResult ? speech.bubble : null,
-    reactionAsk: speechResult?.success || canReplyToDenial ? speechResult : null,
-    clearAskAnimation: clearAnimation,
+    tableAsk: active?.tableAsk,
+    cardFlight: active?.flight ?? null,
+    askDeniedCue: active?.denial ?? null,
+    askSpeechBubble: active?.question ?? null,
+    reactionAsk: active && !active.question ? active.result : null,
+    clearAskAnimation,
   };
 }

@@ -26,6 +26,8 @@
  */
 
 import React from 'react';
+import AskedCardFan from './AskedCardFan';
+import type { TableAsk } from '@/hooks/useAskResultAnimations';
 import DealAnimation from './DealAnimation';
 import GamePlayerSeat from './GamePlayerSeat';
 import type { GamePlayer } from '@/types/game';
@@ -92,6 +94,8 @@ export interface CircularGameTableProps {
   playerCount: 6 | 8;
   currentTurnPlayerId: string | null;
   indicatorActive: boolean;
+  tableAsk?: TableAsk;
+  presentingAskerId?: string;
   onOpeningDealComplete?: () => void;
   highlightedPlayerIds?: Set<string>;
   onSeatClick?: (playerId: string) => void;
@@ -120,6 +124,8 @@ export default function CircularGameTable({
   playerCount,
   currentTurnPlayerId,
   indicatorActive,
+  tableAsk,
+  presentingAskerId = tableAsk?.askerId,
   onOpeningDealComplete,
   highlightedPlayerIds,
   onSeatClick,
@@ -158,10 +164,12 @@ export default function CircularGameTable({
       {/* ── Center content (DeclaredBooksTable) ────────────────────────────── */}
       <div
         className={`game-table-felt absolute ${tabletopStyles.center}`}
+        data-showing-ask={presentingAskerId ? true : undefined}
         data-testid="game-table-center"
       >
         <div className="h-full flex items-center justify-center p-2 sm:p-3">
           {children}
+          {tableAsk && <AskedCardFan ask={tableAsk} />}
         </div>
       </div>
 
@@ -182,8 +190,9 @@ export default function CircularGameTable({
             myPlayerId={myPlayerId}
             currentTurnPlayerId={currentTurnPlayerId}
             isActiveTurn={
-              playerId === myPlayerId ? indicatorActive : undefined
+              presentingAskerId ? playerId === presentingAskerId : playerId === myPlayerId ? indicatorActive : undefined
             }
+            className={tableAsk && playerId === tableAsk.targetId ? 'asked-seat' : undefined}
             voiceState={playerId ? getSeatState(playerId) : null}
             isHighlighted={isHl}
             onHighlightClick={

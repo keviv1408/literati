@@ -45,8 +45,8 @@
  */
 
 import CardFan from '@/components/CardFan';
-import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { advanceAskMoveBatch, buildAskMoveSummaryMessage, type AskMoveBatch } from '@/lib/askMoveSummary';
+import React, { useCallback, useState } from 'react';
+import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import CircularGameTable from '@/components/CircularGameTable';
 import CardHand from '@/components/CardHand';
 import type { GameWsStatus, TurnTimerPayload, DeclarationTimerPayload, PostDeclarationTimerPayload } from '@/hooks/useGameSocket';
@@ -104,6 +104,7 @@ export interface SpectatorViewProps {
   lastAskResult: AskResultPayload | null;
   lastVisibleAskResult?: AskResultPayload | null;
   nextAskAnimation?: AskResultPayload | null;
+  onAskReply?: (success: boolean) => void;
   finishAskAnimation?: (result: AskResultPayload) => void;
   /** Most recent declaration result (used for the move log and last-move text). */
   lastDeclareResult: DeclarationResultPayload | null;
@@ -161,6 +162,7 @@ export default function SpectatorView({
   lastVisibleAskResult = lastAskResult,
   nextAskAnimation,
   finishAskAnimation,
+  onAskReply,
   lastDeclareResult,
   declareProgress,
   declarationReveal,
@@ -174,17 +176,11 @@ export default function SpectatorView({
   const [godModeEnabled, setGodModeEnabled] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
 
-  // ── Last-move display (transient 5-second flash) ───────────────────────────
-  const [lastResultMsg, setLastResultMsg] = useState<string | null>(null);
-  const [syntheticLastMoveMsg, setSyntheticLastMoveMsg] = useState<string | null>(null);
-  const lastResultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const observedAskBatchRef = useRef<AskMoveBatch | null>(null);
-  const processedAskResultKeyRef = useRef<string | null>(null);
-  const processedDeclareResultKeyRef = useRef<string | null>(null);
   const getPlayerDisplayName = useCallback((playerId: string) => {
     return players.find((p) => p.playerId === playerId)?.displayName;
   }, [players]);
   const {
+    tableAsk,
     cardFlight,
     askDeniedCue,
     askSpeechBubble,
@@ -198,83 +194,18 @@ export default function SpectatorView({
   });
   const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players);
   const speechBubble = reactionBubble ?? askSpeechBubble;
-  const showTransientLastResult = useEffectEvent((msg: string, persistentMessage: string | null = null) => {
-    setLastResultMsg(msg);
-    setSyntheticLastMoveMsg(persistentMessage);
-    if (lastResultTimer.current) clearTimeout(lastResultTimer.current);
-    lastResultTimer.current = setTimeout(() => setLastResultMsg(null), 5_000);
-  });
   const effectiveVariant =
     variant ?? (cardRemovalVariant as 'remove_2s' | 'remove_7s' | 'remove_8s');
-
-  useEffect(() => {
-    // The hook nulls the result on a reconnect, so an identical next result is a new ask, not a replay.
-    if (!lastAskResult) processedAskResultKeyRef.current = null;
-    if (!lastAskResult?.lastMove) return;
-    const askResultKey = [
-      lastAskResult.askerId,
-      lastAskResult.targetId,
-      lastAskResult.cardId,
-      lastAskResult.success ? '1' : '0',
-      lastAskResult.newTurnPlayerId,
-      lastAskResult.lastMove,
-    ].join('|');
-    if (processedAskResultKeyRef.current === askResultKey) return;
-    processedAskResultKeyRef.current = askResultKey;
-
-    const observedBatch = advanceAskMoveBatch(observedAskBatchRef.current, lastAskResult);
-    observedAskBatchRef.current = observedBatch;
-    const askerName =
-      players.find((player) => player.playerId === lastAskResult.askerId)?.displayName ?? 'Player';
-    const targetName =
-      players.find((player) => player.playerId === lastAskResult.targetId)?.displayName ?? 'Player';
-    const summaryMessage = buildAskMoveSummaryMessage(
-      observedBatch,
-      lastAskResult,
-      askerName,
-      targetName,
-    );
-
-    showTransientLastResult(summaryMessage ?? lastAskResult.lastMove, summaryMessage);
-  }, [lastAskResult, players]);
-
-  // A reload starts with no ask batch, so the summary from before a drop must not outlive the reconnect.
-  const clearAskSummary = useEffectEvent(() => {
-    setSyntheticLastMoveMsg(null);
-    observedAskBatchRef.current = null;
-  });
-  const lastWsStatusRef = useRef(wsStatus);
-  useEffect(() => {
-    const previous = lastWsStatusRef.current;
-    lastWsStatusRef.current = wsStatus;
-    if (previous === 'reconnecting' && wsStatus === 'connected') clearAskSummary();
-  }, [wsStatus]);
-
-  useEffect(() => {
-    const result = lastDeclareResult;
-    const msg = result?.lastMove ?? null;
-    if (!result || !msg) return;
-    const declareResultKey = [
-      result.declarerId,
-      result.halfSuitId,
-      result.correct ? '1' : '0',
-      result.winningTeam ?? 'none',
-      result.newTurnPlayerId ?? 'none',
-      msg,
-    ].join('|');
-    if (processedDeclareResultKeyRef.current === declareResultKey) return;
-    processedDeclareResultKeyRef.current = declareResultKey;
-    observedAskBatchRef.current = null;
-    showTransientLastResult(msg, null);
-  }, [lastDeclareResult]);
 
   // ── Derived values ─────────────────────────────────────────────────────────
   const effectivePlayerCount = playerCount ?? gamePlayerCount;
 
-  const currentTurnPlayer = gameState?.currentTurnPlayerId
-    ? players.find((p) => p.playerId === gameState.currentTurnPlayerId)
-    : null;
-  const displayedMove = lastResultMsg ?? syntheticLastMoveMsg ?? gameState?.lastMove ?? null;
+  const presentingAskerId = nextAskAnimation?.askerId ?? gameState?.askHandoffFrom;
+  const currentTurnPlayer = players.find(p => p.playerId === (presentingAskerId ?? gameState?.currentTurnPlayerId));
+  const displayedMove = useLastMoveRibbon({
+    lastAsk: lastAskResult, pendingAsk: nextAskAnimation, reply: reactionAsk,
+    savedMove: lastDeclareResult?.lastMove ?? gameState?.lastMove, players, onReply: onAskReply,
+  });
   const selectedPlayer = selectedPlayerId
     && godModeEnabled
     && players.some((player) => player.playerId === selectedPlayerId)
@@ -491,6 +422,8 @@ export default function SpectatorView({
       >
         <div className="game-table-space h-full w-full">
           <CircularGameTable
+            tableAsk={tableAsk}
+            presentingAskerId={presentingAskerId}
             players={players}
             myPlayerId={null}
             playerCount={(effectivePlayerCount === 8 ? 8 : 6) as 6 | 8}

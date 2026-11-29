@@ -41,9 +41,8 @@ export interface GameResult {
   scores: { team1: number; team2: number };
 }
 
-interface _Found {
+interface _Found extends Frame {
   index: number;
-  msg: Msg;
 }
 
 interface _Choice {
@@ -118,7 +117,7 @@ export async function playGame(opts: {
 class _Game {
   private readonly rng: Rng;
   private readonly startedAt = Date.now();
-  private readonly capMs: number;
+  private completedAnimationMs = 0;
   // Per socket, where the one-result check starts; kept apart from seat.read, which only scanFrames moves.
   private readonly marks = new Map<GameSocket, number>();
   private readonly kills: KillRecord[] = [];
@@ -143,13 +142,12 @@ class _Game {
     private readonly table: Table,
     private readonly stack: Stack,
     private readonly seed: number,
-    size: Size,
+    private readonly size: Size,
     private readonly plan: Kill[],
     private readonly run: Run,
     private readonly afterKillStart?: (seat: Seat) => void,
   ) {
     this.rng = createRng(seed);
-    this.capMs = GAME_CAP_MS[size];
     // A page may open and close a socket before its first game_init, as a dev build's double mount does.
     for (const seat of table.seats) this.covered.set(seat, (liveSocket(seat)?.index ?? 0) - 1);
   }
@@ -425,7 +423,7 @@ class _Game {
         this.covered.set(seat, live.index - 1);
         record.backAt = Math.max(record.backAt, backAt);
         record.backMs = Math.max(record.backMs, took);
-        this.run.log(`${seat.name} back ${took} ms after ${record.kill.kind} #${record.kill.id}, ${record.movesMadeWhileDown} move(s) made while down`);
+        this.run.log(`${seat.name} back ${took} ms after ${record.kill.kind} #${record.kill.id}`);
       } else if (Date.now() - down.origin > limit) {
         throw failure(`not back ${limit / 1000} s (took ${_seconds(Date.now() - down.origin)} s so far)`, where);
       }
@@ -529,8 +527,10 @@ class _Game {
     }
     const sentAs = settled ? '' : ', sent as the backend died';
     this.run.log(`move ${number}: ${this._describe(mover.playerId, move)}${sentAs}; turn ${this._name(model.turn)}`);
+    // A seat can reconnect after the card changes hands but before the next turn opens.
+    const appliedAt = settled?.result?.at ?? Date.now();
     for (const down of this.down) {
-      if (down.back) continue;
+      if (appliedAt < down.record.startedAt || (down.back && appliedAt >= down.record.backAt)) continue;
       down.record.movesMadeWhileDown += 1;
       down.record.heldTurnThroughout = false;
     }
@@ -623,6 +623,9 @@ class _Game {
       const clock = await this._frame(socket, result.index + 1, `turn_timer for ${this._name(next)} after the ask`, deadline, (m) =>
         m.type === 'turn_timer' && m.playerId === next,
       );
+      const { checkMs, replyMs, motionMs } = result.msg.animation;
+      const elapsed = clock.at - result.at;
+      this.completedAnimationMs += Math.min(checkMs + replyMs + motionMs, Math.max(0, elapsed));
       return { kind: 'ask', result, turns: [clock.msg.playerId], choice: null };
     }
 
@@ -754,8 +757,9 @@ class _Game {
   }
 
   private _checkCap(): void {
-    const ms = Date.now() - this.startedAt;
-    if (ms > this.capMs) throw failure(`the game ran past its ${this.capMs / 1000} s cap`, { move: this.moves + 1 });
+    const activeMs = Date.now() - this.startedAt - this.completedAnimationMs;
+    const capMs = GAME_CAP_MS[this.size];
+    if (activeMs > capMs) throw failure(`the game ran past its ${capMs / 1000} s cap outside ask animations`, { move: this.moves + 1 });
   }
 
   private _result(): GameResult {
@@ -792,7 +796,7 @@ class _Game {
 
 function _find(socket: GameSocket, from: number, match: (msg: Msg) => boolean): _Found | undefined {
   for (let index = from; index < socket.frames.length; index++) {
-    if (match(socket.frames[index].msg)) return { index, msg: socket.frames[index].msg };
+    if (match(socket.frames[index].msg)) return { index, ...socket.frames[index] };
   }
   return undefined;
 }

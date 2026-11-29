@@ -460,6 +460,8 @@ export function useGameSocket({
     let lost: { drop: SocketDrop; at: number } | null = null;
     let countTimer: ReturnType<typeof setTimeout> | undefined;
 
+    let handoffPending = false;
+
     function _discardAskAnimations() {
       setAskAnimations([]);
       setLastVisibleAskResult(null);
@@ -532,6 +534,7 @@ export function useGameSocket({
           setSpectatorHands({});
           setSpectatorMoveHistory([]);
           setPlayers(payload.players ?? []);
+          handoffPending = Boolean(payload.gameState?.askHandoffFrom);
           setGameState(payload.gameState ?? null);
           setVariant(initVariant);
           setPlayerCount(payload.playerCount ?? null);
@@ -561,6 +564,7 @@ export function useGameSocket({
           setPlayers(payload.players ?? []);
           setSpectatorHands(sortSpectatorHands(payload.hands, spectatorVariant));
           setSpectatorMoveHistory(payload.moveHistory ?? []);
+          handoffPending = Boolean(payload.gameState?.askHandoffFrom);
           setGameState(payload.gameState ?? null);
           setVariant(spectatorVariant);
           setPlayerCount(payload.playerCount ?? null);
@@ -599,6 +603,8 @@ export function useGameSocket({
         case 'game_state': {
           const { state } = msg as { state: PublicGameState };
           if (state) {
+            if (handoffPending && !state.askHandoffFrom) _discardAskAnimations();
+            handoffPending = Boolean(state.askHandoffFrom);
             setGameState(state);
             if (state.status === 'completed') _resetAskPlayback();
           }
@@ -635,8 +641,7 @@ export function useGameSocket({
         case 'declaration_result': {
           const payload = msg as unknown as DeclarationResultPayload;
           setLastDeclareResult(payload);
-          setLastAskResult(null);
-          setLastVisibleAskResult(null);
+          _resetAskPlayback();
           // Declaration completed; clear the previous turn timer immediately.
           setTurnTimer(null);
           // update eligible next-turn players list from the server payload

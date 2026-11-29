@@ -55,6 +55,7 @@ export const DEFAULT_BOT_DELAY_MS = 5000;
 export interface PublicGameState {
   status: 'active' | 'completed' | 'abandoned';
   currentTurnPlayerId: string | null;
+  askHandoffFrom?: string;
   scores: { team1: number; team2: number };
   lastMove: string | null;
   winner: 1 | 2 | null;
@@ -128,6 +129,7 @@ export interface AskResultPayload {
   targetId: string;
   cardId: CardId;
   batchCardIds?: CardId[];
+  animation?: { checkMs: number; replyMs: number; motionMs: number };
   botAskNarration?: BotAskNarration;
   success: boolean;
   newTurnPlayerId: string;

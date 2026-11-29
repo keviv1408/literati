@@ -40,7 +40,7 @@ jobs:
     # The filter's step timeout fails the job instead of cancelling it, so the output is empty and the soak runs.
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -66,7 +66,7 @@ jobs:
       - run: npm run soak:short
         working-directory: e2e
         # Stops the soak before the job timeout does, because a cancelled job skips the upload.
-        timeout-minutes: 9
+        timeout-minutes: 16
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
