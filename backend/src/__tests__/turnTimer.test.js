@@ -388,6 +388,35 @@ describe('scheduleBotTurnIfNeeded', () => {
     }
   });
 
+  it.each([1, 5])('accepts the next human ask as the last of %i successful transfers finishes', async count => {
+    const gs = makeGame();
+    const batch = ['2_h', '3_h', '4_h', '5_h', '6_h'].slice(0, count);
+    gs.hands.set('p1', new Set(['1_h', '8_s']));
+    gs.hands.set('p2', new Set([...batch, '9_s']));
+    setGame('TIMER1', gs);
+    const ws = makeMockWs();
+    registerConnection('TIMER1', 'p1', ws);
+    try {
+      for (const card of batch) {
+        await handleAskCard('TIMER1', 'p1', 'p2', card, count > 1 ? batch : undefined, ws);
+      }
+      const results = ws._messages.filter(m => m.type === 'ask_result');
+      expect(results.map(m => m.cardId)).toEqual(batch);
+      const duration = results.reduce((total, { animation }) =>
+        total + animation.checkMs + animation.replyMs + animation.motionMs, 0);
+      jest.advanceTimersByTime(duration - 1);
+      const followUp = () => handleAskCard('TIMER1', 'p1', 'p2', '9_s', undefined, ws);
+      await followUp();
+      expect(ws._messages.at(-1)).toMatchObject({ code: 'ASK_RESOLVING' });
+      jest.advanceTimersByTime(1);
+      expect(ws._messages).toContainEqual(expect.objectContaining({ type: 'turn_timer', playerId: 'p1' }));
+      await followUp();
+      expect(ws._messages.filter(m => m.type === 'ask_result').at(-1)).toMatchObject({ cardId: '9_s', success: true });
+    } finally {
+      removeConnection('TIMER1', 'p1');
+    }
+  });
+
   it.each([false, true])('hands over at denial exit and paces the next bot (respondent is a bot: %s)', async isBot => {
     const gs = makeGame({ botPlayers: isBot ? ['p2'] : [] });
     gs.botDelayMs = 5000;
