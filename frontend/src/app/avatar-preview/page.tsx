@@ -59,7 +59,7 @@ export default function AvatarPreviewPage() {
   const busy = Boolean(active || round.resting);
   useEffect(() => {
     if (!round.resting) return;
-    const timer = setTimeout(() => setRound(current => ({ ...current, resting: false })), 1200);
+    const timer = setTimeout(() => setRound(current => ({ ...current, resting: false })), 2000);
     return () => clearTimeout(timer);
   }, [round.resting]);
   const finishAskAnimation = useCallback((result: AskResultPayload) => {

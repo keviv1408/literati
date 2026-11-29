@@ -379,7 +379,7 @@ describe('scheduleBotTurnIfNeeded', () => {
       expect(animation.checkMs + animation.replyMs).toBe(speed - 1000);
       jest.advanceTimersByTime(speed - 1000 + animation.motionMs);
       expect(mockDecideBotMove).not.toHaveBeenCalled();
-      jest.advanceTimersByTime(1199);
+      jest.advanceTimersByTime(1999);
       expect(mockDecideBotMove).not.toHaveBeenCalled();
       jest.advanceTimersByTime(2);
       expect(mockDecideBotMove).toHaveBeenCalledTimes(1);

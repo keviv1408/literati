@@ -237,7 +237,7 @@ const MAX_BOT_DELAY_MS = 12_000;
 
 /** Time a human player has to act before the server auto-moves for them (ms) */
 const HUMAN_TURN_TIMEOUT_MS = 60_000;
-const AFTER_ASK_PAUSE_MS = 1_200;
+const AFTER_ASK_PAUSE_MS = 2_000;
 
 /**
  * Time the declaring team has to choose which teammate takes the next turn
