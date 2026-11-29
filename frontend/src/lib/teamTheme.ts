@@ -1,5 +1,6 @@
 /** Shared team color tokens for the lobby and game UI. */
 
+import { t } from '@/lib/i18n';
 import type { Team } from "@/types/room";
 
 export interface TeamStyleTokens {
@@ -21,7 +22,7 @@ export interface TeamStyleTokens {
 }
 export const TEAM_STYLES: Record<Team, TeamStyleTokens> = {
   1: {
-    label: "Team 1",
+    label: t('shared.team', { team: 1 }),
     headerBorder: "border-emerald-600/40",
     headerText: "text-emerald-400",
     headerBg: "bg-emerald-900/20",
@@ -34,11 +35,11 @@ export const TEAM_STYLES: Record<Team, TeamStyleTokens> = {
     playerText: "text-emerald-300",
     youPillBg: "bg-emerald-600/40",
     youPillText: "text-emerald-300",
-    aria: "Team 1 column",
+    aria: t('shared.teamColumn', { team: 1 }),
     cssVar: "team-a",
   },
   2: {
-    label: "Team 2",
+    label: t('shared.team', { team: 2 }),
     headerBorder: "border-blue-600/40",
     headerText: "text-blue-400",
     headerBg: "bg-blue-900/20",
@@ -51,7 +52,7 @@ export const TEAM_STYLES: Record<Team, TeamStyleTokens> = {
     playerText: "text-blue-300",
     youPillBg: "bg-blue-600/40",
     youPillText: "text-blue-300",
-    aria: "Team 2 column",
+    aria: t('shared.teamColumn', { team: 2 }),
     cssVar: "team-b",
   },
 } as const;

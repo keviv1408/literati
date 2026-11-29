@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+
 /**
  * Represents the user identity — either a Supabase-authenticated user
  * or an unauthenticated guest session.
@@ -31,13 +33,13 @@ export const DISPLAY_NAME_PATTERN = /^[a-zA-Z0-9 _\-'.]+$/;
 export function validateDisplayName(name: string): string | null {
   const trimmed = name.trim();
   if (trimmed.length < DISPLAY_NAME_MIN_LENGTH) {
-    return 'Display name cannot be empty.';
+    return t('validation.emptyName');
   }
   if (trimmed.length > DISPLAY_NAME_MAX_LENGTH) {
-    return `Display name must be ${DISPLAY_NAME_MAX_LENGTH} characters or fewer.`;
+    return t('validation.nameLength', { count: DISPLAY_NAME_MAX_LENGTH });
   }
   if (!DISPLAY_NAME_PATTERN.test(trimmed)) {
-    return "Only letters, numbers, spaces, and _ - ' . are allowed.";
+    return t('validation.nameCharacters');
   }
   return null;
 }

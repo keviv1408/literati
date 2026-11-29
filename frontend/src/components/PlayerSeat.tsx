@@ -31,6 +31,7 @@
  * <PlayerSeat seatIndex={3} player={null} />
  */
 
+import { t } from '@/lib/i18n';
 import React from "react";
 import Avatar from "@/components/Avatar";
 import { BotBadge } from "@/components/BotBadge";
@@ -113,7 +114,7 @@ const PlayerSeat: React.FC<PlayerSeatProps> = ({
         ]
           .filter(Boolean)
           .join(" ")}
-        aria-label={`Seat ${seatIndex + 1} — waiting for player`}
+        aria-label={t('lobby.waitingSeat', { seat: seatIndex + 1 })}
         role="listitem"
         data-seat-index={seatIndex}
         data-team={team}
@@ -125,7 +126,7 @@ const PlayerSeat: React.FC<PlayerSeatProps> = ({
           ⌛
         </span>
         <span className="text-[0.6rem] text-slate-700 font-medium">
-          Waiting…
+          {t('lobby.waiting')}
         </span>
       </div>
     );
@@ -152,16 +153,7 @@ const PlayerSeat: React.FC<PlayerSeatProps> = ({
       ]
         .filter(Boolean)
         .join(" ")}
-      aria-label={[
-        displayName,
-        isHost ? "host" : null,
-        isCurrentUser ? "you" : null,
-        isBot ? "bot" : null,
-        isActiveTurn ? "active turn" : null,
-        cardCount !== undefined ? `${cardCount} cards` : null,
-      ]
-        .filter(Boolean)
-        .join(", ")}
+      aria-label={t('lobby.seatLabel', { name: displayName, count: cardCount, context: [isHost && 'host', isCurrentUser && 'you', isBot && 'bot', isActiveTurn && 'active', cardCount !== undefined && 'cards'].filter(Boolean).join('_') || undefined })}
       role="listitem"
       data-seat-index={seatIndex}
       data-team={team}
@@ -180,7 +172,7 @@ const PlayerSeat: React.FC<PlayerSeatProps> = ({
           <span
             className="absolute -top-1 -right-1 text-[0.65rem] leading-none"
             aria-hidden="true"
-            title="Room host"
+            title={t('lobby.roomHost')}
           >
             👑
           </span>
@@ -245,7 +237,7 @@ const PlayerSeat: React.FC<PlayerSeatProps> = ({
             "
             aria-hidden="true"
           >
-            You
+            {t('lobby.you')}
           </span>
         )}
       </div>

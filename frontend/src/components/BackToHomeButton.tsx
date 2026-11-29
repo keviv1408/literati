@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import type { ComponentPropsWithoutRef } from 'react';
 
 type BackToHomeProps = ComponentPropsWithoutRef<'button'> & { variant?: 'default' | 'felt' };
@@ -15,7 +16,7 @@ export default function BackToHomeButton({ variant = 'default', className = '', 
       <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" className="size-5 shrink-0">
         <use href="/icons/high-diamond.svg#diamond" />
       </svg>
-      Back to Home
+      {t('lobby.backToHome')}
     </button>
   );
 }

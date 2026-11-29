@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * PlayingCard — renders a single playing card face-up or face-down.
@@ -57,7 +58,7 @@ export default function PlayingCard({
       <div
         className={baseClasses}
         role="img"
-        aria-label="Card (face down)"
+        aria-label={t('cards.PlayingCard.cardFaceDown')}
         onClick={disabled ? undefined : onClick}
         style={{ backgroundImage: `url("${backUrl}")` }}
       />
@@ -70,7 +71,7 @@ export default function PlayingCard({
     <div
       className={baseClasses}
       role={onClick ? 'button' : 'img'}
-      aria-label={`${rankStr} of ${SUIT_NAMES[suit]}${selected ? ' (selected)' : ''}`}
+      aria-label={t(selected ? 'cards.selectedLabel' : 'cards.label', { rank: rankStr, suit: SUIT_NAMES[suit] })}
       aria-pressed={onClick ? selected : undefined}
       tabIndex={onClick && !disabled ? 0 : undefined}
       onClick={disabled ? undefined : onClick}

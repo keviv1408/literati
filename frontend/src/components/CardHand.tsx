@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * CardHand — renders the local player's hand.
@@ -53,15 +54,14 @@ export default function CardHand({
         className="flex items-center justify-center h-16 text-xs text-slate-500"
         data-testid="card-hand-empty"
       >
-        No cards — waiting for the next declaration…
-      </div>
+        {t('cards.CardHand.noCardsWaitingForTheNextDeclaration')}</div>
     );
   }
 
   return (
     <div
       className="relative flex flex-col w-full"
-      aria-label={`Your hand: ${hand.length} card${hand.length !== 1 ? 's' : ''}`}
+      aria-label={t('cards.handLabel', { count: hand.length })}
       data-testid="card-hand"
     >
       {/* ── Desktop: clean sorted row/spread layout (hidden on mobile) ── */}

@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { cardLabel, type AskResultPayload, type GamePlayer } from '@/types/game';
 import { askSucceeds, type Step, type TableState } from './engine';
 import { PLAYERS } from './script';
@@ -29,6 +30,6 @@ export function askPayloadFor(step: Step, before: TableState, players = PLAYERS)
     cardId: step.card,
     success,
     newTurnPlayerId: success ? step.asker : step.target,
-    lastMove: `${asker} asked ${target} for ${cardLabel(step.card)} — ${success ? 'got it' : 'denied'}`,
+    lastMove: t(success ? 'tutorial.askSuccess' : 'tutorial.askDenied', { asker, target, card: cardLabel(step.card) }),
   };
 }

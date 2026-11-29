@@ -20,6 +20,7 @@
  *   disabled         — true while the vote cannot be sent
  */
 
+import { t } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import type { RematchVoteUpdatePayload, RematchDeclinedPayload } from '@/types/game';
 
@@ -73,19 +74,19 @@ function VoteRound({
   // ── Declined state ──────────────────────────────────────────────────────
   if (rematchDeclined) {
     const reason = {
-      timeout: 'Vote timed out',
-      majority_no: 'Majority voted no',
-      room_unavailable: 'This room is unavailable for a rematch.',
+      timeout: t('rematch.timeout'),
+      majority_no: t('rematch.majorityNo'),
+      room_unavailable: t('rematch.unavailable'),
     }[rematchDeclined.reason];
     return (
       <div
         className="flex flex-col items-center gap-3 px-4 py-4 rounded-2xl border border-slate-700/60 bg-slate-800/70 backdrop-blur-sm w-full max-w-sm"
         data-testid="rematch-declined-panel"
         role="status"
-        aria-label="Rematch declined"
+        aria-label={t('rematch.declined')}
       >
         <span className="text-2xl" aria-hidden="true">🚫</span>
-        <p className="text-sm font-semibold text-slate-300">Rematch declined</p>
+        <p className="text-sm font-semibold text-slate-300">{t('rematch.declined')}</p>
         <p className="text-xs text-slate-500">{reason}</p>
       </div>
     );
@@ -99,7 +100,7 @@ function VoteRound({
         data-testid="rematch-loading-panel"
         role="status"
       >
-        <span className="text-xs text-slate-400">Waiting for rematch vote…</span>
+        <span className="text-xs text-slate-400">{t('rematch.loading')}</span>
       </div>
     );
   }
@@ -120,13 +121,13 @@ function VoteRound({
     <div
       className="flex flex-col items-center gap-4 px-4 py-4 rounded-2xl border border-slate-700/60 bg-slate-800/70 backdrop-blur-sm w-full max-w-sm"
       data-testid="rematch-vote-panel"
-      aria-label="Rematch vote"
+      aria-label={t('rematch.vote')}
     >
       {/* Header */}
       <div className="text-center">
-        <p className="text-sm font-semibold text-white">Play again?</p>
+        <p className="text-sm font-semibold text-white">{t('rematch.question')}</p>
         <p className="text-xs text-slate-400 mt-0.5" data-testid="rematch-tally">
-          {yesCount} / {totalCount} voted yes · need {majority}
+          {t('rematch.tally', { yesCount, totalCount, majority })}
         </p>
       </div>
 
@@ -147,7 +148,7 @@ function VoteRound({
                 : 'bg-emerald-700 hover:bg-emerald-600 text-white',
             ].join(' ')}
           >
-            👍 Yes
+            {t('rematch.yes')}
           </button>
           <button
             onClick={() => handleVote(false)}
@@ -163,14 +164,14 @@ function VoteRound({
                 : 'bg-slate-700 hover:bg-slate-600 text-slate-200',
             ].join(' ')}
           >
-            👎 No
+            {t('rematch.no')}
           </button>
         </div>
       )}
 
       <details className="w-full text-sm text-slate-300">
-        <summary className="cursor-pointer rounded py-1 focus-visible:outline-2">Player votes</summary>
-        <ul className="w-full space-y-1" aria-label="Player votes" data-testid="rematch-player-votes">
+        <summary className="cursor-pointer rounded py-1 focus-visible:outline-2">{t('rematch.players')}</summary>
+        <ul className="w-full space-y-1" aria-label={t('rematch.players')} data-testid="rematch-player-votes">
           {playerVotes.map((pv) => (
             <li
               key={pv.playerId}
@@ -178,19 +179,19 @@ function VoteRound({
               data-testid={`rematch-player-vote-${pv.playerId}`}
             >
               <span className={['flex items-center gap-1', pv.playerId === myPlayerId ? 'text-emerald-300 font-semibold' : 'text-slate-300'].join(' ')}>
-                {pv.isBot && <span aria-label="bot">🤖</span>}
+                {pv.isBot && <span aria-label={t('rematch.bot')}>🤖</span>}
                 <span className="max-w-[8rem] truncate">{pv.displayName}</span>
-                {pv.playerId === myPlayerId && <span className="text-slate-500">(you)</span>}
+                {pv.playerId === myPlayerId && <span className="text-slate-500">{t('rematch.you')}</span>}
               </span>
               <span
-                aria-label={pv.vote === true ? 'voted yes' : pv.vote === false ? 'voted no' : 'waiting'}
+                aria-label={pv.vote === true ? t('rematch.votedYes') : pv.vote === false ? t('rematch.votedNo') : t('rematch.waiting')}
                 className={[
                   'font-semibold',
                   pv.vote === true  ? 'text-emerald-400' :
                   pv.vote === false ? 'text-red-400'     : 'text-slate-600',
                 ].join(' ')}
               >
-                {pv.vote === true ? '✔ Yes' : pv.vote === false ? '✘ No' : '…'}
+                {pv.vote === true ? t('rematch.yesStatus') : pv.vote === false ? t('rematch.noStatus') : '…'}
               </span>
             </li>
           ))}
@@ -211,7 +212,7 @@ function VoteRound({
         aria-live="polite"
         data-testid="rematch-countdown"
       >
-        {secondsLeft}s remaining
+        {t('rematch.secondsRemaining', { count: secondsLeft })}
       </p>
 
     </div>

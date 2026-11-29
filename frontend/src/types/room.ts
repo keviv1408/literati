@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+
 /**
  * Room type definitions — mirroring the backend's Supabase schema.
  *
@@ -91,17 +93,17 @@ export const VARIANT_OPTIONS: Array<{
 }> = [
   {
     value: 'remove_7s',
-    label: 'Remove 7s',
-    description: 'Classic Literature — 7s removed, low half: A–6, high half: 8–K',
+    label: t('variants.remove7s'),
+    description: t('variants.remove7sDescription'),
   },
   {
     value: 'remove_2s',
-    label: 'Remove 2s',
-    description: '2s removed — low half: A,3–7, high half: 8–K',
+    label: t('variants.remove2s'),
+    description: t('variants.remove2sDescription'),
   },
   {
     value: 'remove_8s',
-    label: 'Remove 8s',
-    description: '8s removed — low half: A–7, high half: 9–K',
+    label: t('variants.remove8s'),
+    description: t('variants.remove8sDescription'),
   },
 ];

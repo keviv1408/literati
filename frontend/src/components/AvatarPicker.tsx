@@ -1,5 +1,6 @@
 'use client';
 
+import { t } from '@/lib/i18n';
 import { useState } from 'react';
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
 import Avatar from './Avatar';
@@ -19,7 +20,7 @@ export default function AvatarPicker({ value, onChange }: AvatarPickerProps) {
   }
 
   return (
-    <div role="group" aria-label="Your avatar" className={styles.grid} data-testid="avatar-picker">
+    <div role="group" aria-label={t('lobby.yourAvatar')} className={styles.grid} data-testid="avatar-picker">
       {AVATAR_IDS.map(id => {
         const name = CREATURE_NAMES[getAvatarCreature(id, '')];
         return (

@@ -1,4 +1,7 @@
 'use client';
+import { t } from '@/lib/i18n';
+
+import Translate from '@/components/Translate';
 
 /**
  * AskCardModal — lets the current-turn player ask for a specific card.
@@ -77,18 +80,14 @@ export default function AskCardModal({
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Ask for a card"
+      aria-label={t('asks.AskCardModal.askForACard')}
     >
       <div className="w-full max-w-md bg-slate-800 rounded-2xl shadow-xl border border-slate-700/50 overflow-hidden">
         {/* Header */}
         <div className="px-5 pt-5 pb-3 border-b border-slate-700/50">
-          <h2 className="text-lg font-bold text-white">Ask for a card</h2>
+          <h2 className="text-lg font-bold text-white">{t('asks.AskCardModal.askForACard')}</h2>
           <p className="text-sm text-slate-400 mt-0.5">
-            Choose an opponent to ask for{' '}
-            <span className="font-semibold text-white">{cardLabel(selectedCard)}</span>
-            {suitName && (
-              <span className="text-slate-500"> ({suitName})</span>
-            )}
+            <Translate i18nKey={suitName ? 'asks.chooseOpponentWithSuit' : 'asks.chooseOpponent'} values={{ card: cardLabel(selectedCard), halfSuit: suitName }} components={{ card: <span className="font-semibold text-white" />, halfSuit: <span className="text-slate-500" /> }} />
           </p>
           {/* Turn timer strip — keeps the server-side countdown visible while
               the modal is open, so the timer persists across all ask-flow steps. */}
@@ -109,13 +108,11 @@ export default function AskCardModal({
         {/* Opponent list */}
         <div className="px-5 py-3">
           <p className="text-xs text-slate-500 uppercase tracking-widest mb-2">
-            Ask from:
-          </p>
+            {t('asks.AskCardModal.askFrom')}</p>
 
           {validTargets.length === 0 ? (
             <p className="text-sm text-slate-500 text-center py-3">
-              No opponents with cards available to ask.
-            </p>
+              {t('asks.AskCardModal.noOpponentsWithCardsAvailableToAsk')}</p>
           ) : (
             <div className="space-y-2">
               {validTargets.map((player) => {
@@ -133,7 +130,7 @@ export default function AskCardModal({
                         : 'border-slate-600/50 bg-slate-700/30 text-slate-300 hover:border-slate-500 hover:bg-slate-700/50',
                     ].join(' ')}
                     aria-pressed={isSelected}
-                    aria-label={`Ask ${player.displayName} (Team ${player.teamId}, ${player.cardCount} cards)`}
+                    aria-label={t('asks.targetLabel', { name: player.displayName, team: player.teamId, count: player.cardCount })}
                   >
                     {/* Avatar */}
                     <div
@@ -149,7 +146,7 @@ export default function AskCardModal({
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-sm truncate">{player.displayName}</p>
                       <p className="text-xs text-slate-500">
-                        Team {player.teamId} &bull; {player.cardCount} card{player.cardCount !== 1 ? 's' : ''}
+                        {t('asks.targetSummary', { team: player.teamId, count: player.cardCount })}
                       </p>
                     </div>
 
@@ -176,15 +173,14 @@ export default function AskCardModal({
             disabled={isLoading}
             className="flex-1 py-3 rounded-xl font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:opacity-50"
           >
-            Cancel
-          </button>
+            {t('asks.AskCardModal.cancel')}</button>
           <button
             onClick={handleConfirm}
             disabled={!selectedTarget || isLoading || validTargets.length === 0}
             className="flex-1 py-3 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed"
-            aria-label={`Ask ${validTargets.find((p) => p.playerId === selectedTarget)?.displayName ?? ''} for ${cardLabel(selectedCard)}`}
+            aria-label={t('asks.confirmLabel', { name: validTargets.find((p) => p.playerId === selectedTarget)?.displayName ?? '', card: cardLabel(selectedCard) })}
           >
-            {isLoading ? 'Asking…' : 'Ask'}
+            {isLoading ? t('game.labels.asking') : t('game.labels.ask')}
           </button>
         </div>
       </div>

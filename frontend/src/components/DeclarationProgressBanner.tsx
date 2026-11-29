@@ -1,4 +1,7 @@
 'use client';
+import { t } from '@/lib/i18n';
+
+import Translate from '@/components/Translate';
 
 /**
  * DeclarationProgressBanner — live "declaration in progress" indicator.
@@ -29,7 +32,7 @@ export default function DeclarationProgressBanner({
   if (!halfSuitId) return null;
 
   const declarant = players.find((p) => p.playerId === declarerId);
-  const declarantName = declarant?.displayName ?? 'Someone';
+  const declarantName = declarant?.displayName ?? t('game.labels.someone');
 
   const [, suit] = halfSuitId.split('_');
   const suitSymbol = SUIT_SYMBOLS[suit as 's' | 'h' | 'd' | 'c'] ?? '?';
@@ -48,7 +51,7 @@ export default function DeclarationProgressBanner({
       ].join(' ')}
       role="status"
       aria-live="polite"
-      aria-label={`${declarantName} is declaring ${halfSuitLabel(halfSuitId)}, ${assignedCount} of ${totalCards} cards assigned`}
+      aria-label={t('declarations.progressLabel', { name: declarantName, halfSuit: halfSuitLabel(halfSuitId), assigned: assignedCount, total: totalCards })}
       data-testid="declaration-progress-banner"
     >
       <span
@@ -68,9 +71,7 @@ export default function DeclarationProgressBanner({
 
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-amber-200 truncate">
-          <span className="text-white">{declarantName}</span>
-          {' '}is declaring{' '}
-          <span className="text-amber-300">{halfSuitLabel(halfSuitId)}</span>
+          <Translate i18nKey="declarations.progress" values={{ name: declarantName, halfSuit: halfSuitLabel(halfSuitId) }} components={{ name: <span className="text-white" />, halfSuit: <span className="text-amber-300" /> }} />
         </p>
 
         <div className="flex items-center gap-2 mt-1">

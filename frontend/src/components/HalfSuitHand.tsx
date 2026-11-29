@@ -1,4 +1,7 @@
 'use client';
+import { i18n, t } from '@/lib/i18n';
+
+import Translate from '@/components/Translate';
 
 import { cardLabel, getHalfSuitCards, halfSuitLabel, SUIT_SYMBOLS } from '@/types/game';
 import type { CardId, HalfSuitId } from '@/types/game';
@@ -16,12 +19,12 @@ interface HalfSuitHandProps {
 
 export default function HalfSuitHand({ hand, variant, available, onSelect, newlyArrivedCardId }: HalfSuitHandProps) {
   if (!hand.length) {
-    return <p className="py-3 text-center text-xs text-slate-400" data-testid="card-hand-empty">No cards in hand.</p>;
+    return <p className="py-3 text-center text-xs text-slate-400" data-testid="card-hand-empty">{t('cards.HalfSuitHand.noCardsInHand')}</p>;
   }
 
   const held = new Set(hand);
   return (
-    <div className="overflow-x-auto" role="group" aria-label={`Your hand: ${hand.length} card${hand.length === 1 ? '' : 's'}`} data-testid="card-hand">
+    <div className="overflow-x-auto" role="group" aria-label={t('cards.handLabel', { count: hand.length })} data-testid="card-hand">
       <div className="mx-auto flex w-max gap-2 px-1 pb-1 pt-2 sm:gap-3">
         {(['h', 'c', 'd', 's'] as const).map(suit => (['low', 'high'] as const).map(tier => {
           const id = `${tier}_${suit}`;
@@ -32,7 +35,7 @@ export default function HalfSuitHand({ hand, variant, available, onSelect, newly
           return (
             <div key={id} className="hand-half-suit">
               <span className={`mx-auto mb-1 flex w-fit items-center gap-1 rounded px-1.5 text-xs font-semibold ${red ? 'bg-rose-100 text-red-800' : 'bg-slate-200 text-slate-950'}`}>
-                {tier === 'low' ? 'Low' : 'High'} <span>{SUIT_SYMBOLS[suit]}</span>
+                <Translate i18nKey="cards.compactHalfSuit" values={{ tier: t(tier === 'low' ? 'game.labels.low' : 'game.labels.high'), symbol: SUIT_SYMBOLS[suit] }} components={{ suit: <span /> }} />
               </span>
               <div className="flex justify-center">
                 {cards.map(card => (
@@ -44,7 +47,7 @@ export default function HalfSuitHand({ hand, variant, available, onSelect, newly
                 ))}
               </div>
               <button type="button" className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-emerald-300" disabled={!enabled}
-                aria-label={halfSuitLabel(id)} aria-description={cards.map(cardLabel).join(', ')}
+                aria-label={halfSuitLabel(id)} aria-description={new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'unit' }).format(cards.map(cardLabel))}
                 onClick={() => onSelect?.(id)} />
             </div>
           );

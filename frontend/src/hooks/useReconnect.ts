@@ -46,6 +46,7 @@
  * });
  */
 
+import { t } from '@/lib/i18n';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
@@ -156,7 +157,7 @@ export function useReconnect(): ReconnectResult {
         setSessionId(null);
         setBearerToken(null);
         setStatus(expired ? 'session_expired' : 'error');
-        setErrorMessage(expired ? 'Please sign in again.' : 'Could not reach the server.');
+        setErrorMessage(expired ? t('session.signInAgain') : t('session.unreachable'));
       });
       return () => { cancelled = true; };
     }
@@ -234,7 +235,7 @@ export function useReconnect(): ReconnectResult {
           setBearerToken(null);
           setStatus('error');
           setErrorMessage(
-            'Could not connect to the server. Please check your connection and try again.'
+            t('session.connectionFailed')
           );
         }
       };

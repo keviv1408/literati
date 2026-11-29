@@ -1,5 +1,6 @@
 'use client';
 
+import { t } from '@/lib/i18n';
 import NextError from 'next/error';
 import { useEffect } from 'react';
 import { trackException } from '@/lib/analytics';
@@ -15,7 +16,7 @@ export default function GlobalError({ error }: Readonly<{ error: Error & { diges
   return (
     <html lang="en">
       <body>
-        <NextError statusCode={0} />
+        <NextError statusCode={0} title={t('app.applicationError')} />
       </body>
     </html>
   );

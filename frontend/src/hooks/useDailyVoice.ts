@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/lib/i18n';
+import { playerError } from '@/lib/playerError';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DailyCall,
@@ -8,7 +10,7 @@ import type {
   DailyParticipantsObject,
 } from '@daily-co/daily-js';
 import { useGuest } from '@/contexts/GuestContext';
-import { ApiError, joinRoomVoice } from '@/lib/api';
+import { joinRoomVoice } from '@/lib/api';
 
 export interface VoiceParticipantState {
   playerId: string;
@@ -85,7 +87,7 @@ function normalizeParticipants(
     next[playerId] = {
       playerId,
       sessionId: participant.session_id,
-      displayName: participant.user_name || 'Player',
+      displayName: participant.user_name || t('shared.player'),
       local: Boolean(participant.local),
       connected: true,
       muted: isParticipantMuted(participant),
@@ -172,12 +174,12 @@ export function useDailyVoice({
     });
 
     callObject.on('error', (event: DailyEventObject<'error'>) => {
-      setError(event.errorMsg || 'Voice unavailable');
+      setError(playerError(event.errorMsg, 'voice.unavailable'));
       clearVoiceState();
     });
 
     callObject.on('nonfatal-error', (event: DailyEventObject<'nonfatal-error'>) => {
-      setError(event.errorMsg || 'Voice unavailable');
+      setError(playerError(event.errorMsg, 'voice.unavailable'));
     });
 
     callObjectRef.current = callObject;
@@ -188,12 +190,12 @@ export function useDailyVoice({
     if (isJoining || isJoined) return;
 
     if (!roomCode || !bearerToken) {
-      setError('Voice is unavailable because this session is missing room credentials.');
+      setError(t('voice.credentialsMissing'));
       return;
     }
 
     if (!canJoin) {
-      setError('Voice will be available once your player seat is connected.');
+      setError(t('voice.seatRequired'));
       return;
     }
 
@@ -226,21 +228,7 @@ export function useDailyVoice({
     } catch (joinError) {
       clearVoiceState();
 
-      if (joinError instanceof ApiError) {
-        const message =
-          (joinError.body as { message?: string } | undefined)?.message ||
-          joinError.message ||
-          'Voice unavailable';
-        setError(message);
-        return;
-      }
-
-      if (joinError instanceof Error) {
-        setError(joinError.message || 'Voice unavailable');
-        return;
-      }
-
-      setError('Voice unavailable');
+      setError(playerError(joinError, 'voice.unavailable'));
     }
   }, [
     bearerToken,

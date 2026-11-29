@@ -1,4 +1,7 @@
 'use client';
+import { t } from '@/lib/i18n';
+
+import Translate from '@/components/Translate';
 
 /**
  * Game View — /game/[room-id]
@@ -80,9 +83,9 @@ const _ROOM_LOAD_ATTEMPT_MS = 15_000;
 const _SERVER_UNREACHABLE_MS = 60_000;
 
 const VARIANT_LABELS: Record<string, string> = {
-  remove_2s: 'Remove 2s',
-  remove_7s: 'Remove 7s (Classic)',
-  remove_8s: 'Remove 8s',
+  remove_2s: t('game.labels.remove2s'),
+  remove_7s: t('game.labels.remove7sClassic'),
+  remove_8s: t('game.labels.remove8s'),
 };
 
 interface PageProps {
@@ -870,20 +873,20 @@ export default function GamePage({ params }: PageProps) {
 
   const handleGoHome = useCallback(() => router.push('/'), [router]);
 
-  if (reconnectStatus === 'session_expired' && !spectatorToken) return <GameErrorView testId="session-expired-view" emoji="🔒" title="Session expired" body="Sign in again to return to your seat." onPrimary={handleGoHome} />;
-  if (invalidFormat) return <GameErrorView testId="invalid-format-view" emoji="🃏" title="Invalid Room Code" body={<>Invalid code: <span className="font-mono text-red-400">{roomCode}</span></>} onPrimary={handleGoHome} />;
-  if (loading && serverUnreachable) return <GameErrorView testId="server-unreachable-view" emoji="📡" title="Can't Reach the Server" body="Still trying. The game opens as soon as the server is back." onPrimary={handleGoHome} />;
+  if (reconnectStatus === 'session_expired' && !spectatorToken) return <GameErrorView testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
+  if (invalidFormat) return <GameErrorView testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
+  if (loading && serverUnreachable) return <GameErrorView testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;
   if (loading) return <LoadingView wakingUp={roomRetrying} />;
-  if (notFound) return <GameErrorView testId="not-found-view" emoji="🔍" title="Room Not Found" body={<>No room <span className="font-mono text-emerald-400">{roomCode}</span> found.</>} onPrimary={handleGoHome} />;
-  if (!room) return <GameErrorView testId="generic-error-view" emoji="⚠️" title="Something Went Wrong" body="Could not load the game." onPrimary={handleGoHome} />;
-  if (room.status === 'cancelled') return <GameErrorView testId="cancelled-view" emoji="🚫" title="Game Cancelled" body={<>Room <span className="font-mono text-slate-300">{room.code}</span> was cancelled.</>} onPrimary={handleGoHome} />;
+  if (notFound) return <GameErrorView testId="not-found-view" emoji="🔍" title={t('game.page.roomNotFound')} body={<><Translate i18nKey="game.page.notFoundMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-emerald-400" /> }} /></>} onPrimary={handleGoHome} />;
+  if (!room) return <GameErrorView testId="generic-error-view" emoji="⚠️" title={t('game.page.somethingWentWrong')} body={t('game.messages.couldNotLoadTheGame')} onPrimary={handleGoHome} />;
+  if (room.status === 'cancelled') return <GameErrorView testId="cancelled-view" emoji="🚫" title={t('game.page.gameCancelled')} body={<><Translate i18nKey="game.page.cancelledMessage" values={{ code: room.code }} components={{ code: <span className="font-mono text-slate-300" /> }} /></>} onPrimary={handleGoHome} />;
   if (room.status === 'abandoned' || roomDissolved?.reason === 'all_bots') {
     return (
       <GameErrorView
         testId="abandoned-view"
         emoji="🤖"
-        title="Game Abandoned"
-        body={<>All human players left room <span className="font-mono text-slate-300">{room.code}</span>, so the bot-only game was ended automatically.</>}
+        title={t('game.page.gameAbandoned')}
+        body={<><Translate i18nKey="game.page.abandonedMessage" values={{ code: room.code }} components={{ code: <span className="font-mono text-slate-300" /> }} /></>}
         onPrimary={handleGoHome}
       />
     );
@@ -931,8 +934,8 @@ export default function GamePage({ params }: PageProps) {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950 px-4 gap-4" role="status" data-testid="rematch-starting-view">
           <CardFan />
-          <p className="text-xl font-bold text-white">Rematch starting…</p>
-          <p className="text-sm text-slate-400">Starting the new game…</p>
+          <p className="text-xl font-bold text-white">{t('game.page.rematchStarting')}</p>
+          <p className="text-sm text-slate-400">{t('game.page.startingTheNewGame')}</p>
         </div>
       );
     }
@@ -944,16 +947,16 @@ export default function GamePage({ params }: PageProps) {
             className="flex flex-col items-center gap-3 px-4 py-4 rounded-2xl border border-slate-700/60 bg-slate-800/70 backdrop-blur-sm w-full max-w-sm text-center"
             data-testid="room-dissolved-notice"
             role="status"
-            aria-label="Room dissolved"
+            aria-label={t('game.page.roomDissolved')}
           >
             <span className="text-3xl" aria-hidden="true">🏚️</span>
-            <p className="text-sm font-semibold text-slate-200">Room dissolved</p>
+            <p className="text-sm font-semibold text-slate-200">{t('game.page.roomDissolved')}</p>
             <p className="text-xs text-slate-400">
               {roomDissolved.reason === 'timeout'
-                ? 'The rematch vote timed out and the room has been closed.'
+                ? t('game.labels.theRematchVoteTimedOutAndTheRoomHasBeenClosed')
                 : roomDissolved.reason === 'majority_no'
-                ? 'The majority voted no and the room has been closed.'
-                : 'All human players left, so the bot-only game was ended automatically.'}
+                ? t('game.labels.theMajorityVotedNoAndTheRoomHasBeenClosed')
+                : t('game.labels.allHumanPlayersLeftSoTheBotOnlyGameWasEndedAutomatically')}
             </p>
           </div>
         ) : (
@@ -976,10 +979,9 @@ export default function GamePage({ params }: PageProps) {
             disabled={!canSend}
             className="py-3 px-6 rounded-xl font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400"
             data-testid="host-rematch-button"
-            aria-label="Initiate rematch as host"
+            aria-label={t('game.page.initiateRematchAsHost')}
           >
-            🔄 Rematch
-          </button>
+            {t('game.page.rematch')}</button>
         )}
 
         <BackToHomeButton onClick={handleGoHome} />
@@ -1016,8 +1018,8 @@ export default function GamePage({ params }: PageProps) {
           </GameOverScreen>
         ) : (
           <>
-            <h1 className="text-2xl font-bold text-white">Game Over</h1>
-            <p role="status" className="flex items-center gap-2 text-slate-300"><CardFan compact />Waiting for the final score…</p>
+            <h1 className="text-2xl font-bold text-white">{t('game.page.gameOver')}</h1>
+            <p role="status" className="flex items-center gap-2 text-slate-300"><CardFan compact />{t('game.page.waitingForTheFinalScore')}</p>
             {resultActions}
           </>
         )}
@@ -1036,7 +1038,7 @@ export default function GamePage({ params }: PageProps) {
   // This must only trigger after `spectator_init` is actually received — NOT
   // during the initial connection phase when both players[] and myPlayerId are
   // still empty (that state is shared with legitimate players pre-game_init).
-  if (!canShowCards) return <LoadingView label="Loading card art…" />;
+  if (!canShowCards) return <LoadingView label={t('game.messages.loadingCardArt')} />;
   const isSpectatorMode =
     (wsStatus === 'connected' || wsStatus === 'reconnecting') && players.length > 0 && !myPlayerId;
 
@@ -1134,7 +1136,7 @@ export default function GamePage({ params }: PageProps) {
           data-testid="reclaim-queued-banner"
         >
           <span aria-hidden="true">⏳</span>
-          <span>You&apos;re back. A bot holds your seat until your next turn, then you take over.</span>
+          <span>{t('game.page.reclaimQueued')}</span>
         </div>
       )}
 
@@ -1148,8 +1150,8 @@ export default function GamePage({ params }: PageProps) {
           <span aria-hidden="true">🤖</span>
           <span>
             {botTakeover.playerId === myPlayerId
-              ? 'Your turn timed out — bot is playing your move…'
-              : `${players.find((p) => p.playerId === botTakeover.playerId)?.displayName ?? 'Player'}'s turn timed out — bot is playing their move…`}
+              ? t('game.labels.yourTurnTimedOutBotIsPlayingYourMove')
+              : t('game.botTakeover', { name: players.find((p) => p.playerId === botTakeover.playerId)?.displayName ?? t('game.labels.player') })}
           </span>
         </div>
       )}
@@ -1229,20 +1231,21 @@ export default function GamePage({ params }: PageProps) {
           </>
         );
 
-        let handPrompt: React.ReactNode = 'Pick a half-suit.';
+        let handPrompt: React.ReactNode = t('game.labels.pickAHalfSuit');
         if (!isMyTurn) {
           const currentPlayer = players.find((player) => player.playerId === (presentingAskerId ?? gameState?.currentTurnPlayerId));
-          handPrompt = currentPlayer ? `${currentPlayer.displayName}’s turn` : 'Waiting for the next turn.';
+          handPrompt = currentPlayer ? t('game.playerTurn', { name: currentPlayer.displayName }) : t('game.labels.waitingForTheNextTurn');
         } else if (declareMode) {
-          if (!declareSelectedSuit) handPrompt = 'Pick a half-suit to declare.';
-          else if (declareIsComplete) handPrompt = 'Review and confirm.';
-          else handPrompt = declareSelectedCard ? 'Tap a teammate to assign.' : 'Drag or tap a card to assign.';
+          if (!declareSelectedSuit) handPrompt = t('game.labels.pickAHalfSuitToDeclare');
+          else if (declareIsComplete) handPrompt = t('game.labels.reviewAndConfirm');
+          else handPrompt = declareSelectedCard ? t('game.labels.tapATeammateToAssign') : t('game.labels.dragOrTapACardToAssign');
         } else if (selectedAskCardIds.length) {
-          const request = selectedAskCardIds.length === 1 ? cardLabel(selectedAskCardIds[0]) : `${selectedAskCardIds.length} cards`;
-          handPrompt = `Tap an opponent for ${request}.`;
+          handPrompt = selectedAskCardIds.length === 1
+            ? t('asks.tapOpponentForCard', { card: cardLabel(selectedAskCardIds[0]) })
+            : t('asks.tapOpponentForCount', { count: selectedAskCardIds.length });
         } else if (showAskInline && selectedAskHalfSuit) {
           handPrompt = (
-            <>Pick one or more missing cards from <strong>{halfSuitLabel(selectedAskHalfSuit)}</strong>. Click anywhere outside to cancel.</>
+            <><Translate i18nKey="asks.pickMissingCards" values={{ halfSuit: halfSuitLabel(selectedAskHalfSuit) }} components={{ halfSuit: <strong /> }} /></>
           );
         }
 
@@ -1284,7 +1287,7 @@ export default function GamePage({ params }: PageProps) {
                       expiresAt={handTimer.expiresAt}
                       durationMs={handTimer.durationMs}
                       isMyTimer={isMyTimer}
-                      label={postDeclarationTimer ? 'Choose next turn' : isMyTimer ? 'Your turn' : 'Turn timer'}
+                      label={postDeclarationTimer ? t('game.labels.chooseNextTurn') : isMyTimer ? t('game.labels.yourTurn') : t('game.labels.turnTimer')}
                     />
                   )}
                   {isMyTurn && !isTurnPassMode && !showAskInline && (
@@ -1305,7 +1308,7 @@ export default function GamePage({ params }: PageProps) {
                   )}
                 </div>
                 {askTraySuit && (
-                  <div ref={askTrayRef} role="dialog" aria-modal="true" aria-label="Ask for a card">
+                  <div ref={askTrayRef} role="dialog" aria-modal="true" aria-label={t('game.page.askForACard')}>
                     <InlineAskTray
                       myHand={myHand}
                       variant={effectiveVariant}
@@ -1317,7 +1320,7 @@ export default function GamePage({ params }: PageProps) {
                   </div>
                 )}
                 {showDeclareTray && (
-                  <div ref={declareTrayRef} role="dialog" aria-modal="true" aria-label="Declare a half-suit">
+                  <div ref={declareTrayRef} role="dialog" aria-modal="true" aria-label={t('game.page.declareAHalfSuit')}>
                     <InlineDeclareTray
                       halfSuitId={declareSelectedSuit!}
                       unassignedCards={declareUnassignedCards}
@@ -1362,14 +1365,14 @@ export default function GamePage({ params }: PageProps) {
                  */}
                 {(wsStatus === 'reconnecting' || wsStatus === 'connecting' || (wsStatus === 'connected' && !players.length)) && <CardFan compact />}
                 {wsStatus === 'reconnecting'
-                  ? 'Reconnecting…'
+                  ? t('game.labels.reconnecting')
                   : wsStatus === 'connected' && players.length > 0
-                  ? 'Watching as spectator'
+                  ? t('game.labels.watchingAsSpectator')
                   : (wsStatus === 'connected' || wsStatus === 'connecting')
-                  ? 'Connecting to game…'
+                  ? t('game.labels.connectingToGame')
                   : wsStatus === 'error'
-                  ? `Connection error${wsError ? ': ' + wsError : ''} — refresh to retry`
-                  : 'Not connected to game server'}
+                  ? wsError ? t('game.connectionRetryWithError', { error: wsError }) : t('game.connectionRetry')
+                  : t('game.labels.notConnectedToGameServer')}
               </div>
             )}
           </footer>
@@ -1404,13 +1407,12 @@ export default function GamePage({ params }: PageProps) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm" role="status" data-testid="starting-overlay">
           <div className="flex flex-col items-center gap-4 text-white">
             <CardFan />
-            <p className="text-lg font-semibold">Game starting…</p>
+            <p className="text-lg font-semibold">{t('game.page.gameStarting')}</p>
           </div>
         </div>
       )}
 
       {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}
-
 
     </div>
     </VoiceProvider>
@@ -1418,7 +1420,7 @@ export default function GamePage({ params }: PageProps) {
   );
 }
 
-function LoadingView({ wakingUp = false, label = 'Loading game…' }: { wakingUp?: boolean; label?: string }) {
+function LoadingView({ wakingUp = false, label = t('game.labels.loadingGame') }: { wakingUp?: boolean; label?: string }) {
   return (
     <div
       className="animate-delayed-reveal flex min-h-screen items-center justify-center bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950"
@@ -1429,7 +1431,7 @@ function LoadingView({ wakingUp = false, label = 'Loading game…' }: { wakingUp
       <div className="flex flex-col items-center gap-5 text-slate-400">
         <CardFan />
         <span className="text-sm tracking-wide">{label}</span>
-        {wakingUp && <span className="text-sm text-amber-200">Waking up the table… this can take up to a minute.</span>}
+        {wakingUp && <span className="text-sm text-amber-200">{t('game.page.wakingUpTheTableThisCanTake')}</span>}
       </div>
     </div>
   );

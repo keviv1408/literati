@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/lib/i18n';
+import Translate from '@/components/Translate';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Avatar from '@/components/Avatar';
 import PlayingCard from '@/components/PlayingCard';
@@ -9,24 +11,24 @@ import { cardLabel, getHalfSuitCards, halfSuitLabel, SUIT_SYMBOLS, type HalfSuit
 import styles from './TutorialIntro.module.css';
 
 const slides = [
-  { title: <><strong className={styles.name}>Literature:</strong> a game of memory and fun</>, action: 'Lets Go!' },
-  { title: 'Meet your team', action: 'Got it' },
-  { title: 'What’s a half-suit?', action: 'Understood!' },
-  { title: 'What can you ask for?', action: 'Try asking in a game' },
+  { title: <Translate i18nKey="tutorial.welcomeTitle" components={{ strong: <strong className={styles.name} /> }} />, action: t('tutorial.letsGo') },
+  { title: t('tutorial.teamTitle'), action: t('tutorial.gotIt') },
+  { title: t('tutorial.halfTitle'), action: t('tutorial.understood') },
+  { title: t('tutorial.askTitle'), action: t('tutorial.tryAsking') },
 ];
 const exampleHand = ['2_h', '3_h', '9_s', '13_s', '11_c', '12_c'];
-const missingClub = { correct: true, reason: 'Your J♣ and Q♣ let you ask for any High Club you’re missing. Raj’s ask tells you he holds at least one.' };
+const missingClub = { correct: true, reason: t('tutorial.missingClub') };
 const askChoices = [
   { id: '8_c', ...missingClub },
-  { id: '3_h', correct: false, reason: 'You already hold 3♥. Ask for a card missing from your hand.' },
+  { id: '3_h', correct: false, reason: t('tutorial.alreadyHold') },
   { id: '9_c', ...missingClub },
-  { id: '10_d', correct: false, reason: 'A base card is a card you hold in the same half-suit. You hold no High Diamonds, so you can’t ask for 10♦.' },
+  { id: '10_d', correct: false, reason: t('tutorial.baseCard') },
 ];
 
 function QuizFeedback({ id, correct, children }: { id: string; correct?: boolean; children: ReactNode }) {
   return (
     <p id={id} className={styles.feedback} data-correct={correct} role="status" aria-atomic="true">
-      {correct !== undefined && <strong>{correct ? 'Correct.' : 'Incorrect.'} </strong>}{children}
+      {correct !== undefined && <strong>{correct ? t('tutorial.correct') : t('tutorial.incorrect')} </strong>}{children}
     </p>
   );
 }
@@ -45,17 +47,17 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
   return (
     <section className={styles.sheet}>
       <div className={styles.nav}>
-        <span>How to play Literature · {slide + 1} of {slides.length}</span>
-        <button type="button" aria-label="Exit tutorial" onClick={onExit}>Close</button>
+        <span>{t('tutorial.progress', { current: slide + 1, total: slides.length })}</span>
+        <button type="button" aria-label={t('tutorial.exit')} onClick={onExit}>{t('tutorial.close')}</button>
       </div>
       <h2 id="intro-title" ref={title} tabIndex={-1}>{slides[slide].title}</h2>
       {slide === 0 && <>
-        <p>Ask opponents for missing cards. When your team holds <strong>A–6</strong> or <strong>8–K</strong> of one suit, name who holds each card to score.</p>
-        <p className={styles.goal}><strong>Win the most sets.</strong></p>
+        <p><Translate i18nKey="tutorial.introduction" components={{ strong: <strong /> }} /></p>
+        <p className={styles.goal}><strong>{t('tutorial.goal')}</strong></p>
       </>}
       {slide === 1 && <>
-        <p>Six players, two teams. Every other seat is on your team.</p>
-        <div className={styles.seats} role="group" aria-label="Seats around the table"
+        <p>{t('tutorial.teamDescription')}</p>
+        <div className={styles.seats} role="group" aria-label={t('tutorial.seats')}
           aria-describedby={needsTeammate ? 'team-prompt' : undefined}>
           {PLAYERS.map(p => (
             <button type="button" key={p.id} className={styles.seat} data-team={p.teamId}
@@ -69,23 +71,23 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
           ))}
         </div>
         <QuizFeedback id="team-feedback" correct={player && player.teamId === 1}>
-          {!player ? 'Win five of the eight half-suits to win the game.'
-            : player.teamId === 1 ? 'You, Raj and Ana collect half-suits as a team. You can’t ask your teammates for cards.'
-            : `${player.name} is an opponent. Ask opponents for cards you don’t hold to help your team complete a half-suit.`}
+          {!player ? t('tutorial.winFive')
+            : player.teamId === 1 ? t('tutorial.teammateFeedback')
+            : t('tutorial.opponentFeedback', { player: player.name })}
         </QuizFeedback>
       </>}
       {slide === 2 && <>
-        <p>Each suit splits at the missing 7. Tap each half-suit to see its six cards.</p>
-        <div className={styles.choices} role="group" aria-label="Half-suits">
+        <p>{t('tutorial.halfDescription')}</p>
+        <div className={styles.choices} role="group" aria-label={t('tutorial.halfSuits')}>
           {(['low', 'high'] as const).map(tier => (['c', 'd', 's', 'h'] as const).map(suit => {
             const id = `${tier}_${suit}`;
             return (
               <button type="button" key={id} aria-label={halfSuitLabel(id)} aria-pressed={half === id}
                 onClick={() => setHalf(id)}>
-                {tier === 'low' ? 'Low' : 'High'}
-                <span aria-hidden="true" className={styles.symbol} data-red={suit === 'd' || suit === 'h'}>
-                  {SUIT_SYMBOLS[suit]}
-                </span>
+                <Translate i18nKey="tutorial.compactHalfSuit" components={{
+                  tier: <>{t(tier === 'low' ? 'tutorial.low' : 'tutorial.high')}</>,
+                  suit: <span aria-hidden="true" className={styles.symbol} data-red={suit === 'd' || suit === 'h'}>{SUIT_SYMBOLS[suit]}</span>,
+                }} />
               </button>
             );
           }))}
@@ -97,19 +99,19 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
               <PlayingCard key={id} cardId={id} size="lg" className={styles.face} />)}
           </div>
         </figure>
-        <p className={styles.feedback}>Collect a half-suit together, then declare who holds each card. The team with the most sets wins.</p>
+        <p className={styles.feedback}>{t('tutorial.halfFeedback')}</p>
       </>}
       {slide === 3 && <>
-        <p>Raj asked your teammate for J♣ and they said no. You have the J♣.</p>
+        <p>{t('tutorial.askScenario')}</p>
         <figure className={styles.preview}>
-          <figcaption>Your hand</figcaption>
+          <figcaption>{t('tutorial.yourHand')}</figcaption>
           <div className={styles.cards}>{exampleHand.map(id =>
             <PlayingCard key={id} cardId={id} size="lg" className={styles.face} />)}</div>
         </figure>
-        <p>On your next turn, which card would you ask Raj for?</p>
-        <div className={styles.cardChoices} role="group" aria-label="Choose your ask">
+        <p>{t('tutorial.askQuestion')}</p>
+        <div className={styles.cardChoices} role="group" aria-label={t('tutorial.chooseAsk')}>
           {askChoices.map(answer => (
-            <button type="button" key={answer.id} aria-label={`Ask for ${cardLabel(answer.id)}`} aria-pressed={answer === choice}
+            <button type="button" key={answer.id} aria-label={t('tutorial.askFor', { card: cardLabel(answer.id) })} aria-pressed={answer === choice}
               data-correct={answer === choice ? answer.correct : undefined}
               aria-describedby={answer === choice ? 'ask-feedback' : undefined}
               onClick={() => setChoice(answer)}><PlayingCard cardId={answer.id} size="lg" /></button>
@@ -118,8 +120,8 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         <QuizFeedback id="ask-feedback" correct={choice?.correct}>{choice?.reason}</QuizFeedback>
       </>}
       <div className={styles.actions}>
-        {needsTeammate && <p className={styles.prompt} id="team-prompt">Select your teammate to proceed.</p>}
-        {slide > 0 && <button className={styles.back} onClick={() => setSlide(slide - 1)}>Back</button>}
+        {needsTeammate && <p className={styles.prompt} id="team-prompt">{t('tutorial.selectTeammate')}</p>}
+        {slide > 0 && <button className={styles.back} onClick={() => setSlide(slide - 1)}>{t('tutorial.back')}</button>}
         <button type="button" className={styles.confirm} disabled={needsTeammate}
           aria-describedby={needsTeammate ? 'team-prompt' : undefined}
           onClick={() => slide === slides.length - 1 ? onDone() : setSlide(slide + 1)}>

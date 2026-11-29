@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 import type { GamePlayer, MovePresentation } from '@/types/game';
 import LegacyMoveSummary from '@/components/LegacyMoveSummary';
@@ -21,7 +22,7 @@ export default function LastMoveDisplay({
     <div
       className="last-move-band relative z-10 flex items-center justify-center px-4 py-3 bg-slate-100/95 border-b border-slate-300/90 text-base sm:text-lg md:text-xl leading-tight text-slate-800 font-medium shadow-sm"
       aria-live="polite"
-      aria-label="Last move"
+      aria-label={t('game.LastMoveDisplay.lastMove')}
       data-testid={testId}
     >
       <span className="text-center">

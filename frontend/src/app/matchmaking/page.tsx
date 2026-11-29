@@ -15,6 +15,9 @@
  *   6. "Cancel" button sends 'leave-queue' and resets to filter form.
  */
 
+import { playerError } from '@/lib/playerError';
+import Translate from '@/components/Translate';
+import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -119,7 +122,7 @@ export default function MatchmakingPage() {
     try {
       // Ensure the guest has a display name (opens modal if not set)
       const session = account
-        ? { sessionId: account.user.id, displayName: accountName || 'Player' }
+        ? { sessionId: account.user.id, displayName: accountName || t('matchmaking.player') }
         : await ensureGuestName();
       if (!session) {
         setIsFetching(false);
@@ -141,9 +144,7 @@ export default function MatchmakingPage() {
       setAutoJoinFilter({ playerCount, cardRemovalVariant: cardVariant });
     } catch (err) {
       setFetchError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to connect to matchmaking. Please try again.'
+        playerError(err, 'matchmaking.connectionFailed')
       );
     } finally {
       setIsFetching(false);
@@ -196,17 +197,17 @@ export default function MatchmakingPage() {
         <div className="space-y-2">
           <h1 className="text-4xl font-black text-white tracking-tight">
             {isMatchFound
-              ? '🎉 Match Found!'
+              ? t('matchmaking.foundHeading')
               : isSearching
-              ? '🔍 Finding Players…'
-              : '🎮 Play Now'}
+              ? t('matchmaking.findingPlayers')
+              : t('matchmaking.playNow')}
           </h1>
           <p className="text-emerald-300 text-base">
             {isMatchFound
-              ? 'Redirecting you to your game room…'
+              ? t('matchmaking.redirectingYouToYourGameRoom')
               : isSearching
-              ? 'Waiting for other players to join the queue'
-              : 'Choose your game settings and join the queue'}
+              ? t('matchmaking.waitingForOtherPlayersToJoinThe')
+              : t('matchmaking.chooseYourGameSettingsAndJoinThe')}
           </p>
         </div>
 
@@ -214,8 +215,7 @@ export default function MatchmakingPage() {
         {(account || guestSession) && (
           <div className="flex items-center gap-2 bg-emerald-900/50 border border-emerald-700/50 rounded-full px-4 py-2 text-sm text-emerald-200">
             <span aria-hidden="true">👤</span>
-            Playing as{' '}
-            <span className="font-semibold">{accountName ?? guestSession?.displayName}</span>
+            <Translate i18nKey="matchmaking.playingAs" values={{ name: accountName ?? guestSession?.displayName }} components={{ name: <span className="font-semibold" /> }} />
           </div>
         )}
 
@@ -226,14 +226,10 @@ export default function MatchmakingPage() {
             data-testid="matchmaking-activity-summary"
           >
             <p className="text-white font-semibold text-sm">
-              {activitySummary.totalOnline} player
-              {activitySummary.totalOnline === 1 ? '' : 's'} online now
+              {t('matchmaking.online', { count: activitySummary.totalOnline })}
             </p>
             <p className="mt-1 text-slate-300 text-xs">
-              {activitySummary.totalWaiting} waiting for a public match
-              {' '}·{' '}
-              {activitySummary.livePlayers} in {activitySummary.activeGames} live public game
-              {activitySummary.activeGames === 1 ? '' : 's'}
+              {t('matchmaking.activity', { count: activitySummary.activeGames, waiting: activitySummary.totalWaiting, players: activitySummary.livePlayers })}
             </p>
           </div>
         )}
@@ -244,11 +240,11 @@ export default function MatchmakingPage() {
             <div
               className="flex justify-center"
               role="img"
-              aria-label="Match found"
+              aria-label={t('matchmaking.matchFound')}
             >
               <CardFan />
             </div>
-            <p className="text-emerald-300 text-sm">Your game is ready — heading there now!</p>
+            <p className="text-emerald-300 text-sm">{t('matchmaking.yourGameIsReadyHeadingThereNow')}</p>
           </div>
         )}
 
@@ -257,9 +253,9 @@ export default function MatchmakingPage() {
           <div
             className="w-full flex flex-col items-center gap-6"
             aria-live="polite"
-            aria-label="Matchmaking queue status"
+            aria-label={t('matchmaking.matchmakingQueueStatus')}
           >
-            <div role="status" aria-label="Searching for players">
+            <div role="status" aria-label={t('matchmaking.searchingForPlayers')}>
               <CardFan />
             </div>
 
@@ -268,16 +264,16 @@ export default function MatchmakingPage() {
               <div className="bg-slate-800/60 border border-slate-700/50 rounded-xl px-6 py-4 w-full space-y-2 text-left">
                 <p className="text-emerald-200 text-sm font-medium">
                   {queueSize === 1
-                    ? "You're first in the queue — waiting for others…"
-                    : `${queueSize} player${queueSize !== 1 ? 's' : ''} waiting`}
+                    ? t('matchmaking.youReFirstInTheQueueWaiting')
+                    : t('matchmaking.queueWaiting', { count: queueSize })}
                 </p>
                 <p className="text-slate-400 text-xs">
-                  {playerCount} players · {variantLabel}
+                  {t('matchmaking.settings', { count: playerCount, variant: variantLabel })}
                 </p>
                 <p className="text-slate-500 text-xs">
                   {neededCount > 0
-                    ? `${neededCount} more player${neededCount !== 1 ? 's' : ''} needed to start`
-                    : 'Starting soon!'}
+                    ? t('matchmaking.moreNeeded', { count: neededCount })
+                    : t('matchmaking.startingSoon')}
                 </p>
               </div>
             )}
@@ -290,7 +286,7 @@ export default function MatchmakingPage() {
                 aria-valuenow={queueSize}
                 aria-valuemin={0}
                 aria-valuemax={playerCount}
-                aria-label={`Queue progress: ${queueSize} of ${playerCount} players`}
+                aria-label={t('matchmaking.queueProgress', { joined: queueSize, total: playerCount })}
               >
                 <div
                   className="bg-emerald-500 h-full rounded-full transition-all duration-500"
@@ -310,7 +306,7 @@ export default function MatchmakingPage() {
                 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:ring-offset-slate-950
               "
             >
-              ✕ Cancel
+              {t('matchmaking.cancel')}
             </button>
           </div>
         )}
@@ -324,14 +320,14 @@ export default function MatchmakingPage() {
                 className="bg-red-900/30 border border-red-700/50 rounded-xl px-4 py-3 text-red-300 text-sm text-left"
                 role="alert"
               >
-                {fetchError ?? 'Connection lost. Please try again.'}
+                {fetchError ?? t('matchmaking.connectionLostPleaseTryAgain')}
               </div>
             )}
 
             {/* Player count selector */}
             <fieldset>
               <legend className="text-sm font-medium text-slate-300 mb-3 block text-left">
-                Players per game
+                {t('matchmaking.playersPerGame')}
               </legend>
               <div className="grid grid-cols-2 gap-3">
                 {([6, 8] as const).map((count) => (
@@ -350,7 +346,7 @@ export default function MatchmakingPage() {
                       }
                     `}
                   >
-                    {count} Players
+                    {t('matchmaking.playerCount', { count })}
                   </button>
                 ))}
               </div>
@@ -359,7 +355,7 @@ export default function MatchmakingPage() {
             {/* Card variant selector */}
             <fieldset>
               <legend className="text-sm font-medium text-slate-300 mb-3 block text-left">
-                Card variant
+                {t('matchmaking.cardVariant')}
               </legend>
               <div className="flex flex-col gap-2">
                 {VARIANT_OPTIONS.map((opt) => (
@@ -398,7 +394,7 @@ export default function MatchmakingPage() {
                 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-slate-950
               "
             >
-              {isFetching ? <span className="inline-flex items-center gap-2"><CardFan compact />Connecting…</span> : '🔍 Find Game'}
+              {isFetching ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('matchmaking.connecting')}</span> : t('matchmaking.findGame')}
             </button>
 
             {/* Back to home */}

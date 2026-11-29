@@ -1,15 +1,17 @@
 'use client';
+import { i18n } from '@/lib/i18n';
 
+import Translate from '@/components/Translate';
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cardLabel, parseCard, SUIT_COLORS, type CardId } from '@/types/game';
 
 export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
-  | { variant: 'ask'; cards: CardId[] }
+  | { variant: 'ask'; cards: CardId[]; targetName?: string; leadIn?: string; questionKey?: string }
   | { variant: 'given' | 'denied' | 'declared' }
 );
 
-const CARD_LIST = new Intl.ListFormat('en-US', { type: 'conjunction' });
+const CARD_LIST = new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'conjunction' });
 
 function _renderCards(cards: CardId[]) {
   return CARD_LIST.formatToParts(cards).map(({ type, value }) => {
@@ -74,7 +76,7 @@ export default function AskSpeechBubbleOverlay({ bubble }: { bubble: AskSpeechBu
         data-testid={`${variant}-speech-bubble`}
       >
         <span data-testid={`${variant}-speech-bubble-text`}>
-          {text}{bubble.variant === 'ask' && <> {_renderCards(bubble.cards)}?</>}
+          {bubble.variant === 'ask' ? <Translate i18nKey={'asks.question.' + (bubble.questionKey ?? 'unnamed') + (bubble.leadIn ? 'WithLeadIn' : '')} values={{ name: bubble.targetName, leadIn: bubble.leadIn }} components={{ cards: <>{_renderCards(bubble.cards)}</> }} /> : text}
         </span>
         <span
           ref={tailRef}

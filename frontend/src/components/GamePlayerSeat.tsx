@@ -1,4 +1,5 @@
 'use client';
+import { i18n, t } from '@/lib/i18n';
 
 /**
  * GamePlayerSeat — compact seat chip for the active game view.
@@ -198,7 +199,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
         ]
           .filter(Boolean)
           .join(' ')}
-        aria-label={`Seat ${seatIndex + 1} — waiting for player`}
+        aria-label={t('game.seat.waiting', { seat: seatIndex + 1 })}
         role="listitem"
         data-testid="game-player-seat-empty"
         data-seat-index={seatIndex}
@@ -210,8 +211,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
           ⌛
         </span>
         <span className="text-[0.6rem] text-slate-600 font-medium">
-          Waiting…
-        </span>
+          {t('game.GamePlayerSeat.waiting')}</span>
       </div>
     );
   }
@@ -227,16 +227,18 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
     ? isActiveTurn
     : (playerId === currentTurnPlayerId || isCurrentTurn);
 
-
-  const voiceAria = voiceState?.connected
-    ? [
-        'in voice',
-        voiceState.muted ? 'mic muted' : null,
-        voiceState.speaking ? 'speaking' : null,
-      ]
-        .filter(Boolean)
-        .join(', ')
-    : null;
+  const seatStatuses = [
+    isMe && t('game.seat.status.you'),
+    isTurn && t('game.seat.status.currentTurn'),
+    isAsked && t('game.seat.status.beingAsked'),
+    isEliminated && t('game.seat.status.eliminated'),
+    isHighlighted && !isEliminated && t('game.seat.status.eligible'),
+    isAskTargetable && !isEliminated && t('game.seat.status.askTarget'),
+    voiceState?.connected && t('game.seat.status.inVoice'),
+    voiceState?.connected && voiceState.muted && t('game.seat.status.muted'),
+    voiceState?.connected && voiceState.speaking && t('game.seat.status.speaking'),
+  ].filter((status): status is string => Boolean(status));
+  const statusList = new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'unit' }).format(seatStatuses);
 
   // Clickable when the seat is either a post-declaration target, an ask target, or a direct-click target (god mode).
   const isHighlightClickable = isHighlighted && Boolean(onHighlightClick) && !isEliminated;
@@ -287,7 +289,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
       ]
         .filter(Boolean)
         .join(' ')}
-      aria-label={`${displayName}${isMe ? ', you' : ''}${isBot ? ' (bot)' : ''}${isTurn ? ', current turn' : ''}${isAsked ? ', being asked' : ''}${isEliminated ? ', eliminated' : ''}${isHighlighted && !isEliminated ? ', eligible for next turn' : ''}${isAskTargetable && !isEliminated ? ', ask target' : ''}${voiceAria ? `, ${voiceAria}` : ''}`}
+      aria-label={t('game.seat.label', { name: displayName, bot: isBot ? t('game.seat.botSuffix') : '', statuses: statusList ? t('game.seat.statusSuffix', { statuses: statusList }) : '' })}
       role={isClickable ? 'button' : 'listitem'}
       aria-pressed={isClickable ? (isHighlighted ? true : undefined) : undefined}
       tabIndex={isClickable ? 0 : undefined}
@@ -347,8 +349,8 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
                 data-status={isWrong ? 'wrong' : 'correct'}
                 title={
                   isWrong
-                    ? `${cardLabel(cardId)} — guessed for ${claimedByName ?? 'another player'}`
-                    : `${cardLabel(cardId)} — correctly assigned`
+                    ? t('declarations.guessedCard', { card: cardLabel(cardId), name: claimedByName ?? t('game.labels.anotherPlayer') })
+                    : t('declarations.correctCard', { card: cardLabel(cardId) })
                 }
               >
                 <PlayingCard
@@ -384,7 +386,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
           className="absolute top-0 right-0 w-4 h-4 flex items-center justify-center rounded-full bg-slate-800 border border-slate-600 text-[9px] leading-none select-none"
           aria-hidden="true"
           data-testid="eliminated-badge"
-          title="Eliminated — no cards left"
+          title={t('game.GamePlayerSeat.eliminatedNoCardsLeft')}
         >
           💀
         </span>
@@ -412,7 +414,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
             'border border-slate-700',
             cardCount === 0 ? 'bg-slate-800 text-slate-500' : 'bg-slate-900 text-slate-200',
           ].join(' ')}
-          aria-label={`${cardCount} card${cardCount !== 1 ? 's' : ''}`}
+          aria-label={t('cards.count', { count: cardCount })}
           data-testid="card-count-badge"
         >
           {cardCount}
@@ -452,8 +454,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
             aria-hidden="true"
             data-testid="you-pill"
           >
-            You
-          </span>
+            {t('game.GamePlayerSeat.you')}</span>
         </div>
       )}
 
@@ -465,12 +466,12 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
         >
           <span
             className="w-1.5 h-1.5 rounded-full bg-emerald-400"
-            title="Connected to voice"
+            title={t('game.GamePlayerSeat.connectedToVoice')}
           />
           {voiceState.muted && (
             <span
               className="text-[0.55rem] text-slate-400 leading-none"
-              title="Mic muted"
+              title={t('game.GamePlayerSeat.micMuted')}
             >
               🔇
             </span>
@@ -478,7 +479,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
           {voiceState.speaking && (
             <span
               className="w-2 h-2 rounded-full bg-amber-300 animate-pulse"
-              title="Speaking"
+              title={t('game.GamePlayerSeat.speaking')}
             />
           )}
         </div>

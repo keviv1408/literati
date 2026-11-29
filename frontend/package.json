@@ -11,7 +11,11 @@
     "lint": "eslint",
     "test": "jest --no-coverage",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "predev": "node scripts/generate-localized-assets.mjs",
+    "prebuild": "node scripts/generate-localized-assets.mjs",
+    "prebuild:android": "node scripts/generate-localized-assets.mjs",
+    "audit:i18n": "node scripts/audit-localization.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -23,10 +27,12 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.99.1",
+    "i18next": "^27.2.10",
     "next": "^16.1.7",
     "posthog-js": "^1.454.5",
     "react": "19.2.3",
     "react-dom": "19.2.3",
+    "react-i18next": "^18.0.3",
     "three": "^0.187.0"
   },
   "devDependencies": {

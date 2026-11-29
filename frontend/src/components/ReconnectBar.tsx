@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 import CardFan from '@/components/CardFan';
 import { useEffect, useState } from 'react';
@@ -21,7 +22,7 @@ export default function ReconnectBar({ onRetry }: { onRetry: () => void }) {
       data-testid="ws-reconnecting-banner"
     >
       <CardFan compact />
-      <span>{slow ? 'Reconnecting… the server may be restarting.' : 'Reconnecting…'}</span>
+      <span>{slow ? t('game.labels.reconnectingTheServerMayBeRestarting') : t('game.labels.reconnecting')}</span>
       {slow && (
         <button
           type="button"
@@ -29,8 +30,7 @@ export default function ReconnectBar({ onRetry }: { onRetry: () => void }) {
           className="rounded-md border border-yellow-600/60 px-2 py-0.5 font-semibold text-yellow-100 hover:bg-yellow-800/60 focus:outline-none focus:ring-2 focus:ring-yellow-400"
           data-testid="ws-retry-now"
         >
-          Try now
-        </button>
+          {t('reconnect.ReconnectBar.tryNow')}</button>
       )}
     </div>
   );

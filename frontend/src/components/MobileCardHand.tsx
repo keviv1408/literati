@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * MobileCardHand — mobile-optimised card hand display component.
@@ -199,11 +200,10 @@ export default function MobileCardHand({
     return (
       <div
         className="flex items-center justify-center h-16 text-xs text-slate-500"
-        aria-label="Your hand: 0 cards"
+        aria-label={t('cards.MobileCardHand.yourHand0Cards')}
         data-testid="card-hand-empty"
       >
-        No cards — waiting for the next declaration…
-      </div>
+        {t('cards.MobileCardHand.noCardsWaitingForTheNextDeclaration')}</div>
     );
   }
 
@@ -213,7 +213,7 @@ export default function MobileCardHand({
   return (
     <div
       className="relative w-full"
-      aria-label={`Your hand: ${count} card${count !== 1 ? 's' : ''}`}
+      aria-label={t('cards.handLabel', { count: count })}
       data-testid="mobile-card-hand"
     >
       {/* ── Mobile: horizontal-scroll row ─────────────────────────────────
@@ -263,7 +263,7 @@ export default function MobileCardHand({
           }}
           onScroll={handleScroll}
           role="list"
-          aria-label={`Your hand: ${count} cards`}
+          aria-label={t('cards.handLabel', { count: count })}
           data-testid="mobile-hand-scroll"
         >
           {sorted.map((cardId, i) => {
@@ -294,7 +294,7 @@ export default function MobileCardHand({
                  */}
                 <div
                   style={{ paddingTop: '4px', paddingBottom: '4px' }}
-                  aria-label={isSelected ? 'Selected card' : undefined}
+                  aria-label={isSelected ? t('game.labels.selectedCard') : undefined}
                 >
                   {/* Flip animation for newly-arrived cards */}
                   {!faceDown && cardId === newlyArrivedCardId ? (
@@ -336,7 +336,7 @@ export default function MobileCardHand({
         className="hidden sm:flex items-end justify-center overflow-visible"
         style={{ minHeight: '140px', paddingBottom: '8px' }}
         role="list"
-        aria-label={`Your hand: ${count} cards`}
+        aria-label={t('cards.handLabel', { count: count })}
         data-testid="desktop-hand-fan"
       >
         {sorted.map((cardId, i) => {

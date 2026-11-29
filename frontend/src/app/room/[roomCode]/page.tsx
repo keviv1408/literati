@@ -30,6 +30,8 @@
  *
  */
 
+import { playerError } from '@/lib/playerError';
+import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState, useCallback, useRef, useMemo, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -212,12 +214,12 @@ export default function RoomLobbyPage({ params }: PageProps) {
     if (!hostChangedEvent) return;
     const isMe = hostChangedEvent.newHostId === myPlayerId;
     const msg = isMe
-      ? 'You are now the host.'
-      : `${hostChangedEvent.newHostName} is now the host.`;
+      ? t('lobby.youAreNowTheHost')
+      : t('lobby.newHost', { name: hostChangedEvent.newHostName });
     setHostChangedBanner(msg);
     // Auto-dismiss after 5 seconds.
-    const t = setTimeout(() => setHostChangedBanner(null), 5000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setHostChangedBanner(null), 5000);
+    return () => clearTimeout(timer);
   }, [hostChangedEvent, myPlayerId]);
 
   /**
@@ -399,8 +401,8 @@ export default function RoomLobbyPage({ params }: PageProps) {
   if (lobbyClosed) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow text-paper" data-testid="closed-lobby">
-        <h1 className="text-2xl font-bold">Lobby closed</h1>
-        <p>This lobby is closed for everyone.</p>
+        <h1 className="text-2xl font-bold">{t('lobby.lobbyClosed')}</h1>
+        <p>{t('lobby.thisLobbyIsClosedForEveryone')}</p>
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
       </main>
     );
@@ -420,11 +422,11 @@ export default function RoomLobbyPage({ params }: PageProps) {
         className="animate-delayed-reveal flex min-h-screen items-center justify-center bg-felt-glow text-paper"
         data-testid="reconnecting-screen"
         role="status"
-        aria-label="Reconnecting…"
+        aria-label={t('lobby.reconnecting')}
       >
         <div className="flex flex-col items-center gap-5 text-paper-muted">
           <CardFan />
-          <span className="text-sm tracking-wide">Reconnecting…</span>
+          <span className="text-sm tracking-wide">{t('lobby.reconnecting')}</span>
         </div>
       </div>
     );
@@ -440,9 +442,9 @@ export default function RoomLobbyPage({ params }: PageProps) {
       >
         <div className="text-center max-w-sm">
           <div className="text-5xl mb-4" aria-hidden="true">🔐</div>
-          <h1 className="text-2xl font-bold text-paper mb-3">Session Expired</h1>
+          <h1 className="text-2xl font-bold text-paper mb-3">{t('lobby.sessionExpired')}</h1>
           <p className="text-paper text-sm mb-4">
-            {reconnectError ?? 'Your session has expired. Please sign in again to continue.'}
+            {reconnectError ?? t('lobby.yourSessionHasExpiredPleaseSignIn')}
           </p>
         </div>
         <div className="flex flex-col gap-3 w-full max-w-xs">
@@ -473,11 +475,11 @@ export default function RoomLobbyPage({ params }: PageProps) {
       >
         <div className="text-center max-w-sm">
           <div className="text-5xl mb-4" aria-hidden="true">📡</div>
-          <h1 className="text-2xl font-bold text-paper mb-3">Connection Error</h1>
+          <h1 className="text-2xl font-bold text-paper mb-3">{t('lobby.connectionError')}</h1>
           <p className="text-paper text-sm mb-4">
             {reconnectStatus === 'error'
-              ? (reconnectError ?? 'Could not reach the server. Please check your connection.')
-              : (wsError ?? 'Lost connection to the room.')}
+              ? (reconnectError ?? t('lobby.couldNotReachTheServerPleaseCheck'))
+              : (wsError ? playerError(wsError) : t('lobby.lostConnectionToTheRoom'))}
           </p>
         </div>
         <div className="flex flex-col gap-3 w-full max-w-xs">
@@ -490,7 +492,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
             "
             data-testid="connection-error-retry-btn"
           >
-            Try Again
+            {t('lobby.tryAgain')}
           </button>
           <BackToHomeButton variant="felt" onClick={() => router.push('/')} data-testid="connection-error-home-btn" />
         </div>
@@ -529,7 +531,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
         >
           <div className="text-center">
             <h1 className="text-xl font-bold text-paper">
-              {host ? `${host.displayName} invited you` : 'You’re invited'}
+              {host ? t('rooms.invitedBy', { name: host.displayName }) : t('lobby.youReInvited')}
             </h1>
           </div>
 
@@ -543,17 +545,17 @@ export default function RoomLobbyPage({ params }: PageProps) {
                   >
                     <Avatar displayName={p.displayName} avatarId={p.avatarId} size="xs" />
                     {p.displayName}
-                    {p.isHost && <span aria-label="host">👑</span>}
+                    {p.isHost && <span aria-label={t('lobby.hostAccessibility')}>👑</span>}
                   </span>
                 ))
               ) : (
-                <span className="text-paper-muted text-xs">No one’s here yet</span>
+                <span className="text-paper-muted text-xs">{t('lobby.noOneSHereYet')}</span>
               )}
             </div>
           )}
 
           <label className="flex flex-col gap-1.5 text-sm text-paper">
-            Your name
+            {t('lobby.yourName')}
             <input
               autoFocus
               value={joinName}
@@ -564,7 +566,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
               }}
               aria-invalid={!!joinError}
               aria-describedby={joinError ? 'join-name-error' : undefined}
-              placeholder="e.g. Ada"
+              placeholder={t('lobby.eGAda')}
               className="
                 px-3 py-2.5 rounded-xl bg-felt-inset text-paper
                 border border-sage
@@ -590,7 +592,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
             "
             data-testid="join-room-btn"
           >
-            Join room
+            {t('lobby.joinRoom')}
           </button>
           <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
         </form>
@@ -612,10 +614,10 @@ export default function RoomLobbyPage({ params }: PageProps) {
         <div className="text-center max-w-sm">
           <div className="text-5xl mb-4" aria-hidden="true">🚫</div>
           <h1 className="text-2xl font-bold text-paper mb-3">
-            Removed from Room
+            {t('lobby.removedFromRoom')}
           </h1>
           <p className="text-paper text-sm mb-2">
-            {kickReason ?? 'You have been removed from this room by the host.'}
+            {kickReason ?? t('lobby.youHaveBeenRemovedFromThisRoom')}
           </p>
         </div>
 
@@ -627,10 +629,10 @@ export default function RoomLobbyPage({ params }: PageProps) {
   // ── Loading skeleton ─────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div role="status" aria-label="Loading room…" className="animate-delayed-reveal flex min-h-screen items-center justify-center bg-felt-glow text-paper">
+      <div role="status" aria-label={t('lobby.loadingRoom')} className="animate-delayed-reveal flex min-h-screen items-center justify-center bg-felt-glow text-paper">
         <div className="flex flex-col items-center gap-4 text-paper-muted">
           <CardFan />
-          <span className="text-sm">Loading room…</span>
+          <span className="text-sm">{t('lobby.loadingRoom')}</span>
         </div>
       </div>
     );
@@ -642,9 +644,9 @@ export default function RoomLobbyPage({ params }: PageProps) {
       <div className="flex min-h-screen flex-col items-center justify-center bg-felt-glow text-paper px-4 gap-6">
         <div className="text-center">
           <div className="text-5xl mb-4" aria-hidden="true">🃏</div>
-          <h1 className="text-2xl font-bold text-paper mb-2">Room Not Found</h1>
+          <h1 className="text-2xl font-bold text-paper mb-2">{t('lobby.roomNotFound')}</h1>
           <p className="text-paper-muted text-sm">
-            This invite link is invalid or has expired.
+            {t('lobby.thisInviteLinkIsInvalidOrHas')}
           </p>
         </div>
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
@@ -656,8 +658,8 @@ export default function RoomLobbyPage({ params }: PageProps) {
   const isCancelled = room.status === 'completed';
   const openSeats = Math.max(0, room.player_count - wsPlayers.length);
   const startLabel = openSeats === 0
-    ? 'Start game'
-    : `Start with ${openSeats} ${openSeats === 1 ? 'bot' : 'bots'}`;
+    ? t('lobby.startGame')
+    : t('lobby.startWithBots', { count: openSeats });
   const hasStartPanel = showStartPanel({
     isSpectator,
     amIHost: amIHostLive,
@@ -673,7 +675,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
       await abandonLobby(room.code, bearerToken);
       setRoom({ ...room, status: 'cancelled' });
     } catch (error) {
-      setCloseError(error instanceof Error ? error.message : 'Could not close the lobby.');
+      setCloseError(playerError(error, 'lobby.closeFailed'));
     } finally {
       setClosing(false);
     }
@@ -704,7 +706,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
             data-testid="spectator-banner"
           >
             <span aria-hidden="true">👁</span>
-            You are watching as a spectator
+            {t('lobby.youAreWatchingAsASpectator')}
           </div>
         )}
 
@@ -720,7 +722,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
             data-testid="matchmaking-banner"
           >
             <span aria-hidden="true">🎮</span>
-            Matchmaking Game — teams are auto-assigned
+            {t('lobby.matchmakingGameTeamsAreAutoAssigned')}
           </div>
         )}
 
@@ -737,7 +739,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
             data-testid="reconnecting-banner"
           >
             <CardFan compact />
-            Reconnecting to the room…
+            {t('lobby.reconnectingToTheRoom')}
           </div>
         )}
 
@@ -760,7 +762,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
             <button
               onClick={() => setHostChangedBanner(null)}
               className="text-emerald-400/60 hover:text-emerald-300 transition-colors"
-              aria-label="Dismiss host change notification"
+              aria-label={t('lobby.dismissHostChangeNotification')}
             >
               ✕
             </button>
@@ -772,20 +774,20 @@ export default function RoomLobbyPage({ params }: PageProps) {
           {room.status === 'waiting' && wsStatus === 'connected' && (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-sage/30 bg-felt-panel px-4 py-2 text-paper">
               <div>
-                <p className="text-sm font-semibold">Memory hints</p>
-                <p className="text-xs text-paper-muted">Review clues from earlier asks during play.</p>
+                <p className="text-sm font-semibold">{t('lobby.memoryHints')}</p>
+                <p className="text-xs text-paper-muted">{t('lobby.reviewCluesFromEarlierAsksDuringPlay')}</p>
               </div>
               {amIHostLive && !isSpectator && !room.is_matchmaking ? (
-                <button type="button" role="switch" aria-label="Memory hints" aria-checked={memoryHintsEnabled}
+                <button type="button" role="switch" aria-label={t('lobby.memoryHints')} aria-checked={memoryHintsEnabled}
                   disabled={hintsSaving || isStarting || lobbyStarting}
                   onClick={() => changeMemoryHints(!memoryHintsEnabled)}
                   className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold focus-visible:outline-sage">
-                  {memoryHintsEnabled ? 'On' : 'Off'}
+                  {memoryHintsEnabled ? t('lobby.on') : t('lobby.off')}
                   <span aria-hidden="true" className={`flex w-9 rounded-full p-0.5 ${memoryHintsEnabled ? 'justify-end bg-sage' : 'justify-start bg-slate-600'}`}>
                     <span className="h-4 w-4 rounded-full bg-white shadow" />
                   </span>
                 </button>
-              ) : <span className="text-sm font-semibold">{memoryHintsEnabled ? 'On' : 'Off'}</span>}
+              ) : <span className="text-sm font-semibold">{memoryHintsEnabled ? t('lobby.on') : t('lobby.off')}</span>}
             </div>
           )}
           {hasStartPanel && (
@@ -805,14 +807,14 @@ export default function RoomLobbyPage({ params }: PageProps) {
                       data-testid="start-game-btn"
                       className="min-h-12 rounded-xl bg-copper px-3 py-2 text-sm font-bold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage disabled:cursor-wait disabled:opacity-60"
                     >
-                      {isStarting || lobbyStarting ? <span className="inline-flex items-center gap-2"><CardFan compact />Starting…</span> : startLabel}
+                      {isStarting || lobbyStarting ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('lobby.starting')}</span> : startLabel}
                     </button>
                   </LobbyStartControl>
                 )}
               </div>
               {wsError && !lobbyStarting && (
                 <p className="text-sm text-red-300" role="alert" data-testid="start-game-error">
-                  {wsError}
+                  {playerError(wsError)}
                 </p>
               )}
             </div>
@@ -829,22 +831,22 @@ export default function RoomLobbyPage({ params }: PageProps) {
           animate-lobby-section-in
         " style={{ animationDelay: '160ms' }}>
           <h2 className="mb-3 text-sm font-semibold text-paper uppercase tracking-widest">
-            Players
+            {t('lobby.players')}
             {hasStartPanel && (
               <span className="sr-only" data-testid="lobby-player-count">
-                {wsPlayers.length}/{room.player_count} seated
+                {t('lobby.seatedCount', { joined: wsPlayers.length, total: room.player_count })}
               </span>
             )}
           </h2>
 
           {isCancelled ? (
             <p className="text-sm text-red-400 text-center py-2">
-              This room has been {room.status}.
+              {t('lobby.roomCompleted')}
               <button
                 onClick={() => router.push('/')}
                 className="ml-1 underline hover:text-red-300 transition-colors"
               >
-                Go home
+                {t('lobby.goHome')}
               </button>
             </p>
           ) : (
@@ -860,7 +862,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
               {myWsPlayer && !isSpectator && (
                 <div className="mt-4 flex flex-col items-center gap-2">
                   <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
-                    Your avatar
+                    {t('lobby.yourAvatar')}
                   </span>
                   <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={setAvatar} />
                 </div>
@@ -878,11 +880,11 @@ export default function RoomLobbyPage({ params }: PageProps) {
                   data-testid="host-kick-panel"
                 >
                   <h3 className="text-xs font-semibold text-paper-muted uppercase tracking-widest mb-2">
-                    Connected Players
+                    {t('lobby.connectedPlayers')}
                   </h3>
                   <ul
                     className="flex flex-col gap-1.5"
-                    aria-label="Connected players — host controls"
+                    aria-label={t('lobby.connectedPlayersHostControls')}
                   >
                     {wsPlayers.map((player) => {
                       const isMe = player.playerId === myPlayerId;
@@ -900,10 +902,10 @@ export default function RoomLobbyPage({ params }: PageProps) {
                             </span>
                             <span className="truncate">{player.displayName}</span>
                             {isMe && (
-                              <span className="text-xs text-paper-muted shrink-0">(you)</span>
+                              <span className="text-xs text-paper-muted shrink-0">{t('lobby.youMarker')}</span>
                             )}
                             {player.isHost && (
-                              <span className="text-xs text-gold shrink-0">Host</span>
+                              <span className="text-xs text-gold shrink-0">{t('lobby.host')}</span>
                             )}
                           </span>
 
@@ -911,7 +913,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
                             <button
                               type="button"
                               onClick={() => kickPlayer(player.playerId)}
-                              aria-label={`Kick ${player.displayName}`}
+                              aria-label={t('lobby.kickPlayer', { name: player.displayName })}
                               data-testid={`kick-btn-${player.playerId}`}
                               className="
                                 ml-3 shrink-0 px-2 py-1 rounded-lg
@@ -924,7 +926,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
                                 active:scale-95
                               "
                             >
-                              Kick
+                              {t('lobby.kick')}
                             </button>
                           )}
                         </li>
@@ -951,7 +953,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-paper-muted uppercase tracking-widest">
-                Waiting for Players
+                {t('lobby.waitingForPlayers')}
               </span>
               <span
                 className={`
@@ -960,10 +962,10 @@ export default function RoomLobbyPage({ params }: PageProps) {
                     ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-700/40'
                     : 'bg-felt-inset text-paper border border-sage/30'}
                 `}
-                aria-label={`${wsPlayers.length} of ${room.player_count} players joined`}
+                aria-label={t('lobby.joinedProgress', { joined: wsPlayers.length, total: room.player_count })}
                 data-testid="matchmaking-player-count"
               >
-                {wsPlayers.length}/{room.player_count} joined
+                {t('lobby.joinedCount', { joined: wsPlayers.length, total: room.player_count })}
               </span>
             </div>
 
@@ -974,7 +976,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
                 data-testid="matchmaking-auto-start-notice"
               >
                 <span aria-hidden="true">⏳</span>
-                Game will start automatically when all players arrive or after 30 seconds.
+                {t('lobby.gameWillStartAutomaticallyWhenAllPlayers')}
               </p>
             )}
 
@@ -985,7 +987,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
                 data-testid="matchmaking-all-joined-notice"
               >
                 <span aria-hidden="true">✅</span>
-                All {room.player_count} players have joined — starting now!
+                {t('lobby.allJoined', { count: room.player_count })}
               </p>
             )}
           </div>
@@ -1007,12 +1009,12 @@ export default function RoomLobbyPage({ params }: PageProps) {
           >
             <CardFan />
             <p className="text-sm font-semibold text-emerald-300">
-              Game is starting…
+              {t('lobby.gameIsStarting')}
             </p>
             <p className="text-xs text-paper-muted">
               {room.is_matchmaking
-                ? 'All players matched — redirecting to the game board.'
-                : 'The host has started the game. Redirecting to the game board.'}
+                ? t('lobby.allPlayersMatchedRedirectingToTheGame')
+                : t('lobby.theHostHasStartedTheGameRedirecting')}
             </p>
           </div>
         )}
@@ -1021,21 +1023,21 @@ export default function RoomLobbyPage({ params }: PageProps) {
           <>
             <button type="button" onClick={() => abandonDialog.current?.showModal()}
               className="min-h-11 rounded-xl border border-red-600 bg-red-950 px-5 py-2 text-sm font-semibold text-red-100 hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-red-300">
-              Abandon lobby
+              {t('lobby.abandonLobby')}
             </button>
             <dialog ref={abandonDialog} role="alertdialog" aria-labelledby="abandon-title" aria-describedby="abandon-description"
               onCancel={(event) => { if (closing) event.preventDefault(); }}
               onClose={() => setCloseError('')}
               className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-sage/50 bg-felt-panel p-6 text-paper shadow-xl backdrop:bg-felt-inset/80">
-              <h2 id="abandon-title" className="text-xl font-bold">Abandon this lobby?</h2>
-              <p id="abandon-description" className="mt-2 text-sm text-paper">This closes the lobby for everyone. Its invite link will stop working.</p>
+              <h2 id="abandon-title" className="text-xl font-bold">{t('lobby.abandonThisLobby')}</h2>
+              <p id="abandon-description" className="mt-2 text-sm text-paper">{t('lobby.thisClosesTheLobbyForEveryoneIts')}</p>
               {closeError && <p role="alert" className="mt-2 text-sm text-red-300">{closeError}</p>}
               <div className="mt-5 flex flex-wrap justify-end gap-2">
                 <button type="button" autoFocus disabled={closing} onClick={() => abandonDialog.current?.close()}
-                  className="min-h-11 rounded-lg border border-sage px-4 font-semibold hover:bg-felt-hover focus-visible:outline-2">Cancel</button>
+                  className="min-h-11 rounded-lg border border-sage px-4 font-semibold hover:bg-felt-hover focus-visible:outline-2">{t('lobby.cancel')}</button>
                 <button type="button" disabled={closing} onClick={_confirmAbandon}
                   className="min-h-11 rounded-lg bg-red-700 px-4 font-semibold text-white hover:bg-red-600 focus-visible:outline-2 disabled:opacity-60">
-                  {closing ? <span className="inline-flex items-center gap-2"><CardFan compact />Closing…</span> : 'Confirm abandon'}
+                  {closing ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('lobby.closing')}</span> : t('lobby.confirmAbandon')}
                 </button>
               </div>
             </dialog>

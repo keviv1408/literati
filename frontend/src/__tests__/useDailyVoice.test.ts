@@ -3,11 +3,13 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
+import { useDailyVoice } from '@/hooks/useDailyVoice';
+import { ApiError } from '@/lib/api';
 
 const mockJoinRoomVoice = jest.fn();
 
 jest.mock('@/lib/api', () => ({
-  ApiError: class ApiError extends Error {},
+  ApiError: jest.requireActual('@/lib/api').ApiError,
   joinRoomVoice: (...args: unknown[]) => mockJoinRoomVoice(...args),
 }));
 
@@ -27,8 +29,6 @@ jest.mock('@daily-co/daily-js', () => ({
   },
 }));
 
-import { useDailyVoice } from '@/hooks/useDailyVoice';
-
 beforeEach(() => {
   mockJoinRoomVoice.mockReset();
   mockJoinRoomVoice.mockResolvedValue({
@@ -47,6 +47,19 @@ async function _joinAs(isGuest: boolean) {
 }
 
 describe('useDailyVoice', () => {
+  it.each([
+    [403, 'Forbidden', 'Voice is only available to players in this room.'],
+    [409, 'Voice unavailable', 'Voice is only available while this game is active.'],
+    [500, 'Failed to join voice', 'Could not create a voice session right now.'],
+  ] as const)('returns the public reason for a %i voice rejection', async (status, error, message) => {
+    mockJoinRoomVoice.mockRejectedValueOnce(new ApiError(status, error, { error, message }));
+    const { result } = renderHook(() =>
+      useDailyVoice({ roomCode: 'ABC123', bearerToken: 'bearer-token', isGuest: false }),
+    );
+    await act(() => result.current.joinVoice());
+    expect(result.current.error).toBe(message);
+  });
+
   it('passes the guest identity for a guest session', async () => {
     await _joinAs(true);
 

@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * InlineDeclare — sub-components for the inline (no-modal) declaration flow.
@@ -64,7 +65,7 @@ export function DeclareDraggableCard({
         event.stopPropagation();
         onTap();
       }}
-      aria-label={label ?? `${cardLabel(cardId)}${isSelected ? ', selected' : ''} — drag to a teammate`}
+      aria-label={label ?? t(isSelected ? 'declarations.dragInlineSelected' : 'declarations.dragInline', { card: cardLabel(cardId) })}
       data-testid="declare-draggable-card"
       data-card-id={cardId}
     >
@@ -116,15 +117,15 @@ export function DeclareDropSeat({
         <button
           type="button"
           className="absolute inset-0 z-20 rounded-xl cursor-pointer focus-visible:ring-2 focus-visible:ring-amber-400"
-          aria-label={`Assign selected card to ${name}`}
+          aria-label={t('declarations.assignLabel', { name })}
         />
       )}
       {assignedCards.length > 0 && (
-        <div className="seat-assignment-cards" aria-label={`Cards assigned to ${name}`} role="group">
+        <div className="seat-assignment-cards" aria-label={t('declarations.assignedLabel', { name })} role="group">
           {assignedCards.map(cardId => (
             <div className="seat-assignment-slot" key={cardId}>
               {isMe ? (
-                <div title={`${cardLabel(cardId)} is fixed in your hand`}>
+                <div title={t('declarations.fixedCard', { card: cardLabel(cardId) })}>
                   <PlayingCard cardId={cardId} size="sm" />
                 </div>
               ) : (
@@ -133,7 +134,7 @@ export function DeclareDropSeat({
                   isSelected={false}
                   size="sm"
                   disabled={disabled}
-                  label={`Unassign ${cardLabel(cardId)} from ${name}, or drag to another teammate`}
+                  label={t('declarations.unassignLabel', { card: cardLabel(cardId), name })}
                   onTap={() => onRemoveCard(cardId)}
                 />
               )}
@@ -179,7 +180,7 @@ export function DeclareCardPool({
     <div
       className="w-full flex flex-col items-center gap-2"
       role="region"
-      aria-label={`Declaring ${halfSuitLabel(halfSuitId)}`}
+      aria-label={t('declarations.declaringLabel', { halfSuit: halfSuitLabel(halfSuitId) })}
       data-testid="declare-card-pool"
     >
       {/* Header */}
@@ -188,8 +189,7 @@ export function DeclareCardPool({
           {halfSuitLabel(halfSuitId)}
         </span>
         <span className="text-xs text-slate-500">
-          {assignedCount}/{totalCards} assigned
-        </span>
+          {t('declarations.assignmentCount', { assigned: assignedCount, total: totalCards })}</span>
       </div>
 
       {declarationTimer && (
@@ -215,15 +215,14 @@ export function DeclareCardPool({
         </div>
       ) : isComplete ? (
         <p className="text-xs text-emerald-400 animate-pulse">
-          ✓ All cards assigned — ready to declare!
-        </p>
+          {t('declarations.InlineDeclare.allCardsAssignedReadyToDeclare')}</p>
       ) : null}
 
       {unassignedCards.length > 0 && (
         <p className="text-[0.65rem] text-slate-500">
           {selectedCard
-            ? 'Tap a teammate seat to assign the selected card'
-            : 'Drag cards to teammate seats above, or tap a card then tap a seat'}
+            ? t('game.labels.tapATeammateSeatToAssignTheSelectedCard')
+            : t('game.labels.dragCardsToTeammateSeatsAboveOrTapACardThenTapASeat')}
         </p>
       )}
     </div>
@@ -263,8 +262,7 @@ export function DeclareActionBar({
           className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors disabled:opacity-50"
           data-testid="declare-back-btn"
         >
-          ← Back
-        </button>
+          {t('declarations.InlineDeclare.back')}</button>
       )}
       <button
         onClick={onCancel}
@@ -272,8 +270,7 @@ export function DeclareActionBar({
         className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors disabled:opacity-50"
         data-testid="declare-cancel-btn"
       >
-        Cancel Declaration
-      </button>
+        {t('declarations.InlineDeclare.cancelDeclaration')}</button>
       {hasSuitSelected && (
         <button
           onClick={onConfirm}
@@ -281,7 +278,7 @@ export function DeclareActionBar({
           className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           data-testid="declare-confirm-btn"
         >
-          {isLoading ? 'Declaring…' : 'Confirm Declaration'}
+          {isLoading ? t('game.labels.declaring') : t('game.labels.confirmDeclaration')}
         </button>
       )}
     </div>

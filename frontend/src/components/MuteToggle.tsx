@@ -1,5 +1,7 @@
 'use client';
 
+import { t } from '@/lib/i18n';
+import Translate from '@/components/Translate';
 import React from 'react';
 import { useAudio } from '@/hooks/useAudio';
 
@@ -22,9 +24,9 @@ const MuteToggle: React.FC<MuteToggleProps> = ({
     <button
       type="button"
       onClick={handleToggle}
-      aria-label={muted ? 'Unmute game sounds' : 'Mute game sounds'}
+      aria-label={muted ? t('sound.unmuteGame') : t('sound.muteGame')}
       aria-pressed={muted}
-      title={muted ? 'Unmute sounds' : 'Mute sounds'}
+      title={muted ? t('sound.unmute') : t('sound.mute')}
       className={[
         'text-slate-400 hover:text-white transition-colors',
         'p-1 rounded-lg',
@@ -38,7 +40,7 @@ const MuteToggle: React.FC<MuteToggleProps> = ({
       data-testid="mute-toggle"
     >
       <span aria-hidden="true">{muted ? '🔇' : '🔔'}</span>
-      Game sound <span className="menu-value">{muted ? 'Off' : 'On'}</span>
+      <Translate i18nKey="sound.status" components={{ state: <span className="menu-value">{muted ? t('sound.off') : t('sound.on')}</span> }} />
     </button>
   );
 };

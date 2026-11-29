@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 
 export default function LobbyHeading({ roomCode }: { roomCode?: string }) {
@@ -14,23 +15,23 @@ export default function LobbyHeading({ roomCode }: { roomCode?: string }) {
     if (!roomCode) return;
     try {
       await navigator.clipboard.writeText(roomCode);
-      setFeedback('Copied');
+      setFeedback(t('lobby.copied'));
     } catch {
       codeInput.current?.focus();
       codeInput.current?.select();
-      setFeedback('Select and copy the code');
+      setFeedback(t('lobby.selectAndCopyTheCode'));
     }
   }
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <h1 className="text-2xl font-bold tracking-tight text-paper">Room lobby</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-paper">{t('lobby.roomLobby')}</h1>
       {roomCode && (
         <div className="inline-flex items-center gap-1 rounded-xl border border-sage bg-felt-inset pl-3 text-paper">
-          <input ref={codeInput} aria-label="Room code" readOnly value={roomCode}
+          <input ref={codeInput} aria-label={t('lobby.roomCode')} readOnly value={roomCode}
             onFocus={(event) => event.currentTarget.select()}
             className="w-[7ch] select-all bg-transparent font-mono font-semibold tracking-wide text-paper focus-visible:outline-2 focus-visible:outline-sage" />
-          <button type="button" onClick={_copyCode} aria-label="Copy room code" title="Copy room code"
+          <button type="button" onClick={_copyCode} aria-label={t('lobby.copyRoomCode')} title={t('lobby.copyRoomCode')}
             className="flex size-11 items-center justify-center rounded-xl hover:bg-felt-hover focus-visible:outline-2 focus-visible:outline-sage">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <rect x="8" y="8" width="12" height="13" rx="2" />

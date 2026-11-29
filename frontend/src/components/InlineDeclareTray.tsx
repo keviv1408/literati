@@ -1,4 +1,7 @@
 'use client';
+import { t } from '@/lib/i18n';
+
+import Translate from '@/components/Translate';
 
 import { DeclareDraggableCard } from './InlineDeclare';
 import DeclarationTimerBar from './DeclarationTimerBar';
@@ -39,18 +42,16 @@ export default function InlineDeclareTray({
     <div
       className="action-tray"
       role="region"
-      aria-label={`Declaring ${halfSuitLabel(halfSuitId)}`}
+      aria-label={t('declarations.declaringLabel', { halfSuit: halfSuitLabel(halfSuitId) })}
       data-testid="inline-declare-tray"
     >
       {/* Header row */}
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="mt-1 text-sm text-slate-200">
-            <span className="font-semibold text-white">{halfSuitLabel(halfSuitId)}</span>
-            {' · '}
-            <span className="text-violet-300">{assignedCount}/{totalCards} assigned</span>
+            <Translate i18nKey="declarations.trayProgress" values={{ halfSuit: halfSuitLabel(halfSuitId), assigned: assignedCount, total: totalCards }} components={{ halfSuit: <span className="font-semibold text-white" />, progress: <span className="text-violet-300" /> }} />
           </p>
-          <span className="text-xs text-slate-400">Click anywhere outside to cancel.</span>
+          <span className="text-xs text-slate-400">{t('declarations.InlineDeclareTray.clickAnywhereOutsideToCancel')}</span>
         </div>
 
         {isComplete && (
@@ -61,7 +62,7 @@ export default function InlineDeclareTray({
               className="rounded-xl border border-emerald-600 bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed"
               data-testid="inline-declare-confirm"
             >
-              {isLoading ? 'Declaring...' : 'Confirm'}
+              {isLoading ? t('declarations.declaringDots') : t('game.labels.confirm')}
             </button>
           </div>
         )}

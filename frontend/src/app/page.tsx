@@ -1,5 +1,8 @@
 'use client';
 
+import { playerError } from '@/lib/playerError';
+import Translate from '@/components/Translate';
+import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
@@ -9,7 +12,7 @@ import ProfilePanel from '@/components/home/ProfilePanel';
 import { useGuest } from '@/contexts/GuestContext';
 import { recentPlayerRoomCodes } from '@/lib/roomMembership';
 import { isKickedFromRoom } from '@/lib/kickedRooms';
-import { HTTP_API_URL, ApiError, getReturningRoom, type ReturningRoom } from '@/lib/api';
+import { HTTP_API_URL, getReturningRoom, type ReturningRoom } from '@/lib/api';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
 import { loadGuestSession } from '@/lib/guestSession';
 import { parseRoomJoinInput } from '@/lib/roomJoinInput';
@@ -121,7 +124,7 @@ export default function Home() {
       setCreateAfterCheck(true);
       return;
     }
-    if (!returning || window.confirm('Create another room and leave your current seat?')) setIsCreateRoomOpen(true);
+    if (!returning || window.confirm(t('home.createAnotherRoomAndLeaveYourCurrent'))) setIsCreateRoomOpen(true);
   }
 
   async function _playWithBots() {
@@ -129,14 +132,14 @@ export default function Home() {
     if (current?.hosting) {
       if (hostedLobby) router.push(roomPath(hostedLobby));
       else if (returning) router.push(returning.destination === 'game' ? gamePath(returning.code) : roomPath(returning.code));
-      else setBotError('You already host an active room.');
+      else setBotError(t('home.youAlreadyHostAnActiveRoom'));
       return;
     }
-    if (returning && !window.confirm('Start a bot game and leave your current seat?')) return;
+    if (returning && !window.confirm(t('home.startABotGameAndLeaveYour'))) return;
     setStartingBots(true);
     setBotError('');
     try {
-      const guest = account ? null : guestSession ?? loadGuestSession() ?? setGuestName('Guest');
+      const guest = account ? null : guestSession ?? loadGuestSession() ?? setGuestName(t('home.guest'));
       const room = await createPrivateLobby(6, accountName ?? guest!.displayName, {
         bearerToken: account?.access_token,
         recoveryKey: guest?.sessionId ?? null,
@@ -144,7 +147,7 @@ export default function Home() {
       });
       router.push(roomPath(room.code));
     } catch (error) {
-      setBotError(error instanceof ApiError ? error.message : 'Could not start the game. Try again.');
+      setBotError(playerError(error, 'home.botStartFailed'));
       setStartingBots(false);
       setAttempt(value => value + 1);
     }
@@ -158,29 +161,29 @@ export default function Home() {
       setInvalidRoomInput(true);
       return;
     }
-    if (returning && returning.code !== code && !window.confirm('Join another room and leave your current seat?')) return;
+    if (returning && returning.code !== code && !window.confirm(t('home.joinAnotherRoomAndLeaveYourCurrent'))) return;
     router.push(returning?.code === code && returning.destination === 'game' ? gamePath(code) : roomPath(code));
   }
 
   return (
     <main className={styles.home} id="play">
-      <nav className={styles.mast} aria-label="Main navigation">
-        <a href="#play" aria-label="Literati home" className={styles.brand}>
+      <nav className={styles.mast} aria-label={t('home.mainNavigation')}>
+        <a href="#play" aria-label={t('home.literatiHome')} className={styles.brand}>
           <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><use href="/icons/high-diamond.svg#diamond" /></svg>
-          Literati
+          {t('home.literati')}
         </a>
         <ProfilePanel
           guestName={mounted && !accountLoading && !account && hasName ? guestSession?.displayName : undefined}
           changeDisabled={checking || Boolean(current?.failed)}
           onChangeName={() => {
-            if (!returning || window.confirm('Changing your name starts a new guest session. Leave your current seat?')) clearGuest();
+            if (!returning || window.confirm(t('home.changingYourNameStartsANewGuest'))) clearGuest();
           }}
         />
       </nav>
       <section className={styles.hero}>
         <div className={styles.intro}>
-          <h1>Literature</h1>
-          <p className={styles.tagline}>Remember who took the card.<br /><em>Ask for it back.</em></p>
+          <h1>{t('home.literature')}</h1>
+          <p className={styles.tagline}><Translate i18nKey="home.tagline" components={{ break: <br />, emphasis: <em /> }} /></p>
           {/* Action buttons */}
           <div className={styles.actions}>
             {returning && (
@@ -188,34 +191,34 @@ export default function Home() {
                 onClick={() => router.push(returning.destination === 'game' ? gamePath(returning.code) : roomPath(returning.code))}
                 className="rounded-xl bg-copper px-6 py-4 text-lg font-bold text-felt hover:bg-copper-hover"
               >
-                Return to {returning.destination} · {returning.code}
+                {returning.destination === 'game' ? t('home.returnGame', { code: returning.code }) : t('home.returnRoom', { code: returning.code })}
               </button>
             )}
             {hostedLobby && (
               <button
                 onClick={() => {
-                  if (window.confirm('Return to your hosted lobby and leave your current seat?')) router.push(roomPath(hostedLobby));
+                  if (window.confirm(t('home.returnToYourHostedLobbyAndLeave'))) router.push(roomPath(hostedLobby));
                 }}
                 className="rounded-xl border border-sage px-6 py-3 font-semibold text-paper hover:bg-felt-hover"
               >
-                Return to hosted lobby · {hostedLobby}
+                {t('home.returnHostedLobby', { code: hostedLobby })}
               </button>
             )}
             {current?.failed && (
               <button onClick={() => { setCheck(null); setAttempt(value => value + 1); }} className="rounded-xl border border-amber-600 p-3 text-amber-200">
-                Couldn’t check your room. Retry
+                {t('home.couldnTCheckYourRoomRetry')}
               </button>
             )}
-            {current?.hosting && !returning && <p role="status" className="text-amber-200">You already host an active room.</p>}
+            {current?.hosting && !returning && <p role="status" className="text-amber-200">{t('home.youAlreadyHostAnActiveRoom')}</p>}
             {!current?.hosting && <button
               disabled={accountLoading || checking || current?.failed}
               onClick={_createPrivateRoom}
               className={styles.play}
             >
               <span className="flex flex-col items-start leading-tight">
-                <span className="inline-flex items-center gap-2">{checking && <CardFan compact />}{checking ? 'Checking your room…' : 'Play now!'}</span>
+                <span className="inline-flex items-center gap-2">{checking && <CardFan compact />}{checking ? t('home.checkingYourRoom') : t('home.playNow')}</span>
                 <span className="text-xs font-medium mt-1">
-                  Play with friends or bots in a private room.
+                  {t('home.playWithFriendsOrBotsInA')}
                 </span>
               </span>
             </button>}
@@ -224,7 +227,7 @@ export default function Home() {
               className="rounded-xl border border-emerald-800/70 bg-emerald-950/40 p-3 text-left sm:p-4"
             >
               <label htmlFor="room-join-input" className="mb-2 block text-sm font-semibold text-emerald-100">
-                Join by code
+                {t('home.joinByCode')}
               </label>
               <div className="flex gap-2">
                 <input
@@ -234,7 +237,7 @@ export default function Home() {
                     setRoomInput(event.target.value);
                     setInvalidRoomInput(false);
                   }}
-                  placeholder="Room code or invite link"
+                  placeholder={t('home.roomCodeOrInviteLink')}
                   autoCapitalize="none"
                   autoComplete="off"
                   spellCheck={false}
@@ -247,12 +250,12 @@ export default function Home() {
                   type="submit"
                   className="shrink-0 rounded-lg border border-sage bg-transparent px-3 py-2.5 text-sm font-semibold text-paper hover:bg-felt-hover"
                 >
-                  Join room
+                  {t('home.joinRoom')}
                 </button>
               </div>
               {invalidRoomInput && (
                 <p id="room-join-error" role="alert" className="mt-2 text-sm text-rose-200">
-                  Enter a 6-character room code or invite link for players.
+                  {t('home.enterA6CharacterRoomCodeOr')}
                 </p>
               )}
             </form>
@@ -264,10 +267,10 @@ export default function Home() {
               className="flex items-center gap-2 rounded-full border border-amber-700/50 bg-amber-900/30 px-4 py-2 text-sm text-amber-200"
             >
               <CardFan compact />
-              Waking up the table… this can take up to a minute.
+              {t('home.wakingUpTheTableThisCanTake')}
             </p>
           )}
-          <a className={styles.read} href="#lesson-1"><span aria-hidden="true">↓</span> Scroll to learn the game</a>
+          <a className={styles.read} href="#lesson-1"><span aria-hidden="true">↓</span>  {t('home.scrollToLearnTheGame')}</a>
         </div>
         <div className={styles.cover} aria-hidden="true">
           <div className={styles.fan}>
@@ -279,7 +282,7 @@ export default function Home() {
       </section>
       <TableGuide
         onPlay={_playWithBots}
-        playLabel={startingBots ? <span className="inline-flex items-center gap-2"><CardFan compact />Starting your game…</span> : current?.hosting ? 'Return to your room' : 'Play with bots'}
+        playLabel={startingBots ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('home.startingYourGame')}</span> : current?.hosting ? t('home.returnToYourRoom') : t('home.playWithBots')}
         playDisabled={!mounted || accountLoading || startingBots || checking}
         playError={botError}
       />

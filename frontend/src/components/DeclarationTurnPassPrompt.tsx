@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+
 interface DeclarationTurnPassPromptProps {
   isMyTurn: boolean;
   chooserName: string | null;
@@ -9,9 +11,9 @@ export default function DeclarationTurnPassPrompt({
   chooserName,
   pending,
 }: DeclarationTurnPassPromptProps) {
-  let message = `${chooserName ?? 'Someone'} is choosing who plays next.`;
+  let message = t('declarations.choosingNext', { name: chooserName ?? t('game.labels.someone') });
   if (isMyTurn) {
-    message = pending ? 'Passing the turn…' : 'Tap a highlighted teammate to play next.';
+    message = pending ? t('game.labels.passingTheTurn') : t('game.labels.tapAHighlightedTeammateToPlayNext');
   }
   return (
     <span

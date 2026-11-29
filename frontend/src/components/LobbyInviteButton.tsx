@@ -1,5 +1,6 @@
 'use client';
 
+import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { isAndroidBuild } from '@/lib/appPaths';
 
@@ -32,7 +33,7 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
         if (Capacitor.isNativePlatform()) {
           const { Share } = await import('@capacitor/share');
           if ((await Share.canShare()).value) {
-            await Share.share({ title: 'Play Literati', url });
+            await Share.share({ title: t('lobby.playLiterati'), url });
             return;
           }
           return _copyInvite(url);
@@ -47,7 +48,7 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Play Literati', url });
+        await navigator.share({ title: t('lobby.playLiterati'), url });
         return;
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
@@ -78,16 +79,16 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 15V3m-4 4 4-4 4 4M6 11H4v10h16V11h-2" />
         </svg>
-        <span aria-live="polite">{copied ? 'Link copied' : 'Invite friends'}</span>
+        <span aria-live="polite">{copied ? t('lobby.linkCopied') : t('lobby.inviteFriends')}</span>
       </button>
       {showUnavailable && !inviteLink && (
         <p className="mt-2 text-xs text-paper-muted" role="status">
-          Invite link unavailable. Reopen this room and try again.
+          {t('lobby.inviteLinkUnavailableReopenThisRoomAnd')}
         </p>
       )}
       {manualLink && (
         <label className="mt-2 block text-xs text-paper-muted">
-          Copy this invite link
+          {t('lobby.copyThisInviteLink')}
           <input
             ref={linkInput}
             readOnly

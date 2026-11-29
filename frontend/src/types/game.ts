@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+
 /**
  * Game type definitions for the Literati Literature card game.
  *
@@ -541,10 +543,10 @@ export const SUIT_SYMBOLS: Record<CardSuit, string> = {
 };
 
 export const SUIT_NAMES: Record<CardSuit, string> = {
-  s: 'Spades',
-  h: 'Hearts',
-  d: 'Diamonds',
-  c: 'Clubs',
+  s: t('cardLabels.suits.s'),
+  h: t('cardLabels.suits.h'),
+  d: t('cardLabels.suits.d'),
+  c: t('cardLabels.suits.c'),
 };
 
 export const SUIT_COLORS: Record<CardSuit, string> = {
@@ -568,8 +570,8 @@ export function cardLabel(card: CardId): string {
 
 export function halfSuitLabel(halfSuitId: HalfSuitId): string {
   const [tier, suit] = halfSuitId.split('_');
-  const tierLabel = tier === 'low' ? 'Low' : 'High';
-  return `${tierLabel} ${SUIT_NAMES[suit as CardSuit] ?? suit}`;
+  const tierLabel = tier === 'low' ? t('cardLabels.low') : t('cardLabels.high');
+  return t('cardLabels.halfSuit', { tier: tierLabel, suit: SUIT_NAMES[suit as CardSuit] ?? suit });
 }
 
 // ── Half-suit card compositions ───────────────────────────────────────────────

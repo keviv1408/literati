@@ -1,5 +1,6 @@
 'use client';
 
+import { t } from '@/lib/i18n';
 import { createContext, Fragment, useContext, useEffect, useState } from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -35,6 +36,6 @@ export function useAccount() {
   const metadata = user?.user_metadata;
   const name = [metadata?.display_name, metadata?.full_name, metadata?.name, user?.email?.split('@')[0]]
     .find((value): value is string => typeof value === 'string' && !!value.trim());
-  const displayName = user ? Array.from(name?.trim() || 'Player').slice(0, 20).join('') : null;
+  const displayName = user ? Array.from(name?.trim() || t('account.player')).slice(0, 20).join('') : null;
   return { ...account, displayName };
 }
