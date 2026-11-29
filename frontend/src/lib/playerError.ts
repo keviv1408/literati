@@ -92,6 +92,9 @@ const _legacyKeys: Record<string, string> = {
   "Completed game not found for this room code": "errors.legacy.completedGameNotFoundForThisRoomCode",
   "Game state not available for this room": "errors.legacy.gameStateNotAvailableForThisRoom",
   "Too many voice join attempts, please wait": "errors.legacy.tooManyVoiceJoinAttemptsPleaseWait",
+  "Voice is only available to players in this room.": "voice.playersOnly",
+  "Voice is only available while this game is active.": "voice.activeGameOnly",
+  "Could not create a voice session right now.": "voice.sessionFailed",
   "Voice unavailable": "errors.legacy.voiceUnavailable",
   "Room not found in lobby": "errors.legacy.roomNotFoundInLobby",
   "newTeamId must be 1 or 2": "errors.legacy.newteamidMustBe1Or2",
@@ -150,7 +153,7 @@ export function playerError(error: unknown, fallbackKey = 'errors.generic'): str
   const record = error && typeof error === 'object' ? error as Record<string, unknown> : {};
   const body = record.body && typeof record.body === 'object' ? record.body as Record<string, unknown> : {};
   const code = body.code ?? record.code;
-  for (const value of [body.error, body.message, record.error, record.message, error]) {
+  for (const value of [body.message, body.error, record.error, record.message, error]) {
     if (typeof value !== 'string') continue;
     if (Object.hasOwn(_legacyKeys, value)) return t(_legacyKeys[value]);
 

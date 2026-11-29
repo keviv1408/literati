@@ -44,6 +44,9 @@
     "nameCharacters": "Only letters, numbers, spaces, and _ - ' . are allowed."
   },
   "voice": {
+    "playersOnly": "Voice is only available to players in this room.",
+    "activeGameOnly": "Voice is only available while this game is active.",
+    "sessionFailed": "Could not create a voice session right now.",
     "unavailable": "Voice unavailable",
     "credentialsMissing": "Voice is unavailable because this session is missing room credentials.",
     "seatRequired": "Voice will be available once your player seat is connected."
