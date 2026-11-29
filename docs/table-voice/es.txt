@@ -1,0 +1,76 @@
+¿Tienes el as de picas?
+¿Tienes el dos de picas?
+¿Tienes el tres de picas?
+¿Tienes el cuatro de picas?
+¿Tienes el cinco de picas?
+¿Tienes el seis de picas?
+¿Tienes el siete de picas?
+¿Tienes el ocho de picas?
+¿Tienes el nueve de picas?
+¿Tienes el diez de picas?
+¿Tienes la jota de picas?
+¿Tienes la reina de picas?
+¿Tienes el rey de picas?
+¿Tienes el as de corazones?
+¿Tienes el dos de corazones?
+¿Tienes el tres de corazones?
+¿Tienes el cuatro de corazones?
+¿Tienes el cinco de corazones?
+¿Tienes el seis de corazones?
+¿Tienes el siete de corazones?
+¿Tienes el ocho de corazones?
+¿Tienes el nueve de corazones?
+¿Tienes el diez de corazones?
+¿Tienes la jota de corazones?
+¿Tienes la reina de corazones?
+¿Tienes el rey de corazones?
+¿Tienes el as de diamantes?
+¿Tienes el dos de diamantes?
+¿Tienes el tres de diamantes?
+¿Tienes el cuatro de diamantes?
+¿Tienes el cinco de diamantes?
+¿Tienes el seis de diamantes?
+¿Tienes el siete de diamantes?
+¿Tienes el ocho de diamantes?
+¿Tienes el nueve de diamantes?
+¿Tienes el diez de diamantes?
+¿Tienes la jota de diamantes?
+¿Tienes la reina de diamantes?
+¿Tienes el rey de diamantes?
+¿Tienes el as de tréboles?
+¿Tienes el dos de tréboles?
+¿Tienes el tres de tréboles?
+¿Tienes el cuatro de tréboles?
+¿Tienes el cinco de tréboles?
+¿Tienes el seis de tréboles?
+¿Tienes el siete de tréboles?
+¿Tienes el ocho de tréboles?
+¿Tienes el nueve de tréboles?
+¿Tienes el diez de tréboles?
+¿Tienes la jota de tréboles?
+¿Tienes la reina de tréboles?
+¿Tienes el rey de tréboles?
+[happy] Te equivocaste de mano.
+[happy] A pescar… ¡otro juego!
+[happy] Ni bajo la manga está.
+[happy] No la tengo. ¡Qué fe!
+[happy] Mi mano dice que no.
+[happy] De esas no me quedan.
+[happy] ¡Qué energía! Esa no.
+[happy] Tanto suspenso… y no.
+[happy] ¿Otra teoría? Esa no.
+Voy a lo seguro.
+Casi seguro.
+Siguiendo las pistas.
+Leyendo las señales.
+Ya casi lo tengo.
+Voy con todo.
+Todo apunta a ti.
+Mi mejor apuesta.
+A ver qué sale.
+Vale la pena probar.
+Por pura intuición.
+Mi último recurso.
+[happy] También puedes pedirle a
+Pregunta de
+Pregunta para

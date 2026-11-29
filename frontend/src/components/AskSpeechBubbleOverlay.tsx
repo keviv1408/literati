@@ -1,4 +1,5 @@
 'use client';
+import { askQuestionKey } from '@/lib/tableSpeech';
 import { i18n } from '@/lib/i18n';
 
 import Translate from '@/components/Translate';
@@ -7,8 +8,8 @@ import { createPortal } from 'react-dom';
 import { cardLabel, parseCard, SUIT_COLORS, type CardId } from '@/types/game';
 
 export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
-  | { variant: 'ask'; cards: CardId[]; targetName?: string; leadIn?: string; questionKey?: string }
-  | { variant: 'given' | 'denied' | 'declared' }
+  | { variant: 'ask'; cards: CardId[]; targetName?: string; askerName?: string; leadInKey?: string; leadIn?: string; questionKey?: string }
+  | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyName?: string; replyKey?: string }
 );
 
 function _renderCards(cards: CardId[]) {
@@ -74,7 +75,7 @@ export default function AskSpeechBubbleOverlay({ bubble }: { bubble: AskSpeechBu
         data-testid={`${variant}-speech-bubble`}
       >
         <span data-testid={`${variant}-speech-bubble-text`}>
-          {bubble.variant === 'ask' ? <Translate i18nKey={'asks.question.' + (bubble.questionKey ?? 'unnamed') + (bubble.leadIn ? 'WithLeadIn' : '')} values={{ name: bubble.targetName, leadIn: bubble.leadIn }} components={{ cards: <>{_renderCards(bubble.cards)}</> }} /> : text}
+          {bubble.variant === 'ask' ? <Translate i18nKey={askQuestionKey(bubble)} values={{ name: bubble.targetName, leadIn: bubble.leadIn }} components={{ cards: <>{_renderCards(bubble.cards)}</> }} /> : text}
         </span>
         <span
           ref={tailRef}

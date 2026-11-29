@@ -10,7 +10,7 @@
  * • `clearIndicator()` sets `indicatorActive` to false immediately
  * • No periodic reminder chime fires while waiting on your turn
  * • When `isMyTurn` becomes false, indicator is cleared automatically
- * • `playTurnChime` is called exactly once when the turn starts
+ * • `playTurnChime` is silent when the turn starts
  * • `playTurnChime` does NOT fire repeatedly while `isMyTurn` remains true
  * • Cleanup: no extra chimes fire after unmount
  * • `navigator.vibrate` fires once when the turn starts
@@ -94,7 +94,7 @@ describe('useTurnIndicator — turn start', () => {
     expect(result.current.indicatorActive).toBe(true);
   });
 
-  it('calls playTurnChime exactly once when turn starts', () => {
+  it('keeps turn starts silent', () => {
     const { rerender } = renderHook(
       ({ isMyTurn }: { isMyTurn: boolean }) => useTurnIndicator(isMyTurn),
       { initialProps: { isMyTurn: false } },
@@ -104,7 +104,7 @@ describe('useTurnIndicator — turn start', () => {
       rerender({ isMyTurn: true });
     });
 
-    expect(mockPlayTurnChime).toHaveBeenCalledTimes(1);
+    expect(mockPlayTurnChime).not.toHaveBeenCalled();
   });
 
   it('does NOT re-fire playTurnChime on re-render while isMyTurn remains true', () => {
@@ -307,7 +307,6 @@ describe('useTurnIndicator — turn end (isMyTurn → false)', () => {
     // First turn
     act(() => { rerender({ isMyTurn: true }); });
     expect(result.current.indicatorActive).toBe(true);
-    const firstChimeCount = mockPlayTurnChime.mock.calls.length;
 
     // Turn passes
     act(() => { rerender({ isMyTurn: false }); });
@@ -316,8 +315,7 @@ describe('useTurnIndicator — turn end (isMyTurn → false)', () => {
     // Second turn starts
     act(() => { rerender({ isMyTurn: true }); });
     expect(result.current.indicatorActive).toBe(true);
-    // A new chime should have fired for the second turn start
-    expect(mockPlayTurnChime.mock.calls.length).toBeGreaterThan(firstChimeCount);
+    expect(mockPlayTurnChime).not.toHaveBeenCalled();
   });
 });
 

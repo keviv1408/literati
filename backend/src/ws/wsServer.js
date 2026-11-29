@@ -41,6 +41,7 @@
  * { type: 'lobby-starting', roomCode, seats, botsAdded: string[] }
  */
 
+const { prepareTableVoice } = require('../lib/tableVoice');
 const { accountDisplayName } = require('../sessions/accountDisplayName');
 const { WebSocketServer, WebSocket } = require('ws');
 const url = require('url');
@@ -214,15 +215,16 @@ async function _handleGameStart(roomCode, playerCount) {
     : bots;
 
   // Fetch room metadata (id and variant) for game creation.
+  let roomData;
   let roomId   = null;
   let variant  = 'remove_7s';
   try {
     const supabase = getSupabaseClient();
-    const { data: roomData } = await supabase
+    ({ data: roomData } = await supabase
       .from('rooms')
       .select('id, card_removal_variant, spectator_token')
       .eq('code', roomCode)
-      .maybeSingle();
+      .maybeSingle());
 
     if (roomData) {
       roomId  = roomData.id;
@@ -236,6 +238,7 @@ async function _handleGameStart(roomCode, playerCount) {
   let gameState = null;
   try {
     const gameServer = _getGameServer();
+    await prepareTableVoice(snapshotSeats);
     gameState = gameServer.createGame({
       roomCode,
       roomId:      roomId ?? roomCode, // fallback if DB fetch failed

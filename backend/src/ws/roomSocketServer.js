@@ -59,6 +59,7 @@
  * 4010 — Kicked by host
  */
 
+const { prepareTableVoice } = require('../lib/tableVoice');
 const { accountDisplayName } = require('../sessions/accountDisplayName');
 const { WebSocketServer } = require('ws');
 const url = require('url');
@@ -1271,6 +1272,7 @@ async function handleStartGame(ctx) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
+      await prepareTableVoice(allSeats);
       gameState = gameServer.createGame({
         roomCode,
         roomId,
@@ -1353,6 +1355,16 @@ async function handleStartGame(ctx) {
  * @param {number} playerCount
  */
 async function handleAutoStartMatchmaking(roomCode, clients, playerCount) {
+  if (_startingRooms.has(roomCode)) return;
+  _startingRooms.add(roomCode);
+  try {
+    await _startMatchmaking(roomCode, clients, playerCount);
+  } finally {
+    _startingRooms.delete(roomCode);
+  }
+}
+
+async function _startMatchmaking(roomCode, clients, playerCount) {
   console.log(`[RoomWS] handleAutoStartMatchmaking: starting room ${roomCode} (${clients.size}/${playerCount} players).`);
 
   // ── Fetch full room metadata from Supabase ──────────────────────────────
@@ -1392,6 +1404,7 @@ async function handleAutoStartMatchmaking(roomCode, clients, playerCount) {
   let gameState = null;
   try {
     const gameServer = _getGameServer();
+    await prepareTableVoice(allSeats);
     gameState = gameServer.createGame({
       roomCode,
       roomId,
@@ -1667,6 +1680,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
+      await prepareTableVoice(allSeats);
       gameState = gameServer.createGame({
         roomCode:    code,
         roomId,

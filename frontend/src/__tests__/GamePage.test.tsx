@@ -876,7 +876,7 @@ describe('GamePage — in_progress game view', () => {
       expect(fan).toHaveTextContent('No');
       expect(banner).toHaveTextContent('Me asked Carol for 5♥ — denied');
       expect(banner.querySelector('[data-ask-result="denied"]')).toBeInTheDocument();
-      expect(playAskFail).toHaveBeenCalledTimes(1);
+      expect(playAskFail).not.toHaveBeenCalled();
       expect(screen.queryByTestId('ask-speech-bubble-overlay')).toBeNull();
 
       await _advanceTime(410);

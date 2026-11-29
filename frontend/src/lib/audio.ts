@@ -224,6 +224,13 @@ function _getSharedCtx(): AudioContext | null {
   }
 }
 
+export function getTableAudioContext(): AudioContext | null {
+  if (!hasUserActivatedAudio()) return null;
+  const ctx = _getSharedCtx();
+  if (ctx) _ensureContextRunning(ctx);
+  return ctx;
+}
+
 function _isContextBlocked(ctx: AudioContext): boolean {
   return ctx.state === 'suspended' || (ctx.state as string) === 'interrupted';
 }

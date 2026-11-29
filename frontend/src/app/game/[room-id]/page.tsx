@@ -64,6 +64,7 @@ import GameOverScreen from '@/components/GameOverScreen';
 import SpectatorView from '@/components/SpectatorView';
 import { takeOpeningDeal } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
+import TableVoiceControl from '@/components/TableVoiceControl';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import CountdownTimer from '@/components/CountdownTimer';
@@ -311,21 +312,7 @@ export default function GamePage({ params }: PageProps) {
     };
   }, [roomCode, shouldLoadGameSummary]);
 
-  // ── Audio sound callbacks ─────────────────────────────────────────────────
-  //
-  // `useAudio` provides stable callbacks for all game-event sound cues.
-  // Called here (before the game-event effects below) so the callbacks are
-  // in scope when the effects' dep arrays are evaluated.
-  const {
-    muted,
-    toggleMute,
-    preload,
-    playDealSound,
-    playAskSuccess,
-    playAskFail,
-    playDeclarationSuccess,
-    playDeclarationFail,
-  } = useAudio();
+  const { muted, toggleMute, preload, playAskSuccess, playAskFail } = useAudio();
 
   const getAskBubbleCardIds = useCallback((result: { targetId: string; cardId: CardId }) => {
     const activeBatch = pendingAskBatchRef.current;
@@ -369,7 +356,7 @@ export default function GamePage({ params }: PageProps) {
     lastAsk: myPlayerId ? lastAskResult : null, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
     savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
-    declaration: lastDeclareResult, players, onReply: playReply,
+    declaration: lastDeclareResult, players, onReply: tableAsk?.isBatch ? playReply : undefined,
   });
 
   const updatePendingAskBatch = useCallback((nextBatch: PendingAskBatch | null) => {
@@ -447,13 +434,6 @@ export default function GamePage({ params }: PageProps) {
 
   useEffect(() => {
     if (lastDeclareResult) {
-      // ── Declaration result sound: correct vs incorrect ───────────────────
-      if (lastDeclareResult.correct) {
-        playDeclarationSuccess();
-      } else {
-        playDeclarationFail();
-      }
-
       updatePendingAskBatch(null);
       setActionLoading(false);
       setDeclareMode(false);
@@ -465,14 +445,13 @@ export default function GamePage({ params }: PageProps) {
       setSelectedAskHalfSuit(null);
       setShowAskInline(false);
     }
-  }, [lastDeclareResult, playDeclarationSuccess, playDeclarationFail, updatePendingAskBatch]);
+  }, [lastDeclareResult, updatePendingAskBatch]);
 
   useEffect(() => {
     if (!roomCode || !canShowCards || !myPlayerId || !myHand.length || !takeOpeningDeal(roomCode)) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     setIsDealAnimating(true);
-    playDealSound();
-  }, [roomCode, canShowCards, myPlayerId, myHand.length, playDealSound]);
+  }, [roomCode, canShowCards, myPlayerId, myHand.length]);
 
   // Redirect to room lobby when rematch is accepted
   useEffect(() => {
@@ -1116,6 +1095,7 @@ export default function GamePage({ params }: PageProps) {
       />
 
       <VoiceAudioLayer />
+      <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code} bearerToken={gameBearerToken} />
 
       {/*
        * Bot-takeover banner
