@@ -1958,17 +1958,16 @@ function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
   const playbackEndsAt = Math.max(now, previous?.playbackEndsAt ?? now) + checkMs + replyMs + motionMs;
   const nextCardId = success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
   const roomCode = gs.roomCode;
-  // A denial gives the respondent control at card exit; only an automatic reply needs the extra pause.
-  const handoffAt = playbackEndsAt + (success ? pauseMs : 0);
   clearTimeout(previous?.timer);
   const timer = setTimeout(() => {
     if (getGame(roomCode) !== gs || gs.askHandoff?.timer !== timer) return;
     _cancelAskHandoff(gs);
     if (gs.status !== 'active') return;
     broadcastToGame(roomCode, { type: 'game_state', state: serializePublicState(gs) });
-    scheduleBotTurnIfNeeded(gs, Date.now() - now, success ? 0 : pauseMs);
+    // Humans can act at card exit; automatic turns leave time to read the result.
+    scheduleBotTurnIfNeeded(gs, Date.now() - now, pauseMs);
     scheduleTurnTimerIfNeeded(gs);
-  }, handoffAt - now);
+  }, playbackEndsAt - now);
   gs.askHandoff = { askerId, targetId, batch, nextCardId, playbackEndsAt, timer };
   return { checkMs, replyMs, motionMs };
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import Avatar from '@/components/Avatar';
 import CircularGameTable from '@/components/CircularGameTable';
@@ -52,19 +52,14 @@ function AnimalSelect({ label, player, avatar, disabled, onChange }: {
 export default function AvatarPreviewPage() {
   const [asker, setAsker] = useState('avatar-3');
   const [opponent, setOpponent] = useState('avatar-6');
-  const [round, setRound] = useState<{ frames: Frame[]; index: number; resting?: boolean }>({ frames: [], index: 0 });
+  const [round, setRound] = useState<{ frames: Frame[]; index: number }>({ frames: [], index: 0 });
   const active = round.frames[round.index]?.result ?? null;
   const frame = round.frames[Math.min(round.index, round.frames.length - 1)];
   const table = frame?.table ?? DEAL;
-  const busy = Boolean(active || round.resting);
-  useEffect(() => {
-    if (!round.resting) return;
-    const timer = setTimeout(() => setRound(current => ({ ...current, resting: false })), 2000);
-    return () => clearTimeout(timer);
-  }, [round.resting]);
+  const busy = Boolean(active);
   const finishAskAnimation = useCallback((result: AskResultPayload) => {
     setRound(current => current.frames[current.index]?.result === result
-      ? { ...current, index: current.index + 1, resting: result.success && current.index + 1 === current.frames.length } : current);
+      ? { ...current, index: current.index + 1 } : current);
   }, []);
   const { tableAsk, cardFlight, clearAskAnimation, askDeniedCue, askSpeechBubble, reactionAsk } =
     useAskResultAnimations(frame?.result ?? null, {
@@ -109,7 +104,7 @@ export default function AvatarPreviewPage() {
         </header>
         <div className={`game-table-space ${styles.table}`}>
           <CircularGameTable tableAsk={tableAsk} players={players} myPlayerId="you" playerCount={6}
-            presentingAskerId={busy ? frame?.result.askerId : undefined}
+            presentingAskerId={active?.askerId}
             pendingAskTargetId={active?.targetId}
             currentTurnPlayerId={table.turn} indicatorActive={false}>
             <DeclaredBooksTable declaredSuits={table.declared} playerCount={6} />
