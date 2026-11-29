@@ -6,7 +6,7 @@ import Avatar from '@/components/Avatar';
 import PlayingCard from '@/components/PlayingCard';
 import { TUTORIAL_VARIANT } from '@/lib/tutorial/engine';
 import { LESSON_PLAYERS } from '@/lib/tutorial/script';
-import { cardLabel, getHalfSuitCards, type HalfSuitId } from '@/types/game';
+import { cardLabel, getHalfSuitCards, halfSuitLabel, SUIT_SYMBOLS, type HalfSuitId } from '@/types/game';
 import styles from './TutorialIntro.module.css';
 
 const titles = ['Meet your team', 'Find a half-suit', 'What can Maya ask for?'];
@@ -53,15 +53,28 @@ export default function TutorialIntro({ onDone }: { onDone: () => void }) {
             : `${player.name} is an opponent. Count two seats around from you.`}</p>
         </>}
         {slide === 1 && <>
-          <p>Leave out the 7s. Each suit splits into two groups of six. Tap High Clubs to find the queen.</p>
-          <div className={styles.choices} role="group" aria-label="Clubs half-suits">
-            <button aria-pressed={half === 'low_c'} onClick={() => setHalf('low_c')}>Low Clubs</button>
-            <button aria-pressed={half === 'high_c'} onClick={() => setHalf('high_c')}>High Clubs</button>
+          <p>Each suit splits at the missing 7. Tap each half-suit to see its six cards.</p>
+          <div className={styles.choices} role="group" aria-label="Half-suits">
+            {(['low', 'high'] as const).map(tier => (['c', 'd', 's', 'h'] as const).map(suit => {
+              const id = `${tier}_${suit}`;
+              return (
+                <button type="button" key={id} aria-label={halfSuitLabel(id)} aria-pressed={half === id}
+                  onClick={() => setHalf(id)}>
+                  {tier === 'low' ? 'Low' : 'High'}
+                  <span aria-hidden="true" className={styles.symbol} data-red={suit === 'd' || suit === 'h'}>
+                    {SUIT_SYMBOLS[suit]}
+                  </span>
+                </button>
+              );
+            }))}
           </div>
-          <div className={styles.cards} aria-label="Cards in this half-suit" role="group">
-            {getHalfSuitCards(half, TUTORIAL_VARIANT).map(id =>
-              <PlayingCard key={id} cardId={id} size="lg" className={styles.face} />)}
-          </div>
+          <figure className={styles.preview}>
+            <figcaption>{halfSuitLabel(half)}</figcaption>
+            <div className={styles.cards}>
+              {getHalfSuitCards(half, TUTORIAL_VARIANT).map(id =>
+                <PlayingCard key={id} cardId={id} size="lg" className={styles.face} />)}
+            </div>
+          </figure>
           <p className={styles.feedback}>To declare, name each card’s holder on your team. Get all six right to score. One mistake gives your opponents the point.</p>
         </>}
         {slide === 2 && <>

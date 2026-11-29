@@ -2,6 +2,27 @@ import { expect, test } from '@playwright/test';
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
+test('each half-suit button shows its six cards', async ({ page }) => {
+  await page.goto('/tutorial');
+  const intro = page.getByRole('dialog');
+  await intro.getByRole('button', { name: 'Got it' }).tap();
+  const sets = intro.getByRole('group', { name: 'Half-suits', exact: true });
+  await expect(sets.getByRole('button')).toHaveCount(8);
+  for (const tier of ['Low', 'High']) {
+    const ranks = tier === 'Low' ? ['A', '2', '3', '4', '5', '6'] : ['8', '9', '10', 'J', 'Q', 'K'];
+    for (const suit of ['Clubs', 'Diamonds', 'Spades', 'Hearts']) {
+      const name = `${tier} ${suit}`;
+      await sets.getByRole('button', { name, exact: true }).tap();
+      await expect(sets.getByRole('button', { pressed: true })).toHaveAccessibleName(name);
+      const cards = intro.getByRole('figure', { name }).getByRole('img');
+      await expect(cards).toHaveCount(6);
+      for (const [index, rank] of ranks.entries()) {
+        await expect(cards.nth(index)).toHaveAccessibleName(`${rank} of ${suit}`);
+      }
+    }
+  }
+});
+
 test('Got it advances every intro slide without choosing an answer', async ({ page }) => {
   await page.goto('/tutorial');
   const intro = page.getByRole('dialog');
