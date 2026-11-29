@@ -16,6 +16,8 @@
     "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
+    "privacyPolicy": "Privacy Policy",
+    "termsOfService": "Terms of Service",
     "title": "Literati — Online Literature Card Game",
     "description": "Play Literature (Half-Suit) card game online with friends. 6–8 players, real-time multiplayer.",
     "offlineTitle": "Offline — Literati",

@@ -145,6 +145,10 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
           <small>{t('guide.youAndFiveBotsAtAPrivate')}</small>
           {playError && <p role="alert">{playError}</p>}
         </div>
+        <p className={styles.policyLinks}>
+          <a href="/privacy.html" hrefLang="en">{t('app.privacyPolicy')}</a>
+          <a href="/terms.html" hrefLang="en">{t('app.termsOfService')}</a>
+        </p>
       </footer>
     </>
   );

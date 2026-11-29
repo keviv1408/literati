@@ -17,6 +17,8 @@
     "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
+    "privacyPolicy": "Politique de confidentialité",
+    "termsOfService": "Conditions d’utilisation",
     "title": "Literati - Le jeu de cartes Literature en ligne",
     "description": "Joue à Literature, le jeu des demi-couleurs, en ligne avec tes amis. De 6 à 8 joueurs, en temps réel.",
     "offlineTitle": "Hors connexion - Literati",
