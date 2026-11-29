@@ -50,7 +50,7 @@ describe('starting status recovery', () => {
       const claimed = action === 'start'
         ? await _claimRoomStart(db, 'ABCDEF', 'waiting', 'host_user_id', 'owner')
         : await _cancelWaitingRoom(db, 'ABCDEF', 'host_user_id', 'owner');
-      expect(claimed).toBe(true);
+      expect(claimed).toEqual(action === 'start' ? { code: 'ABCDEF' } : true);
       await jest.advanceTimersByTimeAsync(60_000);
       expect(status).toBe(action === 'start' ? 'starting' : 'cancelled');
     } finally {

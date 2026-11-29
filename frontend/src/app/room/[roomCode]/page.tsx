@@ -172,6 +172,9 @@ export default function RoomLobbyPage({ params }: PageProps) {
     kickPlayer,
     changeTeam,
     setAvatar,
+    memoryHintsEnabled,
+    hintsSaving,
+    changeMemoryHints,
     startGame,
     lobbyStarting,
     lastError: wsError,
@@ -766,6 +769,25 @@ export default function RoomLobbyPage({ params }: PageProps) {
 
         <header className="flex flex-col gap-4">
           <LobbyHeading roomCode={hasStartPanel && !isSpectator ? room.code : undefined} />
+          {room.status === 'waiting' && wsStatus === 'connected' && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-sage/30 bg-felt-panel px-4 py-2 text-paper">
+              <div>
+                <p className="text-sm font-semibold">Memory hints</p>
+                <p className="text-xs text-paper-muted">Review clues from earlier asks during play.</p>
+              </div>
+              {amIHostLive && !isSpectator && !room.is_matchmaking ? (
+                <button type="button" role="switch" aria-label="Memory hints" aria-checked={memoryHintsEnabled}
+                  disabled={hintsSaving || isStarting || lobbyStarting}
+                  onClick={() => changeMemoryHints(!memoryHintsEnabled)}
+                  className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold focus-visible:outline-sage">
+                  {memoryHintsEnabled ? 'On' : 'Off'}
+                  <span aria-hidden="true" className={`flex w-9 rounded-full p-0.5 ${memoryHintsEnabled ? 'justify-end bg-sage' : 'justify-start bg-slate-600'}`}>
+                    <span className="h-4 w-4 rounded-full bg-white shadow" />
+                  </span>
+                </button>
+              ) : <span className="text-sm font-semibold">{memoryHintsEnabled ? 'On' : 'Off'}</span>}
+            </div>
+          )}
           {hasStartPanel && (
             <div className="flex flex-col gap-3" data-testid="start-game-panel">
               <div className={amIHostLive ? 'grid grid-cols-2 items-start gap-2' : 'flex flex-col gap-3'}>
@@ -778,7 +800,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
                     <button
                       type="button"
                       onClick={_startLobbyGame}
-                      disabled={isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
+                      disabled={hintsSaving || isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
                       aria-busy={isStarting || lobbyStarting}
                       data-testid="start-game-btn"
                       className="min-h-12 rounded-xl bg-copper px-3 py-2 text-sm font-bold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage disabled:cursor-wait disabled:opacity-60"

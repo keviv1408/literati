@@ -64,6 +64,7 @@ import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import CountdownTimer from '@/components/CountdownTimer';
 import DeclarationTurnPassPrompt from '@/components/DeclarationTurnPassPrompt';
+import KnowledgePanel from '@/components/KnowledgePanel';
 import GameHeader from '@/components/GameHeader';
 import ActionModeToggle from '@/components/ActionModeToggle';
 import VoiceAudioLayer from '@/components/VoiceAudioLayer';
@@ -720,7 +721,7 @@ export default function GamePage({ params }: PageProps) {
     const handleOutsideClick = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (askTrayRef.current?.contains(target)) return;
+      if (askTrayRef.current?.contains(target) || target.closest('[data-memory-hints]')) return;
       if (target.closest('[data-testid="ws-reconnecting-banner"]')) return;
       if (selectedAskCardIds.length > 0 && target.closest('[data-ask-targetable="true"]')) return;
       resetAskMode();
@@ -788,7 +789,7 @@ export default function GamePage({ params }: PageProps) {
     const handleOutsideClick = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (declareTrayRef.current?.contains(target)) return;
+      if (declareTrayRef.current?.contains(target) || target.closest('[data-memory-hints]')) return;
       if (target.closest('[data-testid="declare-drop-seat"]')) return;
       if (target.closest('[data-testid="ws-reconnecting-banner"]')) return;
       resetDeclareMode();
@@ -1107,13 +1108,6 @@ export default function GamePage({ params }: PageProps) {
         onToggleMute={toggleMute}
         onGoHome={handleGoHome}
         onBotSpeed={sendBotSpeed}
-        knowledge={{
-          players,
-          myPlayerId,
-          askHistory,
-          declaredSuits: declaredSuits.map((suit) => suit.halfSuitId),
-          variant: effectiveVariant,
-        }}
       />
 
       <VoiceAudioLayer />
@@ -1252,6 +1246,8 @@ export default function GamePage({ params }: PageProps) {
           );
         }
 
+        const askTraySuit = showAskInline && isMyTurn && !isTurnPassMode ? selectedAskHalfSuit : null;
+        const hintSuit = showDeclareTray ? declareSelectedSuit : askTraySuit;
         const handTimer = handoffPending ? null : postDeclarationTimer ?? (isSelectingNextTurn ? null : turnTimer);
         const isMyTimer = postDeclarationTimer ? isMyTurn : turnTimer?.playerId === myPlayerId;
 
@@ -1273,6 +1269,13 @@ export default function GamePage({ params }: PageProps) {
                     }>
                       {handPrompt}
                     </span>
+                  )}
+                  {hintSuit && gameState && gameState.memoryHintsEnabled !== false && (
+                    <KnowledgePanel
+                      players={players} myPlayerId={myPlayerId} myHand={myHand} askHistory={askHistory}
+                      declaredSuits={declaredSuits.map(suit => suit.halfSuitId)} variant={effectiveVariant}
+                      key={hintSuit} selectedSuit={hintSuit}
+                    />
                   )}
                   {handTimer && gameState && (
                     <CountdownTimer
@@ -1301,19 +1304,17 @@ export default function GamePage({ params }: PageProps) {
                     </div>
                   )}
                 </div>
-                {showAskInline && isMyTurn && !isTurnPassMode && (
-                  selectedAskHalfSuit && (
-                    <div ref={askTrayRef} role="dialog" aria-modal="true" aria-label="Ask for a card">
-                      <InlineAskTray
-                        myHand={myHand}
-                        variant={effectiveVariant}
-                        halfSuitId={selectedAskHalfSuit}
-                        selectedCardIds={selectedAskCardIds}
-                        onToggleCard={handleAskCardToggle}
-                        isLoading={actionLoading}
-                      />
-                    </div>
-                  )
+                {askTraySuit && (
+                  <div ref={askTrayRef} role="dialog" aria-modal="true" aria-label="Ask for a card">
+                    <InlineAskTray
+                      myHand={myHand}
+                      variant={effectiveVariant}
+                      halfSuitId={askTraySuit}
+                      selectedCardIds={selectedAskCardIds}
+                      onToggleCard={handleAskCardToggle}
+                      isLoading={actionLoading}
+                    />
+                  </div>
                 )}
                 {showDeclareTray && (
                   <div ref={declareTrayRef} role="dialog" aria-modal="true" aria-label="Declare a half-suit">

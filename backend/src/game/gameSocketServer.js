@@ -3242,6 +3242,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
         roomCode,
         roomId:      rematchRoomId,
         variant:     rematchVariant,
+        memoryHintsEnabled: claimed.memory_hints_enabled,
         playerCount: rematchPlayerCount,
         seats,
       });

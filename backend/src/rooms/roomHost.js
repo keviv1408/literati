@@ -34,10 +34,10 @@ async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId) {
     let query = db.from('rooms').update({ status: 'starting' }).eq('code', code).eq('status', previousStatus);
     if (previousStatus === 'waiting') query = query.eq('is_matchmaking', false);
     if (hostColumn) query = query.eq(hostColumn, hostId);
-    const { data, error } = await query.select('code').maybeSingle();
+    const { data, error } = await query.select('code, memory_hints_enabled').maybeSingle();
     if (error) throw error;
     if (data) _forgetRelease(code);
-    return Boolean(data);
+    return data;
   } catch (err) {
     // A lost response can leave our write committed; the room lock keeps other deals out during recovery.
     if (getGame(code)?.status !== 'active') await _releaseFailedStart(db, code, previousStatus, hostColumn, hostId);

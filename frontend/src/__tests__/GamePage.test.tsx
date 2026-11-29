@@ -674,9 +674,15 @@ describe('GamePage — in_progress game view', () => {
     fireEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByTestId('ws-status-indicator')).toBeVisible();
+    act(() => {
+      openWs();
+      sendWsMessage(makeGameInit('me', [makePlayer('me', 'Me', 1, 0)]));
+    });
+    expect(screen.queryByText('Connected')).toBeNull();
+    expect(screen.queryByTestId('ws-status-indicator')).toBeNull();
     expect(screen.getByTestId('bot-speed-slider')).toBeVisible();
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByTestId('ws-status-indicator')).toBeNull();
+    expect(screen.queryByTestId('bot-speed-slider')).toBeNull();
     expect(button).toHaveFocus();
   });
 
@@ -1312,11 +1318,16 @@ describe('GamePage — game controls always available', () => {
 
       fireEvent.click(screen.getByTestId('toggle-declare'));
 
+      expect(screen.queryByRole('button', { name: 'Hints' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Low Spades' }));
 
       expect(await screen.findByTestId('inline-declare-tray')).toBeTruthy();
 
+      fireEvent.click(screen.getByRole('button', { name: 'Hints' }));
+      expect(screen.getByRole('region', { name: 'Memory hints' })).toHaveTextContent('Low Spades');
       fireEvent.click(document.body);
+      expect(screen.queryByRole('button', { name: 'Hints' })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Memory hints' })).toBeNull();
 
       await waitFor(() => {
         expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
@@ -1362,13 +1373,18 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
+      expect(screen.queryByRole('button', { name: 'Hints' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Low Hearts' }));
 
       expect(screen.getByTestId('inline-ask-tray')).toBeTruthy();
 
       expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
 
+      fireEvent.click(screen.getByRole('button', { name: 'Hints' }));
+      expect(screen.getByRole('region', { name: 'Memory hints' })).toHaveTextContent('Low Hearts');
       fireEvent.click(document.body);
+      expect(screen.queryByRole('button', { name: 'Hints' })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'Memory hints' })).toBeNull();
 
       await waitFor(() => {
         expect(screen.queryByTestId('inline-ask-tray')).toBeNull();

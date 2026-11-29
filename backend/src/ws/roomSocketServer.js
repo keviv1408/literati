@@ -579,7 +579,7 @@ async function fetchRoomMetaWithToken(roomCode) {
     const supabase = getSupabase();
     const { data: room, error } = await supabase
       .from('rooms')
-      .select('host_user_id, status, player_count, is_matchmaking, spectator_token')
+      .select('host_user_id, status, player_count, is_matchmaking, memory_hints_enabled, spectator_token')
       .eq('code', roomCode)
       .maybeSingle();
 
@@ -600,7 +600,7 @@ async function fetchRoomMeta(roomCode) {
     const supabase = getSupabase();
     const { data: room, error } = await supabase
       .from('rooms')
-      .select('id, host_user_id, host_guest_id, status, player_count, is_matchmaking')
+      .select('id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled')
       .eq('code', roomCode)
       .maybeSingle();
 
@@ -609,6 +609,23 @@ async function fetchRoomMeta(roomCode) {
   } catch {
     return null;
   }
+}
+
+async function _setMemoryHints(ws, roomCode, userId, isGuest, enabled) {
+  try {
+    const { data, error } = await getSupabase().from('rooms')
+      .update({ memory_hints_enabled: enabled })
+      .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false)
+      .eq(isGuest ? 'host_guest_id' : 'host_user_id', userId)
+      .select('memory_hints_enabled').maybeSingle();
+    if (!error && data) {
+      broadcast(roomCode, { type: 'memory_hints_changed', enabled: data.memory_hints_enabled });
+      return;
+    }
+  } catch (err) {
+    console.error('[RoomWS] Could not update memory hints:', err.message);
+  }
+  if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: 'Could not change memory hints. Check that the lobby is still open.' }));
 }
 
 /**
@@ -1237,9 +1254,10 @@ async function handleStartGame(ctx) {
       console.error('[RoomWS] handleStartGame: cancelLobbyTimer error (non-fatal):', err);
     }
 
+    let claimed;
     try {
       const column = clients.get(ctx.userId)?.isGuest ? 'host_guest_id' : 'host_user_id';
-      const claimed = await _claimRoomStart(getSupabase(), roomCode, 'waiting', column, ctx.userId);
+      claimed = await _claimRoomStart(getSupabase(), roomCode, 'waiting', column, ctx.userId);
       if (!claimed) {
         ws.send(JSON.stringify({ type: 'error', code: 'ROOM_NOT_WAITING', message: 'Room or host changed before the game could start.' }));
         return;
@@ -1258,6 +1276,7 @@ async function handleStartGame(ctx) {
         roomId,
         variant,
         playerCount,
+        memoryHintsEnabled: claimed.memory_hints_enabled,
         spectatorUrl: dbRoom?.spectator_token
           ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
           : undefined,
@@ -1634,8 +1653,10 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
       );
     }
 
+    let claimed;
     try {
-      if (!await _claimRoomStart(getSupabase(), code, 'waiting')) return;
+      claimed = await _claimRoomStart(getSupabase(), code, 'waiting');
+      if (!claimed) return;
     } catch (err) {
       console.error('[RoomWS] Failed to claim rematch:', err);
       broadcast(code, { type: 'error', message: 'The rematch could not start. The host can use Start game to try again.' });
@@ -1651,6 +1672,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
         roomId,
         variant,
         playerCount,
+        memoryHintsEnabled: claimed.memory_hints_enabled,
         spectatorUrl: dbRoom.spectator_token
           ? `/game/${code}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
           : undefined,
@@ -1865,7 +1887,7 @@ function attachRoomSocketServer(httpServer) {
       spectators.set(userId, { ws, userId, displayName, isGuest, role: 'spectator' });
 
       // Confirm spectator connection.
-      ws.send(JSON.stringify({ type: 'connected', userId, role: 'spectator' }));
+      ws.send(JSON.stringify({ type: 'connected', userId, role: 'spectator', memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true }));
 
       // Send the current player list so spectators see who is already in the lobby.
       ws.send(JSON.stringify({
@@ -1964,7 +1986,7 @@ function attachRoomSocketServer(httpServer) {
     }
 
     // ── Confirm connection to the joining client ────────────────────────────
-    ws.send(JSON.stringify({ type: 'connected', userId }));
+    ws.send(JSON.stringify({ type: 'connected', userId, memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true }));
 
     // ── Broadcast updated player list to ALL clients (players + spectators) ──
     broadcast(roomCode, {
@@ -2106,6 +2128,12 @@ function attachRoomSocketServer(httpServer) {
         );
       } else if (message.type === 'change_team') {
         handleChangeTeam({ ws, userId, roomCode, clients }, message);
+      } else if (message.type === 'set_memory_hints') {
+        if (!liveIsHost || isMatchmakingRoom || typeof message.enabled !== 'boolean') {
+          ws.send(JSON.stringify({ type: 'error', message: 'Only the host can set memory hints in a private lobby.' }));
+          return;
+        }
+        void _setMemoryHints(ws, roomCode, userId, isGuest, message.enabled);
       } else if (message.type === 'set_avatar') {
         handleSetAvatar({ ws, userId, roomCode, clients }, message);
       } else if (message.type === 'reassign_team') {

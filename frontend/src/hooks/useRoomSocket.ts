@@ -192,6 +192,9 @@ export interface UseRoomSocketResult {
    * No-ops silently when the socket is not OPEN.
    */
   startGame: () => boolean;
+  memoryHintsEnabled: boolean;
+  hintsSaving: boolean;
+  changeMemoryHints: (enabled: boolean) => void;
   /**
    * Countdown timer state set when the server broadcasts 'lobby-timer-started'.
    * Null until the first player joins; cleared when the game starts.
@@ -238,6 +241,8 @@ export function useRoomSocket({
   onKicked,
 }: UseRoomSocketOptions): UseRoomSocketResult {
   const [wsStatus, setWsStatus] = useState<WsStatus>('idle');
+  const [memoryHintsEnabled, setMemoryHintsEnabled] = useState(true);
+  const [hintsSaving, setHintsSaving] = useState(false);
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [isKicked, setIsKicked] = useState(false);
@@ -313,7 +318,16 @@ export function useRoomSocket({
         // The room WS server (/ws/room/<CODE>) sends `{ type: 'connected', userId }`
         // while the legacy lobby server sends `{ type: 'connected', playerId }`.
         // Accept either field so the hook works with both servers.
+        case 'memory_hints_changed':
+          if (typeof msg.enabled === 'boolean') {
+            setMemoryHintsEnabled(msg.enabled);
+            setHintsSaving(false);
+            setLastError(null);
+          }
+          break;
         case 'connected': {
+          setMemoryHintsEnabled(msg.memoryHintsEnabled !== false);
+          setHintsSaving(false);
           const serverPlayerId =
             (msg.userId as string | undefined) ??
             (msg.playerId as string | undefined);
@@ -457,6 +471,7 @@ export function useRoomSocket({
         // ── Server-sent non-fatal error ───────────────────────────────────────
         // e.g. "Only the host can start the game", "Team X is full", etc.
         case 'error': {
+          setHintsSaving(false);
           const errMessage = msg.message as string | undefined;
           if (typeof errMessage === 'string') {
             setLastError(errMessage);
@@ -560,6 +575,11 @@ export function useRoomSocket({
 
   return {
     wsStatus,
+    memoryHintsEnabled,
+    hintsSaving,
+    changeMemoryHints(enabled) {
+      if (socketRef.current?.send({ type: 'set_memory_hints', enabled })) setHintsSaving(true);
+    },
     players,
     myPlayerId,
     isKicked,
