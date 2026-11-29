@@ -77,7 +77,7 @@ const BOT_TURN_DELAY_MS = 5_000;
  * }} options
  * @returns {Object} A fresh GameState
  */
-function createGameState({ roomCode, roomId, variant, playerCount, seats }) {
+function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true }) {
   // Sort seats by seatIndex to get a consistent player order.
   const sortedSeats = [...seats].sort((a, b) => a.seatIndex - b.seatIndex);
 
@@ -99,6 +99,7 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats }) {
     roomCode,
     roomId,
     variant,
+    memoryHintsEnabled,
     playerCount,
     status: 'active',
     currentTurnPlayerId: firstTurnPlayerId,
@@ -239,6 +240,7 @@ function serializePublicState(gs) {
   );
 
   return {
+    memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
     status:              gs.status,
     currentTurnPlayerId: gs.currentTurnPlayerId,
     ...(gs.askHandoff && { askHandoffFrom: gs.askHandoff.askerId }),
@@ -388,6 +390,7 @@ function buildPersistedSnapshot(gs) {
   return {
     variant:             gs.variant,
     playerCount:         gs.playerCount,
+    memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
     status:              gs.status,
     currentTurnPlayerId: gs.currentTurnPlayerId,
     players:             gs.players,
@@ -542,6 +545,7 @@ function restoreGameState(snapshot, roomCode, roomId) {
     roomCode,
     roomId,
     variant:             snapshot.variant,
+    memoryHintsEnabled:  snapshot.memoryHintsEnabled ?? true,
     playerCount:         snapshot.playerCount,
     status:              snapshot.status,
     currentTurnPlayerId: snapshot.currentTurnPlayerId,

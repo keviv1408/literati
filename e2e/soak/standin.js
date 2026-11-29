@@ -4,7 +4,7 @@ const { randomUUID } = require('node:crypto');
 const PORT = 54321;
 const ROOM_COLUMNS = [
   'id', 'code', 'invite_code', 'spectator_token', 'host_user_id', 'host_guest_id', 'player_count',
-  'card_removal_variant', 'status', 'game_state', 'is_matchmaking', 'created_at', 'updated_at',
+  'card_removal_variant', 'memory_hints_enabled', 'status', 'game_state', 'is_matchmaking', 'created_at', 'updated_at',
 ];
 const STATUSES = ['waiting', 'starting', 'in_progress', 'completed', 'cancelled', 'abandoned'];
 const VARIANTS = ['remove_2s', 'remove_7s', 'remove_8s'];
@@ -124,7 +124,7 @@ function createStandin() {
       const stamp = _now();
       const row = {
         ...Object.fromEntries(ROOM_COLUMNS.map((c) => [c, null])),
-        id: randomUUID(), status: 'waiting', is_matchmaking: false, created_at: stamp, updated_at: stamp,
+        id: randomUUID(), status: 'waiting', is_matchmaking: false, memory_hints_enabled: true, created_at: stamp, updated_at: stamp,
         ...values,
       };
       _checkRow(row, [...rows, ...created]);

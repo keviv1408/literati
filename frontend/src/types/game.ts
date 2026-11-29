@@ -53,6 +53,7 @@ export const DEFAULT_BOT_DELAY_MS = 5000;
 
 /** Public game state broadcast to all players. */
 export interface PublicGameState {
+  memoryHintsEnabled?: boolean;
   status: 'active' | 'completed' | 'abandoned';
   currentTurnPlayerId: string | null;
   askHandoffFrom?: string;

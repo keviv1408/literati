@@ -323,7 +323,6 @@
 
 .menu-connection-dot { position: absolute; top: 0.5rem; right: 0.4rem; }
 .menu-connection-dot, .offline-dot { background: #f0bb69; }
-.connected-dot { background: #5ed9ac; }
 
 .header-panel {
   position: absolute;

@@ -831,6 +831,7 @@ router.post('/:code/start', requireAuth, async (req, res) => {
       roomCode,
       roomId:      room.id,
       variant:     room.card_removal_variant,
+      memoryHintsEnabled: claimed.memory_hints_enabled,
       playerCount,
       seats:       allSeats,
     });

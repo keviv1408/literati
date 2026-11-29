@@ -1,122 +1,87 @@
 'use client';
 
-/**
- * KnowledgePanel: the "what I know" note-taking assist. Replays the public ask
- * log into what each other player is known to hold or lack. Only shows
- * information the whole table already saw.
- */
-
+import { useEffect, useRef, useState } from 'react';
 import { buildKnowledge } from '@/lib/knowledge';
-import { SUIT_SYMBOLS, cardRankLabel, parseCard } from '@/types/game';
-import type { AskRecord, CardId, CardSuit, GamePlayer, HalfSuitId } from '@/types/game';
+import { cardLabel, getHalfSuitCards, halfSuitLabel } from '@/types/game';
+import type { AskRecord, CardId, GamePlayer, HalfSuitId, GameInitPayload } from '@/types/game';
 
 interface KnowledgePanelProps {
   players: GamePlayer[];
   myPlayerId: string | null;
+  myHand: CardId[];
   askHistory: AskRecord[];
   declaredSuits: HalfSuitId[];
-  variant: 'remove_2s' | 'remove_7s' | 'remove_8s';
-  onClose: () => void;
-}
-
-function CardChip({ card, muted }: { card: CardId; muted?: boolean }) {
-  const { rank, suit } = parseCard(card);
-  const red = suit === 'h' || suit === 'd';
-  return (
-    <span
-      className={[
-        'inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold tabular-nums',
-        muted ? 'bg-slate-800 text-slate-500 line-through' : red ? 'bg-white text-red-600' : 'bg-white text-slate-900',
-      ].join(' ')}
-    >
-      {cardRankLabel(rank)}{SUIT_SYMBOLS[suit]}
-    </span>
-  );
-}
-
-function halfSuitShort(id: HalfSuitId): string {
-  const [tier, suit] = id.split('_');
-  return `${tier === 'low' ? 'Low' : 'High'} ${SUIT_SYMBOLS[suit as CardSuit] ?? suit}`;
+  variant: GameInitPayload['variant'];
+  selectedSuit: HalfSuitId;
 }
 
 export default function KnowledgePanel({
-  players,
-  myPlayerId,
-  askHistory,
-  declaredSuits,
-  variant,
-  onClose,
+  players, myPlayerId, myHand, askHistory, declaredSuits, variant, selectedSuit: suit,
 }: KnowledgePanelProps) {
-  const knowledge = buildKnowledge(askHistory, declaredSuits, variant);
-  const others = [...players]
-    .filter((p) => p.playerId !== myPlayerId)
-    .sort((a, b) => a.seatIndex - b.seatIndex);
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  if (declaredSuits.includes(suit)) return null;
+  const knowledge = open ? buildKnowledge(askHistory, declaredSuits, variant) : {};
+  const others = players.filter(player => player.playerId !== myPlayerId);
+  const askers = others.filter(p => knowledge[p.playerId]?.halfSuits.includes(suit));
   return (
-    <aside
-      className="
-        fixed z-30 right-2 top-12 w-[calc(100vw-1rem)] sm:w-72 max-h-[70dvh] overflow-y-auto
-        rounded-xl border border-slate-700/60 bg-slate-900/95 backdrop-blur-sm shadow-2xl shadow-black/50
-        text-sm text-slate-200
-      "
-      aria-label="What I know"
-      data-testid="knowledge-panel"
-    >
-      <div className="flex items-center justify-between px-3 py-2 border-b border-slate-700/60 sticky top-0 bg-slate-900/95">
-        <span className="font-semibold text-white">What I know</span>
-        <button
-          autoFocus
-          onClick={onClose}
-          aria-label="Close what I know"
-          className="text-slate-400 hover:text-white px-1 rounded focus:outline-none focus:ring-2 focus:ring-emerald-400"
-        >
-          ✕
-        </button>
-      </div>
-
-      {askHistory.length === 0 ? (
-        <p className="px-3 py-4 text-slate-500 text-xs">Nothing yet. Asks show up here as they happen.</p>
-      ) : (
-        <ul className="divide-y divide-slate-800">
-          {others.map((p) => {
-            const k = knowledge[p.playerId];
-            const empty = !k || (k.has.length === 0 && k.lacks.length === 0 && k.halfSuits.length === 0);
-            return (
-              <li key={p.playerId} className="px-3 py-2 flex flex-col gap-1.5" data-testid={`knowledge-${p.playerId}`}>
-                <div className="flex items-center gap-2">
-                  <span className={['w-2 h-2 rounded-full', p.teamId === 1 ? 'bg-emerald-400' : 'bg-violet-400'].join(' ')} aria-hidden="true" />
-                  <span className="font-medium text-white truncate">{p.displayName}</span>
-                  <span className="text-slate-500 text-xs ml-auto tabular-nums">{p.cardCount} cards</span>
+    <div ref={root} data-memory-hints className="shrink-0">
+      <button type="button" ref={trigger} aria-expanded={open} aria-controls={open ? 'memory-hints' : undefined}
+        onClick={() => setOpen(!open)}
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-sage/50 px-2 text-sm font-semibold text-paper hover:bg-sage/15">
+        <span aria-hidden="true">ⓘ</span> Hints
+      </button>
+      {open && (
+        <section id="memory-hints" aria-label="Memory hints"
+          className="absolute bottom-full right-2 z-30 mb-1 max-h-[45dvh] w-[calc(100%_-_1rem)] max-w-[21rem] overflow-y-auto rounded-xl border border-sage/50 bg-felt-panel p-3 text-sm text-paper shadow-xl">
+          <div className="flex items-center justify-between gap-3">
+            <strong>{halfSuitLabel(suit)}</strong>
+            <button type="button" aria-label="Close hints" className="size-10 rounded-lg text-lg text-paper-muted"
+              onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button>
+          </div>
+          <dl className="mt-1 divide-y divide-sage/20">
+            {getHalfSuitCards(suit, variant).map(card => {
+              const holder = others.find(p => knowledge[p.playerId]?.has.includes(card));
+              const missing = others.filter(p => knowledge[p.playerId]?.lacks.includes(card));
+              const held = myHand.includes(card);
+              let clue = 'No clue yet';
+              if (held) clue = 'In your hand';
+              else if (holder) clue = holder.displayName + ' has it';
+              else if (missing.length) clue = 'Ruled out: ' + missing.map(p => p.displayName).join(', ');
+              return (
+                <div key={card} className="flex items-baseline gap-3 py-1.5">
+                  <dt className={`w-10 shrink-0 rounded bg-stone-100 text-center font-bold ${/[hd]$/.test(card) ? 'text-red-800' : 'text-slate-900'}`}>{cardLabel(card)}</dt>
+                  <dd className={held || holder ? 'text-paper' : 'text-paper-muted'}>{clue}</dd>
                 </div>
-                {empty ? (
-                  <span className="text-slate-500 text-xs">Nothing known yet</span>
-                ) : (
-                  <>
-                    {k.has.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-xs text-emerald-300 w-14 shrink-0">Has</span>
-                        {k.has.map((c) => <CardChip key={c} card={c} />)}
-                      </div>
-                    )}
-                    {k.lacks.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-xs text-slate-400 w-14 shrink-0">Not</span>
-                        {k.lacks.map((c) => <CardChip key={c} card={c} muted />)}
-                      </div>
-                    )}
-                    {k.halfSuits.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-xs text-slate-400 w-14 shrink-0">Suits</span>
-                        <span className="text-xs text-slate-300">{k.halfSuits.map(halfSuitShort).join(' · ')}</span>
-                      </div>
-                    )}
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+          </dl>
+          {askers.length > 0 && <p className="mt-2 border-t border-sage/30 pt-2 text-xs text-paper-muted">
+            Asked about this set earlier: {askers.map(p => p.displayName).join(', ')}
+          </p>}
+        </section>
       )}
-    </aside>
+    </div>
   );
 }
