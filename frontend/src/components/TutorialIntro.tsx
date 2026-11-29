@@ -33,6 +33,7 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
   const [choice, setChoice] = useState<(typeof askChoices)[number] | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const player = PLAYERS.find(p => p.id === seat);
+  const needsTeammate = slide === 1 && player?.teamId !== 1;
 
   useEffect(() => { title.current?.focus(); }, [slide]);
 
@@ -49,8 +50,9 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         <p className={styles.goal}><strong>Win the most sets.</strong></p>
       </>}
       {slide === 1 && <>
-        <p>Six players, two teams. Every other seat is on your team. Can you spot a teammate?</p>
-        <div className={styles.seats} role="group" aria-label="Seats around the table">
+        <p>Six players, two teams. Every other seat is on your team.</p>
+        <div className={styles.seats} role="group" aria-label="Seats around the table"
+          aria-describedby={needsTeammate ? 'team-prompt' : undefined}>
           {PLAYERS.map(p => (
             <button type="button" key={p.id} className={styles.seat} data-team={p.teamId}
               disabled={p.id === 'you'} aria-label={p.name} aria-pressed={seat === p.id}
@@ -112,8 +114,10 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         <QuizFeedback id="ask-feedback" correct={choice?.correct}>{choice?.reason}</QuizFeedback>
       </>}
       <div className={styles.actions}>
+        {needsTeammate && <p className={styles.prompt} id="team-prompt">Select your teammate to proceed.</p>}
         {slide > 0 && <button className={styles.back} onClick={() => setSlide(slide - 1)}>Back</button>}
-        <button type="button" className={styles.confirm}
+        <button type="button" className={styles.confirm} disabled={needsTeammate}
+          aria-describedby={needsTeammate ? 'team-prompt' : undefined}
           onClick={() => slide === titles.length - 1 ? onDone() : setSlide(slide + 1)}>
           {slide === titles.length - 1 ? 'Try asking in a game' : 'Got it'}
         </button>

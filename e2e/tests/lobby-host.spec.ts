@@ -185,6 +185,7 @@ test('only the host sees Start and starting brings a practicing guest into the g
   const intro = guest.getByRole('dialog');
   for (const title of ['Literature: a game of memory and fun', 'Meet your team', 'What’s a half-suit?']) {
     await expect(intro.getByRole('heading', { name: title })).toBeVisible();
+    if (title === 'Meet your team') await intro.getByRole('button', { name: 'Raj', exact: true }).click();
     await intro.getByRole('button', { name: 'Got it' }).click();
   }
   await intro.getByRole('button', { name: 'Try asking in a game' }).click();

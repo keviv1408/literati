@@ -6,6 +6,7 @@ test('each half-suit button shows its six cards', async ({ page }) => {
   await page.goto('/tutorial');
   const intro = page.getByRole('dialog');
   await intro.getByRole('button', { name: 'Got it' }).tap();
+  await intro.getByRole('button', { name: 'Ana', exact: true }).tap();
   await intro.getByRole('button', { name: 'Got it' }).tap();
   const sets = intro.getByRole('group', { name: 'Half-suits', exact: true });
   await expect(sets.getByRole('button')).toHaveCount(8);
@@ -24,14 +25,24 @@ test('each half-suit button shows its six cards', async ({ page }) => {
   }
 });
 
-test('Got it advances every intro slide without choosing an answer', async ({ page }) => {
+test('Meet your team requires a teammate and the other slides advance freely', async ({ page }) => {
   await page.goto('/tutorial');
   const intro = page.getByRole('dialog');
   const gotIt = intro.getByRole('button', { name: 'Got it' });
-  for (const title of ['Literature: a game of memory and fun', 'Meet your team', 'What’s a half-suit?']) {
-    await expect(intro.getByRole('heading', { name: title })).toBeVisible();
-    await gotIt.tap();
-  }
+  await gotIt.tap();
+  const prompt = intro.getByText('Select your teammate to proceed.', { exact: true });
+  await expect(prompt).toBeVisible();
+  await expect(gotIt).toBeDisabled();
+  await expect(gotIt).toHaveAccessibleDescription('Select your teammate to proceed.');
+  await intro.getByRole('button', { name: 'Maya', exact: true }).tap();
+  await expect(prompt).toBeVisible();
+  await expect(gotIt).toBeDisabled();
+  await intro.getByRole('button', { name: 'Ana', exact: true }).tap();
+  await expect(prompt).toHaveCount(0);
+  await expect(gotIt).toBeEnabled();
+  await gotIt.tap();
+  await expect(intro.getByRole('heading', { name: 'What’s a half-suit?' })).toBeVisible();
+  await gotIt.tap();
   await expect(intro.getByRole('heading', { name: 'What can you ask for?' })).toBeVisible();
   await expect(intro.getByText('Raj asked your teammate for J♣ and they said no. You have the J♣.', { exact: true })).toBeVisible();
   await intro.getByRole('button', { name: 'Try asking in a game' }).tap();
