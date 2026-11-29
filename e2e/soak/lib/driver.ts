@@ -41,9 +41,8 @@ export interface GameResult {
   scores: { team1: number; team2: number };
 }
 
-interface _Found {
+interface _Found extends Frame {
   index: number;
-  msg: Msg;
 }
 
 interface _Choice {
@@ -424,7 +423,7 @@ class _Game {
         this.covered.set(seat, live.index - 1);
         record.backAt = Math.max(record.backAt, backAt);
         record.backMs = Math.max(record.backMs, took);
-        this.run.log(`${seat.name} back ${took} ms after ${record.kill.kind} #${record.kill.id}, ${record.movesMadeWhileDown} move(s) made while down`);
+        this.run.log(`${seat.name} back ${took} ms after ${record.kill.kind} #${record.kill.id}`);
       } else if (Date.now() - down.origin > limit) {
         throw failure(`not back ${limit / 1000} s (took ${_seconds(Date.now() - down.origin)} s so far)`, where);
       }
@@ -528,8 +527,10 @@ class _Game {
     }
     const sentAs = settled ? '' : ', sent as the backend died';
     this.run.log(`move ${number}: ${this._describe(mover.playerId, move)}${sentAs}; turn ${this._name(model.turn)}`);
+    // A seat can reconnect after the card changes hands but before the next turn opens.
+    const appliedAt = settled?.result?.at ?? Date.now();
     for (const down of this.down) {
-      if (down.back) continue;
+      if (appliedAt < down.record.startedAt || (down.back && appliedAt >= down.record.backAt)) continue;
       down.record.movesMadeWhileDown += 1;
       down.record.heldTurnThroughout = false;
     }
@@ -623,7 +624,7 @@ class _Game {
         m.type === 'turn_timer' && m.playerId === next,
       );
       const { checkMs, replyMs, motionMs } = result.msg.animation;
-      const elapsed = socket.frames[clock.index].at - socket.frames[result.index].at;
+      const elapsed = clock.at - result.at;
       this.completedAnimationMs += Math.min(checkMs + replyMs + motionMs, Math.max(0, elapsed));
       return { kind: 'ask', result, turns: [clock.msg.playerId], choice: null };
     }
@@ -795,7 +796,7 @@ class _Game {
 
 function _find(socket: GameSocket, from: number, match: (msg: Msg) => boolean): _Found | undefined {
   for (let index = from; index < socket.frames.length; index++) {
-    if (match(socket.frames[index].msg)) return { index, msg: socket.frames[index].msg };
+    if (match(socket.frames[index].msg)) return { index, ...socket.frames[index] };
   }
   return undefined;
 }
