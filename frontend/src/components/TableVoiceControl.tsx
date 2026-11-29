@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import type { AskResultPayload, GamePlayer } from '@/types/game';
-import { englishAskReply } from '@/hooks/useReactionBubble';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getTableAudioContext, unlockGameAudio } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
@@ -42,7 +41,6 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
     askerId: move?.askerId, asker: move && getDisplayName(move.askerId),
     targetId: move?.targetId, target: move && getDisplayName(move.targetId),
   }));
-  const upcomingReply = useEffectEvent(() => move && englishAskReply(move, players).replyClip);
   const readTable = useEffectEvent(() => ({ latestAskId, currentTurnId, visiblePhase: phase }));
 
   useEffect(() => {
@@ -98,13 +96,9 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
     if (!signal) return;
     const queued = performance.now();
     _trace('queued', { ...origin, phase, clip });
-    const reply = phase === 'ask' ? upcomingReply() : undefined;
     queue.current = queue.current.then(async () => {
       if (signal.aborted) return;
-      const recording = load(clip, audio);
-      // Fetch the answer during the question so a cold download doesn't eat into its speaking time.
-      if (reply) void load(reply, audio).catch(() => undefined);
-      const buffer = await recording;
+      const buffer = await load(clip, audio);
       if (signal.aborted) return;
       const gain = audio.createGain();
       gain.gain.value = soundManager.volume;

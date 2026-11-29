@@ -9,7 +9,7 @@ The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Tur
 
 ## English games
 
-The game ships 52 card questions for each avatar. On a single-card ask, the asker speaks the card question and the target speaks the give or denial shown in its bubble. Both recordings come from `frontend/public/sounds/table/en`. The game’s volume and mute controls apply to both. Before an automatic turn, the server allows time for the entire question and hand check. The next bot acts after the reply and card animation have had time to finish at the selected speed.
+The game ships 52 card questions for each avatar. On a single-card ask, the asker speaks the card question and the target speaks the give or denial shown in its bubble. Both recordings come from `frontend/public/sounds/table/en`. The game’s volume and mute controls apply to both.
 
 For a multi-card request, play the existing success or denial effect for each attempted card. The question and replies appear as text. The original request size determines the audio through the last card. Declarations play their existing success or failure effect.
 

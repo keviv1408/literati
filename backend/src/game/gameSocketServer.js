@@ -1952,9 +1952,7 @@ function _cancelAskHandoff(gs) {
 function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
   const speed = gs.botDelayMs ?? BOT_TURN_DELAY_MS;
   const previous = gs.askHandoff;
-  const nextPlayer = gs.players.find(player => player.playerId === gs.currentTurnPlayerId);
-  const spokenBotHandoff = !batch && nextPlayer?.isBot;
-  const { checkMs, replyMs, motionMs, pauseMs } = getAskTiming(speed, Boolean(previous), success, spokenBotHandoff);
+  const { checkMs, replyMs, motionMs, pauseMs } = getAskTiming(speed, Boolean(previous), success);
   const now = Date.now();
   const playbackEndsAt = Math.max(now, previous?.playbackEndsAt ?? now) + checkMs + replyMs + motionMs;
   const nextCardId = success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
