@@ -4,7 +4,6 @@ import { t } from '@/lib/i18n';
 import { createContext, Fragment, useContext, useEffect, useState } from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { isAndroidBuild } from '@/lib/appPaths';
 
 const AccountContext = createContext<{ session: Session | null; loading: boolean }>({
   session: null, loading: false,
@@ -12,10 +11,9 @@ const AccountContext = createContext<{ session: Session | null; loading: boolean
 
 export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(!isAndroidBuild());
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (isAndroidBuild()) return;
     const { data } = getSupabaseBrowserClient().auth.onAuthStateChange((_event: AuthChangeEvent, next: Session | null) => {
       setSession(next);
       setLoading(false);

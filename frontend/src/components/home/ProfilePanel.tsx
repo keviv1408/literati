@@ -5,7 +5,6 @@ import { t } from '@/lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AccountControls from '@/components/AccountControls';
 import LanguageControl from '@/components/LanguageControl';
-import { isAndroidBuild } from '@/lib/appPaths';
 import styles from './Guide.module.css';
 
 export default function ProfilePanel({ guestName, changeDisabled, onChangeName }: {
@@ -58,7 +57,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
               onClick={onChangeName}>{t('home.change')}</button>
           </div>
         )}
-        {!isAndroidBuild() && <AccountControls onSignInFailure={showSignInError} />}
+        <AccountControls onSignInFailure={showSignInError} />
       </div>
     </div>
   );
