@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import { VoiceProvider } from '@/contexts/VoiceContext';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
+import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
+import { useReactionBubble } from '@/hooks/useReactionBubble';
 import { applyStep, computeState, declareIsCorrect, sortHand, TUTORIAL_VARIANT } from '@/lib/tutorial/engine';
 import type { Step } from '@/lib/tutorial/engine';
 import { PRACTICE_ASKS, PRACTICE_DEAL } from '@/lib/tutorial/quickTurn';
@@ -23,8 +25,10 @@ import { DeclareDropSeat } from './InlineDeclare';
 import InlineDeclareTray from './InlineDeclareTray';
 import LastMoveDisplay from './LastMoveDisplay';
 import PlayingCard from './PlayingCard';
-import styles from './ShortTutorial.module.css';
+import TutorialIntro from './TutorialIntro';
+import styles from './PracticeHand.module.css';
 
+const BOT_DELAY_MS = 4_000;
 const diamonds = getHalfSuitCards('low_d', TUTORIAL_VARIANT);
 const opponents = new Set(PLAYERS.filter(p => p.teamId === 2).map(p => p.id));
 const playerName = (id: string) => PLAYERS.find(p => p.id === id)?.name;
@@ -41,6 +45,8 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const [stage, setStage] = useState<'intro' | 'play' | 'done'>('intro');
   const showPopup = stage !== 'play';
   const [played, setPlayed] = useState(0);
+  const [resolving, setResolving] = useState(false);
+  const askStartedAt = useRef(0);
   const [declareMode, setDeclareMode] = useState(false);
   const [picker, setPicker] = useState<'ask' | 'declare' | null>(null);
   const [requested, setRequested] = useState<CardId[]>([]);
@@ -50,40 +56,49 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const [hint, setHint] = useState('');
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
-  const state = computeState(PRACTICE_DEAL, PRACTICE_ASKS, played - 1, PLAYERS);
+  const state = useMemo(() => computeState(PRACTICE_DEAL, PRACTICE_ASKS, played - 1, PLAYERS), [played]);
   const next = PRACTICE_ASKS[played];
+  const previous = PRACTICE_ASKS[played - 1];
   const atDeclaration = !next;
   const watching = stage === 'play' && next?.asker === 'lin';
-  const canAct = stage === 'play' && state.turn === 'you';
+  const canAct = stage === 'play' && state.turn === 'you' && !resolving;
   const declaration: Extract<Step, { kind: 'declare' }> = {
     kind: 'declare', declarer: 'you', halfSuit: 'low_d', assignment, text: '',
   };
   const table = stage === 'done' ? applyStep(state, declaration, PLAYERS) : state;
   const players = toGamePlayers(table);
   const remaining = diamonds.filter(card => !assignment[card]);
-  const askResult = useMemo(() => {
-    if (!played) return null;
-    const before = computeState(PRACTICE_DEAL, PRACTICE_ASKS, played - 2, PLAYERS);
-    return askPayloadFor(PRACTICE_ASKS[played - 1], before);
-  }, [played]);
-  const { cardFlight, askDeniedCue, askSpeechBubble, clearAskAnimation } =
-    useAskResultAnimations(askResult, { getPlayerDisplayName: playerName });
-  const showAskAnimation = !declareMode && stage === 'play';
-  const lastMove = stage === 'done' ? 'You declared Low Diamonds — correct! Team 1 scores'
-    : PRACTICE_ASKS[played - 1]?.text;
+  const askResult = useMemo(() => resolving && next ? askPayloadFor(next, state) : null, [resolving, next, state]);
+  const startAsk = useCallback(() => {
+    askStartedAt.current = performance.now();
+    setResolving(true);
+  }, []);
+  const finishAsk = useCallback(() => {
+    setPlayed(count => count + 1);
+    setResolving(false);
+  }, []);
+  const { tableAsk, cardFlight, askDeniedCue, askSpeechBubble, reactionAsk, clearAskAnimation } =
+    useAskResultAnimations(askResult, { finishAskAnimation: finishAsk, getPlayerDisplayName: playerName });
+  const reply = useReactionBubble(reactionAsk, null, players);
+  const bubble = reply ?? askSpeechBubble;
+  const lastMove = useLastMoveRibbon({ lastAsk: askResult, pendingAsk: askResult, reply: reactionAsk,
+    question: askSpeechBubble ? tableAsk : undefined, players,
+    savedMove: stage === 'done' ? 'You declared Low Diamonds — correct! Team 1 scores' : previous?.text });
 
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
   useEffect(() => {
     if (stage === 'play') instruction.current?.focus();
-    else popupButton.current?.focus();
+    else if (stage === 'done') popupButton.current?.focus();
   }, [stage]);
   useEffect(() => {
-    if (!watching) return;
-    const timer = window.setTimeout(() => setPlayed(played + 1), 4000);
+    if (!watching || resolving) return;
+    const elapsed = performance.now() - askStartedAt.current;
+    // Count the previous ask animation toward the four seconds between moves.
+    const timer = window.setTimeout(startAsk, Math.max(0, BOT_DELAY_MS - elapsed));
     return () => window.clearTimeout(timer);
-  }, [watching, played]);
+  }, [watching, resolving, startAsk]);
 
   function closePicker() {
     setDeclareMode(false);
@@ -110,12 +125,13 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   }
 
   function askSeat(id: string) {
+    if (!canAct) return;
     if (!next || requested.length !== 1 || requested[0] !== next.card || id !== next.target) {
       if (next) setHint(`For this ask, select only ${cardLabel(next.card)} and tap ${playerName(next.target)}.`);
       return;
     }
     closePicker();
-    setPlayed(played + 1);
+    startAsk();
   }
 
   function assign(card: CardId, id: string) {
@@ -137,6 +153,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
 
   function prompt() {
     if (hint) return hint;
+    if (resolving) return 'Watch the card and the turn badge.';
     if (watching) return played === 2 ? 'It’s Lin’s turn. Watch who she asks.' : 'Lin has Raj’s 9♣ now and gets to ask again.';
     if (picker === 'declare') {
       if (!remaining.length) return 'All six assigned. Check the seats, then confirm.';
@@ -187,8 +204,8 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
 
   return (
     <dialog ref={dialog} onClose={onExit} aria-label="Practice hand" className={styles.dialog}
-      aria-labelledby={showPopup ? 'practice-popup-title' : undefined}
-      aria-describedby={showPopup ? 'practice-popup-rules practice-popup-note' : undefined}>
+      aria-labelledby={stage === 'intro' ? 'intro-title' : stage === 'done' ? 'practice-popup-title' : undefined}
+      aria-describedby={stage === 'done' ? 'practice-popup-rules practice-popup-note' : undefined}>
       <div inert={showPopup} aria-hidden={showPopup} className="relative isolate flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950" onClickCapture={event => {
         if (!picker || !(event.target instanceof Element)) return;
         if (!event.target.closest('.action-tray, [data-ask-targetable="true"], [data-testid="declare-drop-seat"], [role="radiogroup"]')) closePicker();
@@ -208,11 +225,11 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           <div className="relative flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 lg:px-5">
             <div className="game-table-space h-full w-full">
               <CircularGameTable players={players} myPlayerId="you" playerCount={6} currentTurnPlayerId={table.turn}
-                indicatorActive={table.turn === 'you'} renderSeatWrapper={renderSeat}
+                indicatorActive={table.turn === 'you'} renderSeatWrapper={renderSeat} tableAsk={tableAsk}
                 askTargetPlayerIds={requested.length ? opponents : undefined} onAskTargetClick={askSeat}>
                 <DeclaredBooksTable declaredSuits={table.declared} playerCount={6} />
               </CircularGameTable>
-              <TableCardTransfer denial={showAskAnimation ? askDeniedCue : null} flight={showAskAnimation ? cardFlight : null} onComplete={clearAskAnimation} />
+              <TableCardTransfer denial={askDeniedCue} flight={cardFlight} onComplete={clearAskAnimation} />
             </div>
           </div>
           <footer className="hand-tray relative z-20 border-t px-3 py-2.5 lg:px-5 lg:py-3" data-testid="practice-hand-area">
@@ -238,39 +255,30 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
               ) : (
                 <HalfSuitHand hand={table.hands.you} variant={TUTORIAL_VARIANT}
                   onSelect={canAct ? openSuit : undefined}
-                  newlyArrivedCardId={askResult?.success && askResult.askerId === 'you' ? askResult.cardId : null} />
+                  newlyArrivedCardId={previous?.asker === 'you' && table.hands.you.includes(previous.card) ? previous.card : null} />
               )}
             </div>
           </footer>
           <DragOverlay dropAnimation={null}>{dragged && <PlayingCard cardId={dragged} size="md" selected />}</DragOverlay>
         </DndContext>
-        {showAskAnimation && askSpeechBubble && <AskSpeechBubbleOverlay bubble={askSpeechBubble} />}
+        {bubble && <AskSpeechBubbleOverlay bubble={bubble} />}
       </div>
-      {showPopup && (
+      {stage === 'intro' && <div className={styles.popupOverlay}>
+        <TutorialIntro onDone={() => setStage('play')} onExit={() => dialog.current?.close()} />
+      </div>}
+      {stage === 'done' && (
         <div className={styles.popupOverlay}>
           <div className={styles.popup}>
-            {stage === 'intro' && <button type="button" className={styles.popupClose} aria-label={`Back to ${returnTo}`} onClick={() => dialog.current?.close()}>×</button>}
-            <div className={stage === 'intro' ? styles.introCards : styles.wonSet} aria-hidden="true">
-              {(stage === 'intro' ? diamonds.slice(0, 3) : diamonds).map(card => <PlayingCard key={card} cardId={card} size="md" />)}
+            <div className={styles.wonSet} aria-hidden="true">
+              {diamonds.map(card => <PlayingCard key={card} cardId={card} size="md" />)}
             </div>
-            {stage === 'intro' ? (
-              <>
-                <h1 id="practice-popup-title"><strong>Literature:</strong> a game of memory and fun</h1>
-                <p id="practice-popup-rules">Ask opponents for missing cards. When your team holds <b>A–6</b> or <b>8–K</b> of one suit, name who holds each card to score.</p>
-                <p id="practice-popup-note" className={styles.goal}>Win the most sets.</p>
-                <button type="button" ref={popupButton} className={styles.cta} onClick={() => setStage('play')}>Try an ask</button>
-              </>
-            ) : (
-              <>
-                <h1 id="practice-popup-title" className={styles.resultTitle}>One set, one point.</h1>
-                <div id="practice-popup-rules">
-                  <p>You got all six right! Your team scores, and you can pass the turn to a teammate who still has cards.</p>
-                  <p>In a live game, if you name the wrong holder for even one card, the other team gets the point.</p>
-                </div>
-                <p id="practice-popup-note" className={styles.goal}>Remember to have fun!</p>
-                <button type="button" ref={popupButton} className={styles.cta} onClick={() => dialog.current?.close()}>Return to {returnTo}</button>
-              </>
-            )}
+            <h1 id="practice-popup-title" className={styles.resultTitle}>One set, one point.</h1>
+            <div id="practice-popup-rules">
+              <p>You got all six right! Your team scores, and you can pass the turn to a teammate who still has cards.</p>
+              <p>In a live game, if you name the wrong holder for even one card, the other team gets the point.</p>
+            </div>
+            <p id="practice-popup-note" className={styles.goal}>Remember to have fun!</p>
+            <button type="button" ref={popupButton} className={styles.cta} onClick={() => dialog.current?.close()}>Return to {returnTo}</button>
           </div>
         </div>
       )}

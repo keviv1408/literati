@@ -59,7 +59,7 @@ import { LobbyStartControl, showStartPanel } from '@/components/LobbyStartContro
 import AvatarPicker from '@/components/AvatarPicker';
 import LobbyHeading from '@/components/LobbyHeading';
 import LobbyInviteButton from '@/components/LobbyInviteButton';
-import ShortTutorial from '@/components/ShortTutorial';
+import LobbyTutorial from '@/components/LobbyTutorial';
 import { buildEmptySeats } from '@/types/lobby';
 import type { LobbyPlayer } from '@/types/lobby';
 
@@ -796,7 +796,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
             </div>
           )}
           {myWsPlayer && !isSpectator && room.status === 'waiting' && !isStarting && !lobbyStarting && (
-            <ShortTutorial returnTo="lobby" />
+            <LobbyTutorial />
           )}
         </header>
 

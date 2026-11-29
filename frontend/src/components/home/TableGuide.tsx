@@ -114,7 +114,7 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
             <nav aria-label="Guide chapters">
               {active > 0 && <a href={`#lesson-${active}`} aria-label="Previous chapter">←</a>}
               <span>{String(active + 1).padStart(2, '0')} / 10</span>
-              <a href={active === 9 ? '#full-tutorial' : `#lesson-${active + 2}`} aria-label={active === 9 ? 'Go to full tutorial' : 'Next chapter'}>→</a>
+              <a href={active === 9 ? '#full-tutorial' : `#lesson-${active + 2}`} aria-label={active === 9 ? 'Go to tutorial' : 'Next chapter'}>→</a>
             </nav>
           </figcaption>
         </figure>
@@ -133,8 +133,8 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
       <footer id="full-tutorial" className={styles.footer}>
         <div>
           <h2>Try a practice hand</h2>
-          <a href={tutorialPath()}>Play the Q♣ tutorial <span aria-hidden="true">↗</span></a>
-          <small>One declaration, then optional practice.</small>
+          <a href={tutorialPath()}>Start the tutorial <span aria-hidden="true">↗</span></a>
+          <small>Learn to ask and declare in under 5 minutes.</small>
         </div>
         <div>
           <h2>The easiest way to learn is to play once.</h2>

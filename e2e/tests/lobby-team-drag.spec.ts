@@ -41,7 +41,7 @@ test('hosts and guests move teams using their player cards', async ({ page: host
   const start = host.getByTestId('start-game-btn');
   await expect(start).toHaveText('Start with 5 bots');
   for (const button of [start, host.getByRole('button', { name: /Invite friends/i }),
-    host.getByRole('button', { name: /Start a short tutorial/i })]) {
+    host.getByRole('button', { name: /Start the tutorial/i })]) {
     await expect(button).toHaveCSS('cursor', 'pointer');
   }
   await expect(host.getByRole('button', { name: /switch to team/i })).toHaveCount(0);
