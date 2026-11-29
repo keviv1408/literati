@@ -12,6 +12,7 @@ const authRouter = require('./routes/auth');
 const matchmakingRouter = require('./routes/matchmaking');
 const liveGamesRouter = require('./routes/liveGames');
 const statsRouter = require('./routes/stats');
+const tauntsRouter = require('./routes/taunts');
 const { startCleanupTimer, stopCleanupTimer } = require('./sessions/guestSessionStore');
 const {
   startQueueCleanupTimer,
@@ -113,6 +114,7 @@ app.get('/health/db', async (_req, res) => {
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use('/api/auth', authRouter);
 app.use('/api/stats', statsRouter);
+app.use('/api/taunts', tauntsRouter);
 app.use('/api/rooms', roomsRouter);
 app.use('/api/rooms', voiceRouter);
 app.use('/api/matchmaking', matchmakingRouter);

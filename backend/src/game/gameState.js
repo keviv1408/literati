@@ -114,6 +114,7 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
       seatIndex:   s.seatIndex,
       isBot:       s.isBot,
       isGuest:     s.isGuest,
+      ...(s.customTaunts ? { customTaunts: s.customTaunts } : {}),
       ...(s.guestRecoveryKey ? { guestRecoveryKey: s.guestRecoveryKey } : {}),
     })),
 
@@ -275,6 +276,7 @@ function serializePlayers(gs) {
       seatIndex:     p.seatIndex,
       isBot:         p.isBot,
       isGuest:       p.isGuest,
+      ...(p.customTaunts ? { customTaunts: p.customTaunts } : {}),
       cardCount:     hand.size,
       isCurrentTurn: p.playerId === gs.currentTurnPlayerId,
       // true when this player has no cards left (hand emptied by declaration)

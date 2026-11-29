@@ -7,13 +7,14 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { DISPLAY_NAME_MAX_LENGTH, validateDisplayName } from '@/types/user';
 import AvatarPicker from './AvatarPicker';
 import LanguageControl from './LanguageControl';
+import CustomTaunts from './CustomTaunts';
 
 export default function AccountPreferences() {
   const account = useAccountProfile();
   if (!account) return null;
   if (account.failed) return <button type="button" onClick={account.retry}>{t('account.retrySettings')}</button>;
   if (!account.profile) return <p role="status">{t('shared.loading')}</p>;
-  return <PreferencesForm profile={account.profile} save={account.save} />;
+  return <><PreferencesForm profile={account.profile} save={account.save} /><CustomTaunts avatarId={account.profile.avatar_id} /></>;
 }
 
 type LoadedAccount = NonNullable<ReturnType<typeof useAccountProfile>>;

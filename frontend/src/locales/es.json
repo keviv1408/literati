@@ -1324,5 +1324,32 @@
     "failures_many": "{{count}} errores",
     "askCount_many": "{{count}} pedidos",
     "cardCount_many": "{{count}} cartas obtenidas"
+  },
+  "taunts": {
+    "title": "Frases personalizadas",
+    "description": "Dos respuestas al dar una carta y dos al decir que no. Voces solo en inglés, hasta 30 caracteres cada una. Guarda en blanco para borrar gratis. Los cambios se aplican en la próxima partida.",
+    "avatarHelp": "Las grabaciones usan el avatar guardado en tu cuenta. Si lo cambias, se usarán las frases estándar hasta grabar con ese avatar. Cuatro grabaciones por espacio cada mes UTC; repetir y guardar sin cambios es gratis.",
+    "chooseAvatar": "Elige y guarda un avatar de cuenta antes de guardar frases.",
+    "given": "Al dar una carta {{number}}",
+    "denied": "Al decir que no {{number}}",
+    "characters": "{{count}}/30 caracteres",
+    "remaining": "Quedan {{remaining}} grabaciones · se renueva el {{date}} (UTC)",
+    "save": "Guardar",
+    "creating": "Creando tu voz…",
+    "replay": "Reproducir",
+    "saved": "Guardado.",
+    "playbackBlocked": "Guardado. Pulsa Reproducir para escuchar tu voz.",
+    "avatarMismatch": "Esta grabación pertenece a tu avatar anterior. Guarda de nuevo para usar el actual.",
+    "retry": "No se pudieron cargar las frases. Reintentar",
+    "saveFailed": "No se pudo guardar. Tu grabación anterior y tu saldo no han cambiado.",
+    "invalid": "Usa hasta 30 caracteres sin caracteres de control.",
+    "signIn": "Inicia sesión para guardar frases personalizadas.",
+    "busy": "Este espacio ya se está guardando. Inténtalo en un momento.",
+    "quota": "Límite de grabaciones alcanzado. Espera a la renovación para crear otra voz. Borrar y reproducir es gratis.",
+    "generationFailed": "No se pudo crear tu voz. Tu grabación anterior y tu saldo no han cambiado.",
+    "tooLongAudio": "La voz dura más de 3 segundos. Acorta el texto e inténtalo de nuevo. Tu saldo no ha cambiado.",
+    "unavailable": "La creación de voz no está disponible ahora. Inténtalo más tarde.",
+    "rateLimited": "Demasiados intentos de guardar. Inténtalo de nuevo en una hora. Tu cupo no ha cambiado.",
+    "guestPrompt": "Regístrate para darle a tu avatar sus propias frases habladas."
   }
 }

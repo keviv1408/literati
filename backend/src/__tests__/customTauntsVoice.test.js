@@ -1,0 +1,52 @@
+'use strict';
+const { generateTaunt } = require('../lib/tauntVoice');
+const originalFetch = global.fetch;
+const originalKey = process.env.ELEVENLABS_API_KEY;
+beforeEach(() => {
+  process.env.ELEVENLABS_API_KEY = 'test-key';
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(48000) });
+});
+afterEach(() => {
+  global.fetch = originalFetch;
+  if (originalKey === undefined) delete process.env.ELEVENLABS_API_KEY;
+  else process.env.ELEVENLABS_API_KEY = originalKey;
+});
+it('wraps 24kHz signed 16-bit mono PCM with the shipped voice and no speech tags', async () => {
+  const wav = await generateTaunt('Try again!', 'avatar-7');
+  expect(wav.subarray(0, 4).toString()).toBe('RIFF');
+  expect(wav.readUInt32LE(24)).toBe(24000);
+  expect(wav.readUInt16LE(22)).toBe(1);
+  expect(wav.readUInt16LE(34)).toBe(16);
+  expect(global.fetch.mock.calls[0][0]).toBe('https://api.elevenlabs.io/v1/text-to-speech/IKne3meq5aSn9XLyUdCD?output_format=pcm_24000');
+  const options = global.fetch.mock.calls[0][1];
+  expect(options.headers['xi-api-key']).toBe('test-key');
+  expect(JSON.parse(options.body)).toEqual({ text: 'Try again!', model_id: 'eleven_v4', language_code: 'en' });
+  expect(options.signal).toBeDefined();
+});
+it('uses turbo for the other shipped voices', async () => {
+  await generateTaunt('Nope', 'avatar-1');
+  expect(global.fetch.mock.calls[0][0]).toContain('/9wuWjGIR6FYAWDzxx9um?');
+  expect(JSON.parse(global.fetch.mock.calls[0][1].body).model_id).toBe('eleven_v4_turbo');
+});
+it.each([0, 1, 144002])('rejects invalid or over-three-second PCM of %i bytes', async (bytes) => {
+  global.fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(bytes) });
+  await expect(generateTaunt('Nope', 'avatar-1')).rejects.toMatchObject({ statusCode: 502 });
+});
+it('accepts exactly three seconds', async () => {
+  global.fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(144000) });
+  await expect(generateTaunt('Nope', 'avatar-1')).resolves.toBeInstanceOf(Buffer);
+});
+it('rejects missing configuration without an external call', async () => {
+  delete process.env.ELEVENLABS_API_KEY;
+  await expect(generateTaunt('Nope', 'avatar-1')).rejects.toMatchObject({ statusCode: 503 });
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+it('rejects unsupported avatars before spending credits', async () => {
+  await expect(generateTaunt('Nope', 'avatar-13')).rejects.toMatchObject({ statusCode: 400 });
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+it.each(['http', 'timeout'])('normalizes %s failure without leaking details', async (failure) => {
+  if (failure === 'http') global.fetch.mockResolvedValue({ ok: false, status: 401 });
+  else global.fetch.mockRejectedValue(new Error('secret details'));
+  await expect(generateTaunt('Nope', 'avatar-1')).rejects.toMatchObject({ statusCode: 502 });
+});

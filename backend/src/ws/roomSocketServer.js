@@ -70,6 +70,7 @@ const { closeWithNotice } = require('./closeWs');
 const { buildGameSeats, toPublicSeat } = require('../game/gameInitService');
 const { persistGameState } = require('../game/gameState');
 const { getSupabaseClient } = require('../db/supabase');
+const { loadGameTaunts } = require('../services/customTaunts');
 const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
 const { cancelLobbyTimer } = require('../matchmaking/lobbyTimer');
 const liveGamesStore = require('../liveGames/liveGamesStore');
@@ -1284,7 +1285,7 @@ async function handleStartGame(ctx) {
         spectatorUrl: dbRoom?.spectator_token
           ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
           : undefined,
-        seats: allSeats,
+        seats: await loadGameTaunts(allSeats, getSupabase()),
       });
     } catch (err) {
       await _releaseFailedStart(getSupabase(), roomCode);
@@ -1414,7 +1415,7 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
       spectatorUrl: dbRoom?.spectator_token
         ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
         : undefined,
-      seats: allSeats,
+      seats: await loadGameTaunts(allSeats, getSupabase()),
     });
   } catch (err) {
     console.error('[RoomWS] handleAutoStartMatchmaking: createGame failed for room', roomCode, ':', err);

@@ -61,6 +61,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
               onClick={onChangeName}>{t('home.change')}</button>
           </div>
         )}
+        {!session && !isAndroidBuild() && <p className="mb-2 text-sm text-paper/70">{t('taunts.guestPrompt')}</p>}
         {!isAndroidBuild() && <AccountControls onSignInFailure={showSignInError} />}
       </div>
     </div>

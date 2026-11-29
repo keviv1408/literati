@@ -110,6 +110,13 @@ describe('Home entry points', () => {
     process.env = originalEnv;
   });
 
+  it('shows the custom-voice signup prompt beside the guest sign-in controls', () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
+    expect(screen.getByText('Sign up to give your avatar its own spoken taunts.')).toBeVisible();
+    expect(screen.getByRole('button', { name: /Google/ })).toBeVisible();
+  });
+
   it('creates the bot game with the signed-in account even when a guest identity exists', async () => {
     mockGuest = { displayName: 'Old guest', sessionId: 'old-key' };
     const account = jest.spyOn(Account, 'useAccount').mockReturnValue({

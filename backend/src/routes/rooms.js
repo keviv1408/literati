@@ -21,6 +21,7 @@ const roomCreationLimiter = rateLimit({
   skip: () => process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development',
 });
 const { getSupabaseClient } = require('../db/supabase');
+const { loadGameTaunts } = require('../services/customTaunts');
 const {
   generateUniqueRoomCode,
   generateInviteCode,
@@ -833,7 +834,7 @@ router.post('/:code/start', requireAuth, async (req, res) => {
       variant:     room.card_removal_variant,
       memoryHintsEnabled: claimed.memory_hints_enabled,
       playerCount,
-      seats:       allSeats,
+      seats:       await loadGameTaunts(allSeats, supabase),
     });
     // clear any stored pending rematch snapshot now that the new
     // game has been created — prevents stale data bleeding into future rounds.
