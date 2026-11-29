@@ -1,9 +1,9 @@
-import type { AskResultPayload, GamePlayer } from '@/types/game';
+import { cardLabel, type AskResultPayload, type GamePlayer } from '@/types/game';
 import { askSucceeds, type Step, type TableState } from './engine';
 import { PLAYERS } from './script';
 
-export function toGamePlayers(state: TableState): GamePlayer[] {
-  return PLAYERS.map((p, seatIndex) => ({
+export function toGamePlayers(state: TableState, players = PLAYERS): GamePlayer[] {
+  return players.map((p, seatIndex) => ({
     playerId: p.id,
     displayName: p.name,
     avatarId: p.avatarId ?? null,
@@ -17,9 +17,11 @@ export function toGamePlayers(state: TableState): GamePlayer[] {
   }));
 }
 
-export function askPayloadFor(step: Step, before: TableState): AskResultPayload | null {
+export function askPayloadFor(step: Step, before: TableState, players = PLAYERS): AskResultPayload | null {
   if (step.kind !== 'ask') return null;
   const success = askSucceeds(before, step);
+  const asker = players.find(player => player.id === step.asker)?.name ?? step.asker;
+  const target = players.find(player => player.id === step.target)?.name ?? step.target;
   return {
     type: 'ask_result',
     askerId: step.asker,
@@ -27,6 +29,6 @@ export function askPayloadFor(step: Step, before: TableState): AskResultPayload 
     cardId: step.card,
     success,
     newTurnPlayerId: success ? step.asker : step.target,
-    lastMove: '',
+    lastMove: `${asker} asked ${target} for ${cardLabel(step.card)} — ${success ? 'got it' : 'denied'}`,
   };
 }

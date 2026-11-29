@@ -1,0 +1,152 @@
+import { expect, test } from '@playwright/test';
+
+test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+test('each half-suit button shows its six cards', async ({ page }) => {
+  await page.goto('/tutorial');
+  const intro = page.getByRole('dialog');
+  await intro.getByRole('button', { name: 'Lets Go!' }).tap();
+  await intro.getByRole('button', { name: 'Ana', exact: true }).tap();
+  await intro.getByRole('button', { name: 'Got it' }).tap();
+  const sets = intro.getByRole('group', { name: 'Half-suits', exact: true });
+  await expect(sets.getByRole('button')).toHaveCount(8);
+  for (const tier of ['Low', 'High']) {
+    const ranks = tier === 'Low' ? ['A', '2', '3', '4', '5', '6'] : ['8', '9', '10', 'J', 'Q', 'K'];
+    for (const suit of ['Clubs', 'Diamonds', 'Spades', 'Hearts']) {
+      const name = `${tier} ${suit}`;
+      await sets.getByRole('button', { name, exact: true }).tap();
+      await expect(sets.getByRole('button', { pressed: true })).toHaveAccessibleName(name);
+      const cards = intro.getByRole('figure', { name }).getByRole('img');
+      await expect(cards).toHaveCount(6);
+      for (const [index, rank] of ranks.entries()) {
+        await expect(cards.nth(index)).toHaveAccessibleName(`${rank} of ${suit}`);
+      }
+    }
+  }
+});
+
+test('Meet your team requires a teammate and the other slides advance freely', async ({ page }) => {
+  await page.goto('/tutorial');
+  const intro = page.getByRole('dialog');
+  const gotIt = intro.getByRole('button', { name: 'Got it' });
+  await intro.getByRole('button', { name: 'Lets Go!' }).tap();
+  const prompt = intro.getByText('Select your teammate to proceed.', { exact: true });
+  await expect(prompt).toBeVisible();
+  await expect(gotIt).toBeDisabled();
+  await expect(gotIt).toHaveAccessibleDescription('Select your teammate to proceed.');
+  await intro.getByRole('button', { name: 'Maya', exact: true }).tap();
+  await expect(prompt).toBeVisible();
+  await expect(gotIt).toBeDisabled();
+  await intro.getByRole('button', { name: 'Ana', exact: true }).tap();
+  await expect(prompt).toHaveCount(0);
+  await expect(gotIt).toBeEnabled();
+  await gotIt.tap();
+  await expect(intro.getByRole('heading', { name: 'What’s a half-suit?' })).toBeVisible();
+  await intro.getByRole('button', { name: 'Understood!' }).tap();
+  await expect(intro.getByRole('heading', { name: 'What can you ask for?' })).toBeVisible();
+  await expect(intro.getByText('Raj asked your teammate for J♣ and they said no. You have the J♣.', { exact: true })).toBeVisible();
+  await intro.getByRole('button', { name: 'Try asking in a game' }).tap();
+  await expect(page.getByRole('dialog', { name: 'Practice hand' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Low Diamonds', exact: true })).toBeEnabled();
+});
+
+test('learns the base-card rule, then asks and declares in face-up practice', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.install();
+  await page.goto('/#full-tutorial');
+  await page.getByRole('link', { name: 'Start the tutorial' }).click();
+  const tutorial = page.getByRole('dialog');
+  const button = (name: string) => tutorial.getByRole('button', { name, exact: true });
+  async function answer(name: string, correct: boolean, reason: string) {
+    const pick = button(name);
+    await pick.tap();
+    await expect(tutorial.locator('button[data-correct]')).toHaveCount(1);
+    await expect(pick).toHaveAttribute('data-correct', String(correct));
+    await expect(pick).toHaveCSS('content', new RegExp(correct ? '✓' : '×'), { pseudo: 'after' });
+    await expect(tutorial.getByRole('status')).toContainText(correct ? 'Correct.' : 'Incorrect.');
+    await expect(pick).toHaveAccessibleDescription(new RegExp(reason));
+  }
+  await button('Lets Go!').tap();
+  await expect(tutorial.locator('button[data-correct]')).toHaveCount(0);
+  await answer('Maya', false, 'Maya is an opponent. Ask opponents for cards you don’t hold');
+  await answer('Raj', true, 'You, Raj and Ana collect half-suits as a team. You can’t ask your teammates for cards.');
+  await button('Got it').tap();
+  await button('Understood!').tap();
+  const hand = tutorial.getByRole('figure', { name: 'Your hand' });
+  for (const name of ['3 of Hearts', 'J of Clubs', 'Q of Clubs']) {
+    await expect(hand.getByRole('img', { name, exact: true })).toBeVisible();
+  }
+  await expect(tutorial.locator('button[data-correct]')).toHaveCount(0);
+  await answer('Ask for 8♣', true, 'any High Club');
+  await answer('Ask for 10♦', false, 'base card');
+  await answer('Ask for 9♣', true, 'any High Club');
+  await answer('Ask for 3♥', false, 'already hold 3♥');
+  await button('Try asking in a game').tap();
+  await expect(tutorial.getByText('Face-up practice')).toBeVisible();
+  const banner = tutorial.getByLabel('Last move', { exact: true });
+  async function ask(card: string, target: string) {
+    await button('Low Diamonds').tap();
+    await button(`Select ${card}`).tap();
+    await tutorial.getByRole('button', { name: new RegExp(target + ', ask target') }).tap();
+  }
+  async function watch(askText: string, recipient: string, success: boolean) {
+    await expect(banner).toContainText(askText + ' - ?');
+    await expect(tutorial.locator(`[data-player-id="${recipient}"]`)).toHaveAccessibleName(/being asked/);
+    await page.clock.fastForward(1_400);
+    await expect(banner).toContainText(success ? 'got it' : 'denied');
+    await page.clock.fastForward(success ? 1_600 : 400);
+    const motion = tutorial.getByTestId(success ? 'card-flight-animation' : 'ask-denied-animation');
+    await expect(motion).toBeAttached();
+    await page.clock.fastForward(success ? 2_000 : 1_640);
+    await expect(motion).toHaveCount(0);
+  }
+  async function waitForLin(lastResult: string) {
+    await expect(tutorial.locator('[data-active-turn="true"]')).toHaveAttribute('data-player-id', 'lin');
+    await page.clock.fastForward(1_500);
+    await expect(banner).toContainText(lastResult);
+    await expect(tutorial.getByLabel('Requested cards')).toHaveCount(0);
+    await page.clock.fastForward(500);
+  }
+  await ask('6♦', 'Maya');
+  await watch('You asked Maya for 6♦', 'maya', true);
+  await ask('2♦', 'Lin');
+  await watch('You asked Lin for 2♦', 'lin', false);
+  await waitForLin('You asked Lin for 2♦');
+  await watch('Lin asked Raj for 9♣', 'raj', true);
+  await waitForLin('Lin asked Raj for 9♣');
+  await watch('Lin asked You for 8♣', 'you', false);
+  await expect(tutorial.locator('[data-active-turn="true"]')).toHaveAttribute('data-player-id', 'you');
+  await tutorial.getByRole('radio', { name: 'Declare' }).tap();
+  await button('Low Diamonds').tap();
+  async function assign(card: string, player: string) {
+    await tutorial.getByRole('button', { name: new RegExp(card + '.*drag to a teammate') }).tap();
+    await button('Assign selected card to ' + player).tap();
+  }
+  const reveal = tutorial.getByRole('region', { name: 'Declared cards by actual holder' });
+  const recap = tutorial.getByRole('heading', { name: 'One set, one point.' });
+  await assign('2♦', 'Raj');
+  await assign('4♦', 'Raj');
+  await button('Confirm').tap();
+  await expect(tutorial.getByText(/Check who holds 2♦/)).toBeVisible();
+  await expect(reveal).toHaveCount(0);
+  await button('Unassign 2♦ from Raj, or drag to another teammate').tap();
+  await assign('2♦', 'Ana');
+  await button('Confirm').tap();
+  await expect(banner).toContainText('correct! Team 1 scores');
+  await expect(tutorial.getByTestId('game-score')).toHaveText(/Us\s*4\s*·\s*2\s*Them/);
+  await expect(reveal.getByRole('figure')).toHaveCount(6);
+  for (const [rank, holder] of [['A', 'You'], ['2', 'Ana'], ['3', 'You'], ['4', 'Raj'], ['5', 'You'], ['6', 'You']]) {
+    const card = reveal.getByRole('figure').filter({ has: page.getByRole('img', { name: rank + ' of Diamonds', exact: true }) });
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Held by ' + holder);
+  }
+  await page.clock.fastForward(6_000);
+  await expect(reveal).toBeVisible();
+  await expect(recap).toHaveCount(0);
+  await page.clock.fastForward(1_000);
+  await expect(recap).toBeVisible();
+  await expect(reveal).toHaveCount(0);
+  await expect(button('Return to home')).toBeFocused();
+  await button('Return to home').tap();
+  await expect(page).toHaveURL(/\/$/);
+});

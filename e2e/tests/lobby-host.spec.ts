@@ -178,12 +178,21 @@ test('only the host sees Start and starting brings a practicing guest into the g
   await expect(guest.getByTestId('start-game-btn')).toHaveCount(0);
 
   const roomUrl = guest.url();
-  await guest.getByRole('button', { name: /Start a short tutorial/ }).click();
+  await guest.getByRole('button', { name: /Start the tutorial/ }).click();
   const welcome = guest.getByRole('dialog', { name: 'Literature: a game of memory and fun' });
-  await expect(welcome.getByRole('button', { name: 'Try an ask' })).toBeFocused();
   await expect(welcome.getByText('Win the most sets.', { exact: true })).toBeVisible();
   await expect(welcome.getByRole('button')).toHaveCount(2);
-  await welcome.getByRole('button', { name: 'Try an ask' }).click();
+  const intro = guest.getByRole('dialog');
+  for (const [title, action] of [
+    ['Literature: a game of memory and fun', 'Lets Go!'],
+    ['Meet your team', 'Got it'],
+    ['What’s a half-suit?', 'Understood!'],
+  ]) {
+    await expect(intro.getByRole('heading', { name: title })).toBeVisible();
+    if (title === 'Meet your team') await intro.getByRole('button', { name: 'Raj', exact: true }).click();
+    await intro.getByRole('button', { name: action }).click();
+  }
+  await intro.getByRole('button', { name: 'Try asking in a game' }).click();
   const practice = guest.getByRole('dialog', { name: 'Practice hand' });
   await expect(practice.getByTestId('circular-game-table')).toBeVisible();
   await expect(practice.getByText('Your A♦ lets you ask for a low diamond. Pick Low Diamonds.')).toBeFocused();
