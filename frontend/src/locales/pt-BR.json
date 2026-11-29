@@ -18,6 +18,8 @@
     "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
+    "privacyPolicy": "Política de privacidade",
+    "termsOfService": "Termos de uso",
     "title": "Literati - Jogo de cartas Literature online",
     "description": "Jogue Literature (Half-Suit) online com amigos. De 6 a 8 jogadores, com partidas em tempo real.",
     "offlineTitle": "Sem conexão - Literati",
