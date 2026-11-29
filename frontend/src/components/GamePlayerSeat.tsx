@@ -97,6 +97,7 @@ export interface GamePlayerSeatProps {
    * Pass `false` (or omit) to rely on `currentTurnPlayerId` matching.
    */
   isActiveTurn?: boolean;
+  isAsked?: boolean;
 
   /**
    * When true, renders a cyan highlight ring around this seat
@@ -170,6 +171,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
   myPlayerId,
   currentTurnPlayerId,
   isActiveTurn,
+  isAsked = false,
   isHighlighted = false,
   onHighlightClick,
   onDirectClick,
@@ -280,11 +282,12 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
           'md:hover:scale-105',       // desktop: subtle hover scale feedback
         ].join(' ') : '',
         teamId === 2 ? 'seat-violet' : 'seat-coral',
+        isAsked ? 'asked-seat' : '',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
-      aria-label={`${displayName}${isMe ? ', you' : ''}${isBot ? ' (bot)' : ''}${isTurn ? ', current turn' : ''}${isEliminated ? ', eliminated' : ''}${isHighlighted && !isEliminated ? ', eligible for next turn' : ''}${isAskTargetable && !isEliminated ? ', ask target' : ''}${voiceAria ? `, ${voiceAria}` : ''}`}
+      aria-label={`${displayName}${isMe ? ', you' : ''}${isBot ? ' (bot)' : ''}${isTurn ? ', current turn' : ''}${isAsked ? ', being asked' : ''}${isEliminated ? ', eliminated' : ''}${isHighlighted && !isEliminated ? ', eligible for next turn' : ''}${isAskTargetable && !isEliminated ? ', ask target' : ''}${voiceAria ? `, ${voiceAria}` : ''}`}
       role={isClickable ? 'button' : 'listitem'}
       aria-pressed={isClickable ? (isHighlighted ? true : undefined) : undefined}
       tabIndex={isClickable ? 0 : undefined}

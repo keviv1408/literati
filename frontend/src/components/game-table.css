@@ -423,7 +423,19 @@
   font-weight: 700;
   line-height: 1rem;
 }
-.asked-seat { outline: 2px dotted #ffeac5; outline-offset: 4px; }
+.asked-seat {
+  --asked-blue: #67d8ff;
+  outline: 3px solid var(--asked-blue);
+  outline-offset: 2px;
+  background-image: linear-gradient(rgb(103 216 255 / 12%), rgb(103 216 255 / 12%));
+  box-shadow: 0 0 13px 3px rgb(103 216 255 / 28%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .asked-seat { animation: asked-seat-glow 520ms ease-out; }
+}
+@keyframes asked-seat-glow {
+  35% { box-shadow: 0 0 20px 5px rgb(103 216 255 / 64%); }
+}
 .asked-card-fan { position: absolute; inset: 0; container-type: inline-size; pointer-events: none; }
 .asked-card-leaf {
   position: absolute;

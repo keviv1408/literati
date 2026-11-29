@@ -424,6 +424,7 @@ export default function SpectatorView({
           <CircularGameTable
             tableAsk={tableAsk}
             presentingAskerId={presentingAskerId}
+            pendingAskTargetId={nextAskAnimation?.targetId}
             players={players}
             myPlayerId={null}
             playerCount={(effectivePlayerCount === 8 ? 8 : 6) as 6 | 8}

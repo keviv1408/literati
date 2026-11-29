@@ -64,7 +64,7 @@ export default function AvatarPreviewPage() {
   }, [round.resting]);
   const finishAskAnimation = useCallback((result: AskResultPayload) => {
     setRound(current => current.frames[current.index]?.result === result
-      ? { ...current, index: current.index + 1, resting: current.index + 1 === current.frames.length } : current);
+      ? { ...current, index: current.index + 1, resting: result.success && current.index + 1 === current.frames.length } : current);
   }, []);
   const { tableAsk, cardFlight, clearAskAnimation, askDeniedCue, askSpeechBubble, reactionAsk } =
     useAskResultAnimations(frame?.result ?? null, {
@@ -110,6 +110,7 @@ export default function AvatarPreviewPage() {
         <div className={`game-table-space ${styles.table}`}>
           <CircularGameTable tableAsk={tableAsk} players={players} myPlayerId="you" playerCount={6}
             presentingAskerId={busy ? frame?.result.askerId : undefined}
+            pendingAskTargetId={active?.targetId}
             currentTurnPlayerId={table.turn} indicatorActive={false}>
             <DeclaredBooksTable declaredSuits={table.declared} playerCount={6} />
           </CircularGameTable>

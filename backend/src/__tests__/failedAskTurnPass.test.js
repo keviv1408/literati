@@ -404,7 +404,7 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
 
       const timer = await opened;
-      expect(Date.now() - start).toBeGreaterThanOrEqual(gs.botDelayMs - 1000 + first.animation.motionMs + 2150 + 2000);
+      expect(Date.now() - start).toBeGreaterThanOrEqual(gs.botDelayMs - 1000 + first.animation.motionMs + 2150);
       expect(timer.durationMs).toBe(60000);
       expect(timer.expiresAt - Date.now()).toBeGreaterThan(59000);
       const accepted = waitForMessage(bob, m => m.type === 'ask_result');

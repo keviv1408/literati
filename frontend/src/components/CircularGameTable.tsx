@@ -96,6 +96,7 @@ export interface CircularGameTableProps {
   indicatorActive: boolean;
   tableAsk?: TableAsk;
   presentingAskerId?: string;
+  pendingAskTargetId?: string;
   onOpeningDealComplete?: () => void;
   highlightedPlayerIds?: Set<string>;
   onSeatClick?: (playerId: string) => void;
@@ -126,6 +127,7 @@ export default function CircularGameTable({
   indicatorActive,
   tableAsk,
   presentingAskerId = tableAsk?.askerId,
+  pendingAskTargetId,
   onOpeningDealComplete,
   highlightedPlayerIds,
   onSeatClick,
@@ -140,6 +142,9 @@ export default function CircularGameTable({
 
   const displaySlots = buildDisplaySlots(players, myPlayerId, playerCount);
   const positions     = getCircularPositions(playerCount);
+  // After a denial the server names the new turn holder before the badge hands over.
+  const handoffTargetId = presentingAskerId && currentTurnPlayerId !== presentingAskerId ? currentTurnPlayerId : null;
+  const askedPlayerId = pendingAskTargetId ?? tableAsk?.targetId ?? handoffTargetId;
 
   return (
     <div
@@ -192,7 +197,7 @@ export default function CircularGameTable({
             isActiveTurn={
               presentingAskerId ? playerId === presentingAskerId : playerId === myPlayerId ? indicatorActive : undefined
             }
-            className={tableAsk && playerId === tableAsk.targetId ? 'asked-seat' : undefined}
+            isAsked={Boolean(player && playerId === askedPlayerId)}
             voiceState={playerId ? getSeatState(playerId) : null}
             isHighlighted={isHl}
             onHighlightClick={

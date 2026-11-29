@@ -1033,6 +1033,7 @@ describe('queued ask animations', () => {
     const card = () => screen.getByTestId('card-wrapper-3_h');
     const badge = () => document.querySelector('[data-active-turn="true"]');
     expect(badge()).toHaveAttribute('data-player-id', 'alice');
+    expect(screen.getByLabelText('Maya, you, being asked')).toHaveClass('asked-seat');
     expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
     fireEvent.click(card().firstElementChild!);
     expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
@@ -1041,8 +1042,9 @@ describe('queued ask animations', () => {
       sendWsMessage({ type: 'turn_timer', playerId: 'maya', durationMs: 60000, expiresAt: Date.now() + 60000 });
     });
     expect(badge()).toHaveAttribute('data-player-id', 'maya');
+    expect(document.querySelector('.asked-seat')).toBeNull();
     expect(screen.getByTestId('ask-declare-toggle')).toBeVisible();
-    fireEvent.click(within(card()).getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: 'Low Hearts' }));
     expect(screen.getByTestId('inline-ask-tray')).toBeVisible();
   });
 
@@ -1116,7 +1118,7 @@ describe('queued ask animations', () => {
             success, newTurnPlayerId: success ? bot : me, lastMove: cardId });
         }
         sendWsMessage({ type: 'hand_update', hand: ['9_s'] });
-        sendWsMessage({ type: 'game_state', state: { ...state, currentTurnPlayerId: finalTurn } });
+        sendWsMessage({ type: 'game_state', state: { ...state, currentTurnPlayerId: finalTurn, askHandoffFrom: bot } });
       });
       if (viewer === 'player') {
         expect(screen.getByTestId('card-wrapper-9_s')).toBeInTheDocument();
@@ -1127,8 +1129,11 @@ describe('queued ask animations', () => {
       await _advanceTime(20);
       const leaves = () => screen.getByLabelText('Requested cards').querySelectorAll('.asked-card-leaf');
       expect(leaves()).toHaveLength(5);
+      const askedSeat = screen.getByLabelText(/being asked/);
+      expect(askedSeat).toHaveAttribute('data-player-id', me);
       expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', bot);
       for (const [index, rank] of ['A', '2', '3', '4', '5'].entries()) {
+        expect(askedSeat).toHaveClass('asked-seat');
         await _advanceTime(index === 0 ? 4000 : 450);
         if (allGiven || index < 4) {
           expectRank('card-flight-card', rank);
@@ -1144,6 +1149,10 @@ describe('queued ask animations', () => {
       expect(screen.queryByLabelText('Requested cards')).toBeNull();
       expect(screen.queryByTestId('card-flight-card')).toBeNull();
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
+      expect(document.querySelector('.asked-seat')).toBe(allGiven ? null : askedSeat);
+      expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', bot);
+      act(() => sendWsMessage({ type: 'game_state', state: { ...state, currentTurnPlayerId: finalTurn } }));
+      expect(document.querySelector('.asked-seat')).toBeNull();
       expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', finalTurn);
     } finally {
       jest.useRealTimers();
