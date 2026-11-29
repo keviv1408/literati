@@ -64,8 +64,8 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         </div>
         <QuizFeedback id="team-feedback" correct={player && player.teamId === 1}>
           {!player ? 'Win five of the eight half-suits to win the game.'
-            : player.teamId === 1 ? 'You, Raj and Ana play together.'
-            : `${player.name} is an opponent. Count two seats around from you.`}
+            : player.teamId === 1 ? 'You, Raj and Ana collect half-suits as a team. You can’t ask your teammates for cards.'
+            : `${player.name} is an opponent. Ask opponents for cards you don’t hold to help your team complete a half-suit.`}
         </QuizFeedback>
       </>}
       {slide === 2 && <>

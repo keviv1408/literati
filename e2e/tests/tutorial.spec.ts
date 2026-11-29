@@ -57,8 +57,8 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
   }
   await button('Got it').tap();
   await expect(tutorial.locator('button[data-correct]')).toHaveCount(0);
-  await answer('Maya', false, 'Maya is an opponent');
-  await answer('Raj', true, 'You, Raj and Ana');
+  await answer('Maya', false, 'Maya is an opponent. Ask opponents for cards you don’t hold');
+  await answer('Raj', true, 'You, Raj and Ana collect half-suits as a team. You can’t ask your teammates for cards.');
   await button('Got it').tap();
   await button('Got it').tap();
   const hand = tutorial.getByRole('figure', { name: 'Your hand' });
