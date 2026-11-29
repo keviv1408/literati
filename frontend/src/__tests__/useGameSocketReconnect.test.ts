@@ -509,3 +509,35 @@ describe('useGameSocket reconnect', () => {
     expect(onGameInit.mock.calls).toEqual([['active'], ['active']]);
   });
 });
+
+describe.each([
+  ['player', _renderPlayer, GAME_INIT],
+  ['spectator', _renderSpectator, SPECTATOR_INIT],
+] as const)('latest move for a %s', (_viewer, renderViewer, init) => {
+  const declaration = { type: 'declaration_result', declarerId: 'p1', halfSuitId: 'low_h',
+    correct: false, winningTeam: 2, assignment: {}, newTurnPlayerId: 'p2', lastMove: 'Old declaration' };
+  const ask = { type: 'ask_result', askerId: 'p2', targetId: 'p1', cardId: '9_s',
+    success: false, newTurnPlayerId: 'p1', lastMove: 'Latest ask' };
+
+  it('does not resurrect an older declaration when a later ask is interrupted by reconnect', () => {
+    const { result } = renderViewer();
+    const ws = _latestWs();
+    _confirm(ws, init);
+    _message(ws, declaration);
+    _message(ws, ask);
+    _serverClose(ws, 1006);
+    expect(result.current.lastDeclareResult).toBeNull();
+  });
+
+  it('clears live moves when an abandoned snapshot supersedes them', () => {
+    const { result } = renderViewer();
+    const ws = _latestWs();
+    _confirm(ws, init);
+    _message(ws, declaration);
+    _message(ws, ask);
+    _message(ws, { type: 'game_state', state: { status: 'abandoned', lastMove: 'Game abandoned', lastMoveDetails: null } });
+    expect(result.current.lastAskResult).toBeNull();
+    expect(result.current.lastDeclareResult).toBeNull();
+    expect(result.current.gameState?.lastMove).toBe('Game abandoned');
+  });
+});

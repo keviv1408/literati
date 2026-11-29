@@ -110,6 +110,8 @@
 .actions button:first-child { color: #1f3024; background: #dfc392; border-color: #e6ce9c; }
 .actions button:disabled, .picker select:disabled { opacity: .65; cursor: default; }
 .controls p { color: #cfdfd5; font-size: .8rem; text-align: center; }
+.controls p span { color: inherit; font-weight: inherit; white-space: inherit; }
+.controls p [data-ask-result] { display: none; }
 
 @media (hover: hover) {
   .actions button:enabled:hover, .picker:has(select:enabled):hover { border-color: #e3cb9c; }

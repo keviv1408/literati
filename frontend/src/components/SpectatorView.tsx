@@ -66,6 +66,7 @@ import type {
 } from '@/types/game';
 import DeclarationProgressBanner from '@/components/DeclarationProgressBanner';
 import LastMoveDisplay from '@/components/LastMoveDisplay';
+import MoveSummaryContent from '@/components/MoveSummaryContent';
 import DeclarationCardReveal from '@/components/DeclarationCardReveal';
 import ReconnectBar from '@/components/ReconnectBar';
 import CountdownTimer from '@/components/CountdownTimer';
@@ -205,7 +206,8 @@ export default function SpectatorView({
   const displayedMove = useLastMoveRibbon({
     lastAsk: lastAskResult, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
-    savedMove: lastDeclareResult?.lastMove ?? gameState?.lastMove, players, onReply: onAskReply,
+    savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
+    declaration: lastDeclareResult, players, onReply: onAskReply,
   });
   const selectedPlayer = selectedPlayerId
     && godModeEnabled
@@ -553,8 +555,8 @@ export default function SpectatorView({
                         <p className="text-[0.65rem] uppercase tracking-[0.2em] text-slate-500">
                           Move {spectatorMoveHistory.length - index}
                         </p>
-                        <p className="mt-1 text-sm text-slate-100">
-                          {move.message}
+                        <p className="mt-1 text-sm text-slate-100 [&_span]:text-inherit [&_.ask-result-mark]:hidden">
+                          <MoveSummaryContent message={move.move ?? move.message} players={players} />
                         </p>
                       </li>
                     ))}

@@ -606,13 +606,15 @@ export function useGameSocket({
             if (handoffPending && !state.askHandoffFrom) _discardAskAnimations();
             handoffPending = Boolean(state.askHandoffFrom);
             setGameState(state);
-            if (state.status === 'completed') _resetAskPlayback();
+            if (state.status === 'completed' || state.status === 'abandoned') _resetAskPlayback();
+            if (state.status === 'abandoned') setLastDeclareResult(null);
           }
           break;
         }
 
         case 'ask_result': {
           const payload = msg as unknown as AskResultPayload;
+          setLastDeclareResult(null);
           setLastAskResult(payload);
           if (!document.hidden) {
             setLastVisibleAskResult(payload);

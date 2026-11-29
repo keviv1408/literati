@@ -99,6 +99,7 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
     await expect(motion).toBeAttached();
     await page.clock.fastForward(success ? 2_000 : 1_640);
     await expect(motion).toHaveCount(0);
+    await expect(banner.locator('[data-ask-result]')).toHaveCount(1);
   }
   async function waitForLin(lastResult: string) {
     await expect(tutorial.locator('[data-active-turn="true"]')).toHaveAttribute('data-player-id', 'lin');

@@ -1392,7 +1392,7 @@ describe('GamePage — game controls always available', () => {
       });
     });
 
-    it('queues multiple asks for the same opponent and continues only after a successful result', async () => {
+    it('continues a successful multi-card ask without legacy result text', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
@@ -1429,7 +1429,7 @@ describe('GamePage — game controls always available', () => {
           cardId: '1_h',
           success: true,
           newTurnPlayerId: MY_PLAYER_ID,
-          lastMove: 'Me asked Carol for A♥ — got it',
+          lastMove: '',
         }));
 
         act(() => sendWsMessage({
@@ -1462,7 +1462,7 @@ describe('GamePage — game controls always available', () => {
           cardId: '2_h',
           success: true,
           newTurnPlayerId: MY_PLAYER_ID,
-          lastMove: 'Me asked Carol for 2♥ — got it',
+          lastMove: '',
         }));
 
         await _advanceTime(4020);

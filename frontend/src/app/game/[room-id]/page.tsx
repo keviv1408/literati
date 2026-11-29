@@ -362,7 +362,8 @@ export default function GamePage({ params }: PageProps) {
   const currentLastMoveMessage = useLastMoveRibbon({
     lastAsk: myPlayerId ? lastAskResult : null, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
-    savedMove: lastDeclareResult?.lastMove ?? gameState?.lastMove, players, onReply: playReply,
+    savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
+    declaration: lastDeclareResult, players, onReply: playReply,
   });
 
   const updatePendingAskBatch = useCallback((nextBatch: PendingAskBatch | null) => {
@@ -373,14 +374,13 @@ export default function GamePage({ params }: PageProps) {
   useEffect(() => {
     // The hook nulls the result on a reconnect, so an identical next result is a new ask, not a replay.
     if (!lastAskResult) processedAskResultKeyRef.current = null;
-    if (lastAskResult?.lastMove) {
+    if (lastAskResult) {
       const askResultKey = [
         lastAskResult.askerId,
         lastAskResult.targetId,
         lastAskResult.cardId,
         lastAskResult.success ? '1' : '0',
         lastAskResult.newTurnPlayerId,
-        lastAskResult.lastMove,
       ].join('|');
       if (processedAskResultKeyRef.current === askResultKey) return;
       processedAskResultKeyRef.current = askResultKey;
@@ -440,7 +440,7 @@ export default function GamePage({ params }: PageProps) {
   }, [lastAskResult, myPlayerId, updatePendingAskBatch]);
 
   useEffect(() => {
-    if (lastDeclareResult?.lastMove) {
+    if (lastDeclareResult) {
       // ── Declaration result sound: correct vs incorrect ───────────────────
       if (lastDeclareResult.correct) {
         playDeclarationSuccess();
