@@ -32,7 +32,8 @@ test('Got it advances every intro slide without choosing an answer', async ({ pa
     await expect(intro.getByRole('heading', { name: title })).toBeVisible();
     await gotIt.tap();
   }
-  await expect(intro.getByRole('heading', { name: 'What can Maya ask for?' })).toBeVisible();
+  await expect(intro.getByRole('heading', { name: 'What can you ask for?' })).toBeVisible();
+  await expect(intro.getByText('Raj asked your teammate for J♣ and they said no. You have the J♣.', { exact: true })).toBeVisible();
   await intro.getByRole('button', { name: 'Try asking in a game' }).tap();
   await expect(page.getByRole('dialog', { name: 'Practice hand' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Low Diamonds', exact: true })).toBeEnabled();

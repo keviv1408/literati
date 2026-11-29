@@ -8,8 +8,8 @@ import { PLAYERS } from '@/lib/tutorial/script';
 import { cardLabel, getHalfSuitCards, halfSuitLabel, SUIT_SYMBOLS, type HalfSuitId } from '@/types/game';
 import styles from './TutorialIntro.module.css';
 
-const titles = ['Literature: a game of memory and fun', 'Meet your team', 'What’s a half-suit?', 'What can Maya ask for?'];
-const mayaHand = ['2_h', '3_h', '9_s', '13_s', '11_c', '12_c'];
+const titles = ['Literature: a game of memory and fun', 'Meet your team', 'What’s a half-suit?', 'What can you ask for?'];
+const exampleHand = ['2_h', '3_h', '9_s', '13_s', '11_c', '12_c'];
 const missingClub = { correct: true, reason: 'Your J♣ and Q♣ let you ask for any High Club you’re missing. Raj’s ask tells you he holds at least one.' };
 const askChoices = [
   { id: '8_c', ...missingClub },
@@ -94,14 +94,14 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         <p className={styles.feedback}>Collect a half-suit together, then declare who holds each card. The team with the most sets wins.</p>
       </>}
       {slide === 3 && <>
-        <p>You’re Maya. Raj asked Lin for J♣. Lin said no. You have the jack.</p>
+        <p>Raj asked your teammate for J♣ and they said no. You have the J♣.</p>
         <figure className={styles.preview}>
           <figcaption>Your hand</figcaption>
-          <div className={styles.cards}>{mayaHand.map(id =>
+          <div className={styles.cards}>{exampleHand.map(id =>
             <PlayingCard key={id} cardId={id} size="lg" className={styles.face} />)}</div>
         </figure>
         <p>On your next turn, which card would you ask Raj for?</p>
-        <div className={styles.cardChoices} role="group" aria-label="Choose Maya’s ask">
+        <div className={styles.cardChoices} role="group" aria-label="Choose your ask">
           {askChoices.map(answer => (
             <button type="button" key={answer.id} aria-label={`Ask for ${cardLabel(answer.id)}`} aria-pressed={answer === choice}
               data-correct={answer === choice ? answer.correct : undefined}
