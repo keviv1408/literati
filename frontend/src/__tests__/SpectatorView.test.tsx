@@ -376,6 +376,12 @@ describe('SpectatorView', () => {
         expect(bubbleText).toMatch(
           /^(Following clues|Reading signals)\. Alice, can I have the A♥\?$/,
         );
+        const banner = screen.getByTestId('spectator-last-move');
+        expect(banner.textContent).toBe('Bob asked Alice for A♥ - ?');
+        expect(banner.querySelector('[data-ask-result]')).toBeNull();
+        act(() => jest.advanceTimersByTime(1400));
+        expect(banner).toHaveTextContent('Bob asked Alice for A♥ — got it');
+        expect(banner.querySelector('[data-ask-result="received"]')).toBeInTheDocument();
       } finally {
         jest.useRealTimers();
       }

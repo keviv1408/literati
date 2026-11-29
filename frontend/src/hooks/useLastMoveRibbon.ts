@@ -1,28 +1,30 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { advanceAskMoveBatch, buildAskMoveSummaryMessage, type AskMoveBatch } from '@/lib/askMoveSummary';
-import type { AskResultPayload, GamePlayer } from '@/types/game';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import type { TableAsk } from '@/hooks/useAskResultAnimations';
+import { advanceAskMoveBatch, buildAskMoveSummaryMessage, formatNaturalList, type AskMoveBatch } from '@/lib/askMoveSummary';
+import { cardLabel, type AskResultPayload, type GamePlayer } from '@/types/game';
 
 interface RibbonOptions {
   lastAsk: AskResultPayload | null;
   pendingAsk?: AskResultPayload | null;
+  question?: TableAsk;
   reply: AskResultPayload | null;
   savedMove?: string | null;
   players: GamePlayer[];
   onReply?: (success: boolean) => void;
 }
 
-export function useLastMoveRibbon({ lastAsk, pendingAsk, reply, savedMove, players, onReply }: RibbonOptions) {
+export function useLastMoveRibbon({ lastAsk, pendingAsk, question, reply, savedMove, players, onReply }: RibbonOptions) {
   const [message, setMessage] = useState<string | null>(savedMove ?? null);
   const batch = useRef<AskMoveBatch | null>(null);
   const shown = useRef<AskResultPayload | null>(null);
+  const playerName = (id: string) => players.find(player => player.playerId === id)?.displayName ?? 'Player';
   const present = useEffectEvent((ask: AskResultPayload) => {
     if (shown.current === ask) return;
     shown.current = ask;
     batch.current = advanceAskMoveBatch(ask.animation?.checkMs ? null : batch.current, ask);
-    const name = (id: string) => players.find(player => player.playerId === id)?.displayName ?? 'Player';
-    setMessage(buildAskMoveSummaryMessage(batch.current, ask, name(ask.askerId), name(ask.targetId)) ?? ask.lastMove);
+    setMessage(buildAskMoveSummaryMessage(batch.current, ask, playerName(ask.askerId), playerName(ask.targetId)) ?? ask.lastMove);
     if (ask === reply && !document.hidden) onReply?.(ask.success);
   });
   const restore = useEffectEvent(() => {
@@ -31,12 +33,14 @@ export function useLastMoveRibbon({ lastAsk, pendingAsk, reply, savedMove, playe
     setMessage(savedMove ?? null);
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!lastAsk) restore();
     else if (reply) present(reply);
     // A hidden or reconnected table catches up without replaying missed sounds.
     else if (!pendingAsk) present(lastAsk);
   }, [lastAsk, pendingAsk, reply, savedMove]);
 
-  return message;
+  if (!question) return message;
+  const cards = formatNaturalList(question.cards.map(cardLabel));
+  return `${playerName(question.askerId)} asked ${playerName(question.targetId)} for ${cards} - ?`;
 }

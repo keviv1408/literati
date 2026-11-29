@@ -360,6 +360,7 @@ export default function GamePage({ params }: PageProps) {
   }, [playAskSuccess, playAskFail]);
   const currentLastMoveMessage = useLastMoveRibbon({
     lastAsk: myPlayerId ? lastAskResult : null, pendingAsk: nextAskAnimation, reply: reactionAsk,
+    question: askSpeechBubble ? tableAsk : undefined,
     savedMove: lastDeclareResult?.lastMove ?? gameState?.lastMove, players, onReply: playReply,
   });
 

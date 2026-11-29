@@ -204,6 +204,7 @@ export default function SpectatorView({
   const currentTurnPlayer = players.find(p => p.playerId === (presentingAskerId ?? gameState?.currentTurnPlayerId));
   const displayedMove = useLastMoveRibbon({
     lastAsk: lastAskResult, pendingAsk: nextAskAnimation, reply: reactionAsk,
+    question: askSpeechBubble ? tableAsk : undefined,
     savedMove: lastDeclareResult?.lastMove ?? gameState?.lastMove, players, onReply: onAskReply,
   });
   const selectedPlayer = selectedPlayerId

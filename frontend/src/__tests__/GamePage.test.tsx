@@ -852,7 +852,9 @@ describe('GamePage — in_progress game view', () => {
       expect(screen.getByTestId('ask-speech-bubble-text').textContent).toBe(
         'Carol, can I have the 5♥?',
       );
-      expect(screen.getByTestId('last-move-display')).toHaveTextContent('Previous ask');
+      const banner = screen.getByTestId('last-move-display');
+      expect(banner.textContent).toBe('Me asked Carol for 5♥ - ?');
+      expect(banner.querySelector('[data-ask-result]')).toBeNull();
       expect(playAskFail).not.toHaveBeenCalled();
       const fan = screen.getByLabelText('Requested cards');
       expect(fan).toHaveTextContent('5');
@@ -863,7 +865,8 @@ describe('GamePage — in_progress game view', () => {
       await _advanceTime(1);
       expect(screen.getByTestId('denied-speech-bubble-text')).toHaveTextContent(/\S/);
       expect(fan).toHaveTextContent('No');
-      expect(screen.getByTestId('last-move-display')).toHaveTextContent('Me asked Carol for 5♥');
+      expect(banner).toHaveTextContent('Me asked Carol for 5♥ — denied');
+      expect(banner.querySelector('[data-ask-result="denied"]')).toBeInTheDocument();
       expect(playAskFail).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId('ask-speech-bubble-overlay')).toBeNull();
 
@@ -881,7 +884,7 @@ describe('GamePage — in_progress game view', () => {
       expect(screen.queryByLabelText('Requested cards')).toBeNull();
       expect(screen.queryByTestId('denied-speech-bubble-overlay')).toBeNull();
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
-      expect(screen.getByTestId('last-move-display')).toHaveTextContent('Me asked Carol for 5♥');
+      expect(banner).toHaveTextContent('Me asked Carol for 5♥ — denied');
       expect(document.querySelector('[data-player-id="p4"]')).toHaveAttribute('data-active-turn');
 
       act(() => sendWsMessage({ type: 'game_players', players: [...roster] }));
@@ -894,6 +897,7 @@ describe('GamePage — in_progress game view', () => {
       }));
       act(() => { jest.advanceTimersByTime(20); });
       expect(screen.getByLabelText('Requested cards')).toHaveTextContent('9');
+      expect(banner.textContent).toBe('Me asked Carol for 9♥ - ?');
       act(() => sendWsMessage(makeGameInit('player-me', roster)));
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
     } finally {
@@ -1625,7 +1629,8 @@ describe('GamePage — game controls always available', () => {
           lastMove: 'Carol asked Me for 10♣ — got it',
         }));
 
-        expect(screen.queryByTestId('last-move-display')).toBeNull();
+        await _advanceTime(20);
+        expect(screen.getByTestId('last-move-display').textContent).toBe('Carol asked Me for 10♣, J♣, and Q♣ - ?');
         expect(playAskSuccess).not.toHaveBeenCalled();
         await _advanceTime(1460);
         expect(playAskSuccess).toHaveBeenCalledTimes(1);
