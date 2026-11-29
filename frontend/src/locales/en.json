@@ -437,6 +437,7 @@
     "seatLabel_you_bot_active_cards_other": "{{name}}, you, bot, active turn, {{count}} cards",
     "seatLabel_host_you_bot_active_cards_one": "{{name}}, host, you, bot, active turn, {{count}} card",
     "seatLabel_host_you_bot_active_cards_other": "{{name}}, host, you, bot, active turn, {{count}} cards",
+    "teamAtCapacity": "Team {{team}} is full (max {{capacity}} players)",
     "teamFull": "{{team}} is full",
     "dropJoinTeam": "Drop here to join {{team}}",
     "waitingForHost": "Waiting for {{name}} to start the game",

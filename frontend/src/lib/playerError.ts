@@ -151,7 +151,11 @@ export function playerError(error: unknown, fallbackKey = 'errors.generic'): str
   const body = record.body && typeof record.body === 'object' ? record.body as Record<string, unknown> : {};
   const code = body.code ?? record.code;
   for (const value of [body.error, body.message, record.error, record.message, error]) {
-    if (typeof value === 'string' && Object.hasOwn(_legacyKeys, value)) return t(_legacyKeys[value]);
+    if (typeof value !== 'string') continue;
+    if (Object.hasOwn(_legacyKeys, value)) return t(_legacyKeys[value]);
+
+    const fullTeam = /^Team ([12]) is full \(max (\d+) players\)$/.exec(value);
+    if (fullTeam) return t('lobby.teamAtCapacity', { team: fullTeam[1], capacity: fullTeam[2] });
   }
   if (typeof code === 'string' && Object.hasOwn(en.errors.codes, code)) return t(`errors.codes.${code}`);
   return t(fallbackKey);

@@ -13,6 +13,12 @@ it('recognizes legacy public messages while keeping unknown errors private', () 
   expect(playerError({ error: '<script>alert(1)</script>' })).toBe('Something went wrong. Please try again.');
 });
 
+it.each(['Team 2 is full (max 3 players)', 'Team 1 is full (max 4 players)'])(
+  'preserves the lobby capacity rejection: %s', message => {
+    expect(playerError(message)).toBe(message);
+  },
+);
+
 it('uses a translated caller fallback for uncoded errors', () => {
   expect(playerError(undefined, 'session.unreachable')).toBe('Could not reach the server.');
 });
