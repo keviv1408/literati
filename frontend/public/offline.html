@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title data-ja="オフライン | Literati">Offline — Literati</title>
+  <title data-copy="offlineTitle">Offline — Literati</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -45,15 +45,17 @@
 <body>
   <div class="card">
     <div class="suit">🃏</div>
-    <h1 data-ja="オフラインです">You&#39;re Offline</h1>
-    <p data-ja="インターネット接続を確認して、もう一度お試しください。接続が戻ると対局を再開します。">Check your internet connection and try again. Your game will resume once you&#39;re back online.</p>
-    <button data-ja="もう一度試す" onclick="window.location.reload()">Try Again</button>
+    <h1 data-copy="offlineHeading">You&#39;re Offline</h1>
+    <p data-copy="offlineBody">Check your internet connection and try again. Your game will resume once you&#39;re back online.</p>
+    <button data-copy="offlineRetry" onclick="window.location.reload()">Try Again</button>
   </div>
   <script>
     try {
-      if (localStorage.getItem('literati_language') === 'ja') {
-        document.documentElement.lang = 'ja';
-        document.querySelectorAll('[data-ja]').forEach(node => { node.textContent = node.dataset.ja; });
+      const translations = {"en":{"offlineTitle":"Offline — Literati","offlineHeading":"You're Offline","offlineBody":"Check your internet connection and try again. Your game will resume once you're back online.","offlineRetry":"Try Again"},"ja":{"offlineTitle":"オフライン | Literati","offlineHeading":"オフラインです","offlineBody":"インターネット接続を確認して、もう一度お試しください。接続が戻ると対局を再開します。","offlineRetry":"もう一度試す"},"fr":{"offlineTitle":"Hors connexion - Literati","offlineHeading":"Tu es hors connexion","offlineBody":"Vérifie ta connexion Internet et réessaie. Ta partie reprendra dès le retour de la connexion.","offlineRetry":"Réessayer"},"es":{"offlineTitle":"Sin conexión - Literati","offlineHeading":"No tienes conexión","offlineBody":"Revisa tu conexión a internet y vuelve a intentarlo. Tu partida continuará cuando vuelvas a conectarte.","offlineRetry":"Reintentar"},"pt-BR":{"offlineTitle":"Sem conexão - Literati","offlineHeading":"Você está sem conexão","offlineBody":"Confira sua conexão com a internet e tente de novo. A partida continuará quando você voltar.","offlineRetry":"Tentar de novo"}};
+      const language = localStorage.getItem('literati_language');
+      if (Object.hasOwn(translations, language)) {
+        document.documentElement.lang = language;
+        document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = translations[language][node.dataset.copy]; });
       }
     } catch {}
   </script>

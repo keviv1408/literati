@@ -12,7 +12,10 @@
     "cardCount_one": "{{count}} carta",
     "cardCount_other": "{{count}} cartas",
     "cardCount_zero": "{{count}} cartas",
-    "cardCount_many": "{{count}} cartas"
+    "cardCount_many": "{{count}} cartas",
+    "french": "Français",
+    "spanish": "Español",
+    "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
     "title": "Literati - Jogo de cartas Literature online",
@@ -1030,7 +1033,17 @@
     "myAssignedCards_zero": "{{name}} (você, só atribuições automáticas) - {{count}} cartas atribuídas",
     "myAssignedCards_many": "{{name}} (você, só atribuições automáticas) - {{count}} cartas atribuídas",
     "teammateAssignedCards_zero": "{{name}} - {{count}} cartas atribuídas",
-    "teammateAssignedCards_many": "{{name}} - {{count}} cartas atribuídas"
+    "teammateAssignedCards_many": "{{name}} - {{count}} cartas atribuídas",
+    "drag": {
+      "role": "Carta que pode ser arrastada",
+      "instructions": "Pressione Enter ou Espaço para selecionar uma carta não atribuída. Use Tab para ir até um colega de equipe e pressione Enter ou Espaço para atribuir a carta a ele. Para remover uma carta atribuída, coloque o foco nela e pressione Enter ou Espaço.",
+      "start": "Você pegou {{card}}.",
+      "over": "{{card}} está sobre {{target}}.",
+      "outside": "{{card}} está fora das áreas onde pode ser solta.",
+      "drop": "Você soltou {{card}} sobre {{target}}.",
+      "cancel": "Você cancelou o arraste de {{card}}.",
+      "pool": "as cartas não atribuídas"
+    }
   },
   "knowledge": {
     "KnowledgePanel": {

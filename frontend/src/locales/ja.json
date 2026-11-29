@@ -10,7 +10,10 @@
     "team": "チーム{{team}}",
     "teamColumn": "チーム{{team}}の列",
     "cardCount_one": "{{count}}枚",
-    "cardCount_other": "{{count}}枚"
+    "cardCount_other": "{{count}}枚",
+    "french": "Français",
+    "spanish": "Español",
+    "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
     "title": "Literati | オンラインカードゲーム「リテラチャー」",

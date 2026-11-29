@@ -17,7 +17,7 @@ export default function TranslationProvider({ children }: { children: ReactNode 
     <I18nextProvider i18n={i18n}>
       <title>{t(segment === '/_not-found' ? 'app.notFoundTitle' : 'app.title')}</title>
       <meta name="description" content={t('app.description')} />
-      <link rel="manifest" href={language === 'ja' ? '/manifest.ja.json' : '/manifest.json'} />
+      <link rel="manifest" href={language === 'en' ? '/manifest.json' : `/manifest.${language}.json`} />
       {children}
     </I18nextProvider>
   );

@@ -11,7 +11,10 @@
     "cardCount_many": "{{count}} cartes",
     "language": "Langue",
     "english": "English",
-    "japanese": "日本語"
+    "japanese": "日本語",
+    "french": "Français",
+    "spanish": "Español",
+    "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
     "title": "Literati - Le jeu de cartes Literature en ligne",
@@ -996,7 +999,17 @@
     "progress": "<name>{{name}}</name> déclare <halfSuit>{{halfSuit}}</halfSuit>",
     "heldBy": "<hint>En main : </hint>{{name}}",
     "guessedFor": "<hint>Attribution supposée à </hint><name>{{name}}</name>",
-    "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit> · <progress>{{assigned}}/{{total}} attribuées</progress>"
+    "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit> · <progress>{{assigned}}/{{total}} attribuées</progress>",
+    "drag": {
+      "role": "Carte déplaçable",
+      "instructions": "Appuie sur Entrée ou Espace pour sélectionner une carte non attribuée. Utilise Tab pour passer à un partenaire, puis Entrée ou Espace pour lui attribuer la carte. Pour retirer une carte attribuée, place le focus dessus et appuie sur Entrée ou Espace.",
+      "start": "Carte saisie : {{card}}.",
+      "over": "{{card}} survole {{target}}.",
+      "outside": "{{card}} est hors des zones de dépôt.",
+      "drop": "{{card}} déposée sur {{target}}.",
+      "cancel": "Déplacement de {{card}} annulé.",
+      "pool": "les cartes non attribuées"
+    }
   },
   "knowledge": {
     "KnowledgePanel": {

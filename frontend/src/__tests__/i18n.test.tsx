@@ -10,7 +10,7 @@ it('loads bundled English synchronously with English fallback', () => {
   expect(i18n.isInitialized).toBe(true);
   expect(i18n.options.supportedLngs).toContain('en');
   expect(t('shared.player')).toBe('Player');
-  expect(i18n.getFixedT('fr')('shared.player')).toBe('Player');
+  expect(i18n.getFixedT('unsupported')('shared.player')).toBe('Player');
   expect(t('shared.cardCount', { count: 1 })).toBe('1 card');
   expect(t('shared.cardCount', { count: 2 })).toBe('2 cards');
 });

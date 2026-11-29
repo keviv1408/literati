@@ -10,7 +10,10 @@
     "team": "Team {{team}}",
     "teamColumn": "Team {{team}} column",
     "cardCount_one": "{{count}} card",
-    "cardCount_other": "{{count}} cards"
+    "cardCount_other": "{{count}} cards",
+    "french": "Français",
+    "spanish": "Español",
+    "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
     "title": "Literati — Online Literature Card Game",

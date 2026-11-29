@@ -11,7 +11,10 @@
     "teamColumn": "Columna del equipo {{team}}",
     "cardCount_one": "{{count}} carta",
     "cardCount_other": "{{count}} cartas",
-    "cardCount_many": "{{count}} cartas"
+    "cardCount_many": "{{count}} cartas",
+    "french": "Français",
+    "spanish": "Español",
+    "brazilianPortuguese": "Português (Brasil)"
   },
   "app": {
     "title": "Literati - Juega Literature en línea",
@@ -996,7 +999,17 @@
     "guessedFor": "<hint>Crees que la tiene </hint><name>{{name}}</name>",
     "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit> · <progress>{{assigned}}/{{total}} asignadas</progress>",
     "myAssignedCards_many": "{{name}} (tú, solo asignación automática): {{count}} cartas asignadas",
-    "teammateAssignedCards_many": "{{name}}: {{count}} cartas asignadas"
+    "teammateAssignedCards_many": "{{name}}: {{count}} cartas asignadas",
+    "drag": {
+      "role": "Carta que puedes arrastrar",
+      "instructions": "Presiona Enter o Espacio para seleccionar una carta sin asignar. Usa Tab para ir a un compañero y presiona Enter o Espacio para asignársela. Para quitar una carta asignada, sitúa el foco sobre ella y presiona Enter o Espacio.",
+      "start": "Tomaste {{card}}.",
+      "over": "{{card}} está sobre {{target}}.",
+      "outside": "{{card}} está fuera de las zonas donde puedes soltarla.",
+      "drop": "Soltaste {{card}} sobre {{target}}.",
+      "cancel": "Se canceló el arrastre de {{card}}.",
+      "pool": "las cartas sin asignar"
+    }
   },
   "knowledge": {
     "KnowledgePanel": {
