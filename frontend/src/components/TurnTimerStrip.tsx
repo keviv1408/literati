@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * TurnTimerStrip — compact inline timer for use inside modals.
@@ -98,18 +99,17 @@ export default function TurnTimerStrip({
             .filter(Boolean)
             .join(' ')}
         >
-          {isMyTimer ? 'Your turn' : 'Turn timer'}
+          {isMyTimer ? t('game.labels.yourTurn') : t('game.labels.turnTimer')}
         </span>
         <span
           className={[
             'font-mono font-bold tabular-nums',
             isWarning ? 'text-red-400 animate-pulse' : 'text-slate-300',
           ].join(' ')}
-          aria-label={`${secs} seconds remaining`}
+          aria-label={t('game.timer.remaining', { count: secs })}
           data-testid="turn-timer-seconds"
         >
-          {secs}s
-        </span>
+          {t('game.timer.secondsShort', { count: secs })}</span>
       </div>
 
       {/* Progress bar */}
@@ -119,7 +119,7 @@ export default function TurnTimerStrip({
         aria-valuenow={secs}
         aria-valuemin={0}
         aria-valuemax={Math.ceil(turnTimer.durationMs / 1000)}
-        aria-label={`${secs} seconds remaining`}
+        aria-label={t('game.timer.remaining', { count: secs })}
         data-testid="turn-timer-strip-bar"
       >
         <div

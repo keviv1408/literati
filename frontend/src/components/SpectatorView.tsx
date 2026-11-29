@@ -1,4 +1,7 @@
 'use client';
+import { t } from '@/lib/i18n';
+
+import Translate from '@/components/Translate';
 
 /**
  * SpectatorView — read-only game view for spectators.
@@ -77,9 +80,9 @@ import { useReactionBubble } from '@/hooks/useReactionBubble';
 // ── Variant display helpers ────────────────────────────────────────────────────
 
 const VARIANT_LABELS: Record<string, string> = {
-  remove_2s: 'Remove 2s',
-  remove_7s: 'Remove 7s (Classic)',
-  remove_8s: 'Remove 8s',
+  remove_2s: t('game.labels.remove2s'),
+  remove_7s: t('game.labels.remove7sClassic'),
+  remove_8s: t('game.labels.remove8s'),
 };
 
 // ── Props ──────────────────────────────────────────────────────────────────────
@@ -236,7 +239,7 @@ export default function SpectatorView({
         <div className="flex flex-1 items-center justify-center">
           <div className="flex flex-col items-center gap-3 text-slate-400">
             <CardFan />
-            <span className="text-sm">Connecting to game…</span>
+            <span className="text-sm">{t('spectator.SpectatorView.connectingToGame')}</span>
           </div>
         </div>
       </div>
@@ -261,14 +264,13 @@ export default function SpectatorView({
         <div className="flex flex-1 items-center justify-center px-4">
           <div className="flex flex-col items-center gap-4 text-center max-w-xs">
             <span className="text-4xl">⚠️</span>
-            <p className="text-white font-semibold text-lg">Connection Lost</p>
-            <p className="text-slate-400 text-sm">Spectator connection was interrupted.</p>
+            <p className="text-white font-semibold text-lg">{t('spectator.SpectatorView.connectionLost')}</p>
+            <p className="text-slate-400 text-sm">{t('spectator.SpectatorView.spectatorConnectionWasInterrupted')}</p>
             <button
               onClick={() => window.location.reload()}
               className="mt-2 py-2 px-5 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-400"
             >
-              Reconnect
-            </button>
+              {t('spectator.SpectatorView.reconnect')}</button>
           </div>
         </div>
       </div>
@@ -311,13 +313,12 @@ export default function SpectatorView({
       <div
         className="relative z-10 flex items-center justify-center gap-2 px-4 py-1.5 bg-amber-900/40 border-b border-amber-700/50 text-amber-200"
         role="status"
-        aria-label="Spectator mode — read only"
+        aria-label={t('spectator.SpectatorView.spectatorModeReadOnly')}
         data-testid="spectator-banner"
       >
         <span aria-hidden="true" className="text-base leading-none">👁</span>
         <span className="text-xs font-bold uppercase tracking-widest">
-          Spectating · Read Only
-        </span>
+          {t('spectator.SpectatorView.spectatingReadOnly')}</span>
       </div>
 
       {/* ── Turn indicator ───────────────────────────────────────────────────
@@ -335,13 +336,11 @@ export default function SpectatorView({
             <>
               <span aria-hidden="true">⏳</span>
               <span>
-                <strong>{currentTurnPlayer.displayName}</strong>
-                {currentTurnPlayer.isBot && ' 🤖'}
-                {`'s turn`}
+                <Translate i18nKey="spectator.playerTurn" values={{ name: currentTurnPlayer.displayName, bot: currentTurnPlayer.isBot ? ' 🤖' : '' }} components={{ name: <strong /> }} />
               </span>
             </>
           ) : (
-            <span>Waiting for game to start…</span>
+            <span>{t('spectator.SpectatorView.waitingForGameToStart')}</span>
           )}
         </div>
       )}
@@ -357,7 +356,7 @@ export default function SpectatorView({
           expiresAt={turnTimer.expiresAt}
           durationMs={turnTimer.durationMs}
           isMyTimer={false}
-          label="Turn timer"
+          label={t('game.messages.turnTimer')}
         />
       )}
 
@@ -389,7 +388,7 @@ export default function SpectatorView({
           expiresAt={postDeclarationTimer.expiresAt}
           durationMs={postDeclarationTimer.durationMs}
           isMyTimer={false}
-          label="Choose next turn"
+          label={t('game.messages.chooseNextTurn')}
           className="relative z-10 px-4 pb-1 max-w-xl mx-auto"
         />
       )}
@@ -421,7 +420,7 @@ export default function SpectatorView({
       {/* ── Main content area ─────────────────────────────────────────────── */}
       <main
         className="relative z-10 flex-1 flex flex-col items-center justify-center px-3 py-3 min-h-0 overflow-hidden"
-        aria-label="Spectator game table"
+        aria-label={t('spectator.SpectatorView.spectatorGameTable')}
       >
         <div className="game-table-space h-full w-full">
           <CircularGameTable
@@ -459,11 +458,10 @@ export default function SpectatorView({
             <p
               className="text-xs text-amber-400/70 font-medium"
               role="note"
-              aria-label="Spectator mode — actions disabled"
+              aria-label={t('spectator.SpectatorView.spectatorModeActionsDisabled')}
               data-testid="spectator-readonly-note"
             >
-              👁 You are spectating · No actions available
-            </p>
+              {t('spectator.SpectatorView.youAreSpectatingNoActionsAvailable')}</p>
             <button
               type="button"
               onClick={() => setGodModeEnabled((enabled) => !enabled)}
@@ -476,7 +474,7 @@ export default function SpectatorView({
               ].join(' ')}
               data-testid="spectator-god-mode-toggle"
             >
-              {godModeEnabled ? 'Disable God mode' : 'Enable God mode'}
+              {godModeEnabled ? t('game.labels.disableGodMode') : t('game.labels.enableGodMode')}
             </button>
           </div>
 
@@ -485,7 +483,7 @@ export default function SpectatorView({
               {selectedPlayer ? (
                 <section
                   className="rounded-2xl border border-slate-700/60 bg-slate-950/70 px-3 py-3"
-                  aria-label={`${selectedPlayer.displayName}'s hand`}
+                  aria-label={t('spectator.handLabel', { name: selectedPlayer.displayName })}
                   data-testid="spectator-hand-panel"
                 >
                   <div className="mb-2 flex items-center justify-between gap-3">
@@ -495,16 +493,14 @@ export default function SpectatorView({
                         {selectedPlayer.isBot ? ' 🤖' : ''}
                       </p>
                       <p className="text-xs text-slate-400">
-                        {selectedPlayerHand.length} card{selectedPlayerHand.length !== 1 ? 's' : ''} visible
-                      </p>
+                        {t('spectator.visibleCards', { count: selectedPlayerHand.length })}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setSelectedPlayerId(null)}
                       className="rounded-lg border border-slate-700 px-2 py-1 text-xs text-slate-300 transition-colors hover:border-slate-500 hover:text-white"
                     >
-                      Clear
-                    </button>
+                      {t('spectator.SpectatorView.clear')}</button>
                   </div>
 
                   <CardHand
@@ -520,29 +516,25 @@ export default function SpectatorView({
                   data-testid="spectator-hand-placeholder"
                 >
                   <p className="text-sm font-medium text-slate-200">
-                    Tap a player to inspect their hand
-                  </p>
+                    {t('spectator.SpectatorView.tapAPlayerToInspectTheirHand')}</p>
                   <p className="mt-1 text-xs text-slate-500">
-                    God mode reveals cards at the bottom of the table.
-                  </p>
+                    {t('spectator.SpectatorView.godModeRevealsCardsAtTheBottom')}</p>
                 </div>
               )}
 
               <section
                 className="rounded-2xl border border-slate-700/60 bg-slate-950/70 px-3 py-3"
-                aria-label="Move log"
+                aria-label={t('spectator.SpectatorView.moveLog')}
                 data-testid="spectator-move-log"
               >
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-white">Move log</p>
+                    <p className="text-sm font-semibold text-white">{t('spectator.SpectatorView.moveLog')}</p>
                     <p className="text-xs text-slate-400">
-                      {spectatorMoveHistory.length} move{spectatorMoveHistory.length !== 1 ? 's' : ''} so far
-                    </p>
+                      {t('spectator.moveCount', { count: spectatorMoveHistory.length })}</p>
                   </div>
                   <p className="text-[0.65rem] uppercase tracking-[0.2em] text-slate-500">
-                    Full history
-                  </p>
+                    {t('spectator.SpectatorView.fullHistory')}</p>
                 </div>
 
                 {spectatorMoveHistory.length > 0 ? (
@@ -553,7 +545,7 @@ export default function SpectatorView({
                         className="rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2"
                       >
                         <p className="text-[0.65rem] uppercase tracking-[0.2em] text-slate-500">
-                          Move {spectatorMoveHistory.length - index}
+                          {t('spectator.moveNumber', { number: spectatorMoveHistory.length - index })}
                         </p>
                         <p className="mt-1 text-sm text-slate-100 [&_span]:text-inherit [&_.ask-result-mark]:hidden">
                           <MoveSummaryContent message={move.move ?? move.message} players={players} />
@@ -566,8 +558,7 @@ export default function SpectatorView({
                     className="rounded-xl border border-dashed border-slate-800 px-3 py-4 text-center text-sm text-slate-500"
                     data-testid="spectator-move-log-empty"
                   >
-                    No moves yet.
-                  </div>
+                    {t('spectator.SpectatorView.noMovesYet')}</div>
                 )}
               </section>
             </div>
@@ -577,19 +568,15 @@ export default function SpectatorView({
               data-testid="spectator-god-mode-disabled"
             >
               <p className="text-sm font-medium text-slate-200">
-                Enable God mode to inspect hands and view the full move log
-              </p>
+                {t('spectator.SpectatorView.enableGodModeToInspectHandsAnd')}</p>
               <p className="mt-1 text-xs text-slate-500">
-                Spectator mode stays read-only either way.
-              </p>
+                {t('spectator.SpectatorView.spectatorModeStaysReadOnlyEitherWay')}</p>
             </div>
           )}
         </div>
       </footer>
 
-
       {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}
-
 
     </div>
   );
@@ -627,7 +614,7 @@ function SpectatorHeader({
       <div className="flex items-center gap-2">
         <button
           onClick={onGoHome}
-          aria-label="Home"
+          aria-label={t('spectator.SpectatorView.home')}
           className="text-slate-400 hover:text-white transition-colors p-1 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400"
         >
           ←
@@ -649,23 +636,22 @@ function SpectatorHeader({
       {scores && (
         <div
           className="flex items-center gap-2 text-sm font-semibold"
-          aria-label="Score"
+          aria-label={t('spectator.SpectatorView.score')}
           data-testid="spectator-score"
         >
           <span className="text-slate-400">
-            T1 <span className="text-white text-base">{scores.team1}</span>
+            {t('spectator.SpectatorView.t1')} <span className="text-white text-base">{scores.team1}</span>
           </span>
           <span className="text-slate-600">—</span>
           <span className="text-slate-400">
-            <span className="text-white text-base">{scores.team2}</span> T2
-          </span>
+            <span className="text-white text-base">{scores.team2}</span> {t('spectator.SpectatorView.t2')}</span>
         </div>
       )}
 
       {/* Right: connection status dot */}
       <div
         className="flex items-center gap-1.5"
-        title={`Connection: ${wsStatus}`}
+        title={t('spectator.connection', { status: t('game.connection.' + wsStatus) })}
         data-testid="spectator-ws-status"
       >
         <span

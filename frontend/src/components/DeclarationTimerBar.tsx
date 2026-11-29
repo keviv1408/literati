@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * DeclarationTimerBar — 60-second countdown specifically for the declaration
@@ -122,16 +123,15 @@ export default function DeclarationTimerBar({
             .join(' ')}
           data-testid="declaration-timer-label"
         >
-          {isWarning ? '⚠ Declare now!' : 'Declaration timer'}
+          {isWarning ? t('game.labels.declareNow') : t('game.labels.declarationTimer')}
         </span>
 
         <span
           className={['font-mono font-bold tabular-nums', secondsColour].join(' ')}
-          aria-label={`${secs} seconds remaining to complete declaration`}
+          aria-label={t('declarations.timer.remaining', { count: secs })}
           data-testid="declaration-timer-seconds"
         >
-          {secs}s
-        </span>
+          {t('game.timer.secondsShort', { count: secs })}</span>
       </div>
 
       {/* Progress bar */}
@@ -141,7 +141,7 @@ export default function DeclarationTimerBar({
         aria-valuenow={secs}
         aria-valuemin={0}
         aria-valuemax={Math.ceil(durationMs / 1000)}
-        aria-label={`Declaration timer: ${secs} seconds remaining`}
+        aria-label={t('declarations.timer.label', { count: secs })}
         data-testid="declaration-timer-progress"
       >
         <div

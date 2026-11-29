@@ -22,6 +22,7 @@
 
 'use client';
 
+import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { getLiveGames, type LiveGame, API_URL } from '@/lib/api';
 
@@ -75,7 +76,7 @@ export function useLiveGamesSocket(): UseLiveGamesSocketResult {
       }
     } catch (err) {
       if (mountedRef.current) {
-        setError('Failed to load live games.');
+        setError(t('liveGames.loadError'));
       }
     }
   }, []);
@@ -188,7 +189,7 @@ export function useLiveGamesSocket(): UseLiveGamesSocketResult {
 
     ws.onerror = () => {
       if (!mountedRef.current) return;
-      setError('Live games connection interrupted. Reconnecting…');
+      setError(t('liveGames.connectionError'));
       // onclose will fire after onerror and handle reconnect
     };
   }, [startPolling, stopPolling]);

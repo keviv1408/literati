@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from '@/lib/i18n';
 import React, { type CSSProperties } from "react";
 import Image from "next/image";
 import { getAvatarColor, getAvatarCreature } from "@/utils/avatar";
@@ -42,7 +43,7 @@ const Avatar: React.FC<AvatarProps> = ({
 }) => {
   const platform = variant !== 'portrait';
   const color = getAvatarColor(displayName);
-  const label = ariaLabel ?? `Avatar for ${displayName}`;
+  const label = ariaLabel ?? t('shared.avatarFor', { name: displayName });
   const creature = getAvatarCreature(avatarId, displayName);
 
   return (

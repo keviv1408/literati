@@ -23,6 +23,7 @@
  *   roomCode         — room code string (optional, shown as subtitle)
  */
 
+import { t } from '@/lib/i18n';
 import React from 'react';
 import type { DeclaredSuit, GamePlayer, GameSummaryPlayer, HalfSuitId } from '@/types/game';
 import { halfSuitLabel, SUIT_SYMBOLS } from '@/types/game';
@@ -33,32 +34,32 @@ import { halfSuitLabel, SUIT_SYMBOLS } from '@/types/game';
 // … etc.  We group by suit so the visual pairs (Low/High) are adjacent.
 
 const SUITS: Array<{ id: 's' | 'h' | 'd' | 'c'; label: string }> = [
-  { id: 's', label: 'Spades' },
-  { id: 'h', label: 'Hearts' },
-  { id: 'd', label: 'Diamonds' },
-  { id: 'c', label: 'Clubs' },
+  { id: 's', label: t('results.spades') },
+  { id: 'h', label: t('results.hearts') },
+  { id: 'd', label: t('results.diamonds') },
+  { id: 'c', label: t('results.clubs') },
 ];
 
 const TIEBREAKER_HALF_SUIT: HalfSuitId = 'high_d';
 
 // ── Helper ────────────────────────────────────────────────────────────────────
 
-function getTierLabel(halfSuitId: HalfSuitId): string {
-  return halfSuitId.startsWith('low_') ? 'Low' : 'High';
+function _getTierLabel(halfSuitId: HalfSuitId): string {
+  return halfSuitId.startsWith('low_') ? t('results.low') : t('results.high');
 }
 
-function formatPercent(numerator: number, denominator: number): string {
+function _formatPercent(numerator: number, denominator: number): string {
   if (denominator <= 0) return '-';
   return `${Math.round((numerator / denominator) * 100)}%`;
 }
 
-function formatMoveTime(ms: number | null): string {
+function _formatMoveTime(ms: number | null): string {
   if (ms == null || ms < 0) return '-';
   const seconds = Math.round(ms / 100) / 10;
-  return `${seconds}s`;
+  return t('results.seconds', { seconds });
 }
 
-function formatMostTargetedOpponent(
+function _formatMostTargetedOpponent(
   summary: GameSummaryPlayer,
   playerNameById: Map<string, string>,
 ): string {
@@ -66,7 +67,7 @@ function formatMostTargetedOpponent(
     return '-';
   }
   const opponentName = playerNameById.get(summary.mostTargetedOpponentId) ?? summary.mostTargetedOpponentId;
-  return `${opponentName} (${summary.mostTargetedOpponentAskCount})`;
+  return t('results.targetedOpponent', { opponent: opponentName, count: summary.mostTargetedOpponentAskCount });
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -85,9 +86,9 @@ function TeamBadge({ teamId, size = 'sm' }: TeamBadgeProps) {
   return (
     <span
       className={`inline-block rounded-full font-semibold border ${base} ${colour}`}
-      aria-label={`Team ${teamId}`}
+      aria-label={t('results.team', { team: teamId })}
     >
-      T{teamId}
+      {t('results.teamAbbreviation', { team: teamId })}
     </span>
   );
 }
@@ -285,21 +286,21 @@ export default function GameOverScreen({
       className="flex flex-col items-center gap-6 w-full max-w-4xl mx-auto"
       data-testid={testId}
       role="main"
-      aria-label="Game over"
+      aria-label={t('results.gameOver')}
     >
       {/* ── Hero: winner announcement ──────────────────────────────────────── */}
       <section
         className="text-center w-full"
         data-testid="game-over-hero"
-        aria-label="Result"
+        aria-label={t('results.result')}
       >
         <div className="text-3xl mb-2" aria-hidden="true">{emoji}</div>
         <h1 className="text-3xl font-bold text-white" data-testid={winningTeam ? 'result-winner' : 'result-tie'}>
           {winningTeam ? (
             <span data-testid={onHighDiamonds ? 'tiebreak-reason' : undefined}>
-              Team {winningTeam} wins{onHighDiamonds && ' on High Diamonds'}{myTeamWon && <span aria-hidden="true"> 🎉</span>}
+              {t(onHighDiamonds ? 'results.winnerTiebreaker' : 'results.winner', { team: winningTeam })}{myTeamWon && <span aria-hidden="true"> 🎉</span>}
             </span>
-          ) : 'It’s a tie!'}
+          ) : t('results.tie')}
         </h1>
       </section>
 
@@ -307,10 +308,10 @@ export default function GameOverScreen({
       <section
         className="flex items-center justify-center gap-6"
         data-testid="final-score"
-        aria-label="Final score"
+        aria-label={t('results.finalScore')}
       >
         <div className="flex flex-col items-center gap-1">
-          <span className="text-xs uppercase tracking-widest text-slate-400">Team 1</span>
+          <span className="text-xs uppercase tracking-widest text-slate-400">{t('results.team1')}</span>
           <span
             className={`text-4xl font-extrabold tabular-nums ${winningTeam === 1 ? 'text-rose-300' : 'text-slate-300'}`}
             data-testid="score-team1"
@@ -322,7 +323,7 @@ export default function GameOverScreen({
         <span className="text-2xl font-light text-slate-500">—</span>
 
         <div className="flex flex-col items-center gap-1">
-          <span className="text-xs uppercase tracking-widest text-slate-400">Team 2</span>
+          <span className="text-xs uppercase tracking-widest text-slate-400">{t('results.team2')}</span>
           <span
             className={`text-4xl font-extrabold tabular-nums ${winningTeam === 2 ? 'text-violet-300' : 'text-slate-300'}`}
             data-testid="score-team2"
@@ -338,10 +339,10 @@ export default function GameOverScreen({
       <section
         className="w-full max-w-xl"
         data-testid="half-suit-tally"
-        aria-label="Half-suit tally"
+        aria-label={t('results.tallyAria')}
       >
         <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500 text-center mb-3">
-          Half-Suit Tally
+          {t('results.tally')}
         </h2>
 
         {/* Grid: 4 suits × 2 tiers (Low / High) */}
@@ -381,14 +382,14 @@ export default function GameOverScreen({
                         .filter(Boolean)
                         .join(' ')}
                       data-testid={`tally-row-${halfSuitId}`}
-                      aria-label={`${halfSuitLabel(halfSuitId)}: ${isUndeclared ? 'undeclared' : `Team ${teamId}`}`}
+                      aria-label={t(isUndeclared ? 'results.undeclaredSuit' : 'results.declaredSuit', { halfSuit: halfSuitLabel(halfSuitId), team: teamId })}
                     >
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-slate-400">{getTierLabel(halfSuitId)}</span>
+                        <span className="text-xs text-slate-400">{_getTierLabel(halfSuitId)}</span>
                         {isTiebreakerSuit && (
                           <span
                             className="text-xs text-amber-400 font-semibold"
-                            title="Tiebreaker suit"
+                            title={t('results.tiebreaker')}
                             data-testid="tiebreak-suit-marker"
                           >
                             ★
@@ -420,21 +421,20 @@ export default function GameOverScreen({
         <section
           className="w-full max-w-xl rounded-2xl border border-amber-500/30 bg-amber-950/20 px-5 py-4 text-center"
           data-testid="match-mvp-card"
-          aria-label="Match MVP"
+          aria-label={t('results.mvp')}
         >
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-300/80 mb-2">
-            Match MVP
+            {t('results.mvp')}
           </p>
           <div className="flex items-center justify-center gap-2 mb-2">
             <span className="text-2xl" aria-hidden="true">🏅</span>
             <span className="text-lg font-semibold text-white" data-testid={`match-mvp-name-${mvpSummary.playerId}`}>
-              {mvpSummary.displayName ?? 'Unknown Player'}
+              {mvpSummary.displayName ?? t('results.unknownPlayer')}
             </span>
             <TeamBadge teamId={mvpSummary.teamId} size="xs" />
           </div>
           <p className="text-sm text-amber-100/80">
-            {formatPercent(mvpSummary.askSuccesses, mvpSummary.askAttempts)} ask success
-            {' '}with {mvpSummary.cardsWonFromOpponents} card{mvpSummary.cardsWonFromOpponents === 1 ? '' : 's'} won from the opposing team.
+            {t('results.mvpSummary', { percent: _formatPercent(mvpSummary.askSuccesses, mvpSummary.askAttempts), count: mvpSummary.cardsWonFromOpponents })}
           </p>
         </section>
       )}
@@ -444,10 +444,10 @@ export default function GameOverScreen({
         <section
           className="w-full"
           data-testid="player-stats-table"
-          aria-label="Player declaration statistics"
+          aria-label={t('results.declarationStatsAria')}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500 text-center mb-3">
-            Declaration Stats
+            {t('results.declarationStats')}
           </h2>
 
           <div className="w-full rounded-xl overflow-hidden border border-slate-700/40">
@@ -456,11 +456,11 @@ export default function GameOverScreen({
               className="grid grid-cols-[1fr_auto_auto_auto_auto] gap-x-3 px-3 py-2 bg-slate-700/30 border-b border-slate-700/40"
               aria-hidden="true"
             >
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Player</span>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center w-8">Att</span>
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{t('results.player')}</span>
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center w-8">{t('results.attemptsShort')}</span>
               <span className="text-xs font-semibold text-emerald-400/80 uppercase tracking-wide text-center w-8">✓</span>
               <span className="text-xs font-semibold text-red-400/80 uppercase tracking-wide text-center w-8">✗</span>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center w-8">T</span>
+              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center w-8">{t('results.teamShort')}</span>
             </div>
 
             {/* Player rows */}
@@ -485,7 +485,7 @@ export default function GameOverScreen({
                     .filter(Boolean)
                     .join(' ')}
                   data-testid={`player-stats-row-${stat.playerId}`}
-                  aria-label={`${stat.displayName}: ${stat.attempts} attempts, ${stat.successes} successes, ${stat.failures} failures`}
+                  aria-label={t('results.declarationRow', { player: stat.displayName, attempts: t('results.attempts', { count: stat.attempts }), successes: t('results.successes', { count: stat.successes }), failures: t('results.failures', { count: stat.failures }) })}
                 >
                   {/* Name + team badge */}
                   <div className="flex items-center gap-2 min-w-0">
@@ -496,7 +496,7 @@ export default function GameOverScreen({
                     >
                       {stat.displayName}
                       {isMe && (
-                        <span className="ml-1 text-xs text-emerald-400 font-normal">(You)</span>
+                        <span className="ml-1 text-xs text-emerald-400 font-normal">{t('results.you')}</span>
                       )}
                     </span>
                   </div>
@@ -505,7 +505,7 @@ export default function GameOverScreen({
                   <span
                     className="text-sm tabular-nums text-slate-300 text-center w-8"
                     data-testid={`stats-attempts-${stat.playerId}`}
-                    aria-label={`${stat.attempts} attempts`}
+                    aria-label={t('results.attempts', { count: stat.attempts })}
                   >
                     {stat.attempts}
                   </span>
@@ -514,7 +514,7 @@ export default function GameOverScreen({
                   <span
                     className={`text-sm tabular-nums font-semibold text-center w-8 ${stat.successes > 0 ? 'text-emerald-400' : 'text-slate-600'}`}
                     data-testid={`stats-successes-${stat.playerId}`}
-                    aria-label={`${stat.successes} successes`}
+                    aria-label={t('results.successes', { count: stat.successes })}
                   >
                     {stat.successes}
                   </span>
@@ -523,7 +523,7 @@ export default function GameOverScreen({
                   <span
                     className={`text-sm tabular-nums font-semibold text-center w-8 ${stat.failures > 0 ? 'text-red-400' : 'text-slate-600'}`}
                     data-testid={`stats-failures-${stat.playerId}`}
-                    aria-label={`${stat.failures} failures`}
+                    aria-label={t('results.failures', { count: stat.failures })}
                   >
                     {stat.failures}
                   </span>
@@ -533,7 +533,7 @@ export default function GameOverScreen({
                     className={`text-xs tabular-nums text-center w-8 ${teamColour}`}
                     aria-hidden="true"
                   >
-                    T{stat.teamId}
+                    {t('results.teamAbbreviation', { team: stat.teamId })}
                   </span>
                 </div>
               );
@@ -547,10 +547,10 @@ export default function GameOverScreen({
         <section
           className="w-full"
           data-testid="ask-stats-table"
-          aria-label="Player ask statistics"
+          aria-label={t('results.askStatsAria')}
         >
           <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500 text-center mb-3">
-            Ask Stats
+            {t('results.askStats')}
           </h2>
 
           <div className="w-full rounded-xl overflow-x-auto border border-slate-700/40">
@@ -559,13 +559,13 @@ export default function GameOverScreen({
                 className="grid grid-cols-[minmax(180px,1.2fr)_72px_92px_92px_96px_88px_minmax(140px,1fr)] gap-x-3 px-3 py-2 bg-slate-700/30 border-b border-slate-700/40"
                 aria-hidden="true"
               >
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Player</span>
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center">Asks</span>
-                <span className="text-xs font-semibold text-emerald-400/80 uppercase tracking-wide text-center">Success %</span>
-                <span className="text-xs font-semibold text-amber-300/80 uppercase tracking-wide text-center">Repeat %</span>
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center">Cards Won</span>
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center">Avg Time</span>
-                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Most Targeted</span>
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{t('results.player')}</span>
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center">{t('results.asks')}</span>
+                <span className="text-xs font-semibold text-emerald-400/80 uppercase tracking-wide text-center">{t('results.successPercent')}</span>
+                <span className="text-xs font-semibold text-amber-300/80 uppercase tracking-wide text-center">{t('results.repeatPercent')}</span>
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center">{t('results.cardsWon')}</span>
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide text-center">{t('results.avgTime')}</span>
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{t('results.mostTargeted')}</span>
               </div>
 
               {sortedPlayerSummaries.map((summary, idx) => {
@@ -574,10 +574,10 @@ export default function GameOverScreen({
                   ? summary.playerId === myPlayerId
                   : summary.teamId === myTeamId;
                 const teamColour = summary.teamId === 1 ? 'text-emerald-300' : 'text-violet-300';
-                const successPct = formatPercent(summary.askSuccesses, summary.askAttempts);
-                const repeatPct = formatPercent(summary.repeatedAskAttempts, summary.askAttempts);
-                const avgMoveTime = formatMoveTime(summary.averageMoveTimeMs);
-                const mostTargetedLabel = formatMostTargetedOpponent(summary, playerNameById);
+                const successPct = _formatPercent(summary.askSuccesses, summary.askAttempts);
+                const repeatPct = _formatPercent(summary.repeatedAskAttempts, summary.askAttempts);
+                const avgMoveTime = _formatMoveTime(summary.averageMoveTimeMs);
+                const mostTargetedLabel = _formatMostTargetedOpponent(summary, playerNameById);
 
                 return (
                   <div
@@ -588,7 +588,7 @@ export default function GameOverScreen({
                       isMe ? 'ring-1 ring-inset ring-emerald-700/40' : '',
                     ].filter(Boolean).join(' ')}
                     data-testid={`ask-stats-row-${summary.playerId}`}
-                    aria-label={`${summary.displayName}: ${summary.askAttempts} asks, ${successPct} success rate, ${repeatPct} repeated asks, ${summary.cardsWonFromOpponents} cards won, ${avgMoveTime} average move time, most targeted ${mostTargetedLabel}`}
+                    aria-label={t('results.askRow', { player: summary.displayName ?? t('results.unknownPlayer'), asks: t('results.askCount', { count: summary.askAttempts }), successPercent: successPct, repeatPercent: repeatPct, cards: t('results.cardCount', { count: summary.cardsWonFromOpponents }), time: avgMoveTime, opponent: mostTargetedLabel })}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <TeamBadge teamId={summary.teamId} size="xs" />
@@ -596,9 +596,9 @@ export default function GameOverScreen({
                         className={`text-sm font-medium truncate ${isMe ? 'text-white' : teamColour}`}
                         data-testid={`ask-stats-player-name-${summary.playerId}`}
                       >
-                        {summary.displayName ?? 'Unknown Player'}
+                        {summary.displayName ?? t('results.unknownPlayer')}
                         {isMe && (
-                          <span className="ml-1 text-xs text-emerald-400 font-normal">(You)</span>
+                          <span className="ml-1 text-xs text-emerald-400 font-normal">{t('results.you')}</span>
                         )}
                       </span>
                     </div>

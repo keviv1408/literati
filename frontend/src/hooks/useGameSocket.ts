@@ -1,4 +1,7 @@
 'use client';
+import { t } from '@/lib/i18n';
+
+import { playerError } from '@/lib/playerError';
 
 /**
  * useGameSocket — manages the WebSocket connection to /ws/game/<ROOMCODE>.
@@ -373,14 +376,14 @@ function sortSpectatorHands(
 
 function describeClose(code: number): string | null {
   switch (code) {
-    case 4000: return 'Invalid room code';
-    case 4001: return 'Authentication failed';
-    case 4003: return 'You are no longer recognized as a player in this game. Please rejoin from the room page.';
-    case 4004: return 'Room not found';
-    case 4005: return 'Game has not started yet';
-    case 4006: return 'This game was opened in another tab or window.';
-    case 4008: return 'Disconnected for sending too many messages. Refresh to rejoin.';
-    case 4500: return 'Server error. Refresh to rejoin.';
+    case 4000: return t('game.socket.invalidRoom');
+    case 4001: return t('game.socket.authentication');
+    case 4003: return t('game.socket.playerMissing');
+    case 4004: return t('game.socket.roomMissing');
+    case 4005: return t('game.socket.notStarted');
+    case 4006: return t('game.socket.otherTab');
+    case 4008: return t('game.socket.rateLimited');
+    case 4500: return t('game.socket.server');
     default:   return null;
   }
 }
@@ -902,7 +905,7 @@ export function useGameSocket({
         case 'error': {
           const { message: errMsg, code } = msg as { message: string; code?: string };
           console.warn('[game-ws] Server error:', code, errMsg);
-          setError(errMsg ?? 'Unknown error');
+          setError(playerError({ code, message: errMsg }, 'game.socket.unknown'));
           // A player who was offline for the room_dissolved broadcast learns of the abandonment only here.
           if (code === 'GAME_ABANDONED') setRoomDissolved({ type: 'room_dissolved', reason: 'all_bots' });
           break;
@@ -922,8 +925,8 @@ export function useGameSocket({
         if (status === 'connecting') setError(null);
         if (status !== 'error') return;
         setError(stop
-          ? describeClose(stop.code) ?? (stop.reason || 'Connection closed by server')
-          : 'Failed to create WebSocket connection');
+          ? describeClose(stop.code) ?? playerError({ code: stop.code, message: stop.reason }, 'game.socket.closed')
+          : t('game.socket.failed'));
       },
       onDrop: (drop) => {
         lost = { drop, at: Date.now() };

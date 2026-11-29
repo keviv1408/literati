@@ -1,5 +1,6 @@
 'use client';
 
+import { t } from '@/lib/i18n';
 import MoveSummaryContent from '@/components/MoveSummaryContent';
 import Link from 'next/link';
 import { useCallback, useState } from 'react';
@@ -42,7 +43,7 @@ function AnimalSelect({ label, player, avatar, disabled, onChange }: {
   return (
     <label className={styles.picker}>
       <span className={styles.portrait} aria-hidden="true"><Avatar avatarId={avatar} displayName={player} size="sm" /></span>
-      <span className={styles.pickerLabel}>{label} · {player}</span>
+      <span className={styles.pickerLabel}>{t('preview.playerLabel', { label, player })}</span>
       <select aria-label={label} value={avatar} disabled={disabled} onChange={event => onChange(event.target.value)}>
         {OPTIONS.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </select>
@@ -86,7 +87,7 @@ export default function AvatarPreviewPage() {
     for (const card of cards) {
       const step: Step = { kind: 'ask', asker: 'maya', target: 'ana', card, text: '' };
       const result = askPayloadFor(step, before)!;
-      result.lastMove = `Maya asked Ana for ${cardLabel(card)} — ${result.success ? 'got it' : 'denied'}`;
+      result.lastMove = t(result.success ? 'tutorial.askSuccess' : 'tutorial.askDenied', { asker: 'Maya', target: 'Ana', card: cardLabel(card) });
       if (cards.length > 1) result.batchCardIds = cards;
       before = applyStep(before, step, PLAYERS);
       frames.push({ result, table: before });
@@ -99,8 +100,8 @@ export default function AvatarPreviewPage() {
     <VoiceProvider roomCode={null} bearerToken={null} isGuest canJoin={false}>
       <main className={styles.preview}>
         <header className={styles.header}>
-          <Link className={styles.back} href="/" aria-label="Back to Literati">←</Link>
-          <h1>Avatar preview</h1>
+          <Link className={styles.back} href="/" aria-label={t('preview.back')}>←</Link>
+          <h1>{t('preview.title')}</h1>
           <TableScore scores={table.scores} myTeamId={1} />
         </header>
         <div className={`game-table-space ${styles.table}`}>
@@ -115,19 +116,19 @@ export default function AvatarPreviewPage() {
         <footer className={styles.controls}>
           <div className={styles.tools}>
             <div className={styles.pickers}>
-              <AnimalSelect label="Asker" player="Maya" avatar={asker} onChange={setAsker} disabled={busy} />
-              <AnimalSelect label="Opponent" player="Ana" avatar={opponent} onChange={setOpponent} disabled={busy} />
+              <AnimalSelect label={t('preview.asker')} player="Maya" avatar={asker} onChange={setAsker} disabled={busy} />
+              <AnimalSelect label={t('preview.opponent')} player="Ana" avatar={opponent} onChange={setOpponent} disabled={busy} />
             </div>
-            <div className={styles.actions} role="group" aria-label="Play an ask">
-              <button type="button" disabled={busy} onClick={() => _play(['2_d'])}>Successful ask</button>
-              <button type="button" disabled={busy} onClick={() => _play(['4_d'])}>Denied ask</button>
-              <button type="button" disabled={busy} onClick={() => _play(['2_d', '3_d'])}>Two cards, both yes</button>
-              <button type="button" disabled={busy} onClick={() => _play(['2_d', '3_d', '4_d', '1_d', '5_d'])}>Five cards, mixed</button>
+            <div className={styles.actions} role="group" aria-label={t('preview.playAsk')}>
+              <button type="button" disabled={busy} onClick={() => _play(['2_d'])}>{t('preview.success')}</button>
+              <button type="button" disabled={busy} onClick={() => _play(['4_d'])}>{t('preview.denied')}</button>
+              <button type="button" disabled={busy} onClick={() => _play(['2_d', '3_d'])}>{t('preview.twoYes')}</button>
+              <button type="button" disabled={busy} onClick={() => _play(['2_d', '3_d', '4_d', '1_d', '5_d'])}>{t('preview.fiveMixed')}</button>
             </div>
           </div>
           <p role="status">
-            {round.frames.length > 1 && `${Math.min(round.index + 1, round.frames.length)} of ${round.frames.length} · `}
-            {message ? <MoveSummaryContent message={message} players={players} /> : (busy ? '' : 'Choose an ask to play.')}
+            {round.frames.length > 1 && t('preview.progress', { current: Math.min(round.index + 1, round.frames.length), total: round.frames.length })}
+            {message ? <MoveSummaryContent message={message} players={players} /> : (busy ? '' : t('preview.chooseAsk'))}
           </p>
         </footer>
         {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}

@@ -1,5 +1,6 @@
 'use client';
 
+import { t } from '@/lib/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import { VoiceProvider } from '@/contexts/VoiceContext';
@@ -130,7 +131,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   function openSuit(id: HalfSuitId) {
     if (!canAct) return;
     if (id !== 'low_d' || declareMode !== atDeclaration) {
-      setHint(atDeclaration ? 'Choose Declare, then pick Low Diamonds.' : 'Choose Ask, then pick Low Diamonds.');
+      setHint(atDeclaration ? t('practice.chooseDeclare') : t('practice.chooseAsk'));
       return;
     }
     setHint('');
@@ -145,7 +146,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   function askSeat(id: string) {
     if (!canAct) return;
     if (!next || requested.length !== 1 || requested[0] !== next.card || id !== next.target) {
-      if (next) setHint(`For this ask, select only ${cardLabel(next.card)} and tap ${playerName(next.target)}.`);
+      if (next) setHint(t('practice.askHint', { card: cardLabel(next.card), player: playerName(next.target) }));
       return;
     }
     closePicker();
@@ -162,37 +163,37 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   function confirm() {
     if (!declareIsCorrect(state, declaration)) {
       const missed = diamonds.find(card => !state.hands[assignment[card]]?.includes(card));
-      if (missed) setHint(`Check who holds ${cardLabel(missed)}. Tap its assigned card to move it.`);
+      if (missed) setHint(t('practice.holderHint', { card: cardLabel(missed) }));
       return;
     }
     closePicker();
     setDeclarationResult({
       type: 'declaration_result', declarerId: declaration.declarer, halfSuitId: declaration.halfSuit,
       assignment, correct: true, winningTeam: 1, newTurnPlayerId: state.turn,
-      lastMove: 'You declared Low Diamonds — correct! Team 1 scores',
+      lastMove: t('practice.declarationMove'),
     });
     playDeclarationSuccess();
   }
 
   function prompt() {
     if (hint) return hint;
-    if (resolving) return 'Watch the card and the turn badge.';
-    if (watching) return played === 2 ? 'It’s Lin’s turn. Watch who she asks.' : 'Lin has Raj’s 9♣ now and gets to ask again.';
+    if (resolving) return t('practice.watchCard');
+    if (watching) return played === 2 ? t('practice.linTurn') : t('practice.linAskAgain');
     if (picker === 'declare') {
-      if (!remaining.length) return 'All six assigned. Check the seats, then confirm.';
-      if (selected) return `Tap the teammate holding ${cardLabel(selected)}.`;
-      return 'Your cards are fixed. Tap or drag a missing card to its holder.';
+      if (!remaining.length) return t('practice.allAssigned');
+      if (selected) return t('practice.tapHolder', { card: cardLabel(selected) });
+      return t('practice.assignMissing');
     }
-    if (atDeclaration) return declareMode ? 'Pick Low Diamonds to declare the set.' : 'Your team has all six low diamonds. Recall the asks. Tap Declare and name each holder.';
-    if (declareMode) return 'Switch to Ask for this turn.';
+    if (atDeclaration) return declareMode ? t('practice.pickDeclare') : t('practice.rememberHolders');
+    if (declareMode) return t('practice.switchAsk');
     if (picker === 'ask') {
       const card = cardLabel(next.card);
-      if (!requested.length) return `Pick ${card} from the missing diamonds.`;
-      if (requested.length !== 1 || requested[0] !== next.card) return `For this ask, select only ${card}.`;
-      if (next.target === 'lin') return `Tap Lin’s seat. She doesn’t have ${card}, so she’ll go next.`;
-      return `Tap ${playerName(next.target)}’s seat to ask.`;
+      if (!requested.length) return t('practice.pickMissing', { card });
+      if (requested.length !== 1 || requested[0] !== next.card) return t('practice.onlyCard', { card });
+      if (next.target === 'lin') return t('practice.linSeat', { card });
+      return t('practice.askSeat', { player: playerName(next.target) });
     }
-    return played === 0 ? 'Your A♦ lets you ask for a low diamond. Pick Low Diamonds.' : 'You got the card, so ask again. Pick Low Diamonds.';
+    return played === 0 ? t('practice.firstAsk') : t('practice.askAgain');
   }
 
   function renderSeat(player: GamePlayer, seat: ReactNode) {
@@ -201,7 +202,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       <div className={styles.seat}>
         {seat}
         {id !== 'you' && (
-          <div className={styles.openCards} role="group" aria-label={`${player.displayName}’s face-up cards`}>
+          <div className={styles.openCards} role="group" aria-label={t('practice.faceUpCards', { player: player.displayName })}>
             {sortHand(table.hands[id]).map(card => (
               <div className={styles.mini} key={card}>
                 <PlayingCard cardId={card} size="sm" />
@@ -226,7 +227,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   }
 
   return (
-    <dialog ref={dialog} onClose={onExit} aria-label="Practice hand" className={styles.dialog}
+    <dialog ref={dialog} onClose={onExit} aria-label={t('practice.title')} className={styles.dialog}
       aria-labelledby={stage === 'intro' ? 'intro-title' : stage === 'done' ? 'practice-popup-title' : undefined}
       aria-describedby={stage === 'done' ? 'practice-popup-rules practice-popup-note' : undefined}>
       <div inert={showPopup} aria-hidden={showPopup} className="relative isolate flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950" onClickCapture={event => {
@@ -234,9 +235,9 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
         if (!event.target.closest('.action-tray, [data-ask-targetable="true"], [data-testid="declare-drop-seat"], [role="radiogroup"]')) closePicker();
       }}>
         <header className="player-header">
-          <button type="button" aria-label={`Back to ${returnTo}`} className="header-button" onClick={() => dialog.current?.close()}>←</button>
+          <button type="button" aria-label={t(returnTo === 'home' ? 'practice.backHome' : 'practice.backLobby')} className="header-button" onClick={() => dialog.current?.close()}>←</button>
           <TableScore scores={table.scores} myTeamId={1} />
-          <span className={styles.practiceLabel}>Face-up practice</span>
+          <span className={styles.practiceLabel}>{t('practice.label')}</span>
         </header>
         <LastMoveDisplay message={lastMove} players={players} />
         <DeclarationCardReveal reveal={stage === 'play' ? declarationResult : null} players={players} variant={TUTORIAL_VARIANT} />
@@ -297,13 +298,13 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
             <div className={styles.wonSet} aria-hidden="true">
               {diamonds.map(card => <PlayingCard key={card} cardId={card} size="md" />)}
             </div>
-            <h1 id="practice-popup-title" className={styles.resultTitle}>One set, one point.</h1>
+            <h1 id="practice-popup-title" className={styles.resultTitle}>{t('practice.resultTitle')}</h1>
             <div id="practice-popup-rules">
-              <p>You got all six right! Your team scores, and you can pass the turn to a teammate who still has cards.</p>
-              <p>In a live game, if you name the wrong holder for even one card, the other team gets the point.</p>
+              <p>{t('practice.resultCorrect')}</p>
+              <p>{t('practice.resultWarning')}</p>
             </div>
-            <p id="practice-popup-note" className={styles.goal}>Remember to have fun!</p>
-            <button type="button" ref={popupButton} className={styles.cta} onClick={() => dialog.current?.close()}>Return to {returnTo}</button>
+            <p id="practice-popup-note" className={styles.goal}>{t('practice.haveFun')}</p>
+            <button type="button" ref={popupButton} className={styles.cta} onClick={() => dialog.current?.close()}>{t(returnTo === 'home' ? 'practice.returnHome' : 'practice.returnLobby')}</button>
           </div>
         </div>
       )}

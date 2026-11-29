@@ -47,6 +47,7 @@
  * sends 'you-were-kicked' to this client.
  */
 
+import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { addKickedRoom } from '@/lib/kickedRooms';
 import { API_URL } from '@/lib/api';
@@ -306,7 +307,7 @@ export function useRoomSocket({
     setHostChangedEvent(null);
 
     const failWith = (code: number, reason: string) => {
-      setLastError(reason || `Connection closed (${code})`);
+      setLastError(reason || t('lobby.connectionClosed', { code }));
       setErrorSeq((n) => n + 1);
       setStopCode(code);
       setWsStatus('error');
@@ -380,7 +381,7 @@ export function useRoomSocket({
         case 'kicked':
         case 'you-were-kicked': {
           const reason =
-            'You have been removed from this room by the host.';
+            t('lobby.youHaveBeenRemovedFromThisRoom');
           if (roomCode) addKickedRoom(roomCode);
           setIsKicked(true);
           setKickReason(reason);

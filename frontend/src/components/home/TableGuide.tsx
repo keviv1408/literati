@@ -1,5 +1,7 @@
 'use client';
 
+import Translate from '@/components/Translate';
+import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { tutorialPath } from '@/lib/appPaths';
 import type { CardRank } from '@/types/game';
@@ -90,7 +92,7 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
 
   return (
     <>
-      <section ref={section} className={styles.guide} aria-label="How to play Literature">
+      <section ref={section} className={styles.guide} aria-label={t('guide.howToPlayLiterature')}>
         <figure className={styles.sticky}>
           <div className={styles.plate} data-scene={active}>
             <div className={styles.cards} ref={stage} aria-hidden="true">
@@ -111,10 +113,10 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
           </div>
           <figcaption className={styles.caption}>
             <span>{chapter.caption}</span>
-            <nav aria-label="Guide chapters">
-              {active > 0 && <a href={`#lesson-${active}`} aria-label="Previous chapter">←</a>}
-              <span>{String(active + 1).padStart(2, '0')} / 10</span>
-              <a href={active === 9 ? '#full-tutorial' : `#lesson-${active + 2}`} aria-label={active === 9 ? 'Go to tutorial' : 'Next chapter'}>→</a>
+            <nav aria-label={t('guide.guideChapters')}>
+              {active > 0 && <a href={`#lesson-${active}`} aria-label={t('guide.previousChapter')}>←</a>}
+              <span>{t('guide.chapterProgress', { current: String(active + 1).padStart(2, '0'), total: chapters.length })}</span>
+              <a href={active === 9 ? '#full-tutorial' : `#lesson-${active + 2}`} aria-label={active === 9 ? t('guide.goToTutorial') : t('guide.nextChapter')}>→</a>
             </nav>
           </figcaption>
         </figure>
@@ -122,7 +124,7 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
           {chapters.map((step, i) => (
             <article key={step.title} id={`lesson-${i + 1}`} className={styles.step} tabIndex={-1}>
               <div>
-                <div className={styles.index}>Table guide <span>/</span> {String(i + 1).padStart(2, '0')}</div>
+                <div className={styles.index}><Translate i18nKey="guide.chapterIndex" values={{ number: String(i + 1).padStart(2, '0') }} components={{ separator: <span /> }} /></div>
                 <h2>{step.title}</h2>
                 <p>{step.copy}</p>
               </div>
@@ -132,14 +134,14 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
       </section>
       <footer id="full-tutorial" className={styles.footer}>
         <div>
-          <h2>Try a practice hand</h2>
-          <a href={tutorialPath()}>Start the tutorial <span aria-hidden="true">↗</span></a>
-          <small>Learn to ask and declare in under 5 minutes.</small>
+          <h2>{t('guide.tryAPracticeHand')}</h2>
+          <a href={tutorialPath()}>{t('guide.startTheTutorial')} <span aria-hidden="true">↗</span></a>
+          <small>{t('guide.learnToAskAndDeclareInUnder')}</small>
         </div>
         <div>
-          <h2>The easiest way to learn is to play once.</h2>
+          <h2>{t('guide.theEasiestWayToLearnIsTo')}</h2>
           <button type="button" disabled={playDisabled} onClick={onPlay}>{playLabel}</button>
-          <small>You and five bots at a private table.</small>
+          <small>{t('guide.youAndFiveBotsAtAPrivate')}</small>
           {playError && <p role="alert">{playError}</p>}
         </div>
       </footer>

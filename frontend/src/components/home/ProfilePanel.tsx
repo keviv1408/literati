@@ -1,5 +1,7 @@
 'use client';
 
+import Translate from '@/components/Translate';
+import { t } from '@/lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AccountControls from '@/components/AccountControls';
 import { isAndroidBuild } from '@/lib/appPaths';
@@ -41,7 +43,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
         }
       }}>
       <button type="button" ref={trigger} className={styles.profileButton}
-        aria-label="Profile" title="Profile" aria-expanded={open} aria-controls="home-profile"
+        aria-label={t('home.profile')} title={t('home.profile')} aria-expanded={open} aria-controls="home-profile"
         onClick={() => setOpen(value => !value)}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
           <circle cx="12" cy="8" r="3.4" />
@@ -51,9 +53,9 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
       <div id="home-profile" className={styles.profilePanel} hidden={!open}>
         {guestName && (
           <div className={styles.guest}>
-            <span>Playing as <strong>{guestName}</strong></span>
-            <button type="button" aria-label="Change display name" disabled={changeDisabled}
-              onClick={onChangeName}>Change</button>
+            <span><Translate i18nKey="account.playingAs" values={{ name: guestName }} components={{ name: <strong /> }} /></span>
+            <button type="button" aria-label={t('home.changeDisplayName')} disabled={changeDisabled}
+              onClick={onChangeName}>{t('home.change')}</button>
           </div>
         )}
         {!isAndroidBuild() && <AccountControls onSignInFailure={showSignInError} />}

@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * CircularGameTable — replaces the two-row layout with a true circular
@@ -149,7 +150,7 @@ export default function CircularGameTable({
   return (
     <div
       className={`game-table relative mx-auto seats-${playerCount}`}
-      aria-label="Game table — players seated in a circle, alternating teams"
+      aria-label={t('game.CircularGameTable.gameTablePlayersSeatedInACircle')}
       data-testid="circular-game-table"
     >
       <div className={`game-table-felt pointer-events-none absolute ${tabletopStyles.surface}`} aria-hidden="true">

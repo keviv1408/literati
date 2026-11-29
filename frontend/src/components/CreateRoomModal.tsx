@@ -14,6 +14,8 @@
  * display instantly without an additional API round-trip.
  */
 
+import { playerError } from '@/lib/playerError';
+import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import React, {
   FormEvent,
@@ -177,12 +179,12 @@ export default function CreateRoomModal({
               router.push(getExistingRoomPath(existing));
               return;
             }
-            setError('You already have an active room. Rejoin it first.');
+            setError(t('rooms.youAlreadyHaveAnActiveRoomRejoin'));
           } else {
-            setError(err.message);
+            setError(playerError(err));
           }
         } else {
-          setError('Could not reach the server. Please try again.');
+          setError(t('rooms.couldNotReachTheServerPleaseTry'));
         }
         setIsSubmitting(false);
       }
@@ -244,7 +246,7 @@ export default function CreateRoomModal({
             id="create-room-title"
             className="text-2xl font-bold text-paper tracking-tight"
           >
-            Create Private Room
+            {t('rooms.createPrivateRoom')}
           </h2>
         </div>
 
@@ -254,7 +256,7 @@ export default function CreateRoomModal({
           {/* ── Player count ──────────────────────────────────────────────── */}
           <fieldset className="mb-5">
             <legend className="block text-sm font-medium text-paper mb-2">
-              Number of Players
+              {t('rooms.numberOfPlayers')}
             </legend>
 
             <div className="grid grid-cols-2 gap-3" role="radiogroup">
@@ -285,7 +287,7 @@ export default function CreateRoomModal({
                         setPlayerCount(count as 6 | 8)
                       }
                       className="sr-only"
-                      aria-label={`${count} players`}
+                      aria-label={t('rooms.playerCount', { count })}
                     />
 
                     {/* Player icon row */}
@@ -308,7 +310,7 @@ export default function CreateRoomModal({
 
                     <span className="text-xl font-bold">{count}</span>
                     <span className="text-xs mt-0.5 opacity-70">
-                      {count === 6 ? '3v3' : '4v4'}
+                      {t('rooms.teamSizes', { size: count / 2 })}
                     </span>
 
                     {/* Selected checkmark */}
@@ -351,7 +353,7 @@ export default function CreateRoomModal({
                 focus:outline-none focus:ring-2 focus:ring-sage focus:ring-offset-2 focus:ring-offset-felt-panel
               "
             >
-              Cancel
+              {t('rooms.cancel')}
             </button>
 
             <button
@@ -369,10 +371,10 @@ export default function CreateRoomModal({
               {isSubmitting ? (
                 <span className="flex items-center justify-center gap-2">
                   <CardFan compact />
-                  Creating…
+                  {t('rooms.creating')}
                 </span>
               ) : (
-                'Create Room'
+                t('rooms.createRoom')
               )}
             </button>
           </div>

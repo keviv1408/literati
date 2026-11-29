@@ -20,6 +20,7 @@
  * <PlayerCard seatIndex={2} player={null} />
  */
 
+import { t } from '@/lib/i18n';
 import React from "react";
 import Avatar from "@/components/Avatar";
 import { BotBadge } from "@/components/BotBadge";
@@ -77,7 +78,7 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
         ]
           .filter(Boolean)
           .join(" ")}
-        aria-label={`Seat ${seatIndex + 1} — waiting for player`}
+        aria-label={t('lobby.waitingSeat', { seat: seatIndex + 1 })}
         role="listitem"
       >
         {/* Hourglass icon */}
@@ -87,7 +88,7 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
         >
           ⌛
         </span>
-        <span className="text-xs text-slate-600 font-medium">Waiting…</span>
+        <span className="text-xs text-slate-600 font-medium">{t('lobby.waiting')}</span>
       </div>
     );
   }
@@ -109,7 +110,7 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
       ]
         .filter(Boolean)
         .join(" ")}
-      aria-label={`${displayName}${isHost ? ", host" : ""}${isCurrentUser ? ", you" : ""}${isBot ? " (bot)" : ""}`}
+      aria-label={t('lobby.playerLabel', { name: displayName, context: [isHost && 'host', isCurrentUser && 'you', isBot && 'bot'].filter(Boolean).join('_') || undefined })}
       role="listitem"
     >
       {/* Avatar row */}
@@ -126,7 +127,7 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
           <span
             className="absolute -top-1 -right-1 text-[0.7rem] leading-none"
             aria-hidden="true"
-            title="Room host"
+            title={t('lobby.roomHost')}
           >
             👑
           </span>
@@ -164,7 +165,7 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
           ].join(" ")}
           aria-hidden="true"
         >
-          You
+          {t('lobby.you')}
         </span>
       )}
     </div>

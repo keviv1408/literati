@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 import PlayingCard from './PlayingCard';
 import {
@@ -72,7 +73,7 @@ export default function InlineAskTray({
     <div
       className="action-tray"
       role="region"
-      aria-label="Ask for a card"
+      aria-label={t('asks.InlineAskTray.askForACard')}
       data-testid="inline-ask-tray"
     >
       <div className="tray-card-row ask-card-row">
@@ -86,11 +87,11 @@ export default function InlineAskTray({
               disabled={inHand || isLoading}
               className="tray-card-cell ask-card relative"
               data-testid={`inline-ask-card-${cardId}`}
-              aria-label={inHand ? `${cardLabel(cardId)}, in hand` : `${isSelected ? 'Deselect' : 'Select'} ${cardLabel(cardId)}`}
+              aria-label={t(inHand ? 'asks.cardInHand' : isSelected ? 'asks.deselectCard' : 'asks.selectCard', { card: cardLabel(cardId) })}
               aria-pressed={inHand ? undefined : isSelected}
             >
               <PlayingCard cardId={cardId} size="xl" />
-              {inHand && <span className="held-card-label">In hand</span>}
+              {inHand && <span className="held-card-label">{t('asks.InlineAskTray.inHand')}</span>}
             </button>
           );
         })}
@@ -98,7 +99,7 @@ export default function InlineAskTray({
 
       {cards.every(card => myHandSet.has(card)) && (
         <p className="text-sm text-slate-400" data-testid="inline-ask-no-cards">
-          You already hold every card in {halfSuitLabel(halfSuitId)}.
+          {t('asks.allCardsHeld', { halfSuit: halfSuitLabel(halfSuitId) })}
         </p>
       )}
     </div>

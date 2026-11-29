@@ -1,3 +1,7 @@
+import { t } from '@/lib/i18n';
+
+import Translate from '@/components/Translate';
+
 import PlayingCard from '@/components/PlayingCard';
 import {
   buildDeclarationSeatRevealMap,
@@ -20,7 +24,7 @@ export default function DeclarationCardReveal({ reveal, players, variant }: Decl
   if (!cardsByHolder.size) return null;
 
   return (
-    <section className="declaration-reveal" aria-label="Declared cards by actual holder">
+    <section className="declaration-reveal" aria-label={t('declarations.DeclarationCardReveal.declaredCardsByActualHolder')}>
       <div className="reveal-holders">
         {Array.from(cardsByHolder, ([holderId, cards]) => {
           const name = players.find(player => player.playerId === holderId)?.displayName ?? holderId;
@@ -30,12 +34,11 @@ export default function DeclarationCardReveal({ reveal, players, variant }: Decl
               <figcaption>
                 <span className="reveal-holder">
                   <span aria-hidden="true">✓ </span>
-                  <span className="sr-only">Held by </span>{name}
+                  <Translate i18nKey="declarations.heldBy" values={{ name }} components={{ hint: <span className="sr-only" /> }} />
                 </span>
                 {isWrong && (
                   <span className="reveal-guess">
-                    <span className="sr-only">Guessed for </span>
-                    <s>{claimedByName ?? 'Unknown'}</s>
+                    <Translate i18nKey="declarations.guessedFor" values={{ name: claimedByName ?? t('game.labels.unknown') }} components={{ hint: <span className="sr-only" />, name: <s /> }} />
                   </span>
                 )}
               </figcaption>

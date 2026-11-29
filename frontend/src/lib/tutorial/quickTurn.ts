@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import type { Step, TableState } from './engine';
 
 type Ask = Extract<Step, { kind: 'ask' }>;
@@ -23,8 +24,8 @@ export const PRACTICE_DEAL: TableState = {
 };
 
 export const PRACTICE_ASKS: Ask[] = [
-  { kind: 'ask', asker: 'you', target: 'maya', card: '6_d', text: 'You asked Maya for 6♦ — got it' },
-  { kind: 'ask', asker: 'you', target: 'lin', card: '2_d', text: 'You asked Lin for 2♦ — denied' },
-  { kind: 'ask', asker: 'lin', target: 'raj', card: '9_c', text: 'Lin asked Raj for 9♣ — got it' },
-  { kind: 'ask', asker: 'lin', target: 'you', card: '8_c', text: 'Lin asked You for 8♣ — denied' },
+  { kind: 'ask', asker: 'you', target: 'maya', card: '6_d', text: t('practice.moves.askMaya') },
+  { kind: 'ask', asker: 'you', target: 'lin', card: '2_d', text: t('practice.moves.askLin') },
+  { kind: 'ask', asker: 'lin', target: 'raj', card: '9_c', text: t('practice.moves.linRaj') },
+  { kind: 'ask', asker: 'lin', target: 'you', card: '8_c', text: t('practice.moves.linYou') },
 ];

@@ -1,4 +1,8 @@
+import { i18n, t } from '@/lib/i18n';
+
 import { Fragment, type ReactNode } from 'react';
+import Translate from '@/components/Translate';
+
 import { cardLabel, parseCard, SUIT_NAMES, type CardId, type CardSuit, type GamePlayer, type MovePresentation } from '@/types/game';
 
 function _teamClass(teamId?: 1 | 2): string {
@@ -7,16 +11,13 @@ function _teamClass(teamId?: 1 | 2): string {
 }
 
 function _suitClass(suit: CardSuit): string {
-  return suit === 'h' || suit === 'd'
-    ? 'text-red-600 font-semibold'
-    : 'text-slate-900 font-semibold';
+  return suit === 'h' || suit === 'd' ? 'text-red-600 font-semibold' : 'text-slate-900 font-semibold';
 }
 
 function _cards(cardIds: CardId[]): ReactNode {
-  return cardIds.map((cardId, index) => (
-    <Fragment key={`${cardId}-${index}`}>
-      {index > 0 && (index === cardIds.length - 1 ? (index === 1 ? ' and ' : ', and ') : ', ')}
-      <span className={_suitClass(parseCard(cardId).suit)}>{cardLabel(cardId)}</span>
+  return new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'conjunction' }).formatToParts(cardIds).map(({ type, value }, index) => (
+    <Fragment key={index}>
+      {type === 'literal' ? value : <span className={_suitClass(parseCard(value).suit)}>{cardLabel(value)}</span>}
     </Fragment>
   ));
 }
@@ -32,24 +33,23 @@ export default function MoveSummaryContent({ message, players = [] }: {
   if (!message || typeof message === 'string') return message ?? null;
   const _name = (id: string) => {
     const player = players.find(player => player.playerId === id);
-    return <span className={_teamClass(player?.teamId)}>{player?.displayName ?? 'Player'}</span>;
+    return <span className={_teamClass(player?.teamId)}>{player?.displayName ?? t('game.labels.player')}</span>;
   };
 
   if (message.type === 'declaration') {
     const [tier, suit] = message.halfSuitId.split('_');
-    return <>
-      {_name(message.declarerId)}
-      <span className="text-slate-700">{message.timedOut ? ' ran out of time declaring ' : ' declared '}</span>
-      <span className="font-semibold text-slate-800">{tier === 'low' ? 'Low' : 'High'}</span>{' '}
-      <span className={_suitClass(suit as CardSuit)}>{SUIT_NAMES[suit as CardSuit] ?? suit}</span>
-      <span className="text-slate-600"> — </span>
-      {!message.timedOut && <>
-        <span className={message.correct ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'}>
-          {message.correct ? 'correct!' : 'incorrect!'}
-        </span>{' '}
-      </>}
-      <span className={_teamClass(message.winningTeam)}>Team {message.winningTeam} scores</span>
-    </>;
+    const outcome = message.timedOut ? 'timedOut' : message.correct ? 'correct' : 'incorrect';
+    return <Translate i18nKey={'moves.declaration.' + outcome}
+      values={{ tier: t(tier === 'low' ? 'game.labels.low' : 'game.labels.high'), suit: SUIT_NAMES[suit as CardSuit] ?? suit, team: message.winningTeam }}
+      components={{
+        name: _name(message.declarerId),
+        action: <span className="text-slate-700" />,
+        tier: <span className="font-semibold text-slate-800" />,
+        suit: <span className={_suitClass(suit as CardSuit)} />,
+        separator: <span className="text-slate-600" />,
+        outcome: <span className={message.correct ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'} />,
+        score: <span className={_teamClass(message.winningTeam)} />,
+      }} />;
   }
 
   const cards = message.type === 'ask' ? [message.cardId] : message.requestedCardIds;
@@ -58,20 +58,13 @@ export default function MoveSummaryContent({ message, players = [] }: {
   const pending = message.type === 'ask_summary' && message.pending;
   const inProgress = message.type === 'ask_summary' && message.inProgress;
   const mixed = received.length > 0 && denied.length > 0;
-  return <>
-    {_name(message.askerId)}<span className="text-slate-700"> asked </span>
-    {_name(message.targetId)}<span className="text-slate-700"> for </span>
-    {_cards(cards)}
-    {pending ? <span className="text-slate-600"> - ?</span> : <>
-      <span className="text-slate-600"> — </span>
-      {received.length > 0 && <span className="text-emerald-700 font-semibold whitespace-nowrap">
-        {mixed || inProgress ? <>got {_cards(received)}</> : cards.length === 1 ? 'got it' : 'got them'}
-        {_askMark(true)}
-      </span>}
-      {mixed && <span className="text-slate-600">; </span>}
-      {denied.length > 0 && <span className="text-rose-700 font-semibold whitespace-nowrap">
-        denied{mixed && <> {_cards(denied)}</>}{_askMark(false)}
-      </span>}
-    </>}
-  </>;
+  const outcome = pending ? 'pending' : mixed ? 'mixed' : received.length ? inProgress ? 'receivedCards' : cards.length === 1 ? 'receivedOne' : 'receivedMany' : 'denied';
+  return <Translate i18nKey={'moves.ask.' + outcome} components={{
+    asker: _name(message.askerId), target: _name(message.targetId),
+    action: <span className="text-slate-700" />, separator: <span className="text-slate-600" />,
+    cards: <>{_cards(cards)}</>, receivedCards: <>{_cards(received)}</>, deniedCards: <>{_cards(denied)}</>,
+    received: <span className="text-emerald-700 font-semibold whitespace-nowrap" />,
+    denied: <span className="text-rose-700 font-semibold whitespace-nowrap" />,
+    receivedMark: _askMark(true), deniedMark: _askMark(false),
+  }} />;
 }

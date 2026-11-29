@@ -38,12 +38,12 @@ function _renderCardText(text: string) {
 }
 
 function _renderHalfSuitLabel(label: string) {
-  const m = label.match(/^(Low|High)\s+(Spades|Hearts|Diamonds|Clubs)$/i);
+  const m = label.match(/^(Low|High)(\s+)(Spades|Hearts|Diamonds|Clubs)$/i);
   if (!m) return <span className="font-semibold text-slate-900">{label}</span>;
-  const [, tier, suitWord] = m;
+  const [, tier, spacing, suitWord] = m;
   return (
     <>
-      <span className="font-semibold text-slate-800">{tier}</span>{' '}
+      <span className="font-semibold text-slate-800">{tier}</span>{spacing}
       <span className={_suitClassFromWord(suitWord)}>{suitWord}</span>
     </>
   );
@@ -68,30 +68,31 @@ export default function LegacyMoveSummary({ message, players = [] }: {
   message: string;
   players?: GamePlayer[];
 }) {
+  // Legacy snapshots retain their original language and spacing.
   const nameToTeam = new Map(players.map(player => [player.displayName, player.teamId]));
-  const askMixedMatch = message.match(/^(.*?) asked (.*?) for (.*?) — got (.*?); denied (.*?)$/);
+  const askMixedMatch = message.match(/^(.*?)( asked )(.*?)( for )(.*?)( — )(got )(.*?)(; )(denied )(.*?)$/);
   if (askMixedMatch) {
-    const [, asker, target, requestedCards, gotCards, deniedCards] = askMixedMatch;
+    const [, asker, action, target, request, requestedCards, separator, got, gotCards, join, denied, deniedCards] = askMixedMatch;
     return (
       <>
         {_renderName(asker, nameToTeam)}
-        <span className="text-slate-700"> asked </span>
+        <span className="text-slate-700">{action}</span>
         {_renderName(target, nameToTeam)}
-        <span className="text-slate-700"> for </span>
+        <span className="text-slate-700">{request}</span>
         {_renderCardText(requestedCards)}
-        <span className="text-slate-600"> — </span>
-        <span className="text-emerald-700 font-semibold">got </span>
+        <span className="text-slate-600">{separator}</span>
+        <span className="text-emerald-700 font-semibold">{got}</span>
         {_renderCardText(gotCards)}{_askMark(true)}
-        <span className="text-slate-600">; </span>
-        <span className="text-rose-700 font-semibold">denied </span>
+        <span className="text-slate-600">{join}</span>
+        <span className="text-rose-700 font-semibold">{denied}</span>
         {_renderCardText(deniedCards)}{_askMark(false)}
       </>
     );
   }
 
-  const askMatch = message.match(/^(.*?) asked (.*?) for (.*?) — (got it|got them|denied|got .+)$/);
+  const askMatch = message.match(/^(.*?)( asked )(.*?)( for )(.*?)( — )(got it|got them|denied|got .+)$/);
   if (askMatch) {
-    const [, asker, target, requestedCards, outcome] = askMatch;
+    const [, asker, action, target, request, requestedCards, separator, outcome] = askMatch;
     const received = outcome !== 'denied';
     const outcomeClass = received
       ? 'text-emerald-700 font-semibold'
@@ -99,58 +100,58 @@ export default function LegacyMoveSummary({ message, players = [] }: {
     return (
       <>
         {_renderName(asker, nameToTeam)}
-        <span className="text-slate-700"> asked </span>
+        <span className="text-slate-700">{action}</span>
         {_renderName(target, nameToTeam)}
-        <span className="text-slate-700"> for </span>
+        <span className="text-slate-700">{request}</span>
         {_renderCardText(requestedCards)}
-        <span className="text-slate-600"> — </span>
+        <span className="text-slate-600">{separator}</span>
         <span className={`${outcomeClass} whitespace-nowrap`}>{_renderCardText(outcome)}{_askMark(received)}</span>
       </>
     );
   }
 
-  const askPreviewMatch = message.match(/^(.*?) asked (.*?) for (.*?)$/);
+  const askPreviewMatch = message.match(/^(.*?)( asked )(.*?)( for )(.*?)$/);
   if (askPreviewMatch) {
-    const [, asker, target, requestedCards] = askPreviewMatch;
+    const [, asker, action, target, request, requestedCards] = askPreviewMatch;
     return (
       <>
         {_renderName(asker, nameToTeam)}
-        <span className="text-slate-700"> asked </span>
+        <span className="text-slate-700">{action}</span>
         {_renderName(target, nameToTeam)}
-        <span className="text-slate-700"> for </span>
+        <span className="text-slate-700">{request}</span>
         {_renderCardText(requestedCards)}
       </>
     );
   }
 
-  const declareMatch = message.match(/^(.*?) declared (.*?) — (correct!|incorrect!) (Team [12] scores)$/);
+  const declareMatch = message.match(/^(.*?)( declared )(.*?)( — )(correct!|incorrect!)( )(Team [12] scores)$/);
   if (declareMatch) {
-    const [, declarer, halfSuitText, verdict, teamScore] = declareMatch;
+    const [, declarer, action, halfSuitText, separator, verdict, spacing, teamScore] = declareMatch;
     const verdictClass = verdict.toLowerCase().startsWith('correct')
       ? 'text-emerald-700 font-semibold'
       : 'text-rose-700 font-semibold';
     return (
       <>
         {_renderName(declarer, nameToTeam)}
-        <span className="text-slate-700"> declared </span>
+        <span className="text-slate-700">{action}</span>
         {_renderHalfSuitLabel(halfSuitText)}
-        <span className="text-slate-600"> — </span>
+        <span className="text-slate-600">{separator}</span>
         <span className={verdictClass}>{verdict}</span>
-        <span className="text-slate-700"> </span>
+        <span className="text-slate-700">{spacing}</span>
         {_renderTeamScoreText(teamScore)}
       </>
     );
   }
 
-  const timeoutDeclMatch = message.match(/^(.*?) ran out of time declaring (.*?) — (Team [12] scores)$/);
+  const timeoutDeclMatch = message.match(/^(.*?)( ran out of time declaring )(.*?)( — )(Team [12] scores)$/);
   if (timeoutDeclMatch) {
-    const [, declarer, halfSuitText, teamScore] = timeoutDeclMatch;
+    const [, declarer, action, halfSuitText, separator, teamScore] = timeoutDeclMatch;
     return (
       <>
         {_renderName(declarer, nameToTeam)}
-        <span className="text-slate-700"> ran out of time declaring </span>
+        <span className="text-slate-700">{action}</span>
         {_renderHalfSuitLabel(halfSuitText)}
-        <span className="text-slate-600"> — </span>
+        <span className="text-slate-600">{separator}</span>
         {_renderTeamScoreText(teamScore)}
       </>
     );

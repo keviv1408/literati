@@ -1,10 +1,12 @@
+import { t } from '@/lib/i18n';
+
 import type { CSSProperties } from 'react';
 import type { TableAsk } from '@/hooks/useAskResultAnimations';
 import PlayingCard from './PlayingCard';
 
 export default function AskedCardFan({ ask }: { ask: TableAsk }) {
   return (
-    <div className="asked-card-fan" aria-label="Requested cards">
+    <div className="asked-card-fan" aria-label={t('asks.AskedCardFan.requestedCards')}>
       {ask.cards.map((card, index) => {
         const offset = index - (ask.cards.length - 1) / 2;
         const denied = card === ask.denied;
@@ -17,7 +19,7 @@ export default function AskedCardFan({ ask }: { ask: TableAsk }) {
             <div className="asked-card-face" data-exiting={denied && ask.exitMs ? true : undefined}
               style={ask.exitMs ? { '--denial-ms': ask.exitMs + 'ms' } as CSSProperties : undefined}>
               <PlayingCard cardId={card} size="lg" />
-              {denied && <span className="asked-card-no">No</span>}
+              {denied && <span className="asked-card-no">{t('asks.AskedCardFan.no')}</span>}
             </div>
           </div>
         );

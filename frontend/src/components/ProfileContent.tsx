@@ -1,5 +1,8 @@
 'use client';
 
+import { t } from '@/lib/i18n';
+import Translate from '@/components/Translate';
+import { playerError } from '@/lib/playerError';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState } from 'react';
 import Avatar from '@/components/Avatar';
@@ -44,11 +47,11 @@ export function LoadingState() {
   return (
     <div
       role="status"
-      aria-label="Loading profile"
+      aria-label={t('profile.loadingAria')}
       className="flex min-h-[18rem] flex-col items-center justify-center gap-3 rounded-3xl border border-slate-700/60 bg-slate-900/60 text-slate-300"
     >
       <CardFan />
-      <p className="text-sm font-medium">Loading profile…</p>
+      <p className="text-sm font-medium">{t('profile.loading')}</p>
     </div>
   );
 }
@@ -78,9 +81,9 @@ export function ProfileContent({ username, userId }: { username?: string; userId
         }
 
         if (err instanceof ApiError) {
-          setError(err.message);
+          setError(playerError(err));
         } else {
-          setError('Please try again in a moment.');
+          setError(t('profile.retry'));
         }
         setLoading(false);
       });
@@ -92,14 +95,14 @@ export function ProfileContent({ username, userId }: { username?: string; userId
 
   const stats = profile
     ? [
-        { label: 'Games Completed', value: profile.gamesCompleted },
-        { label: 'Win Rate', value: formatPercent(profile.winRate) },
-        { label: 'Wins', value: profile.wins },
-        { label: 'Losses', value: profile.losses },
-        { label: 'Total Declarations', value: profile.declarationsAttempted },
-        { label: 'Declaration Success Rate', value: formatDeclarationSuccess(profile) },
-        { label: 'Declarations Correct', value: profile.declarationsCorrect },
-        { label: 'Declarations Incorrect', value: profile.declarationsIncorrect },
+        { label: t('profile.gamesCompleted'), value: profile.gamesCompleted },
+        { label: t('profile.winRate'), value: formatPercent(profile.winRate) },
+        { label: t('profile.wins'), value: profile.wins },
+        { label: t('profile.losses'), value: profile.losses },
+        { label: t('profile.declarationsTotal'), value: profile.declarationsAttempted },
+        { label: t('profile.declarationRate'), value: formatDeclarationSuccess(profile) },
+        { label: t('profile.declarationsCorrect'), value: profile.declarationsCorrect },
+        { label: t('profile.declarationsIncorrect'), value: profile.declarationsIncorrect },
       ]
     : [];
 
@@ -110,10 +113,9 @@ export function ProfileContent({ username, userId }: { username?: string; userId
   if (notFound) {
     return (
       <section className="rounded-3xl border border-slate-700/60 bg-slate-900/70 px-6 py-12 text-center">
-        <h1 className="text-3xl font-black text-white">Profile Not Found</h1>
+        <h1 className="text-3xl font-black text-white">{t('profile.notFoundTitle')}</h1>
         <p className="mt-3 text-sm text-slate-300">
-          We couldn&apos;t find a profile {username && 'for '}
-          <span className="font-semibold text-emerald-300">{username}</span>.
+          <Translate i18nKey={username ? "profile.notFoundNamed" : "profile.notFound"} values={{ username }} components={{ name: <span className="font-semibold text-emerald-300" /> }} />
         </p>
       </section>
     );
@@ -125,7 +127,7 @@ export function ProfileContent({ username, userId }: { username?: string; userId
         role="alert"
         className="rounded-3xl border border-rose-800/60 bg-rose-950/40 px-6 py-8 text-center"
       >
-        <h1 className="text-2xl font-black text-white">Error loading profile</h1>
+        <h1 className="text-2xl font-black text-white">{t('profile.errorTitle')}</h1>
         <p className="mt-3 text-sm text-rose-200">{error}</p>
       </section>
     );
@@ -146,13 +148,13 @@ export function ProfileContent({ username, userId }: { username?: string; userId
           />
           <div className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-300">
-              {userId ? 'My stats' : 'Public Profile'}
+              {userId ? t('profile.myStats') : t('profile.public')}
             </p>
             <h1 className="text-4xl font-black tracking-tight text-white">
               {profile.displayName}
             </h1>
             <p className="text-sm text-slate-400">
-              Lifetime Literature stats and declaration history.
+              {t('profile.description')}
             </p>
           </div>
         </div>

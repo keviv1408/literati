@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * DesktopCardHand — desktop row/spread layout for the local player's hand.
@@ -157,8 +158,7 @@ export default function DesktopCardHand({
         className={`hidden sm:flex items-center justify-center h-20 text-xs text-slate-500 ${className}`}
         data-testid="desktop-hand-empty"
       >
-        No cards — waiting for the next declaration…
-      </div>
+        {t('cards.DesktopCardHand.noCardsWaitingForTheNextDeclaration')}</div>
     );
   }
 
@@ -170,7 +170,7 @@ export default function DesktopCardHand({
   return (
     <div
       className={`hidden sm:block w-full ${className}`}
-      aria-label={`Your hand: ${totalCards} card${totalCards !== 1 ? 's' : ''}`}
+      aria-label={t('cards.handLabel', { count: totalCards })}
       data-testid="desktop-card-hand"
     >
       {/* Scrollable row — allows very large hands to scroll horizontally */}
@@ -181,7 +181,7 @@ export default function DesktopCardHand({
         <div
           className="mx-auto flex w-max min-w-full items-end justify-center gap-3 xl:gap-4 2xl:gap-5"
           role="group"
-          aria-label="Card hand groups"
+          aria-label={t('cards.DesktopCardHand.cardHandGroups')}
         >
           {groups.map((group) => (
             <div
@@ -189,7 +189,7 @@ export default function DesktopCardHand({
               className="flex-shrink-0 flex flex-col items-center gap-1"
               data-testid={`suit-group-${group.suit}`}
               role="group"
-              aria-label={`${SUIT_NAMES[group.suit as 's' | 'h' | 'd' | 'c']} — ${group.cards.length} card${group.cards.length !== 1 ? 's' : ''}`}
+              aria-label={t('cards.suitCount', { suit: SUIT_NAMES[group.suit as 's' | 'h' | 'd' | 'c'], count: group.cards.length })}
             >
               {/* Suit label above the group */}
               <span
@@ -266,7 +266,7 @@ export default function DesktopCardHand({
           {groups.length > 1 && (
             <div
               className="sr-only"
-              aria-label={`${groups.length} suit groups`}
+              aria-label={t('cards.suitGroups', { count: groups.length })}
             />
           )}
         </div>
@@ -279,8 +279,7 @@ export default function DesktopCardHand({
           aria-hidden="true"
           data-testid="desktop-hand-count"
         >
-          {totalCards} cards
-        </p>
+          {t('cards.count', { count: totalCards })}</p>
       )}
     </div>
   );

@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+import TranslationProvider from '@/components/TranslationProvider';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
@@ -18,14 +20,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Literati — Online Literature Card Game',
+  title: t('app.title'),
   description:
-    'Play Literature (Half-Suit) card game online with friends. 6–8 players, real-time multiplayer.',
+    t('app.description'),
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Literati',
+    title: t('home.literati'),
   },
   icons: {
     icon: [
@@ -53,6 +55,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <TranslationProvider>
         <AccountProvider>
           <GuestProvider>
             {children}
@@ -62,6 +65,7 @@ export default function RootLayout({
             <ServiceWorkerRegistrar />
           </GuestProvider>
         </AccountProvider>
+        </TranslationProvider>
       </body>
     </html>
   );

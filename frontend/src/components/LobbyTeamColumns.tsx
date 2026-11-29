@@ -34,6 +34,7 @@
  * />
  */
 
+import { t } from '@/lib/i18n';
 import React from "react";
 import PlayerCard from "@/components/PlayerCard";
 import { splitSeatsByTeam } from "@/types/lobby";
@@ -113,7 +114,7 @@ const TeamColumn: React.FC<TeamColumnProps> = ({
           className={["text-xs tabular-nums font-mono", style.countText].join(
             " ",
           )}
-          aria-label={`${occupied} of ${seatsPerTeam} seats filled`}
+          aria-label={t('lobby.seatsFilled', { filled: occupied, total: seatsPerTeam })}
         >
           {occupied}/{seatsPerTeam}
         </span>
@@ -122,7 +123,7 @@ const TeamColumn: React.FC<TeamColumnProps> = ({
       {/* ── Player cards ─────────────────────────────────────────── */}
       <ol
         className="flex flex-col gap-2 list-none m-0 p-0"
-        aria-label={`${style.label} player seats`}
+        aria-label={t('lobby.teamSeats', { team: style.label })}
       >
         {entries.map(({ seatIndex, player }) => (
           <li key={seatIndex} className="list-none">
@@ -166,7 +167,7 @@ const LobbyTeamColumns: React.FC<LobbyTeamColumnsProps> = ({
       ]
         .filter(Boolean)
         .join(" ")}
-      aria-label="Lobby teams"
+      aria-label={t('lobby.lobbyTeams')}
     >
       <TeamColumn team={1} entries={team1} seatsPerTeam={seatsPerTeam} />
       <TeamColumn team={2} entries={team2} seatsPerTeam={seatsPerTeam} />

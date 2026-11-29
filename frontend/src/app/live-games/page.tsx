@@ -1,5 +1,6 @@
 'use client';
 
+import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -10,9 +11,9 @@ import type { LiveGame } from '@/lib/api';
 // ── Variant labels ──────────────────────────────────────────────────────────
 
 const VARIANT_LABELS: Record<string, string> = {
-  remove_2s: 'Remove 2s',
-  remove_7s: 'Remove 7s (Classic)',
-  remove_8s: 'Remove 8s',
+  remove_2s: t('liveGames.remove2s'),
+  remove_7s: t('liveGames.remove7s'),
+  remove_8s: t('liveGames.remove8s'),
 };
 
 function variantLabel(variant: string): string {
@@ -30,8 +31,8 @@ function formatElapsed(ms: number): string {
   const totalSec = Math.floor(ms / 1_000);
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
-  if (mins === 0) return `${secs}s`;
-  return `${mins}m ${secs.toString().padStart(2, '0')}s`;
+  if (mins === 0) return t('liveGames.seconds', { seconds: secs });
+  return t('liveGames.minutesSeconds', { minutes: mins, seconds: secs.toString().padStart(2, '0') });
 }
 
 /**
@@ -49,7 +50,7 @@ function ScoreBadge({ scores }: { scores: { team1: number; team2: number } }) {
   return (
     <div
       className="flex items-center gap-1 font-mono text-sm"
-      aria-label={`Score: Team 1 has ${scores.team1}, Team 2 has ${scores.team2}`}
+      aria-label={t('liveGames.score', { team1: scores.team1, team2: scores.team2 })}
     >
       <span
         className={`
@@ -59,7 +60,7 @@ function ScoreBadge({ scores }: { scores: { team1: number; team2: number } }) {
       >
         {scores.team1}
       </span>
-      <span className="text-slate-400 text-xs">vs</span>
+      <span className="text-slate-400 text-xs">{t('liveGames.versus')}</span>
       <span
         className={`
           px-2 py-0.5 rounded-md font-bold text-white
@@ -91,7 +92,7 @@ function ElapsedTimer({ game }: { game: LiveGame }) {
   return (
     <span
       className="tabular-nums text-slate-400 text-xs"
-      aria-label={`Elapsed: ${formatElapsed(elapsed)}`}
+      aria-label={t('liveGames.elapsed', { elapsed: formatElapsed(elapsed) })}
     >
       ⏱ {formatElapsed(elapsed)}
     </span>
@@ -140,19 +141,19 @@ function GameRow({ game }: { game: LiveGame }) {
         {/* Metadata chips */}
         <div className="flex flex-wrap gap-1.5 text-xs">
           <span className="bg-slate-700/60 rounded-full px-2 py-0.5 text-slate-300">
-            {game.playerCount}-player
+            {t('liveGames.playerCount', { count: game.playerCount })}
           </span>
           <span className="bg-slate-700/60 rounded-full px-2 py-0.5 text-slate-300">
             {variantLabel(game.cardVariant)}
           </span>
           {game.status === 'in_progress' && (
             <span className="bg-emerald-900/40 border border-emerald-700/40 rounded-full px-2 py-0.5 text-emerald-300">
-              In Progress
+              {t('liveGames.inProgress')}
             </span>
           )}
           {game.status === 'waiting' && (
             <span className="bg-yellow-900/40 border border-yellow-700/40 rounded-full px-2 py-0.5 text-yellow-300">
-              Starting Soon
+              {t('liveGames.startingSoon')}
             </span>
           )}
         </div>
@@ -175,9 +176,9 @@ function GameRow({ game }: { game: LiveGame }) {
             focus:outline-none focus:ring-2 focus:ring-emerald-400
             focus:ring-offset-2 focus:ring-offset-slate-950
           "
-          aria-label={`Spectate game ${game.roomCode}`}
+          aria-label={t('liveGames.spectateGame', { roomCode: game.roomCode })}
         >
-          Spectate
+          {t('liveGames.spectate')}
         </button>
       </div>
     </li>
@@ -210,18 +211,18 @@ export default function LiveGamesPage() {
 
         {/* Header */}
         <div className="space-y-1 text-center">
-          <h1 className="text-4xl font-black text-white tracking-tight">Spectate Live Games</h1>
+          <h1 className="text-4xl font-black text-white tracking-tight">{t('liveGames.title')}</h1>
           <div className="flex items-center justify-center gap-2 text-sm">
             {!isConnected && <CardFan compact />}
             {isConnected ? (
               <span className="flex items-center gap-1.5 text-emerald-400">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                Live
+                {t('liveGames.live')}
               </span>
             ) : isFallback ? (
-              <span className="text-yellow-400">Reconnecting… (refreshing every 15s)</span>
+              <span className="text-yellow-400">{t('liveGames.reconnecting')}</span>
             ) : (
-              <span className="text-slate-400">Connecting…</span>
+              <span className="text-slate-400">{t('liveGames.connecting')}</span>
             )}
           </div>
         </div>
@@ -242,7 +243,7 @@ export default function LiveGamesPage() {
             className="text-slate-400 text-center py-16"
             data-testid="live-games-empty"
           >
-            No active games right now.
+            {t('liveGames.empty')}
           </p>
         )}
 
@@ -250,7 +251,7 @@ export default function LiveGamesPage() {
         {games.length > 0 && (
           <ul
             className="flex flex-col gap-3"
-            aria-label={`${games.length} active game${games.length === 1 ? '' : 's'}`}
+            aria-label={t('liveGames.activeGames', { count: games.length })}
           >
             {games.map((game) => (
               <GameRow key={game.roomCode} game={game} />
@@ -261,7 +262,7 @@ export default function LiveGamesPage() {
         {/* Footer: game count */}
         {games.length > 0 && (
           <p className="text-center text-xs text-slate-500">
-            {games.length} active game{games.length === 1 ? '' : 's'}
+            {t('liveGames.activeGames', { count: games.length })}
           </p>
         )}
       </main>

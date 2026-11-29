@@ -1,16 +1,18 @@
+import { t } from '@/lib/i18n';
+
 export const CREATURE_NAMES = {
-  raccoon: 'Raccoon',
-  penguin: 'Penguin',
-  frog: 'Frog',
-  octopus: 'Octopus',
-  toucan: 'Toucan',
-  elephant: 'Baby elephant',
-  kangaroo: 'Kangaroo and joey',
-  crab: 'Fiddler crab',
-  spider: 'Jumping spider',
-  gecko: 'Gecko',
-  beetle: 'Rhino beetle',
-  butterfly: 'Butterfly',
+  raccoon: t('creatures.raccoon'),
+  penguin: t('creatures.penguin'),
+  frog: t('creatures.frog'),
+  octopus: t('creatures.octopus'),
+  toucan: t('creatures.toucan'),
+  elephant: t('creatures.elephant'),
+  kangaroo: t('creatures.kangaroo'),
+  crab: t('creatures.crab'),
+  spider: t('creatures.spider'),
+  gecko: t('creatures.gecko'),
+  beetle: t('creatures.beetle'),
+  butterfly: t('creatures.butterfly'),
 } as const;
 
 export type CreatureKind = keyof typeof CREATURE_NAMES;

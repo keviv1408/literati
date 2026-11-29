@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * DeclareModal — lets the current-turn player declare a half-suit.
@@ -96,7 +97,7 @@ function DraggableCard({
           onTap();
         }
       }}
-      aria-label={`${cardLabel(cardId)}${isSelected ? ', selected' : ''} — drag to a teammate or tap to select`}
+      aria-label={t(isSelected ? 'declarations.dragCardSelected' : 'declarations.dragCard', { card: cardLabel(cardId) })}
       data-testid="draggable-card"
       data-card-id={cardId}
     >
@@ -152,9 +153,9 @@ function TeammateDropZone({
           : 'border-slate-600/40 bg-slate-800/30',
       ].filter(Boolean).join(' ')}
       role="region"
-      aria-label={`${player.displayName}${isMe ? ' (you, auto-assigned only)' : ''} — ${assignedCards.length} card${assignedCards.length !== 1 ? 's' : ''} assigned`}
+      aria-label={t(isMe ? 'declarations.myAssignedCards' : 'declarations.teammateAssignedCards', { name: player.displayName, count: assignedCards.length })}
       aria-disabled={isDisabled}
-      title={isDisabled ? 'Your cards are auto-assigned during declaration' : undefined}
+      title={isDisabled ? t('game.labels.yourCardsAreAutoAssignedDuringDeclaration') : undefined}
       data-testid="teammate-drop-zone"
       data-player-id={playerId}
     >
@@ -164,19 +165,17 @@ function TeammateDropZone({
       </span>
       {isMe && (
         <span className="text-[0.5rem] font-semibold text-slate-400 uppercase tracking-wider -mt-0.5">
-          You
-        </span>
+          {t('declarations.DeclareModal.you')}</span>
       )}
       {isMe && (
         <span className="text-[0.45rem] font-medium text-slate-500 uppercase tracking-[0.18em] -mt-1">
-          Auto-assigned
-        </span>
+          {t('declarations.DeclareModal.autoAssigned')}</span>
       )}
 
       {/* Assigned cards */}
       <div className="flex flex-wrap gap-1 justify-center mt-1 min-h-[3.5rem] w-full">
         {handCards.map((cardId) => (
-          <div key={cardId} className="relative" title={`${cardLabel(cardId)} — in your hand`}>
+          <div key={cardId} className="relative" title={t('cards.inHandLabel', { card: cardLabel(cardId) })}>
             <PlayingCard cardId={cardId} size="sm" />
             <span className="absolute -bottom-0.5 -right-0.5 text-[0.45rem] bg-emerald-800 text-emerald-300 rounded-full px-0.5 leading-tight">
               ✓
@@ -194,15 +193,13 @@ function TeammateDropZone({
         ))}
         {assignedCards.length === 0 && (
           <span className="text-[0.55rem] text-slate-500 italic mt-3">
-            Drop here
-          </span>
+            {t('declarations.DeclareModal.dropHere')}</span>
         )}
       </div>
 
       {isOver && !isDisabled && (
         <span className="text-[0.5rem] text-amber-300 font-medium animate-pulse">
-          Release to assign
-        </span>
+          {t('declarations.DeclareModal.releaseToAssign')}</span>
       )}
     </div>
   );
@@ -222,7 +219,7 @@ function UnassignedPool({ children }: { children: React.ReactNode }) {
           : 'border-slate-700/50 bg-slate-800/20',
       ].join(' ')}
       role="region"
-      aria-label="Unassigned cards — drag cards here to remove assignments"
+      aria-label={t('declarations.DeclareModal.unassignedCardsDragCardsHereToRemove')}
       data-testid="unassigned-pool"
     >
       {children}
@@ -419,16 +416,15 @@ export default function DeclareModal({
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Declare a half-suit"
+      aria-label={t('declarations.DeclareModal.declareAHalfSuit')}
       aria-busy={isSubmitted}
     >
       <div className="w-full max-w-lg bg-slate-800 rounded-2xl shadow-xl border border-slate-700/50 overflow-hidden max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="px-5 pt-5 pb-3 border-b border-slate-700/50 flex-shrink-0">
-          <h2 className="text-lg font-bold text-white">Declare a Half-Suit</h2>
+          <h2 className="text-lg font-bold text-white">{t('declarations.DeclareModal.declareAHalfSuit2')}</h2>
           <p className="text-sm text-slate-400 mt-0.5">
-            Drag cards to your teammates to declare who holds what.
-          </p>
+            {t('declarations.DeclareModal.dragCardsToYourTeammatesToDeclare')}</p>
           {turnTimer && (
             <TurnTimerStrip
               turnTimer={turnTimer}
@@ -443,8 +439,7 @@ export default function DeclareModal({
           {!selectedSuit ? (
             <div className="px-5 py-4">
               <p className="text-xs text-slate-500 uppercase tracking-widest mb-3">
-                Select a half-suit to declare:
-              </p>
+                {t('declarations.DeclareModal.selectAHalfSuitToDeclare')}</p>
               <div className="grid grid-cols-2 gap-2">
                 {undeclaredSuits.map((suitId) => {
                   const [, suit] = suitId.split('_');
@@ -469,9 +464,9 @@ export default function DeclareModal({
                           ? 'border-slate-700/30 bg-slate-800/30 text-slate-500 cursor-not-allowed opacity-50'
                           : 'border-slate-600 bg-slate-700/30 text-white hover:border-emerald-500',
                       ].join(' ')}
-                      aria-label={`Declare ${halfSuitLabel(suitId)} (you hold ${myCardsInSuit.length}/6)`}
+                      aria-label={t('declarations.chooseLabel', { halfSuit: halfSuitLabel(suitId), count: myCardsInSuit.length })}
                       aria-disabled={noCards}
-                      title={noCards ? 'You hold no cards from this half-suit' : undefined}
+                      title={noCards ? t('game.labels.youHoldNoCardsFromThisHalfSuit') : undefined}
                     >
                       <span className={[
                         'text-2xl',
@@ -482,7 +477,7 @@ export default function DeclareModal({
                       <div>
                         <p className="font-semibold text-sm">{halfSuitLabel(suitId)}</p>
                         <p className="text-xs text-slate-500">
-                          You hold {myCardsInSuit.length}/6
+                          {t('declarations.youHold', { count: myCardsInSuit.length, total: 6 })}
                         </p>
                       </div>
                     </button>
@@ -491,8 +486,7 @@ export default function DeclareModal({
               </div>
               {undeclaredSuits.length === 0 && (
                 <p className="text-sm text-slate-500 text-center py-4">
-                  All half-suits have been declared.
-                </p>
+                  {t('declarations.DeclareModal.allHalfSuitsHaveBeenDeclared')}</p>
               )}
             </div>
           ) : (
@@ -508,14 +502,12 @@ export default function DeclareModal({
                   <button
                     onClick={handleBack}
                     className="text-slate-400 hover:text-white text-sm"
-                    aria-label="Back to suit selection"
+                    aria-label={t('declarations.DeclareModal.backToSuitSelection')}
                   >
-                    ← Back
-                  </button>
+                    {t('declarations.DeclareModal.back')}</button>
                   <h3 className="font-semibold text-white">{halfSuitLabel(selectedSuit)}</h3>
                   <span className="ml-auto text-xs text-slate-500">
-                    {suitCards.length - unassignedCards.length}/{suitCards.length} assigned
-                  </span>
+                    {t('declarations.assignmentCount', { assigned: suitCards.length - unassignedCards.length, total: suitCards.length })}</span>
                 </div>
 
                 {declarationTimer && (
@@ -555,8 +547,8 @@ export default function DeclareModal({
                   <>
                     <p className="text-xs text-slate-500 mb-2">
                       {selectedCard
-                        ? 'Tap a teammate above to assign the selected card:'
-                        : 'Drag cards to teammates above, or tap a card then tap a teammate:'}
+                        ? t('game.labels.tapATeammateAboveToAssignTheSelectedCard')
+                        : t('game.labels.dragCardsToTeammatesAboveOrTapACardThenTapATeammate')}
                     </p>
                     <UnassignedPool>
                       <div className="flex flex-wrap gap-2 justify-center">
@@ -576,8 +568,7 @@ export default function DeclareModal({
 
                 {unassignedCards.length === 0 && isComplete && (
                   <p className="text-xs text-emerald-400 text-center py-2">
-                    ✓ All cards assigned — ready to declare!
-                  </p>
+                    {t('declarations.DeclareModal.allCardsAssignedReadyToDeclare')}</p>
                 )}
               </div>
 
@@ -600,8 +591,7 @@ export default function DeclareModal({
             disabled={isLoading}
             className="flex-1 py-3 rounded-xl font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400 disabled:opacity-50"
           >
-            Cancel
-          </button>
+            {t('declarations.DeclareModal.cancel')}</button>
           {selectedSuit && (
             <button
               onClick={handleConfirm}
@@ -609,7 +599,7 @@ export default function DeclareModal({
               data-testid="declare-submit-btn"
               className="flex-1 py-3 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {isLoading ? 'Declaring…' : 'Declare!'}
+              {isLoading ? t('game.labels.declaring') : t('game.labels.declare')}
             </button>
           )}
         </div>

@@ -1,4 +1,5 @@
 'use client';
+import { i18n, t } from '@/lib/i18n';
 
 import { useEffect, useRef, useState } from 'react';
 import { buildKnowledge } from '@/lib/knowledge';
@@ -50,14 +51,13 @@ export default function KnowledgePanel({
       <button type="button" ref={trigger} aria-expanded={open} aria-controls={open ? 'memory-hints' : undefined}
         onClick={() => setOpen(!open)}
         className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-sage/50 px-2 text-sm font-semibold text-paper hover:bg-sage/15">
-        <span aria-hidden="true">ⓘ</span> Hints
-      </button>
+        <span aria-hidden="true">ⓘ</span> {t('knowledge.KnowledgePanel.hints')}</button>
       {open && (
-        <section id="memory-hints" aria-label="Memory hints"
+        <section id="memory-hints" aria-label={t('knowledge.KnowledgePanel.memoryHints')}
           className="absolute bottom-full right-2 z-30 mb-1 max-h-[45dvh] w-[calc(100%_-_1rem)] max-w-[21rem] overflow-y-auto rounded-xl border border-sage/50 bg-felt-panel p-3 text-sm text-paper shadow-xl">
           <div className="flex items-center justify-between gap-3">
             <strong>{halfSuitLabel(suit)}</strong>
-            <button type="button" aria-label="Close hints" className="size-10 rounded-lg text-lg text-paper-muted"
+            <button type="button" aria-label={t('knowledge.KnowledgePanel.closeHints')} className="size-10 rounded-lg text-lg text-paper-muted"
               onClick={() => { setOpen(false); trigger.current?.focus(); }}>×</button>
           </div>
           <dl className="mt-1 divide-y divide-sage/20">
@@ -65,10 +65,10 @@ export default function KnowledgePanel({
               const holder = others.find(p => knowledge[p.playerId]?.has.includes(card));
               const missing = others.filter(p => knowledge[p.playerId]?.lacks.includes(card));
               const held = myHand.includes(card);
-              let clue = 'No clue yet';
-              if (held) clue = 'In your hand';
-              else if (holder) clue = holder.displayName + ' has it';
-              else if (missing.length) clue = 'Ruled out: ' + missing.map(p => p.displayName).join(', ');
+              let clue = t('game.labels.noClueYet');
+              if (held) clue = t('game.labels.inYourHand');
+              else if (holder) clue = t('knowledge.holder', { name: holder.displayName });
+              else if (missing.length) clue = t('knowledge.ruledOut', { names: new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'unit' }).format(missing.map(p => p.displayName)) });
               return (
                 <div key={card} className="flex items-baseline gap-3 py-1.5">
                   <dt className={`w-10 shrink-0 rounded bg-stone-100 text-center font-bold ${/[hd]$/.test(card) ? 'text-red-800' : 'text-slate-900'}`}>{cardLabel(card)}</dt>
@@ -78,7 +78,7 @@ export default function KnowledgePanel({
             })}
           </dl>
           {askers.length > 0 && <p className="mt-2 border-t border-sage/30 pt-2 text-xs text-paper-muted">
-            Asked about this set earlier: {askers.map(p => p.displayName).join(', ')}
+            {t('knowledge.askedEarlier', { names: new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'unit' }).format(askers.map(p => p.displayName)) })}
           </p>}
         </section>
       )}

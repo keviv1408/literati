@@ -1,5 +1,7 @@
 "use client";
 
+import Translate from '@/components/Translate';
+import { t } from '@/lib/i18n';
 import React, { useState } from "react";
 import {
   DndContext,
@@ -112,8 +114,8 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
     .join(" ");
 
   const ariaLabel = isOccupied
-    ? `${player.displayName}${player.isHost ? ", host" : ""}${player.isCurrentUser ? ", you" : ""}${player.isBot ? " (bot)" : ""}`
-    : `Seat ${seatIndex + 1} — waiting for player`;
+    ? t('lobby.playerLabel', { name: player.displayName, context: [player.isHost && 'host', player.isCurrentUser && 'you', player.isBot && 'bot'].filter(Boolean).join('_') || undefined })
+    : t('lobby.waitingSeat', { seat: seatIndex + 1 });
 
   return (
     <div
@@ -149,7 +151,7 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
               <span
                 className="absolute -top-1 -right-1 text-[0.7rem] leading-none"
                 aria-hidden="true"
-                title="Room host"
+                title={t('lobby.roomHost')}
               >
                 👑
               </span>
@@ -187,7 +189,7 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
               ].join(" ")}
               aria-hidden="true"
             >
-              You
+              {t('lobby.you')}
             </span>
           )}
 
@@ -196,7 +198,7 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
               className="text-[0.55rem] text-paper-muted mt-0.5"
               aria-hidden="true"
             >
-              ⠿ drag to reassign
+              {t('lobby.dragToReassign')}
             </span>
           )}
         </>
@@ -209,7 +211,7 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
           >
             ⌛
           </span>
-          <span className="text-xs text-paper-muted font-medium">Waiting…</span>
+          <span className="text-xs text-paper-muted font-medium">{t('lobby.waiting')}</span>
         </>
       )}
     </div>
@@ -293,7 +295,7 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
           className={["text-xs tabular-nums font-mono", style.countText].join(
             " ",
           )}
-          aria-label={`${occupied} of ${seatsPerTeam} seats filled`}
+          aria-label={t('lobby.seatsFilled', { filled: occupied, total: seatsPerTeam })}
         >
           {occupied}/{seatsPerTeam}
         </span>
@@ -302,7 +304,7 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
       {/* Player cards */}
       <ol
         className="flex flex-col gap-2 list-none m-0 p-0"
-        aria-label={`${style.label} player seats`}
+        aria-label={t('lobby.teamSeats', { team: style.label })}
       >
         {entries.map(({ seatIndex, player }) => (
           <li key={player?.playerId ?? seatIndex} className={player ? "list-none animate-player-join" : "list-none"}>
@@ -330,7 +332,7 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
           ].join(" ")}
           aria-hidden="true"
         >
-          {occupied === seatsPerTeam ? `${style.label} is full` : `Drop here to join ${style.label}`}
+          {occupied === seatsPerTeam ? t('lobby.teamFull', { team: style.label }) : t('lobby.dropJoinTeam', { team: style.label })}
         </div>
       )}
     </section>
@@ -398,7 +400,7 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
     >
       <div
         className={["flex flex-row gap-3", className].filter(Boolean).join(" ")}
-        aria-label="Lobby teams"
+        aria-label={t('lobby.lobbyTeams')}
         onKeyDown={event => { if (event.key === "Escape") setKeyboardSource(null); }}
       >
         <DroppableTeamColumn
@@ -437,12 +439,13 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
 
       {!readOnly && (isHost || seats.some(player => player?.isCurrentUser)) && (
         <p id="team-move-help" aria-live="polite" className="mt-2 text-center text-[0.65rem] text-paper-muted">
-          {full ? isHost
-            ? picked ? `Choose an opponent for ${picked.displayName}, or press Escape to cancel.`
-              : "Drag one player onto an opponent to swap teams."
-            : "Both teams are full. The host can swap players."
-            : isHost ? "Drag player cards between columns to change teams." : "Drag your card to the other team to switch."}
-          <span className="sr-only">{full && isHost ? " Use Tab and Enter to choose each player." : " Press Enter on a movable player to change teams."}</span>
+          <Translate
+            i18nKey={full
+              ? isHost ? picked ? 'lobby.moveHelp.chooseOpponent' : 'lobby.moveHelp.swapPlayers' : 'lobby.moveHelp.teamsFull'
+              : isHost ? 'lobby.moveHelp.movePlayers' : 'lobby.moveHelp.moveSelf'}
+            values={{ name: picked?.displayName }}
+            components={{ keyboard: <span className="sr-only" /> }}
+          />
         </p>
       )}
     </DndContext>

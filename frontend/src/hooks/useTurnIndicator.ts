@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * useTurnIndicator — manages the "your turn" visual + turn-start nudges.
@@ -39,7 +40,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { playTurnChime } from '@/lib/audio';
 
 const TURN_VIBRATION_PATTERN = [200, 100, 200];
-const TURN_TITLE = '🔔 Your turn!';
+const TURN_TITLE = t('game.turnTitle');
 const TITLE_FLASH_INTERVAL_MS = 1000;
 
 // ── Public API ────────────────────────────────────────────────────────────────

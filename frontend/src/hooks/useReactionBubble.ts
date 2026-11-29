@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
@@ -9,28 +10,28 @@ import { hashString } from '@/utils/avatar';
 export const REACTION_BUBBLE_MS = 1200;
 const DENIED_REPLY_MS = 1000;
 const GIVEN_LINES = [
-  'ggwp. All yours.',
-  'How did you know?',
-  'Can I pay in snacks?',
-  'Fine. Take good care of it.',
-  'You got me. Here you go.',
-  'Is my hand face up?',
-  'I want visitation rights.',
-  'There goes my whole plan.',
-  'Do I get a receipt?',
+  t('asks.reactions.given_lines0'),
+  t('asks.reactions.given_lines1'),
+  t('asks.reactions.given_lines2'),
+  t('asks.reactions.given_lines3'),
+  t('asks.reactions.given_lines4'),
+  t('asks.reactions.given_lines5'),
+  t('asks.reactions.given_lines6'),
+  t('asks.reactions.given_lines7'),
+  t('asks.reactions.given_lines8'),
 ];
 const DENIED_LINES = [
-  'Wrong number, bestie.',
-  'Go fish. Wait, wrong game.',
-  'Check my sleeves too?',
-  'Nope. Love the confidence.',
-  'My lawyer says no.',
-  'Fresh out of those.',
-  'All vibes, no cards.',
-  'All that suspense for a nope.',
-  'Got any other theories?',
+  t('asks.reactions.denied_lines0'),
+  t('asks.reactions.denied_lines1'),
+  t('asks.reactions.denied_lines2'),
+  t('asks.reactions.denied_lines3'),
+  t('asks.reactions.denied_lines4'),
+  t('asks.reactions.denied_lines5'),
+  t('asks.reactions.denied_lines6'),
+  t('asks.reactions.denied_lines7'),
+  t('asks.reactions.denied_lines8'),
 ];
-const DECLARED_LINES = ['Declared! 🎉', 'Nailed it 🎯', 'Called it 🙌', 'Half-suit secured 🔥'];
+const DECLARED_LINES = [t('asks.reactions.declared_lines0'), t('asks.reactions.declared_lines1'), t('asks.reactions.declared_lines2'), t('asks.reactions.declared_lines3')];
 
 // Keyed on the event so every client shows the same line.
 function pickLine(lines: readonly string[], key: string): string {
@@ -50,7 +51,7 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[]): stri
   ).sort((a, b) => a.seatIndex - b.seatIndex);
   if (!alternatives.length) return pickLine(lines, key);
   const other = alternatives[hashString(key) % alternatives.length];
-  return `You can ask ${other.displayName} too, y’know.`;
+  return t('asks.reactions.otherPlayer', { name: other.displayName });
 }
 
 export function useReactionBubble(
@@ -62,7 +63,7 @@ export function useReactionBubble(
   const askReply = useEffectEvent((ask: AskResultPayload) => {
     const line = _askReply(ask, players);
     if ((ask.batchCardIds?.length ?? 0) < 2) return line;
-    return ask.success ? `Yes, ${cardLabel(ask.cardId)}. ${line}` : `No ${cardLabel(ask.cardId)}. ${line}`;
+    return ask.success ? t('asks.reactions.batchYes', { card: cardLabel(ask.cardId), line }) : t('asks.reactions.batchNo', { card: cardLabel(ask.cardId), line });
   });
   const [shown, setShown] = useState<{ move: typeof move; bubble: AskSpeechBubbleState } | null>(null);
 

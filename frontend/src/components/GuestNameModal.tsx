@@ -16,6 +16,7 @@
  * - Animated entrance
  */
 
+import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import React, {
   FormEvent,
@@ -148,10 +149,10 @@ export default function GuestNameModal() {
             id="guest-modal-title"
             className="text-2xl font-bold text-paper tracking-tight"
           >
-            Welcome to Literati
+            {t('guest.welcomeToLiterati')}
           </h2>
           <p className="mt-1 text-sm text-paper-muted">
-            Choose the name your friends will see at the table.
+            {t('guest.chooseTheNameYourFriendsWillSee')}
           </p>
         </div>
 
@@ -162,7 +163,7 @@ export default function GuestNameModal() {
               htmlFor="guest-display-name"
               className="block text-sm font-medium text-paper mb-1.5"
             >
-              Display Name
+              {t('guest.displayName')}
             </label>
 
             <div className="relative">
@@ -180,7 +181,7 @@ export default function GuestNameModal() {
                     e.currentTarget.form?.requestSubmit();
                   }
                 }}
-                placeholder="e.g. CardShark99"
+                placeholder={t('guest.eGCardshark99')}
                 maxLength={DISPLAY_NAME_MAX_LENGTH}
                 aria-describedby={
                   error ? 'guest-name-error' : 'guest-name-hint'
@@ -226,7 +227,7 @@ export default function GuestNameModal() {
                 id="guest-name-hint"
                 className="mt-1.5 text-xs text-paper-muted"
               >
-                Letters, numbers, spaces, and _ - &#39; . only
+                {t('guest.lettersNumbersSpacesAndOnly')}
               </p>
             )}
           </div>
@@ -248,10 +249,10 @@ export default function GuestNameModal() {
             {isSubmitting ? (
               <span className="flex items-center justify-center gap-2">
                 <CardFan compact />
-                Joining…
+                {t('guest.joining')}
               </span>
             ) : (
-              'Continue as Guest'
+              t('guest.continueAsGuest')
             )}
           </button>
 
@@ -259,7 +260,7 @@ export default function GuestNameModal() {
 
         {/* Footer note */}
         <p className="mt-4 text-center text-xs text-paper-muted">
-          Guest stats are not saved.
+          {t('guest.guestStatsAreNotSaved')}
         </p>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { ApiError, type ProfileResponse } from '@/lib/api';
 import { getSupabaseBrowserClient } from './client';
 
@@ -9,8 +10,8 @@ export async function getMyStats(userId: string): Promise<ProfileResponse> {
       .select('games_completed, games_played, wins, losses, declarations_attempted, declarations_correct, declarations_incorrect')
       .eq('user_id', userId).maybeSingle(),
   ]);
-  if (profile.error || stats.error) throw new Error('Could not load your stats.');
-  if (!profile.data) throw new ApiError(404, 'Profile not found');
+  if (profile.error || stats.error) throw new Error(t('stats.loadError'));
+  if (!profile.data) throw new ApiError(404, t('stats.notFound'));
 
   const row = stats.data;
   const gamesCompleted = row?.games_completed ?? 0;

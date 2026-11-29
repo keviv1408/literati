@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 /**
  * CountdownTimer — generic server-clock countdown with a red warning state.
@@ -62,7 +63,7 @@ export interface CountdownTimerProps {
 export default function CountdownTimer({
   expiresAt,
   durationMs,
-  label = 'Timer',
+  label = t('game.labels.timer'),
   isMyTimer = false,
   onExpiry,
   className = '',
@@ -139,11 +140,10 @@ export default function CountdownTimer({
           ]
             .filter(Boolean)
             .join(' ')}
-          aria-label={`${secs} seconds remaining`}
+          aria-label={t('game.timer.remaining', { count: secs })}
           data-testid="countdown-timer-seconds"
         >
-          {secs}s
-        </span>
+          {t('game.timer.secondsShort', { count: secs })}</span>
       </div>
 
       {/* Progress bar */}
@@ -153,7 +153,7 @@ export default function CountdownTimer({
         aria-valuenow={secs}
         aria-valuemin={0}
         aria-valuemax={Math.ceil(durationMs / 1000)}
-        aria-label={`${secs} seconds remaining`}
+        aria-label={t('game.timer.remaining', { count: secs })}
         data-testid="countdown-timer-bar"
       >
         <div

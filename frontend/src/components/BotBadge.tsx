@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from '@/lib/i18n';
 import React from "react";
 
 export type BadgeSize = "xs" | "sm" | "md" | "lg";
@@ -83,7 +84,7 @@ export const BotBadge: React.FC<BotBadgeProps> = ({
   title,
 }) => {
   const cfg = SIZE_CONFIG[size];
-  const tooltip = title ?? `${displayName} (Bot)`;
+  const tooltip = title ?? t('shared.botName', { name: displayName });
 
   return (
     <span

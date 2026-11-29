@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
@@ -58,12 +59,12 @@ export function getPlayerSeatElement(playerId: string): HTMLElement | null {
 }
 
 const BOT_ASK_BUBBLE_LEAD_INS = {
-  known_holder: ['Locking in', 'Pretty sure'],
-  teammate_signal_followup: ['Following clues', 'Reading signals'],
-  closeout_push: ['Closing in', 'Pressing now'],
-  priority_guess: ['Highly likely', 'Best guess'],
-  signal_probe: ['Testing waters', 'Worth probing'],
-  emergency_guess: ['Just guessing', 'Last resort'],
+  known_holder: [t('asks.leadIns.locking_in'), t('asks.leadIns.pretty_sure')],
+  teammate_signal_followup: [t('asks.leadIns.following_clues'), t('asks.leadIns.reading_signals')],
+  closeout_push: [t('asks.leadIns.closing_in'), t('asks.leadIns.pressing_now')],
+  priority_guess: [t('asks.leadIns.highly_likely'), t('asks.leadIns.best_guess')],
+  signal_probe: [t('asks.leadIns.testing_waters'), t('asks.leadIns.worth_probing')],
+  emergency_guess: [t('asks.leadIns.just_guessing'), t('asks.leadIns.last_resort')],
 } as const;
 
 function _stableHash(input: string): number {
@@ -91,7 +92,7 @@ function _botAskLeadIn(result: AskResultPayload): string {
 
   const leadIns = BOT_ASK_BUBBLE_LEAD_INS[narration.reason];
   const leadIn = leadIns[_stableHash(templateKey) % leadIns.length];
-  return `${leadIn}. `;
+  return leadIn;
 }
 
 function _localAskTiming(speed: number, continuation: boolean, success: boolean, paced: boolean) {
@@ -141,9 +142,9 @@ export function useAskResultAnimations(
       // A batch has one question and one answer per attempted card.
       const { checkMs, replyMs, motionMs } = result.animation ?? _localAskTiming(botDelayMs, index > 0, result.success, paced);
       if (checkMs) {
-        const question = targetName ? targetName + ', can I have the' : 'Can I have the';
+        const questionKey = targetName ? 'named' : 'unnamed';
         const leadIn = cards.length === 1 ? _botAskLeadIn(result) : '';
-        setFrame({ result, tableAsk, question: { seat: asker, variant: 'ask', text: leadIn + question, cards } });
+        setFrame({ result, tableAsk, question: { seat: asker, variant: 'ask', text: '', cards, targetName, leadIn, questionKey } });
         replyTimer = setTimeout(() => setFrame(reply), checkMs);
       } else {
         setFrame(reply);

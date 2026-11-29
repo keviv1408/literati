@@ -1,4 +1,5 @@
 'use client';
+import { t } from '@/lib/i18n';
 
 import PlayingCard from '@/components/PlayingCard';
 import tabletopStyles from './BrowserTabletop.module.css';
@@ -23,7 +24,7 @@ function halfSuitPip(halfSuitId: string): { symbol: string; isRed: boolean; tier
   return {
     symbol: SUIT_SYMBOLS[suit as keyof typeof SUIT_SYMBOLS] ?? '?',
     isRed: suit === 'h' || suit === 'd',
-    tier: tier === 'high' ? 'H' : 'L',
+    tier: t(tier === 'high' ? 'cards.highAbbreviation' : 'cards.lowAbbreviation'),
   };
 }
 
@@ -39,14 +40,14 @@ function BookZone({
     <div
       className="book-zone"
       data-testid={`table-books-team${teamId}`}
-      aria-label={`Team ${teamId} declared books`}
+      aria-label={t('declarations.booksLabel', { team: teamId })}
     >
       <div
         className={`book-team-label font-semibold uppercase tracking-[0.18em] sm:tracking-[0.28em] ${teamId === 2 ? 'top-0 text-violet-200/60' : 'bottom-0 text-emerald-200/60'}`}
         aria-hidden="true"
       >
-        <span className="sm:hidden">T{teamId}</span>
-        <span className="hidden sm:inline">Team {teamId}</span>
+        <span className="sm:hidden">{t('declarations.teamShort', { team: teamId })}</span>
+        <span className="hidden sm:inline">{t('declarations.team', { team: teamId })}</span>
       </div>
       <div className="book-row">
         {teamBooks.map((declaredSuit) => {
@@ -99,7 +100,7 @@ export default function DeclaredBooksTable({
     <div
       className={`${tabletopStyles.books} absolute inset-0 grid grid-rows-2`}
       data-testid="declared-books-table"
-      aria-label={`Declared books table for a ${playerCount === 6 ? '3v3' : '4v4'} game`}
+      aria-label={t('declarations.booksTableLabel', { format: playerCount === 6 ? '3v3' : '4v4' })}
     >
       <div
         className={`${tabletopStyles.flatRim} absolute inset-2 sm:inset-3 rounded-[50%] border border-emerald-800/40 sm:border-2 sm:border-emerald-800/50 bg-emerald-900/15 shadow-inner shadow-black/40`}
