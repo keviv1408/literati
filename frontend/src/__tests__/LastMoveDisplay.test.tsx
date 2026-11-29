@@ -218,10 +218,36 @@ describe('structured move rendering', () => {
       ? 'Alice ran out of time declaring High Hearts — Team 2 scores'
       : 'Alice declared High Hearts — incorrect! Team 2 scores');
   });
+});
 
-  it('keeps legacy text as plain text', () => {
-    render(<LastMoveDisplay players={PLAYERS} message="Alice asked Bob for 9♠ — got it" />);
-    expect(screen.getByLabelText('Last move').querySelector('[data-ask-result]')).toBeNull();
-    expect(screen.getByLabelText('Last move')).toHaveTextContent('Alice asked Bob for 9♠ — got it');
+describe('legacy move banners', () => {
+  it.each([
+    ['got it', 'received'],
+    ['denied', 'denied'],
+  ])('restores team colors, suit colors and the result mark for %s', (outcome, mark) => {
+    const message = `Alice asked Bob for 6♦ — ${outcome}`;
+    render(<LastMoveDisplay players={PLAYERS} message={message} />);
+    const banner = screen.getByLabelText('Last move');
+    expect(banner.textContent).toBe(message);
+    expect(screen.getByText('Alice')).toHaveClass('name-coral');
+    expect(screen.getByText('Bob')).toHaveClass('text-violet-700');
+    expect(screen.getByText('6♦')).toHaveClass('text-red-600');
+    expect(banner.querySelector(`[data-ask-result="${mark}"]`)).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('restores declaration styling after a timeout', () => {
+    const message = 'Alice ran out of time declaring High Hearts — Team 2 scores';
+    render(<LastMoveDisplay players={PLAYERS} message={message} />);
+    expect(screen.getByLabelText('Last move').textContent).toBe(message);
+    expect(screen.getByText('Hearts')).toHaveClass('text-red-600');
+    expect(screen.getByText('Team 2 scores')).toHaveClass('text-violet-700');
+  });
+
+  it('keeps exceptional messages as plain text', () => {
+    const message = 'All human players disconnected, so the game was abandoned.';
+    render(<LastMoveDisplay players={PLAYERS} message={message} />);
+    const banner = screen.getByLabelText('Last move');
+    expect(banner.textContent).toBe(message);
+    expect(banner.querySelector('[data-ask-result]')).toBeNull();
   });
 });

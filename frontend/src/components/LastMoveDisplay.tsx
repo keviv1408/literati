@@ -1,6 +1,7 @@
 'use client';
 
 import type { GamePlayer, MovePresentation } from '@/types/game';
+import LegacyMoveSummary from '@/components/LegacyMoveSummary';
 import MoveSummaryContent from '@/components/MoveSummaryContent';
 
 interface LastMoveDisplayProps {
@@ -24,7 +25,9 @@ export default function LastMoveDisplay({
       data-testid={testId}
     >
       <span className="text-center">
-        <MoveSummaryContent message={message} players={players} />
+        {typeof message === 'string'
+          ? <LegacyMoveSummary message={message} players={players} />
+          : <MoveSummaryContent message={message} players={players} />}
       </span>
     </div>
   );
