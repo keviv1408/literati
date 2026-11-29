@@ -16,7 +16,7 @@ export default function AskedCardFan({ ask }: { ask: TableAsk }) {
             '--tilt': offset * 6.5 + 'deg',
             '--drop': Math.abs(offset) * 3 + 'px',
           } as CSSProperties}>
-            <div className="asked-card-face" data-exiting={denied && ask.exitMs ? true : undefined}
+            <div className={denied && ask.exitMs ? 'asked-card-face denied-card-exit' : 'asked-card-face'}
               style={ask.exitMs ? { '--denial-ms': ask.exitMs + 'ms' } as CSSProperties : undefined}>
               <PlayingCard cardId={card} size="lg" />
               {denied && <span className="asked-card-no">{t('asks.AskedCardFan.no')}</span>}
