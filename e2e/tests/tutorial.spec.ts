@@ -1,7 +1,21 @@
 import { expect, test } from '@playwright/test';
 
+test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+test('Got it advances every intro slide without choosing an answer', async ({ page }) => {
+  await page.goto('/tutorial');
+  const intro = page.getByRole('dialog');
+  const gotIt = intro.getByRole('button', { name: 'Got it' });
+  for (const title of ['Meet your team', 'Find a half-suit', 'What can Maya ask for?']) {
+    await expect(intro.getByRole('heading', { name: title })).toBeVisible();
+    await expect(gotIt).toBeEnabled();
+    await gotIt.tap();
+  }
+  await expect(intro).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Follow the queen' })).toBeVisible();
+});
+
 test('the intro waits for the learner before Maya asks Raj for the queen', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install();
   await page.goto('/tutorial');
@@ -13,7 +27,8 @@ test('the intro waits for the learner before Maya asks Raj for the queen', async
   await page.clock.fastForward(15_000);
   await expect(banner).toHaveCount(0);
   await intro.getByRole('button', { name: 'Raj', exact: true }).click();
-  await expect(gotIt).toBeDisabled();
+  await expect(intro.getByRole('status')).toContainText('Raj is an opponent');
+  await expect(gotIt).toBeEnabled();
   await intro.getByRole('button', { name: 'Maya', exact: true }).click();
   await gotIt.click();
   await intro.getByRole('button', { name: 'High Clubs' }).click();

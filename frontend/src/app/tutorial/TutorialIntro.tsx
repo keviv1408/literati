@@ -19,7 +19,6 @@ export default function TutorialIntro({ onDone }: { onDone: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const player = LESSON_PLAYERS.find(p => p.id === seat);
-  const ready = [player?.teamId === 1, half === 'high_c', card === '12_c'][slide];
 
   useEffect(() => {
     const element = dialog.current;
@@ -37,7 +36,7 @@ export default function TutorialIntro({ onDone }: { onDone: () => void }) {
         </div>
         <h2 id="intro-title" ref={title} tabIndex={-1}>{titles[slide]}</h2>
         {slide === 0 && <>
-          <p>Six players, two teams. Every other seat is on your team. Tap a teammate.</p>
+          <p>Six players, two teams. Every other seat is on your team. Can you spot a teammate?</p>
           <div className={styles.seats} role="group" aria-label="Seats around the table">
             {LESSON_PLAYERS.map(p => (
               <button type="button" key={p.id} className={styles.seat} data-team={p.teamId}
@@ -48,9 +47,10 @@ export default function TutorialIntro({ onDone }: { onDone: () => void }) {
               </button>
             ))}
           </div>
-          <p className={styles.feedback} role="status">{player && (player.teamId === 1
-            ? 'Yes! You, Maya and Ana play together. Win five of the eight half-suits to win the game.'
-            : `${player.name} is an opponent. Count two seats around from you.`)}</p>
+          <p className={styles.feedback} role="status">{!player
+            ? 'Win five of the eight half-suits to win the game.'
+            : player.teamId === 1 ? 'Yes! You, Maya and Ana play together.'
+            : `${player.name} is an opponent. Count two seats around from you.`}</p>
         </>}
         {slide === 1 && <>
           <p>Leave out the 7s. Each suit splits into two groups of six. Tap High Clubs to find the queen.</p>
@@ -62,9 +62,7 @@ export default function TutorialIntro({ onDone }: { onDone: () => void }) {
             {getHalfSuitCards(half, TUTORIAL_VARIANT).map(id =>
               <PlayingCard key={id} cardId={id} size="lg" className={styles.face} />)}
           </div>
-          <p className={styles.feedback} role="status">{half === 'high_c'
-            ? 'To declare, name each card’s holder on your team. Get all six right to score. One mistake gives your opponents the point.'
-            : 'Low Clubs runs from ace to six.'}</p>
+          <p className={styles.feedback}>To declare, name each card’s holder on your team. Get all six right to score. One mistake gives your opponents the point.</p>
         </>}
         {slide === 2 && <>
           <p>Maya holds J♣. She can ask an opponent for a missing High Club. Which card fits?</p>
@@ -74,14 +72,13 @@ export default function TutorialIntro({ onDone }: { onDone: () => void }) {
                 onClick={() => setCard(id)}><PlayingCard cardId={id} size="lg" /></button>
             ))}
           </div>
-          <p className={styles.feedback} role="status">{card === '12_c'
-            ? 'Yes. If Raj has Q♣, he gives it to Maya and she asks again. If he says no, Raj takes the turn.'
-            : card === '4_c' ? '4♣ is a Low Club. Look for another High Club.'
-            : card === '11_c' ? 'Maya already holds J♣. Pick a card she is missing.' : ''}</p>
+          <p className={styles.feedback} role="status">{card === '4_c' ? '4♣ is a Low Club. Look for another High Club.'
+            : card === '11_c' ? 'Maya already holds J♣. Pick a card she is missing.'
+            : `${card ? 'Yes! ' : ''}If Raj has the card, he gives it to Maya and she asks again. If he says no, Raj takes the turn.`}</p>
         </>}
         <div className={styles.actions}>
           {slide > 0 && <button className={styles.back} onClick={() => setSlide(slide - 1)}>Back</button>}
-          <button className={styles.confirm} disabled={!ready}
+          <button type="button" className={styles.confirm}
             onClick={() => slide === titles.length - 1 ? onDone() : setSlide(slide + 1)}>Got it</button>
         </div>
       </div>

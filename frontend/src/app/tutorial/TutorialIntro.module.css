@@ -65,5 +65,4 @@
 .actions { margin-top: 1.1rem; }
 .back { color: #c3cbd9; }
 .confirm { margin-left: auto; min-width: 6.5rem; min-height: 2.75rem; border-radius: .55rem; background: var(--color-gold); color: var(--color-felt); font-weight: 700; }
-.confirm:hover:enabled { filter: brightness(1.1); }
-.confirm:disabled { opacity: .45; }
+.confirm:hover { filter: brightness(1.1); }
