@@ -1,5 +1,6 @@
 'use client';
 import { t } from '@/lib/i18n';
+import DeclarationDndContext from '@/components/DeclarationDndContext';
 
 /**
  * DeclareModal — lets the current-turn player declare a half-suit.
@@ -22,7 +23,6 @@ import { t } from '@/lib/i18n';
 
 import { useState, useEffect, useCallback } from 'react';
 import {
-  DndContext,
   DragEndEvent,
   DragOverlay,
   DragStartEvent,
@@ -72,6 +72,7 @@ function DraggableCard({
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: cardId,
+    attributes: { roleDescription: t('declarations.drag.role') },
     disabled: !isDraggable,
   });
 
@@ -131,6 +132,7 @@ function TeammateDropZone({
   const isDisabled = isMe;
   const { setNodeRef, isOver } = useDroppable({
     id: playerId,
+    data: { name: player.displayName },
     disabled: isDisabled || isSubmitted,
   });
 
@@ -159,6 +161,11 @@ function TeammateDropZone({
       data-testid="teammate-drop-zone"
       data-player-id={playerId}
     >
+      {!isDisabled && !isSubmitted && hasSelectedCard && (
+        <button type="button" className="sr-only focus:not-sr-only">
+          {t('declarations.assignLabel', { name: player.displayName })}
+        </button>
+      )}
       <Avatar displayName={player.displayName} avatarId={player.avatarId} size="sm" />
       <span className="text-[0.65rem] font-medium text-slate-200 truncate max-w-full text-center leading-tight">
         {player.displayName}
@@ -489,7 +496,7 @@ export default function DeclareModal({
             </div>
           ) : (
             /* Step 2: Drag-and-drop card assignment */
-            <DndContext
+            <DeclarationDndContext
               sensors={sensors}
               collisionDetection={closestCenter}
               onDragStart={handleDragStart}
@@ -578,7 +585,7 @@ export default function DeclareModal({
                   </div>
                 ) : null}
               </DragOverlay>
-            </DndContext>
+            </DeclarationDndContext>
           )}
         </div>
 

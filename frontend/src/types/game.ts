@@ -543,10 +543,10 @@ export const SUIT_SYMBOLS: Record<CardSuit, string> = {
 };
 
 export const SUIT_NAMES: Record<CardSuit, string> = {
-  s: t('cardLabels.suits.s'),
-  h: t('cardLabels.suits.h'),
-  d: t('cardLabels.suits.d'),
-  c: t('cardLabels.suits.c'),
+  get s() { return t('cardLabels.suits.s'); },
+  get h() { return t('cardLabels.suits.h'); },
+  get d() { return t('cardLabels.suits.d'); },
+  get c() { return t('cardLabels.suits.c'); },
 };
 
 export const SUIT_COLORS: Record<CardSuit, string> = {

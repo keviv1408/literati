@@ -1,5 +1,6 @@
 'use client';
 
+import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { Suspense, useMemo } from 'react';
@@ -21,6 +22,7 @@ function Entry() {
 }
 
 export default function AndroidEntry() {
+  useLanguage();
   return (
     <Suspense fallback={
       <main role="status" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-felt text-paper">

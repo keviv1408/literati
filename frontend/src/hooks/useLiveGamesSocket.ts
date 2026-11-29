@@ -22,6 +22,7 @@
 
 'use client';
 
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { getLiveGames, type LiveGame, API_URL } from '@/lib/api';
@@ -57,7 +58,7 @@ export function useLiveGamesSocket(): UseLiveGamesSocketResult {
   const [games, setGames] = useState<LiveGame[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isFallback, setIsFallback] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedMessage();
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -76,10 +77,10 @@ export function useLiveGamesSocket(): UseLiveGamesSocketResult {
       }
     } catch {
       if (mountedRef.current) {
-        setError(t('liveGames.loadError'));
+        setError(() => t('liveGames.loadError'));
       }
     }
-  }, []);
+  }, [setError]);
 
   const startPolling = useCallback(() => {
     if (pollTimerRef.current) return; // already polling
@@ -189,10 +190,10 @@ export function useLiveGamesSocket(): UseLiveGamesSocketResult {
 
     ws.onerror = () => {
       if (!mountedRef.current) return;
-      setError(t('liveGames.connectionError'));
+      setError(() => t('liveGames.connectionError'));
       // onclose will fire after onerror and handle reconnect
     };
-  }, [startPolling, stopPolling]);
+  }, [startPolling, stopPolling, setError]);
 
   // ── Mount / unmount ──────────────────────────────────────────────────────
 

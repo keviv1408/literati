@@ -33,11 +33,11 @@ import { halfSuitLabel, SUIT_SYMBOLS } from '@/types/game';
 // Displayed in a 4-column grid: Low Spades | High Spades | Low Hearts | High Hearts
 // … etc.  We group by suit so the visual pairs (Low/High) are adjacent.
 
-const SUITS: Array<{ id: 's' | 'h' | 'd' | 'c'; label: string }> = [
-  { id: 's', label: t('results.spades') },
-  { id: 'h', label: t('results.hearts') },
-  { id: 'd', label: t('results.diamonds') },
-  { id: 'c', label: t('results.clubs') },
+const SUITS: Array<{ id: 's' | 'h' | 'd' | 'c'; labelKey: string }> = [
+  { id: 's', labelKey: 'results.spades' },
+  { id: 'h', labelKey: 'results.hearts' },
+  { id: 'd', labelKey: 'results.diamonds' },
+  { id: 'c', labelKey: 'results.clubs' },
 ];
 
 const TIEBREAKER_HALF_SUIT: HalfSuitId = 'high_d';
@@ -347,7 +347,8 @@ export default function GameOverScreen({
 
         {/* Grid: 4 suits × 2 tiers (Low / High) */}
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-          {SUITS.map(({ id: suitId, label: suitLabel }) => {
+          {SUITS.map(({ id: suitId, labelKey }) => {
+            const suitLabel = t(labelKey);
             const sym = SUIT_SYMBOLS[suitId];
             const isRed = suitId === 'h' || suitId === 'd';
             const symbolClass = isRed ? 'text-red-400' : 'text-slate-300';

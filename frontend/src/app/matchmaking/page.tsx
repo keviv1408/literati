@@ -15,6 +15,8 @@
  *   6. "Cancel" button sends 'leave-queue' and resets to filter form.
  */
 
+import { useLanguage } from '@/hooks/useLanguage';
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
@@ -45,6 +47,7 @@ interface MatchmakingActivitySummary {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function MatchmakingPage() {
+  useLanguage();
   const router = useRouter();
   const { session: account, loading: accountLoading, displayName: accountName } = useAccount();
   const { guestSession, ensureGuestName } = useGuestSession();
@@ -58,7 +61,7 @@ export default function MatchmakingPage() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [autoJoinFilter, setAutoJoinFilter] = useState<MatchmakingFilter | null>(null);
   const [isFetching, setIsFetching] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useLocalizedMessage();
   const [activitySummary, setActivitySummary] = useState<MatchmakingActivitySummary | null>(null);
 
   // ── WebSocket matchmaking hook ───────────────────────────────────────────────
@@ -144,7 +147,7 @@ export default function MatchmakingPage() {
       setAutoJoinFilter({ playerCount, cardRemovalVariant: cardVariant });
     } catch (err) {
       setFetchError(
-        playerError(err, 'matchmaking.connectionFailed')
+        () => playerError(err, 'matchmaking.connectionFailed')
       );
     } finally {
       setIsFetching(false);

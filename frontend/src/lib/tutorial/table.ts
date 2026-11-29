@@ -21,8 +21,6 @@ export function toGamePlayers(state: TableState, players = PLAYERS): GamePlayer[
 export function askPayloadFor(step: Step, before: TableState, players = PLAYERS): AskResultPayload | null {
   if (step.kind !== 'ask') return null;
   const success = askSucceeds(before, step);
-  const asker = players.find(player => player.id === step.asker)?.name ?? step.asker;
-  const target = players.find(player => player.id === step.target)?.name ?? step.target;
   return {
     type: 'ask_result',
     askerId: step.asker,
@@ -30,6 +28,10 @@ export function askPayloadFor(step: Step, before: TableState, players = PLAYERS)
     cardId: step.card,
     success,
     newTurnPlayerId: success ? step.asker : step.target,
-    lastMove: t(success ? 'tutorial.askSuccess' : 'tutorial.askDenied', { asker, target, card: cardLabel(step.card) }),
+    get lastMove() {
+      const asker = players.find(player => player.id === step.asker)?.name ?? step.asker;
+      const target = players.find(player => player.id === step.target)?.name ?? step.target;
+      return t(success ? 'tutorial.askSuccess' : 'tutorial.askDenied', { asker, target, card: cardLabel(step.card) });
+    },
   };
 }

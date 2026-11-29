@@ -1,8 +1,10 @@
 'use client';
 
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { t } from '@/lib/i18n';
+import DeclarationDndContext from '@/components/DeclarationDndContext';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DndContext, DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
+import { DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
 import { VoiceProvider } from '@/contexts/VoiceContext';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
@@ -58,7 +60,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const [declarationResult, setDeclarationResult] = useState<DeclarationResultPayload | null>(null);
   const [selected, setSelected] = useState<CardId | null>(null);
   const [dragged, setDragged] = useState<CardId | null>(null);
-  const [hint, setHint] = useState('');
+  const [hint, setHint] = useLocalizedMessage();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
   const state = useMemo(() => computeState(PRACTICE_DEAL, PRACTICE_ASKS, played - 1, PLAYERS), [played]);
@@ -125,16 +127,16 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
     setRequested([]);
     setSelected(null);
     setDragged(null);
-    setHint('');
+    setHint(null);
   }
 
   function openSuit(id: HalfSuitId) {
     if (!canAct) return;
     if (id !== 'low_d' || declareMode !== atDeclaration) {
-      setHint(atDeclaration ? t('practice.chooseDeclare') : t('practice.chooseAsk'));
+      setHint(() => atDeclaration ? t('practice.chooseDeclare') : t('practice.chooseAsk'));
       return;
     }
-    setHint('');
+    setHint(null);
     if (declareMode) {
       setAssignment(Object.fromEntries(diamonds.filter(c => state.hands.you.includes(c)).map(c => [c, 'you'])));
       setPicker('declare');
@@ -146,7 +148,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   function askSeat(id: string) {
     if (!canAct) return;
     if (!next || requested.length !== 1 || requested[0] !== next.card || id !== next.target) {
-      if (next) setHint(t('practice.askHint', { card: cardLabel(next.card), player: playerName(next.target) }));
+      if (next) setHint(() => t('practice.askHint', { card: cardLabel(next.card), player: playerName(next.target) }));
       return;
     }
     closePicker();
@@ -157,20 +159,20 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
     if (!diamonds.includes(card) || state.hands.you.includes(card) || id === 'you' || !PLAYERS.some(p => p.id === id && p.teamId === 1)) return;
     setAssignment(previous => ({ ...previous, [card]: id }));
     setSelected(null);
-    setHint('');
+    setHint(null);
   }
 
   function confirm() {
     if (!declareIsCorrect(state, declaration)) {
       const missed = diamonds.find(card => !state.hands[assignment[card]]?.includes(card));
-      if (missed) setHint(t('practice.holderHint', { card: cardLabel(missed) }));
+      if (missed) setHint(() => t('practice.holderHint', { card: cardLabel(missed) }));
       return;
     }
     closePicker();
     setDeclarationResult({
       type: 'declaration_result', declarerId: declaration.declarer, halfSuitId: declaration.halfSuit,
       assignment, correct: true, winningTeam: 1, newTurnPlayerId: state.turn,
-      lastMove: t('practice.declarationMove'),
+      get lastMove() { return t('practice.declarationMove'); },
     });
     playDeclarationSuccess();
   }
@@ -221,7 +223,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
         onRemoveCard={card => {
           setAssignment(previous => Object.fromEntries(Object.entries(previous).filter(([c]) => c !== card)));
           setSelected(null);
-          setHint('');
+          setHint(null);
         }}>{practiceSeat}</DeclareDropSeat>
     );
   }
@@ -241,7 +243,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
         </header>
         <LastMoveDisplay message={lastMove} players={players} />
         <DeclarationCardReveal reveal={stage === 'play' ? declarationResult : null} players={players} variant={TUTORIAL_VARIANT} />
-        <DndContext sensors={sensors} collisionDetection={pointerWithin}
+        <DeclarationDndContext sensors={sensors} collisionDetection={pointerWithin}
           onDragStart={({ active }) => { setDragged(String(active.id).replace(/^declare-/, '')); setSelected(null); }}
           onDragEnd={({ active, over }) => {
             setDragged(null);
@@ -270,14 +272,14 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
               {picker === 'ask' ? (
                 <InlineAskTray myHand={state.hands.you} variant={TUTORIAL_VARIANT} halfSuitId="low_d"
                   selectedCardIds={requested} onToggleCard={card => {
-                    setHint('');
+                    setHint(null);
                     setRequested(previous => previous.includes(card) ? previous.filter(c => c !== card) : [...previous, card]);
                   }} />
               ) : picker === 'declare' ? (
                 <InlineDeclareTray halfSuitId="low_d" unassignedCards={remaining} selectedCard={selected}
                   assignedCount={diamonds.length - remaining.length} totalCards={diamonds.length} isComplete={!remaining.length}
                   isLoading={false} onTimerExpiry={() => {}} onConfirm={confirm}
-                  onTapCard={card => { setHint(''); setSelected(selected === card ? null : card); }} />
+                  onTapCard={card => { setHint(null); setSelected(selected === card ? null : card); }} />
               ) : (
                 <HalfSuitHand hand={table.hands.you} variant={TUTORIAL_VARIANT}
                   onSelect={canAct ? openSuit : undefined}
@@ -286,7 +288,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
             </div>
           </footer>
           <DragOverlay dropAnimation={null}>{dragged && <PlayingCard cardId={dragged} size="md" selected />}</DragOverlay>
-        </DndContext>
+        </DeclarationDndContext>
         {bubble && <AskSpeechBubbleOverlay bubble={bubble} />}
       </div>
       {stage === 'intro' && <div className={styles.popupOverlay}>

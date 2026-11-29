@@ -40,7 +40,6 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { playTurnChime } from '@/lib/audio';
 
 const TURN_VIBRATION_PATTERN = [200, 100, 200];
-const TURN_TITLE = t('game.turnTitle');
 const TITLE_FLASH_INTERVAL_MS = 1000;
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -109,15 +108,27 @@ export function useTurnIndicator(
   useEffect(() => {
     if (!indicatorActive || typeof document === 'undefined') return;
 
-    const originalTitle = document.title;
+    let originalTitle = document.title;
+    let isAppTitle = originalTitle === t('app.title');
+    let flashTitle: string | null = null;
+    const restoreTitle = () => {
+      if (document.title === flashTitle) document.title = isAppTitle ? t('app.title') : originalTitle;
+      flashTitle = null;
+    };
     const id = setInterval(() => {
-      document.title =
-        document.hidden && document.title === originalTitle ? TURN_TITLE : originalTitle;
+      if (document.hidden && document.title !== flashTitle) {
+        originalTitle = document.title;
+        isAppTitle = originalTitle === t('app.title');
+        flashTitle = t('game.turnTitle');
+        document.title = flashTitle;
+      } else {
+        restoreTitle();
+      }
     }, TITLE_FLASH_INTERVAL_MS);
 
     return () => {
       clearInterval(id);
-      document.title = originalTitle;
+      restoreTitle();
     };
   }, [indicatorActive]);
 

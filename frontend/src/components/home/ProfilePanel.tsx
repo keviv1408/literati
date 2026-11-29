@@ -4,6 +4,7 @@ import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AccountControls from '@/components/AccountControls';
+import LanguageControl from '@/components/LanguageControl';
 import { isAndroidBuild } from '@/lib/appPaths';
 import styles from './Guide.module.css';
 
@@ -29,8 +30,6 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
     return () => document.removeEventListener('pointerdown', _dismissOutside);
   }, [open]);
 
-  if (isAndroidBuild() && !guestName) return null;
-
   return (
     <div ref={container} className={styles.profile}
       onBlur={event => {
@@ -51,6 +50,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
         </svg>
       </button>
       <div id="home-profile" className={styles.profilePanel} hidden={!open}>
+        <LanguageControl />
         {guestName && (
           <div className={styles.guest}>
             <span><Translate i18nKey="account.playingAs" values={{ name: guestName }} components={{ name: <strong /> }} /></span>

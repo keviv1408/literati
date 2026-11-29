@@ -14,6 +14,7 @@
  * display instantly without an additional API round-trip.
  */
 
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
@@ -120,7 +121,7 @@ function CreateRoomForm({
   // ── Form state ─────────────────────────────────────────────────────────────
   const [playerCount, setPlayerCount] = useState<6 | 8>(6);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedMessage();
 
   // ── Focus management ───────────────────────────────────────────────────────
   const firstRadioRef = useRef<HTMLInputElement>(null);
@@ -171,17 +172,17 @@ function CreateRoomForm({
               router.push(getExistingRoomPath(existing));
               return;
             }
-            setError(t('rooms.youAlreadyHaveAnActiveRoomRejoin'));
+            setError(() => t('rooms.youAlreadyHaveAnActiveRoomRejoin'));
           } else {
-            setError(playerError(err));
+            setError(() => playerError(err));
           }
         } else {
-          setError(t('rooms.couldNotReachTheServerPleaseTry'));
+          setError(() => t('rooms.couldNotReachTheServerPleaseTry'));
         }
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, playerCount, displayName, guestSession, account, onClose, router]
+    [isSubmitting, playerCount, displayName, guestSession, account, onClose, router, setError]
   );
 
   return createPortal(

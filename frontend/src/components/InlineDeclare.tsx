@@ -46,6 +46,7 @@ export function DeclareDraggableCard({
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `declare-${cardId}`,
+    attributes: { roleDescription: t('declarations.drag.role') },
     disabled,
   });
 
@@ -96,7 +97,7 @@ export function DeclareDropSeat({
   disabled: boolean;
 }) {
   const canAssign = !isMe && !disabled;
-  const { setNodeRef, isOver } = useDroppable({ id: playerId, disabled: !canAssign });
+  const { setNodeRef, isOver } = useDroppable({ id: playerId, data: { name }, disabled: !canAssign });
 
   return (
     <div

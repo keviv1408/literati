@@ -11,10 +11,8 @@ export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
   | { variant: 'given' | 'denied' | 'declared' }
 );
 
-const CARD_LIST = new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'conjunction' });
-
 function _renderCards(cards: CardId[]) {
-  return CARD_LIST.formatToParts(cards).map(({ type, value }) => {
+  return new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'conjunction' }).formatToParts(cards).map(({ type, value }) => {
     if (type === 'literal') return value;
     const { suit } = parseCard(value);
     return (

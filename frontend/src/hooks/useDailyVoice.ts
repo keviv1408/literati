@@ -1,5 +1,6 @@
 'use client';
 
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { t } from '@/lib/i18n';
 import { playerError } from '@/lib/playerError';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -87,7 +88,7 @@ function normalizeParticipants(
     next[playerId] = {
       playerId,
       sessionId: participant.session_id,
-      displayName: participant.user_name || t('shared.player'),
+      get displayName() { return participant.user_name || t('shared.player'); },
       local: Boolean(participant.local),
       connected: true,
       muted: isParticipantMuted(participant),
@@ -112,7 +113,7 @@ export function useDailyVoice({
   const [isJoining, setIsJoining] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [isMicOn, setIsMicOn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedMessage();
 
   const clearVoiceState = useCallback(() => {
     setParticipants({});
@@ -174,28 +175,28 @@ export function useDailyVoice({
     });
 
     callObject.on('error', (event: DailyEventObject<'error'>) => {
-      setError(playerError(event.errorMsg, 'voice.unavailable'));
+      setError(() => playerError(event.errorMsg, 'voice.unavailable'));
       clearVoiceState();
     });
 
     callObject.on('nonfatal-error', (event: DailyEventObject<'nonfatal-error'>) => {
-      setError(playerError(event.errorMsg, 'voice.unavailable'));
+      setError(() => playerError(event.errorMsg, 'voice.unavailable'));
     });
 
     callObjectRef.current = callObject;
     return callObject;
-  }, [clearVoiceState, syncParticipants]);
+  }, [clearVoiceState, syncParticipants, setError]);
 
   const joinVoice = useCallback(async () => {
     if (isJoining || isJoined) return;
 
     if (!roomCode || !bearerToken) {
-      setError(t('voice.credentialsMissing'));
+      setError(() => t('voice.credentialsMissing'));
       return;
     }
 
     if (!canJoin) {
-      setError(t('voice.seatRequired'));
+      setError(() => t('voice.seatRequired'));
       return;
     }
 
@@ -228,7 +229,7 @@ export function useDailyVoice({
     } catch (joinError) {
       clearVoiceState();
 
-      setError(playerError(joinError, 'voice.unavailable'));
+      setError(() => playerError(joinError, 'voice.unavailable'));
     }
   }, [
     bearerToken,
@@ -240,6 +241,7 @@ export function useDailyVoice({
     isJoined,
     isJoining,
     roomCode,
+    setError,
     syncParticipants,
   ]);
 
@@ -261,7 +263,7 @@ export function useDailyVoice({
     } finally {
       clearVoiceState();
     }
-  }, [clearVoiceState]);
+  }, [clearVoiceState, setError]);
 
   const toggleMic = useCallback(() => {
     const callObject = callObjectRef.current;
@@ -288,7 +290,7 @@ export function useDailyVoice({
         },
       };
     });
-  }, [isJoined]);
+  }, [isJoined, setError]);
 
   useEffect(() => {
     return () => {

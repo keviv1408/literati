@@ -20,10 +20,6 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: t('app.title'),
-  description:
-    t('app.description'),
-  manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

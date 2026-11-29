@@ -68,7 +68,7 @@
       "name": "Play Now",
       "short_name": "Play",
       "description": "Jump into a game immediately",
-      "url": "/lobby",
+      "url": "/#play",
       "icons": [
         {
           "src": "/icons/icon-96x96.png",

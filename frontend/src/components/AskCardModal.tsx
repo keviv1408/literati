@@ -67,6 +67,7 @@ export default function AskCardModal({
     validTargets.length === 1 ? validTargets[0].playerId : null
   );
 
+  const target = validTargets.find(player => player.playerId === selectedTarget);
   const halfSuitId = getCardHalfSuit(selectedCard, variant);
   const suitName   = halfSuitId ? halfSuitLabel(halfSuitId) : '';
 
@@ -178,7 +179,7 @@ export default function AskCardModal({
             onClick={handleConfirm}
             disabled={!selectedTarget || isLoading || validTargets.length === 0}
             className="flex-1 py-3 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed"
-            aria-label={t('asks.confirmLabel', { name: validTargets.find((p) => p.playerId === selectedTarget)?.displayName ?? '', card: cardLabel(selectedCard) })}
+            aria-label={target ? t('asks.confirmLabel', { name: target.displayName, card: cardLabel(selectedCard) }) : t('tutorial.askFor', { card: cardLabel(selectedCard) })}
           >
             {isLoading ? t('game.labels.asking') : t('game.labels.ask')}
           </button>

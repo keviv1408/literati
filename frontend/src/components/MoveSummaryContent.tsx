@@ -1,6 +1,7 @@
 import { i18n, t } from '@/lib/i18n';
 
 import { Fragment, type ReactNode } from 'react';
+import LegacyMoveSummary from '@/components/LegacyMoveSummary';
 import Translate from '@/components/Translate';
 
 import { cardLabel, parseCard, SUIT_NAMES, type CardId, type CardSuit, type GamePlayer, type MovePresentation } from '@/types/game';
@@ -30,7 +31,12 @@ export default function MoveSummaryContent({ message, players = [] }: {
   message: MovePresentation | null | undefined;
   players?: GamePlayer[];
 }) {
-  if (!message || typeof message === 'string') return message ?? null;
+  if (!message) return null;
+  if (typeof message === 'string') {
+    if (message === 'All human players disconnected, so the game was abandoned.') return t('moves.abandoned');
+    if (message === 'Unknown move') return t('moves.unknown');
+    return <LegacyMoveSummary message={message} players={players} />;
+  }
   const _name = (id: string) => {
     const player = players.find(player => player.playerId === id);
     return <span className={_teamClass(player?.teamId)}>{player?.displayName ?? t('game.labels.player')}</span>;

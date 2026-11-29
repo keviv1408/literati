@@ -1,12 +1,15 @@
 'use client';
 
-import { t } from '@/lib/i18n';
+import { restoreLanguage, t } from '@/lib/i18n';
+import { useLanguage } from '@/hooks/useLanguage';
 import NextError from 'next/error';
 import { useEffect } from 'react';
 import { trackException } from '@/lib/analytics';
 import { claimChunkReload } from '@/lib/chunkReload';
 
 export default function GlobalError({ error }: Readonly<{ error: Error & { digest?: string } }>) {
+  const language = useLanguage();
+  useEffect(restoreLanguage, []);
   // The root boundary swallows render errors, so exception autocapture never sees them.
   useEffect(() => {
     trackException(error);
@@ -14,7 +17,7 @@ export default function GlobalError({ error }: Readonly<{ error: Error & { diges
   }, [error]);
 
   return (
-    <html lang="en">
+    <html lang={language}>
       <body>
         <NextError statusCode={0} title={t('app.applicationError')} />
       </body>

@@ -2,6 +2,7 @@
 
 import { t } from '@/lib/i18n';
 import Translate from '@/components/Translate';
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState } from 'react';
@@ -60,7 +61,7 @@ export function ProfileContent({ username, userId }: { username?: string; userId
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useLocalizedMessage();
 
   useEffect(() => {
     let cancelled = false;
@@ -81,9 +82,9 @@ export function ProfileContent({ username, userId }: { username?: string; userId
         }
 
         if (err instanceof ApiError) {
-          setError(playerError(err));
+          setError(() => playerError(err));
         } else {
-          setError(t('profile.retry'));
+          setError(() => t('profile.retry'));
         }
         setLoading(false);
       });
@@ -91,7 +92,7 @@ export function ProfileContent({ username, userId }: { username?: string; userId
     return () => {
       cancelled = true;
     };
-  }, [username, userId]);
+  }, [username, userId, setError]);
 
   const stats = profile
     ? [

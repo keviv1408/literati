@@ -30,6 +30,8 @@
  *
  */
 
+import { useLanguage } from '@/hooks/useLanguage';
+import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
@@ -72,6 +74,7 @@ interface PageProps {
 }
 
 export default function RoomLobbyPage({ params }: PageProps) {
+  useLanguage();
   useCardDeck();
   const router = useRouter();
 
@@ -90,9 +93,10 @@ export default function RoomLobbyPage({ params }: PageProps) {
   const { setGuestName } = useGuest();
   const abandonDialog = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
-  const [closeError, setCloseError] = useState('');
+  const [closeError, setCloseError] = useLocalizedMessage();
   const [joinName, setJoinName] = useState('');
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinAttempted, setJoinAttempted] = useState(false);
+  const joinError = joinAttempted ? validateDisplayName(joinName) : null;
 
   const [room, setRoom] = useState<Room | null>(null);
   const [inviteLink, setInviteLink] = useState<string>();
@@ -477,7 +481,8 @@ export default function RoomLobbyPage({ params }: PageProps) {
           <p className="text-paper text-sm mb-4">
             {reconnectStatus === 'error'
               ? (reconnectError ?? t('lobby.couldNotReachTheServerPleaseCheck'))
-              : (wsError ? playerError(wsError) : t('lobby.lostConnectionToTheRoom'))}
+              : wsError ? playerError(wsError)
+              : stopCode ? t('lobby.connectionClosed', { code: stopCode }) : t('lobby.lostConnectionToTheRoom')}
           </p>
         </div>
         <div className="flex flex-col gap-3 w-full max-w-xs">
@@ -507,7 +512,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
       e.preventDefault();
       const err = validateDisplayName(joinName);
       if (err) {
-        setJoinError(err);
+        setJoinAttempted(true);
         return;
       }
       setGuestName(joinName);
@@ -560,7 +565,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
               maxLength={DISPLAY_NAME_MAX_LENGTH}
               onChange={(e) => {
                 setJoinName(e.target.value);
-                setJoinError(null);
+                setJoinAttempted(false);
               }}
               aria-invalid={!!joinError}
               aria-describedby={joinError ? 'join-name-error' : undefined}
@@ -668,12 +673,12 @@ export default function RoomLobbyPage({ params }: PageProps) {
   async function _confirmAbandon() {
     if (!room || !bearerToken || closing) return;
     setClosing(true);
-    setCloseError('');
+    setCloseError(null);
     try {
       await abandonLobby(room.code, bearerToken);
       setRoom({ ...room, status: 'cancelled' });
     } catch (error) {
-      setCloseError(playerError(error, 'lobby.closeFailed'));
+      setCloseError(() => playerError(error, 'lobby.closeFailed'));
     } finally {
       setClosing(false);
     }
@@ -1025,7 +1030,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
             </button>
             <dialog ref={abandonDialog} role="alertdialog" aria-labelledby="abandon-title" aria-describedby="abandon-description"
               onCancel={(event) => { if (closing) event.preventDefault(); }}
-              onClose={() => setCloseError('')}
+              onClose={() => setCloseError(null)}
               className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-sage/50 bg-felt-panel p-6 text-paper shadow-xl backdrop:bg-felt-inset/80">
               <h2 id="abandon-title" className="text-xl font-bold">{t('lobby.abandonThisLobby')}</h2>
               <p id="abandon-description" className="mt-2 text-sm text-paper">{t('lobby.thisClosesTheLobbyForEveryoneIts')}</p>

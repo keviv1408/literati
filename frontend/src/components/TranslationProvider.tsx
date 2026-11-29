@@ -1,9 +1,24 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { i18n } from '@/lib/i18n';
+import { useSelectedLayoutSegment } from 'next/navigation';
+import { i18n, restoreLanguage, t } from '@/lib/i18n';
+import { useLanguage } from '@/hooks/useLanguage';
 
 export default function TranslationProvider({ children }: { children: ReactNode }) {
-  return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
+  const language = useLanguage();
+  const segment = useSelectedLayoutSegment();
+  useEffect(restoreLanguage, []);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  return (
+    <I18nextProvider i18n={i18n}>
+      <title>{t(segment === '/_not-found' ? 'app.notFoundTitle' : 'app.title')}</title>
+      <meta name="description" content={t('app.description')} />
+      <link rel="manifest" href={language === 'ja' ? '/manifest.ja.json' : '/manifest.json'} />
+      {children}
+    </I18nextProvider>
+  );
 }
