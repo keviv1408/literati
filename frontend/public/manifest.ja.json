@@ -68,7 +68,7 @@
       "name": "今すぐ遊ぶ",
       "short_name": "遊ぶ",
       "description": "すぐに対局を始める",
-      "url": "/lobby",
+      "url": "/#play",
       "icons": [
         {
           "src": "/icons/icon-96x96.png",

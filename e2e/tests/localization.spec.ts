@@ -45,11 +45,15 @@ test('the profile language choice carries through the tutorial, offline page and
   await expect.soft(manifestLink).toHaveAttribute('href', '/manifest.ja.json');
   const manifest = await page.request.get((await manifestLink.getAttribute('href'))!);
   expect(manifest.ok()).toBe(true);
-  expect.soft(await manifest.json()).toMatchObject({
+  const japaneseManifest = await manifest.json();
+  expect.soft(japaneseManifest).toMatchObject({
     lang: 'ja',
     name: 'Literati | カードゲーム「リテラチャー」',
     shortcuts: [expect.objectContaining({ name: '今すぐ遊ぶ' })],
   });
+
+  await page.goto(japaneseManifest.shortcuts[0].url);
+  await expect(page.locator('#play').getByRole('button', { name: '今すぐ遊ぶ！' })).toBeVisible();
 
   await page.goto('/tutorial');
   const intro = page.getByRole('dialog');
