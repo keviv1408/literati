@@ -18,6 +18,6 @@ export function tableSpeechClip(
     const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
     return (creature === 'raccoon' ? 'amuro' : creature) + '/ask/' + bubble.cards[0];
   }
-  if (bubble.variant === 'declared' || bubble.replyCard || !bubble.replyClip) return undefined;
-  return bubble.replyClip;
+  if (bubble.variant === 'declared' || bubble.replyCard) return undefined;
+  return bubble.replyAudioUrl || bubble.replyClip;
 }

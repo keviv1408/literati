@@ -1064,7 +1064,9 @@ describe('queued ask animations', () => {
     ['player', 'fr', false], ['spectator', 'ja', true],
     ['player', 'en', true], ['player', 'en', false],
     ['spectator', 'en', true], ['spectator', 'en', false],
-  ] as const)('routes a single-card reply for a %s in %s (success=%s)', async (viewer, language, success) => {
+    ['player', 'en', true, true], ['player', 'en', false, true],
+    ['spectator', 'en', true, true], ['spectator', 'en', false, true],
+  ] as const)('routes a single-card reply for a %s in %s (success=%s, custom=%s)', async (viewer, language, success, custom = false) => {
     await i18n.changeLanguage(language);
     if (viewer === 'spectator') mockSpectatorToken = (success ? 'A' : 'B').repeat(32);
     else mockReconnect = {
@@ -1076,7 +1078,12 @@ describe('queued ask animations', () => {
     await screen.findByTestId('game-view');
     const init = makeGameInit('me', [
       makePlayer('me', 'Me', 1, 0, { avatarId: 'avatar-10' }),
-      makePlayer('p2', 'Alice', 2, 1, { avatarId: 'avatar-6', isBot: true }),
+      { ...makePlayer('p2', 'Alice', 2, 1, { avatarId: 'avatar-6', isBot: !custom }),
+        ...(custom && { isGuest: false, customTaunts: {
+          given: [{ text: 'Enjoy the gift!', avatarId: 'avatar-6', audioUrl: 'https://media.test/given.wav' }],
+          denied: [{ text: 'Ask the elephant later!', avatarId: 'avatar-6', audioUrl: 'https://media.test/denied.wav' }],
+        } }),
+      },
     ]);
     act(() => {
       openWs();
@@ -1115,9 +1122,18 @@ describe('queued ask animations', () => {
       if (language === 'en') {
         const kind = success ? 'given' : 'denied';
         const text = screen.getByTestId(kind + '-speech-bubble-text').textContent!;
-        const index = avatarReplies.elephant[kind].indexOf(text);
-        expect(index).toBeGreaterThanOrEqual(0);
-        expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.wav`);
+        if (custom) {
+          expect(text).toBe(success ? 'Enjoy the gift!' : 'Ask the elephant later!');
+          expect(mockFetch).toHaveBeenCalledWith(`https://media.test/${kind}.wav`);
+          act(() => sendWsMessage({ type: 'game_players', players: init.players.map(player => ({ ...player })) }));
+          await _advanceTime(1);
+          expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
+          expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
+        } else {
+          const index = avatarReplies.elephant[kind].indexOf(text);
+          expect(index).toBeGreaterThanOrEqual(0);
+          expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.wav`);
+        }
         expect(start).toHaveBeenCalledTimes(2);
         expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/table-voice'))).toBe(false);
         expect(playAskSuccess).not.toHaveBeenCalled();

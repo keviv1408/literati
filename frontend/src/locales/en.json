@@ -1278,5 +1278,32 @@
     "askCount_other": "{{count}} asks",
     "cardCount_one": "{{count}} card won",
     "cardCount_other": "{{count}} cards won"
+  },
+  "taunts": {
+    "title": "Custom taunts",
+    "description": "Two replies for giving a card, two for saying no. English voices only, up to 30 characters each. Blank clears a slot for free. New recordings apply next game.",
+    "avatarHelp": "Recordings use your saved account avatar. If you change avatar, games use stock replies until you save a recording for that avatar. Four successful recordings per slot each UTC month; replays and unchanged saves are free.",
+    "chooseAvatar": "Choose and save an account avatar before saving taunts.",
+    "given": "When I give a card {{number}}",
+    "denied": "When I say no {{number}}",
+    "characters": "{{count}}/30 characters",
+    "remaining": "{{remaining}} recordings left · resets {{date}} (UTC)",
+    "save": "Save",
+    "creating": "Creating your voice…",
+    "replay": "Replay",
+    "saved": "Saved.",
+    "playbackBlocked": "Saved. Press Replay to hear your voice.",
+    "avatarMismatch": "This recording belongs to your previous avatar. Save again to use your current avatar.",
+    "retry": "Couldn’t load taunts. Try again",
+    "saveFailed": "Couldn’t save. Your previous recording and allowance are unchanged.",
+    "invalid": "Use up to 30 characters without control characters.",
+    "signIn": "Sign in to save custom taunts.",
+    "busy": "This slot is already being saved. Try again shortly.",
+    "quota": "Recording limit reached. Wait for the reset to create another voice. Clearing and replaying are free.",
+    "generationFailed": "Couldn’t create your voice. Your previous recording and allowance are unchanged.",
+    "tooLongAudio": "That voice takes over 3 seconds. Shorten your text and try again. Your allowance is unchanged.",
+    "unavailable": "Voice creation is unavailable right now. Try again later.",
+    "rateLimited": "Too many save attempts. Try again in an hour. Your recording allowance is unchanged.",
+    "guestPrompt": "Sign up to give your avatar its own spoken taunts."
   }
 }

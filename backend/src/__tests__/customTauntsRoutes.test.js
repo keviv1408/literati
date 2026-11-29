@@ -1,0 +1,96 @@
+'use strict';
+
+const express = require('express');
+const request = require('supertest');
+
+const USER = '11111111-1111-4111-8111-111111111111';
+let app;
+let db;
+let guestToken;
+
+beforeEach(() => {
+  jest.resetModules();
+  const query = { eq: jest.fn().mockReturnThis(), then: (resolve) => Promise.resolve({ data: [], error: null }).then(resolve) };
+  db = {
+    auth: { getUser: jest.fn(async (token) => token.startsWith('registered') ? { data: { user: { id: token === 'registered-other' ? '22222222-2222-4222-8222-222222222222' : USER, user_metadata: {} } }, error: null } : { data: {}, error: new Error('invalid') }) },
+    from: jest.fn(() => ({ select: jest.fn(() => query) })),
+    rpc: jest.fn().mockResolvedValue({ data: { status: 'cleared' }, error: null }),
+    storage: { from: jest.fn(() => ({ list: jest.fn().mockResolvedValue({ data: [], error: null }) })) },
+  };
+  require('../db/supabase')._setSupabaseClient(db);
+  const store = require('../sessions/guestSessionStore');
+  store._clearStore();
+  guestToken = store.createGuestSession('Guest').token;
+  app = express();
+  app.use(express.json());
+  app.use('/api/taunts', require('../routes/taunts'));
+});
+
+afterEach(() => require('../sessions/guestSessionStore').stopCleanupTimer());
+
+it.each(['get', 'put'])('requires registered auth for %s', async (method) => {
+  const path = method === 'get' ? '/api/taunts/me' : '/api/taunts/me/given/0';
+  expect((await request(app)[method](path)).status).toBe(401);
+  expect((await request(app)[method](path).set('Authorization', `Bearer ${guestToken}`)).status).toBe(403);
+  expect(db.rpc).not.toHaveBeenCalled();
+  expect(db.from).not.toHaveBeenCalled();
+});
+
+it('returns four slots for the verified account', async () => {
+  const response = await request(app).get('/api/taunts/me').set('Authorization', 'Bearer registered');
+  expect(response.status).toBe(200);
+  expect(response.body.slots).toHaveLength(4);
+  expect(response.body.slots[0]).toMatchObject({ outcome: 'given', slot: 0, remaining: 4 });
+});
+
+it.each([
+  ['given/00', { text: '', avatarId: 'avatar-1' }],
+  ['given/2', { text: '', avatarId: 'avatar-1' }],
+  ['won/0', { text: '', avatarId: 'avatar-1' }],
+  ['given/0', { text: 12, avatarId: 'avatar-1' }],
+  ['given/0', { text: 'x', avatarId: 'avatar-13' }],
+  ['given/0', { text: 'x', avatarId: ['avatar-1'] }],
+  ['given/0', { text: 'x'.repeat(31), avatarId: 'avatar-1' }],
+  ['given/0', { text: 'bad\nline', avatarId: 'avatar-1' }],
+])('rejects invalid input at %s without reserving quota', async (path, body) => {
+  const response = await request(app).put(`/api/taunts/me/${path}`).set('Authorization', 'Bearer registered').send(body);
+  expect(response.status).toBe(400);
+  expect(db.rpc).not.toHaveBeenCalled();
+});
+
+it('counts Unicode code points, trims text, and never trusts body user ID', async () => {
+  db.rpc.mockResolvedValue({ data: { status: 'unchanged' }, error: null });
+  const text = '😀'.repeat(30);
+  const response = await request(app).put('/api/taunts/me/given/1').set('Authorization', 'Bearer registered').send({ userId: 'someone-else', text: `  ${text}  `, avatarId: 'avatar-1' });
+  expect(response.status).toBe(200);
+  expect(db.rpc).toHaveBeenCalledWith('begin_taunt_save', expect.objectContaining({ p_user_id: USER, p_text: text, p_slot: 1 }));
+});
+
+it.each([['busy', 409], ['quota', 429]])('maps %s reservation to HTTP %i', async (status, expected) => {
+  db.rpc.mockResolvedValue({ data: { status }, error: null });
+  const response = await request(app).put('/api/taunts/me/given/0').set('Authorization', 'Bearer registered').send({ text: 'Line', avatarId: 'avatar-1' });
+  expect(response.status).toBe(expected);
+});
+
+it('limits PUT to 12 attempts per account per hour, leaving reads and other accounts available', async () => {
+  const save = (token) => request(app).put('/api/taunts/me/given/0').set('Authorization', `Bearer ${token}`).send({ text: '', avatarId: 'avatar-1' });
+  for (let attempt = 0; attempt < 12; attempt++) expect((await save('registered')).status).toBe(200);
+  const limited = await save('registered');
+  expect(limited.status).toBe(429);
+  expect(limited.body.code).toBe('save_rate_limited');
+  expect((await request(app).get('/api/taunts/me').set('Authorization', 'Bearer registered')).status).toBe(200);
+  expect((await save('registered-other')).status).toBe(200);
+});
+
+it('returns configuration failure and releases the reservation without revealing secrets', async () => {
+  const key = process.env.ELEVENLABS_API_KEY;
+  delete process.env.ELEVENLABS_API_KEY;
+  db.rpc.mockImplementation(async (name) => ({ data: name === 'begin_taunt_save' ? { status: 'reserved' } : true, error: null }));
+  try {
+    const response = await request(app).put('/api/taunts/me/given/0').set('Authorization', 'Bearer registered').send({ text: 'Hello', avatarId: 'avatar-1' });
+    expect(response.status).toBe(503);
+    expect(db.rpc).toHaveBeenCalledWith('cancel_taunt_save', expect.objectContaining({ p_user_id: USER }));
+  } finally {
+    if (key !== undefined) process.env.ELEVENLABS_API_KEY = key;
+  }
+});

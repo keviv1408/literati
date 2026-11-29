@@ -57,7 +57,7 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
     const cached = buffers.current.get(clip);
     if (cached) return cached;
     const result = (async () => {
-      const response = await fetch('/sounds/table/en/' + clip + '.wav');
+      const response = await fetch(/^https?:\/\//.test(clip) ? clip : '/sounds/table/en/' + clip + '.wav');
       if (!response.ok) throw new Error('Recording unavailable');
       return audio.decodeAudioData(await response.arrayBuffer());
     })().catch(cause => { buffers.current.delete(clip); throw cause; });

@@ -1370,5 +1370,32 @@
     "askCount_many": "{{count}} pedidos",
     "cardCount_zero": "{{count}} cartas ganhas",
     "cardCount_many": "{{count}} cartas ganhas"
+  },
+  "taunts": {
+    "title": "Falas personalizadas",
+    "description": "Duas respostas ao dar uma carta e duas ao dizer não. Vozes apenas em inglês, até 30 caracteres cada. Salve em branco para apagar grátis. As mudanças valem na próxima partida.",
+    "avatarHelp": "As gravações usam o avatar salvo na sua conta. Se você mudar de avatar, as falas padrão serão usadas até gravar com o novo avatar. Quatro gravações por espaço a cada mês UTC; repetir e salvar sem alterações é grátis.",
+    "chooseAvatar": "Escolha e salve um avatar da conta antes de salvar falas.",
+    "given": "Quando dou uma carta {{number}}",
+    "denied": "Quando digo não {{number}}",
+    "characters": "{{count}}/30 caracteres",
+    "remaining": "{{remaining}} gravações restantes · renova em {{date}} (UTC)",
+    "save": "Salvar",
+    "creating": "Criando sua voz…",
+    "replay": "Reproduzir",
+    "saved": "Salvo.",
+    "playbackBlocked": "Salvo. Toque em Reproduzir para ouvir sua voz.",
+    "avatarMismatch": "Esta gravação pertence ao seu avatar anterior. Salve novamente para usar o atual.",
+    "retry": "Não foi possível carregar as falas. Tentar novamente",
+    "saveFailed": "Não foi possível salvar. Sua gravação anterior e sua cota não mudaram.",
+    "invalid": "Use até 30 caracteres, sem caracteres de controle.",
+    "signIn": "Entre para salvar falas personalizadas.",
+    "busy": "Este espaço já está sendo salvo. Tente novamente em instantes.",
+    "quota": "Limite de gravações atingido. Aguarde a renovação para criar outra voz. Apagar e reproduzir é grátis.",
+    "generationFailed": "Não foi possível criar sua voz. Sua gravação anterior e sua cota não mudaram.",
+    "tooLongAudio": "Esta voz passa de 3 segundos. Encurte o texto e tente novamente. Sua cota não mudou.",
+    "unavailable": "A criação de voz está indisponível agora. Tente novamente mais tarde.",
+    "rateLimited": "Muitas tentativas de salvar. Tente novamente em uma hora. Seu limite de gravações não mudou.",
+    "guestPrompt": "Cadastre-se para dar ao seu avatar suas próprias falas com voz."
   }
 }

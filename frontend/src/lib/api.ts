@@ -21,6 +21,7 @@ import type {
   Room,
 } from '@/types/room';
 import type { GameSummaryResponse } from '@/types/game';
+import type { TauntOutcome, TauntSlot } from '@/types/taunts';
 
 export interface VoiceJoinResponse {
   roomName: string;
@@ -586,4 +587,13 @@ export async function getReturningRoom(displayName: string, identity: string, co
   if (accountToken) return lookup(accountToken);
   const token = await getGuestBearerToken(displayName, identity);
   return _withGuestRetry(token, { displayName, recoveryKey: identity }, lookup);
+}
+
+export function getMyTaunts(token: string): Promise<{ slots: TauntSlot[] }> {
+  return apiFetch('/api/taunts/me', { method: 'GET', token });
+}
+
+export function saveMyTaunt(token: string, outcome: TauntOutcome, slot: 0 | 1,
+  body: { text: string; avatarId: string }): Promise<{ slot: TauntSlot }> {
+  return apiFetch(`/api/taunts/me/${outcome}/${slot}`, { method: 'PUT', token, body: JSON.stringify(body) });
 }

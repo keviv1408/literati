@@ -7,7 +7,7 @@ import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
 import { cardLabel, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
 import avatarReplies from '@/locales/en-avatar-replies.json';
-import { getAvatarCreature, hashString } from '@/utils/avatar';
+import { AVATAR_IDS, getAvatarCreature, hashString } from '@/utils/avatar';
 
 export const REACTION_BUBBLE_MS = 1200;
 const DENIED_REPLY_MS = 1000;
@@ -45,6 +45,14 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[], langu
   const seed = hashString(`${move.askerId}|${move.targetId}|${move.cardId}`);
   if (language === 'en') {
     const target = players.find(player => player.playerId === move.targetId);
+    const kind = move.success ? 'given' : 'denied';
+    const custom = !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind].filter(taunt =>
+      taunt.avatarId === target.avatarId && AVATAR_IDS.includes(taunt.avatarId) && taunt.text && taunt.audioUrl,
+    ) : undefined;
+    if (custom?.length) {
+      const taunt = custom[seed % custom.length];
+      return { line: taunt.text, replyAudioUrl: taunt.audioUrl };
+    }
     const creature = target && getAvatarCreature(target.avatarId, target.displayName);
     const folder = move.success ? 'given' : 'deny';
     if (creature && creature !== 'raccoon') {
@@ -103,9 +111,9 @@ export function useReactionBubble(
   if (move.type !== 'ask_result') {
     return { seat, variant: 'declared', text: t(_pickLine(DECLARED_LINES, `${move.declarerId}|${move.halfSuitId}`)) };
   }
-  const { line, replyClip } = _askReply(move, players, language);
+  const { line, replyClip, replyAudioUrl } = _askReply(move, players, language);
   const replyCard = (move.batchCardIds?.length ?? 0) >= 2 ? move.cardId : undefined;
   const text = !replyCard ? line :
     t(move.success ? 'asks.reactions.batchYes' : 'asks.reactions.batchNo', { card: cardLabel(move.cardId), line });
-  return { seat, variant: move.success ? 'given' : 'denied', text, replyCard, replyClip };
+  return { seat, variant: move.success ? 'given' : 'denied', text, replyCard, replyClip, replyAudioUrl };
 }

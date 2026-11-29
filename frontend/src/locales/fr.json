@@ -1324,5 +1324,32 @@
     "cardCount_one": "{{count}} carte gagnée",
     "cardCount_other": "{{count}} cartes gagnées",
     "cardCount_many": "{{count}} cartes gagnées"
+  },
+  "taunts": {
+    "title": "Répliques personnalisées",
+    "description": "Deux réponses pour donner une carte et deux pour refuser. Voix en anglais uniquement, 30 caractères maximum chacune. Enregistrez un champ vide pour effacer gratuitement. Les changements prennent effet à la prochaine partie.",
+    "avatarHelp": "Les enregistrements utilisent l’avatar sauvegardé de votre compte. Si vous le changez, les répliques standard seront utilisées jusqu’à un nouvel enregistrement avec cet avatar. Quatre enregistrements par emplacement et par mois UTC ; les relectures et sauvegardes sans changement sont gratuites.",
+    "chooseAvatar": "Choisissez et sauvegardez un avatar de compte avant d’enregistrer des répliques.",
+    "given": "Quand je donne une carte {{number}}",
+    "denied": "Quand je refuse {{number}}",
+    "characters": "{{count}}/30 caractères",
+    "remaining": "{{remaining}} enregistrements restants · renouvellement le {{date}} (UTC)",
+    "save": "Enregistrer",
+    "creating": "Création de votre voix…",
+    "replay": "Réécouter",
+    "saved": "Enregistré.",
+    "playbackBlocked": "Enregistré. Appuyez sur Réécouter pour entendre votre voix.",
+    "avatarMismatch": "Cet enregistrement appartient à votre ancien avatar. Enregistrez à nouveau pour utiliser l’actuel.",
+    "retry": "Impossible de charger les répliques. Réessayer",
+    "saveFailed": "Échec de l’enregistrement. Votre voix précédente et votre quota sont inchangés.",
+    "invalid": "Utilisez au maximum 30 caractères, sans caractères de contrôle.",
+    "signIn": "Connectez-vous pour enregistrer des répliques personnalisées.",
+    "busy": "Cet emplacement est déjà en cours d’enregistrement. Réessayez dans un instant.",
+    "quota": "Limite d’enregistrements atteinte. Attendez le renouvellement pour créer une autre voix. Effacer et réécouter est gratuit.",
+    "generationFailed": "Impossible de créer votre voix. Votre voix précédente et votre quota sont inchangés.",
+    "tooLongAudio": "Cette voix dépasse 3 secondes. Raccourcissez votre texte et réessayez. Votre quota est inchangé.",
+    "unavailable": "La création de voix est indisponible pour le moment. Réessayez plus tard.",
+    "rateLimited": "Trop de tentatives de sauvegarde. Réessayez dans une heure. Votre quota reste inchangé.",
+    "guestPrompt": "Inscrivez-vous pour donner à votre avatar ses propres répliques vocales."
   }
 }

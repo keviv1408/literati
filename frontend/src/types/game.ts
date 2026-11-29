@@ -1,4 +1,5 @@
 import { t } from '@/lib/i18n';
+import type { CustomTaunt } from '@/types/taunts';
 
 /**
  * Game type definitions for the Literati Literature card game.
@@ -28,6 +29,7 @@ export interface ParsedCard {
 
 /** Player info as broadcast by the game WebSocket. */
 export interface GamePlayer {
+  customTaunts?: { given: CustomTaunt[]; denied: CustomTaunt[] };
   playerId: string;
   displayName: string;
   avatarId: string | null;

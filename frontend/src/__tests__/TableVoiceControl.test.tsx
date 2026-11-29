@@ -189,3 +189,14 @@ it.each(['mute', 'batch', 'locale', 'declaration', 'unmount'])('stops playback a
   expect(sources).toHaveLength(1);
   expect(_clipLabels()).not.toContain('/sounds/table/en/frog/given/given_lines0.wav');
 });
+
+it('plays saved custom URLs directly and does not repeat on roster rerenders', async () => {
+  const props = { ..._props('CUSTOM'), ..._ask('CUSTOM', 'event', '4_d') };
+  const reply = { seat, variant: 'given' as const, text: 'Enjoy!', replyAudioUrl: 'https://media.test/custom.wav' };
+  const view = render(<TableVoiceControl {...props} bubble={reply} />);
+  await act(async () => {});
+  expect(_clipLabels()).toEqual(['https://media.test/custom.wav']);
+  view.rerender(<TableVoiceControl {...props} bubble={{ ...reply }} players={[]} />);
+  await act(async () => {});
+  expect(sources).toHaveLength(1);
+});
