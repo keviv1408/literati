@@ -22,6 +22,7 @@
     "play": "Play",
     "shortcutDescription": "Jump into a game immediately",
     "applicationError": "Application error: a client-side exception has occurred (see the browser console for more information)",
+    "notFoundTitle": "404: This page could not be found.",
     "notFound": "This page could not be found"
   },
   "sound": {

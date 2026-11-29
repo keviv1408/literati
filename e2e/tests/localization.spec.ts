@@ -16,6 +16,7 @@ test('English entry points hydrate without translation keys or render errors', a
   await expect(page.getByRole('heading', { name: "You're Offline" })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try Again' })).toBeVisible();
   await page.goto('/missing-localization-page');
+  await expect(page).toHaveTitle('404: This page could not be found.');
   await expect(page.getByRole('heading', { name: 'This page could not be found.' })).toBeVisible();
   expect(errors).toEqual([]);
 });

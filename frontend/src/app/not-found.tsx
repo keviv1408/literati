@@ -1,8 +1,6 @@
-'use client';
-
-import NextError from 'next/error';
+import type { Metadata } from 'next';
 import { t } from '@/lib/i18n';
 
-export default function NotFound() {
-  return <NextError statusCode={404} title={t('app.notFound')} />;
-}
+export { default } from '@/components/NotFoundPage';
+
+export const metadata: Metadata = { title: t('app.notFoundTitle') };
