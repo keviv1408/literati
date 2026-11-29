@@ -8,7 +8,12 @@ import { PLAYERS } from '@/lib/tutorial/script';
 import { cardLabel, getHalfSuitCards, halfSuitLabel, SUIT_SYMBOLS, type HalfSuitId } from '@/types/game';
 import styles from './TutorialIntro.module.css';
 
-const titles = ['Literature: a game of memory and fun', 'Meet your team', 'What’s a half-suit?', 'What can you ask for?'];
+const slides = [
+  { title: <><strong className={styles.name}>Literature:</strong> a game of memory and fun</>, action: 'Lets Go!' },
+  { title: 'Meet your team', action: 'Got it' },
+  { title: 'What’s a half-suit?', action: 'Understood!' },
+  { title: 'What can you ask for?', action: 'Try asking in a game' },
+];
 const exampleHand = ['2_h', '3_h', '9_s', '13_s', '11_c', '12_c'];
 const missingClub = { correct: true, reason: 'Your J♣ and Q♣ let you ask for any High Club you’re missing. Raj’s ask tells you he holds at least one.' };
 const askChoices = [
@@ -40,11 +45,10 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
   return (
     <section className={styles.sheet}>
       <div className={styles.nav}>
-        <span>How to play Literature · {slide + 1} of {titles.length}</span>
+        <span>How to play Literature · {slide + 1} of {slides.length}</span>
         <button type="button" aria-label="Exit tutorial" onClick={onExit}>Close</button>
       </div>
-      <h2 id="intro-title" ref={title} tabIndex={-1}>{slide === 0
-        ? <><strong className={styles.name}>Literature:</strong> a game of memory and fun</> : titles[slide]}</h2>
+      <h2 id="intro-title" ref={title} tabIndex={-1}>{slides[slide].title}</h2>
       {slide === 0 && <>
         <p>Ask opponents for missing cards. When your team holds <strong>A–6</strong> or <strong>8–K</strong> of one suit, name who holds each card to score.</p>
         <p className={styles.goal}><strong>Win the most sets.</strong></p>
@@ -118,8 +122,8 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         {slide > 0 && <button className={styles.back} onClick={() => setSlide(slide - 1)}>Back</button>}
         <button type="button" className={styles.confirm} disabled={needsTeammate}
           aria-describedby={needsTeammate ? 'team-prompt' : undefined}
-          onClick={() => slide === titles.length - 1 ? onDone() : setSlide(slide + 1)}>
-          {slide === titles.length - 1 ? 'Try asking in a game' : 'Got it'}
+          onClick={() => slide === slides.length - 1 ? onDone() : setSlide(slide + 1)}>
+          {slides[slide].action}
         </button>
       </div>
     </section>

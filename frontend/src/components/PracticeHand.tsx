@@ -6,6 +6,7 @@ import { VoiceProvider } from '@/contexts/VoiceContext';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
+import { playAskFail, playAskSuccess, unlockGameAudio } from '@/lib/audio';
 import { applyStep, computeState, declareIsCorrect, sortHand, TUTORIAL_VARIANT } from '@/lib/tutorial/engine';
 import type { Step } from '@/lib/tutorial/engine';
 import { PRACTICE_ASKS, PRACTICE_DEAL } from '@/lib/tutorial/quickTurn';
@@ -29,6 +30,7 @@ import TutorialIntro from './TutorialIntro';
 import styles from './PracticeHand.module.css';
 
 const BOT_DELAY_MS = 4_000;
+const BOT_PAUSE_AFTER_ASK_MS = 2_000;
 const diamonds = getHalfSuitCards('low_d', TUTORIAL_VARIANT);
 const opponents = new Set(PLAYERS.filter(p => p.teamId === 2).map(p => p.id));
 const playerName = (id: string) => PLAYERS.find(p => p.id === id)?.name;
@@ -46,7 +48,6 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const showPopup = stage !== 'play';
   const [played, setPlayed] = useState(0);
   const [resolving, setResolving] = useState(false);
-  const askStartedAt = useRef(0);
   const [declareMode, setDeclareMode] = useState(false);
   const [picker, setPicker] = useState<'ask' | 'declare' | null>(null);
   const [requested, setRequested] = useState<CardId[]>([]);
@@ -69,21 +70,25 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const players = toGamePlayers(table);
   const remaining = diamonds.filter(card => !assignment[card]);
   const askResult = useMemo(() => resolving && next ? askPayloadFor(next, state) : null, [resolving, next, state]);
-  const startAsk = useCallback(() => {
-    askStartedAt.current = performance.now();
-    setResolving(true);
-  }, []);
   const finishAsk = useCallback(() => {
     setPlayed(count => count + 1);
     setResolving(false);
   }, []);
   const { tableAsk, cardFlight, askDeniedCue, askSpeechBubble, reactionAsk, clearAskAnimation } =
-    useAskResultAnimations(askResult, { finishAskAnimation: finishAsk, getPlayerDisplayName: playerName });
+    useAskResultAnimations(askResult, {
+      nextAskAnimation: askResult,
+      botDelayMs: BOT_DELAY_MS,
+      finishAskAnimation: finishAsk,
+      getPlayerDisplayName: playerName,
+    });
   const reply = useReactionBubble(reactionAsk, null, players);
   const bubble = reply ?? askSpeechBubble;
-  const lastMove = useLastMoveRibbon({ lastAsk: askResult, pendingAsk: askResult, reply: reactionAsk,
+  const lastMove = useLastMoveRibbon({
+    lastAsk: askResult, pendingAsk: askResult, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined, players,
-    savedMove: stage === 'done' ? 'You declared Low Diamonds — correct! Team 1 scores' : previous?.text });
+    savedMove: stage === 'done' ? 'You declared Low Diamonds — correct! Team 1 scores' : previous?.text,
+    onReply: success => success ? playAskSuccess() : playAskFail(),
+  });
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -94,11 +99,9 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   }, [stage]);
   useEffect(() => {
     if (!watching || resolving) return;
-    const elapsed = performance.now() - askStartedAt.current;
-    // Count the previous ask animation toward the four seconds between moves.
-    const timer = window.setTimeout(startAsk, Math.max(0, BOT_DELAY_MS - elapsed));
+    const timer = window.setTimeout(() => setResolving(true), BOT_PAUSE_AFTER_ASK_MS);
     return () => window.clearTimeout(timer);
-  }, [watching, resolving, startAsk]);
+  }, [watching, resolving]);
 
   function closePicker() {
     setDeclareMode(false);
@@ -131,7 +134,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       return;
     }
     closePicker();
-    startAsk();
+    setResolving(true);
   }
 
   function assign(card: CardId, id: string) {
@@ -226,6 +229,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
             <div className="game-table-space h-full w-full">
               <CircularGameTable players={players} myPlayerId="you" playerCount={6} currentTurnPlayerId={table.turn}
                 indicatorActive={table.turn === 'you'} renderSeatWrapper={renderSeat} tableAsk={tableAsk}
+                presentingAskerId={askResult?.askerId} pendingAskTargetId={askResult?.targetId}
                 askTargetPlayerIds={requested.length ? opponents : undefined} onAskTargetClick={askSeat}>
                 <DeclaredBooksTable declaredSuits={table.declared} playerCount={6} />
               </CircularGameTable>
@@ -264,7 +268,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
         {bubble && <AskSpeechBubbleOverlay bubble={bubble} />}
       </div>
       {stage === 'intro' && <div className={styles.popupOverlay}>
-        <TutorialIntro onDone={() => setStage('play')} onExit={() => dialog.current?.close()} />
+        <TutorialIntro onDone={() => { unlockGameAudio(); setStage('play'); }} onExit={() => dialog.current?.close()} />
       </div>}
       {stage === 'done' && (
         <div className={styles.popupOverlay}>

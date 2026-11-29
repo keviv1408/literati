@@ -5,7 +5,7 @@ test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 test('each half-suit button shows its six cards', async ({ page }) => {
   await page.goto('/tutorial');
   const intro = page.getByRole('dialog');
-  await intro.getByRole('button', { name: 'Got it' }).tap();
+  await intro.getByRole('button', { name: 'Lets Go!' }).tap();
   await intro.getByRole('button', { name: 'Ana', exact: true }).tap();
   await intro.getByRole('button', { name: 'Got it' }).tap();
   const sets = intro.getByRole('group', { name: 'Half-suits', exact: true });
@@ -29,7 +29,7 @@ test('Meet your team requires a teammate and the other slides advance freely', a
   await page.goto('/tutorial');
   const intro = page.getByRole('dialog');
   const gotIt = intro.getByRole('button', { name: 'Got it' });
-  await gotIt.tap();
+  await intro.getByRole('button', { name: 'Lets Go!' }).tap();
   const prompt = intro.getByText('Select your teammate to proceed.', { exact: true });
   await expect(prompt).toBeVisible();
   await expect(gotIt).toBeDisabled();
@@ -42,7 +42,7 @@ test('Meet your team requires a teammate and the other slides advance freely', a
   await expect(gotIt).toBeEnabled();
   await gotIt.tap();
   await expect(intro.getByRole('heading', { name: 'What’s a half-suit?' })).toBeVisible();
-  await gotIt.tap();
+  await intro.getByRole('button', { name: 'Understood!' }).tap();
   await expect(intro.getByRole('heading', { name: 'What can you ask for?' })).toBeVisible();
   await expect(intro.getByText('Raj asked your teammate for J♣ and they said no. You have the J♣.', { exact: true })).toBeVisible();
   await intro.getByRole('button', { name: 'Try asking in a game' }).tap();
@@ -66,12 +66,12 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
     await expect(tutorial.getByRole('status')).toContainText(correct ? 'Correct.' : 'Incorrect.');
     await expect(pick).toHaveAccessibleDescription(new RegExp(reason));
   }
-  await button('Got it').tap();
+  await button('Lets Go!').tap();
   await expect(tutorial.locator('button[data-correct]')).toHaveCount(0);
   await answer('Maya', false, 'Maya is an opponent. Ask opponents for cards you don’t hold');
   await answer('Raj', true, 'You, Raj and Ana collect half-suits as a team. You can’t ask your teammates for cards.');
   await button('Got it').tap();
-  await button('Got it').tap();
+  await button('Understood!').tap();
   const hand = tutorial.getByRole('figure', { name: 'Your hand' });
   for (const name of ['3 of Hearts', 'J of Clubs', 'Q of Clubs']) {
     await expect(hand.getByRole('img', { name, exact: true })).toBeVisible();
@@ -89,22 +89,33 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
     await button(`Select ${card}`).tap();
     await tutorial.getByRole('button', { name: new RegExp(target + ', ask target') }).tap();
   }
-  async function watch(askText: string, success: boolean) {
+  async function watch(askText: string, recipient: string, success: boolean) {
     await expect(banner).toContainText(askText + ' - ?');
+    await expect(tutorial.locator(`[data-player-id="${recipient}"]`)).toHaveAccessibleName(/being asked/);
     await page.clock.fastForward(1_400);
     await expect(banner).toContainText(success ? 'got it' : 'denied');
-    await page.clock.fastForward(400);
-    await expect(tutorial.getByTestId(success ? 'card-flight-animation' : 'ask-denied-animation')).toBeAttached();
-    await page.clock.fastForward(success ? 2_000 : 1_750);
+    await page.clock.fastForward(success ? 1_600 : 400);
+    const motion = tutorial.getByTestId(success ? 'card-flight-animation' : 'ask-denied-animation');
+    await expect(motion).toBeAttached();
+    await page.clock.fastForward(success ? 2_000 : 1_640);
+    await expect(motion).toHaveCount(0);
+  }
+  async function waitForLin(lastResult: string) {
+    await expect(tutorial.locator('[data-active-turn="true"]')).toHaveAttribute('data-player-id', 'lin');
+    await page.clock.fastForward(1_500);
+    await expect(banner).toContainText(lastResult);
+    await expect(tutorial.getByLabel('Requested cards')).toHaveCount(0);
+    await page.clock.fastForward(500);
   }
   await ask('6♦', 'Maya');
-  await watch('You asked Maya for 6♦', true);
+  await watch('You asked Maya for 6♦', 'maya', true);
   await ask('2♦', 'Lin');
-  await watch('You asked Lin for 2♦', false);
-  await page.clock.fastForward(450);
-  await watch('Lin asked Raj for 9♣', true);
-  await page.clock.fastForward(200);
-  await watch('Lin asked You for 8♣', false);
+  await watch('You asked Lin for 2♦', 'lin', false);
+  await waitForLin('You asked Lin for 2♦');
+  await watch('Lin asked Raj for 9♣', 'raj', true);
+  await waitForLin('Lin asked Raj for 9♣');
+  await watch('Lin asked You for 8♣', 'you', false);
+  await expect(tutorial.locator('[data-active-turn="true"]')).toHaveAttribute('data-player-id', 'you');
   await tutorial.getByRole('radio', { name: 'Declare' }).tap();
   await button('Low Diamonds').tap();
   for (const [card, player] of [['2♦', 'Ana'], ['4♦', 'Raj']]) {

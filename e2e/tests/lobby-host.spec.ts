@@ -183,10 +183,14 @@ test('only the host sees Start and starting brings a practicing guest into the g
   await expect(welcome.getByText('Win the most sets.', { exact: true })).toBeVisible();
   await expect(welcome.getByRole('button')).toHaveCount(2);
   const intro = guest.getByRole('dialog');
-  for (const title of ['Literature: a game of memory and fun', 'Meet your team', 'What’s a half-suit?']) {
+  for (const [title, action] of [
+    ['Literature: a game of memory and fun', 'Lets Go!'],
+    ['Meet your team', 'Got it'],
+    ['What’s a half-suit?', 'Understood!'],
+  ]) {
     await expect(intro.getByRole('heading', { name: title })).toBeVisible();
     if (title === 'Meet your team') await intro.getByRole('button', { name: 'Raj', exact: true }).click();
-    await intro.getByRole('button', { name: 'Got it' }).click();
+    await intro.getByRole('button', { name: action }).click();
   }
   await intro.getByRole('button', { name: 'Try asking in a game' }).click();
   const practice = guest.getByRole('dialog', { name: 'Practice hand' });
