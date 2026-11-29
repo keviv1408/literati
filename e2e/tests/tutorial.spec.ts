@@ -45,23 +45,30 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
   await page.getByRole('link', { name: 'Start the tutorial' }).click();
   const tutorial = page.getByRole('dialog');
   const button = (name: string) => tutorial.getByRole('button', { name, exact: true });
+  async function answer(name: string, correct: boolean, reason: string) {
+    const pick = button(name);
+    await pick.tap();
+    await expect(tutorial.locator('button[data-correct]')).toHaveCount(1);
+    await expect(pick).toHaveAttribute('data-correct', String(correct));
+    await expect(pick).toHaveCSS('content', new RegExp(correct ? '✓' : '×'), { pseudo: 'after' });
+    await expect(tutorial.getByRole('status')).toContainText(correct ? 'Correct.' : 'Incorrect.');
+    await expect(pick).toHaveAccessibleDescription(new RegExp(reason));
+  }
   await button('Got it').tap();
-  await button('Maya').tap();
-  await expect(tutorial.getByRole('status')).toContainText('Maya is an opponent');
-  await button('Raj').tap();
-  await expect(tutorial.getByRole('status')).toContainText('You, Raj and Ana');
+  await expect(tutorial.locator('button[data-correct]')).toHaveCount(0);
+  await answer('Maya', false, 'Maya is an opponent');
+  await answer('Raj', true, 'You, Raj and Ana');
   await button('Got it').tap();
   await button('Got it').tap();
   const hand = tutorial.getByRole('figure', { name: 'Your hand' });
   for (const name of ['3 of Hearts', 'J of Clubs', 'Q of Clubs']) {
     await expect(hand.getByRole('img', { name, exact: true })).toBeVisible();
   }
-  for (const [card, feedback] of [
-    ['10♦', 'base card'], ['3♥', 'already hold 3♥'], ['8♣', 'any High Club'], ['9♣', 'any High Club'],
-  ]) {
-    await button(`Ask for ${card}`).tap();
-    await expect(tutorial.getByRole('status')).toContainText(feedback);
-  }
+  await expect(tutorial.locator('button[data-correct]')).toHaveCount(0);
+  await answer('Ask for 8♣', true, 'any High Club');
+  await answer('Ask for 10♦', false, 'base card');
+  await answer('Ask for 9♣', true, 'any High Club');
+  await answer('Ask for 3♥', false, 'already hold 3♥');
   await button('Try asking in a game').tap();
   await expect(tutorial.getByText('Face-up practice')).toBeVisible();
   const banner = tutorial.getByLabel('Last move', { exact: true });
