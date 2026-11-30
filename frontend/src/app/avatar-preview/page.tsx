@@ -131,7 +131,7 @@ export default function AvatarPreviewPage() {
             {message ? <MoveSummaryContent message={message} players={players} /> : (busy ? '' : t('preview.chooseAsk'))}
           </p>
         </footer>
-        {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}
+        {speechBubble && <AskSpeechBubbleOverlay players={players} bubble={speechBubble} />}
       </main>
     </VoiceProvider>
   );

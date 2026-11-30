@@ -598,7 +598,7 @@ export default function SpectatorView({
         </div>
       </footer>
 
-      {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}
+      {speechBubble && <AskSpeechBubbleOverlay players={players} bubble={speechBubble} />}
 
     </div>
   );

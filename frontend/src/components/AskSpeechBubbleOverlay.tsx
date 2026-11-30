@@ -1,14 +1,15 @@
 'use client';
-import { askQuestionKey } from '@/lib/tableSpeech';
+import { askQuestionKey, englishAskParts } from '@/lib/tableSpeech';
 import { i18n } from '@/lib/i18n';
+import { getAvatarCreature } from '@/utils/avatar';
 
 import Translate from '@/components/Translate';
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { cardLabel, parseCard, SUIT_COLORS, type CardId } from '@/types/game';
+import { cardLabel, parseCard, SUIT_COLORS, type CardId, type GamePlayer } from '@/types/game';
 
 export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
-  | { variant: 'ask'; cards: CardId[]; targetName?: string; leadInKey?: string; leadIn?: string; questionKey?: string }
+  | { variant: 'ask'; cards: CardId[]; askerId?: string; targetName?: string; leadInKey?: string; leadIn?: string; questionKey?: string }
   | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyClip?: string; replyAudioUrl?: string }
 );
 
@@ -31,7 +32,16 @@ const VARIANT_CLASSES: Record<AskSpeechBubbleState['variant'], string> = {
   declared: 'border-emerald-400/70 text-emerald-50',
 };
 
-export default function AskSpeechBubbleOverlay({ bubble }: { bubble: AskSpeechBubbleState }) {
+function _renderAsk(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, players?: readonly GamePlayer[]) {
+  const cards = _renderCards(bubble.cards);
+  const asker = players?.find(player => player.playerId === bubble.askerId);
+  const parts = i18n.resolvedLanguage === 'en' && asker && englishAskParts(bubble, getAvatarCreature(asker.avatarId, asker.displayName));
+  if (parts) return <>{parts[0]}{cards}{parts[1]}</>;
+  return <Translate i18nKey={askQuestionKey(bubble)} values={{ name: bubble.targetName, leadIn: bubble.leadIn }}
+    components={{ cards: <>{cards}</> }} />;
+}
+
+export default function AskSpeechBubbleOverlay({ bubble, players }: { bubble: AskSpeechBubbleState; players?: readonly GamePlayer[] }) {
   const { seat, text, variant } = bubble;
   const space = seat.closest<HTMLElement>('.game-table-space');
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -75,7 +85,7 @@ export default function AskSpeechBubbleOverlay({ bubble }: { bubble: AskSpeechBu
         data-testid={`${variant}-speech-bubble`}
       >
         <span data-testid={`${variant}-speech-bubble-text`}>
-          {bubble.variant === 'ask' ? <Translate i18nKey={askQuestionKey(bubble)} values={{ name: bubble.targetName, leadIn: bubble.leadIn }} components={{ cards: <>{_renderCards(bubble.cards)}</> }} /> : text}
+          {bubble.variant === 'ask' ? _renderAsk(bubble, players) : text}
         </span>
         <span
           ref={tailRef}

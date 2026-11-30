@@ -57,7 +57,9 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
     const cached = buffers.current.get(clip);
     if (cached) return cached;
     const result = (async () => {
-      const response = await fetch(/^https?:\/\//.test(clip) ? clip : '/sounds/table/en/' + clip + '.wav');
+      // A fresh URL keeps returning players from hearing the cached generic question.
+      const suffix = clip.includes('/ask/') && !clip.startsWith('amuro/') ? '.wav?v=2' : '.wav';
+      const response = await fetch(/^https?:\/\//.test(clip) ? clip : '/sounds/table/en/' + clip + suffix);
       if (!response.ok) throw new Error('Recording unavailable');
       return audio.decodeAudioData(await response.arrayBuffer());
     })().catch(cause => { buffers.current.delete(clip); throw cause; });

@@ -394,7 +394,7 @@ describe('SpectatorView', () => {
 
         const bubbleText = screen.getByTestId('ask-speech-bubble-text').textContent ?? '';
         expect(bubbleText).toMatch(
-          /^(Following clues|Reading signals)\. Alice, can I have the A♥\?$/,
+          /^(Following clues|Reading signals)\. Alice, could you spare the A♥\?$/,
         );
         const banner = screen.getByTestId('spectator-last-move');
         expect(banner.textContent).toBe('Bob asked Alice for A♥ - ?');
