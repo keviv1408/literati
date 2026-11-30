@@ -376,6 +376,7 @@ describe('scheduleBotTurnIfNeeded', () => {
     try {
       await handleAskCard('TIMER1', 'p1', 'p2', '2_h', undefined, null, true);
       const { animation } = ws._messages.find(m => m.type === 'ask_result');
+      expect(animation.checkMs).toBe(Math.round(speed / 3));
       expect(animation.checkMs + animation.replyMs).toBe(speed - 1000);
       jest.advanceTimersByTime(speed - 1000 + animation.motionMs);
       expect(mockDecideBotMove).not.toHaveBeenCalled();

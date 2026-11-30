@@ -62,7 +62,6 @@ import { takeOpeningDeal } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import { hasTableVoice } from '@/lib/tableSpeech';
 import TableVoiceControl from '@/components/TableVoiceControl';
-import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import CountdownTimer from '@/components/CountdownTimer';
 import DeclarationTurnPassPrompt from '@/components/DeclarationTurnPassPrompt';
@@ -340,7 +339,7 @@ export default function GamePage({ params }: PageProps) {
     getAskBubbleCardIds,
     getPlayerDisplayName,
   });
-  const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players);
+  const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players, gameState?.botDelayMs);
   const speechBubble = reactionBubble ?? askSpeechBubble;
 
   const playReply = useCallback((success: boolean) => {
@@ -1065,7 +1064,7 @@ export default function GamePage({ params }: PageProps) {
       <VoiceAudioLayer />
       {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code}
         players={players}
-        move={reactionBubble ? reactionAsk : nextAskAnimation} latestAskId={lastAskResult?.voiceEventId}
+        botDelayMs={gameState?.botDelayMs} move={nextAskAnimation ?? lastVisibleAskResult} latestAskId={lastAskResult?.voiceEventId}
         declarationActive={!!lastDeclareResult && !lastAskResult} currentTurnId={gameState?.currentTurnPlayerId} getDisplayName={getPlayerDisplayName} />}
 
       {/*
@@ -1354,8 +1353,6 @@ export default function GamePage({ params }: PageProps) {
           </div>
         </div>
       )}
-
-      {speechBubble && <AskSpeechBubbleOverlay players={players} bubble={speechBubble} />}
 
     </div>
     </VoiceProvider>

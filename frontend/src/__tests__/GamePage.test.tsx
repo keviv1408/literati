@@ -895,7 +895,8 @@ describe('GamePage — in_progress game view', () => {
       expect(recipient).toContainElement(screen.getByTestId('asked-ring'));
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
 
-      await _advanceTime(1400);
+      const checkMs = Math.round(delay / 3);
+      await _advanceTime(checkMs);
       await _advanceTime(1);
       expect(screen.getByTestId('denied-speech-bubble-text')).toHaveTextContent(/\S/);
       expect(fan).toHaveTextContent('No');
@@ -915,7 +916,6 @@ describe('GamePage — in_progress game view', () => {
         ...init.gameState, currentTurnPlayerId: 'p4', lastMove: 'Me asked Carol for 5♥ — denied',
       } }));
       const denialMs = Number.parseFloat(centerCard.style.getPropertyValue('--denial-ms'));
-      const checkMs = 1400;
       const replyMs = 400;
       expect(checkMs + replyMs + denialMs - 440).toBe(delay - 1000);
       await _advanceTime(denialMs);
@@ -1130,7 +1130,7 @@ describe('queued ask animations', () => {
       if (language === 'fr') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('Alice, tu peux me passer le cinq de cœur ?');
       if (language === 'es') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('¿tienes el cinco de corazones en la mano?');
       expect(start).toHaveBeenCalledTimes(1);
-      await _advanceTime(1400);
+      await _advanceTime(2000);
       await _advanceTime(1);
       expect(screen.getByTestId((success ? 'given' : 'denied') + '-speech-bubble-overlay')).toBeInTheDocument();
       const kind = success ? 'given' : 'denied';
@@ -1215,13 +1215,13 @@ describe('queued ask animations', () => {
       ask(me, 'p2', '5_h', false);
       await _advanceTime(20);
       expect(screen.getByLabelText('Requested cards')).toHaveTextContent('5');
-      await _advanceTime(1800);
+      await _advanceTime(2400);
       expect(screen.getByTestId('ask-denied-card')).toHaveTextContent('5');
       ask('p2', me, '9_s', false);
       expect(screen.queryByTestId('ask-denied-card')).toBeNull();
       await _advanceTime(20);
       expect(screen.getByLabelText('Requested cards')).toHaveTextContent('9');
-      await _advanceTime(1400);
+      await _advanceTime(2000);
       await _advanceTime(1);
       expect(screen.getByTestId('denied-speech-bubble-overlay')).toBeInTheDocument();
       ask(me, 'p2', '8_s', true);
@@ -1752,7 +1752,7 @@ describe('GamePage — game controls always available', () => {
           lastMove: 'Carol asked Me for 10♣ — got it',
         }));
 
-        await _advanceTime(1460);
+        await _advanceTime(2020);
         await waitFor(() => {
           expect(screen.getByTestId('last-move-display').textContent).toContain(
             'Carol asked Me for 10♣ — got it',
@@ -1804,7 +1804,7 @@ describe('GamePage — game controls always available', () => {
         await _advanceTime(20);
         expect(screen.getByTestId('last-move-display').textContent).toBe('Carol asked Me for 10♣, J♣, and Q♣ - ?');
         expect(playAskSuccess).not.toHaveBeenCalled();
-        await _advanceTime(1460);
+        await _advanceTime(2020);
         expect(playAskSuccess).toHaveBeenCalledTimes(1);
         await waitFor(() => {
           expect(screen.getByTestId('last-move-display').textContent).toContain(

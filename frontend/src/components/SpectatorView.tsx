@@ -54,7 +54,6 @@ import CircularGameTable from '@/components/CircularGameTable';
 import CardHand from '@/components/CardHand';
 import type { GameWsStatus, TurnTimerPayload, DeclarationTimerPayload, PostDeclarationTimerPayload } from '@/hooks/useGameSocket';
 import DeclarationTimerBar from '@/components/DeclarationTimerBar';
-import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import { hasTableVoice } from '@/lib/tableSpeech';
 import TableVoiceControl from '@/components/TableVoiceControl';
 import MuteToggle from '@/components/MuteToggle';
@@ -205,7 +204,7 @@ export default function SpectatorView({
     botDelayMs: gameState?.botDelayMs,
     getPlayerDisplayName,
   });
-  const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players);
+  const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players, gameState?.botDelayMs);
   const speechBubble = reactionBubble ?? askSpeechBubble;
   const effectiveVariant =
     variant ?? (cardRemovalVariant as 'remove_2s' | 'remove_7s' | 'remove_8s');
@@ -318,7 +317,8 @@ export default function SpectatorView({
         isBatch={tableAsk?.isBatch}
         roomCode={roomCode}
         players={players}
-        move={reactionBubble ? reactionAsk : nextAskAnimation ?? null}
+        botDelayMs={gameState?.botDelayMs}
+        move={nextAskAnimation ?? lastVisibleAskResult}
         latestAskId={lastAskResult?.voiceEventId}
         declarationActive={!!lastDeclareResult && !lastAskResult}
         currentTurnId={gameState?.currentTurnPlayerId}
@@ -598,8 +598,6 @@ export default function SpectatorView({
           )}
         </div>
       </footer>
-
-      {speechBubble && <AskSpeechBubbleOverlay players={players} bubble={speechBubble} />}
 
     </div>
   );

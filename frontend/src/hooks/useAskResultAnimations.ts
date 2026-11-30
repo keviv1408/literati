@@ -26,7 +26,6 @@ export interface AskDeniedCueState {
 
 export type { AskSpeechBubbleState };
 
-const CHECK_HAND_MS = 1400;
 const REPLY_LEAD_MS = 400;
 const DENIAL_MS = 1750;
 
@@ -97,7 +96,7 @@ function _botAskLeadInKey(result: AskResultPayload): string {
 }
 
 function _localAskTiming(speed: number, continuation: boolean, success: boolean, paced: boolean) {
-  const checkMs = continuation ? 0 : Math.min(CHECK_HAND_MS, Math.max(1000, speed - 2000));
+  const checkMs = continuation ? 0 : Math.max(1000, Math.round(speed / 3));
   const leadMs = Math.min(REPLY_LEAD_MS, Math.max(150, speed - 3000));
   const readMs = speed - 1000;
   const holdFan = paced && !continuation;

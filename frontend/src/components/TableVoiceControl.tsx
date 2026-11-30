@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
-import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import AskSpeechBubbleOverlay, { type AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import type { AskResultPayload, GamePlayer } from '@/types/game';
+import { getReplyReadMs } from '@/hooks/useReactionBubble';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getTableAudioContext, unlockGameAudio } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
@@ -11,6 +12,7 @@ import { hasTableVoice, tableSpeechClip, tableVoiceUrl } from '@/lib/tableSpeech
 type Props = {
   bubble: AskSpeechBubbleState | null;
   muted: boolean;
+  botDelayMs?: number;
   isBatch?: boolean;
   roomCode: string;
   players: readonly GamePlayer[];
@@ -25,11 +27,12 @@ function _trace(event: string, details: object) {
   console.debug('[table-voice]', JSON.stringify({ at: new Date().toISOString(), event, ...details }));
 }
 
-export default function TableVoiceControl({ bubble, muted, isBatch = false, roomCode, players, move, latestAskId, currentTurnId, declarationActive, getDisplayName }: Props) {
+export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch = false, roomCode, players, move, latestAskId, currentTurnId, declarationActive, getDisplayName }: Props) {
   const language = useLanguage();
   const buffers = useRef(new Map<string, Promise<AudioBuffer>>());
   const sources = useRef(new Set<AudioBufferSourceNode>());
   const playback = useRef<AbortController | null>(null);
+  const clearCaptionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const queue = useRef(Promise.resolve());
   const active = !muted && hasTableVoice(language);
   const asker = players.find(player => player.playerId === move?.askerId);
@@ -37,6 +40,10 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
   const url = active && clip ? (/^https?:\/\//.test(clip) ? clip : tableVoiceUrl(language, clip)) : undefined;
   const phase = bubble?.variant;
   const eventId = move?.voiceEventId;
+  // A finished card animation can leave the same voice line playing into the quiet part of a turn.
+  const moveKey = eventId ?? latestAskId ?? move;
+  const [spoken, setSpoken] = useState<{ bubble: AskSpeechBubbleState; moveKey: typeof moveKey } | null>(null);
+  const readCue = useEffectEvent(() => ({ caption: bubble, replyReadMs: getReplyReadMs(botDelayMs) }));
   const readMove = useEffectEvent(() => ({
     roomCode, voiceEventId: move?.voiceEventId, serverTime: move?.serverTime, cardId: move?.cardId,
     askerId: move?.askerId, asker: move && getDisplayName(move.askerId),
@@ -70,12 +77,20 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
     const controller = new AbortController();
     playback.current = controller;
     const playing = sources.current;
-    return () => {
+    const stop = () => {
       controller.abort();
+      clearTimeout(clearCaptionTimer.current);
+      setSpoken(null);
       for (const node of playing) node.stop();
       queue.current = Promise.resolve();
     };
-  }, [active, language, isBatch, roomCode, latestAskId, declarationActive]);
+    const onVisibilityChange = () => { if (document.hidden) stop(); };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stop();
+    };
+  }, [active, language, isBatch, roomCode, latestAskId, declarationActive, moveKey]);
 
   useEffect(() => {
     if (!active || !phase || soundManager.volume === 0) return;
@@ -94,37 +109,54 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
       return;
     }
     const signal = playback.current?.signal;
-    if (!signal) return;
+    const { caption, replyReadMs } = readCue();
+    if (!signal || !caption) return;
+    const line = { bubble: caption, moveKey };
     const queued = performance.now();
     _trace('queued', { ...origin, phase, clip });
-    queue.current = queue.current.then(async () => {
-      if (signal.aborted) return;
-      const buffer = await load(url, audio);
-      if (signal.aborted) return;
-      const gain = audio.createGain();
-      gain.gain.value = soundManager.volume;
-      gain.connect(audio.destination);
-      const node = audio.createBufferSource();
-      node.buffer = buffer;
-      node.connect(gain);
-      sources.current.add(node);
-      try {
-        await new Promise<void>(resolve => {
-          node.onended = () => {
-            _trace('ended', { ...origin, phase, clip, interrupted: signal.aborted, ...readTable() });
-            resolve();
-          };
-          _trace('scheduled', { ...origin, phase, clip, ...readTable(), queueMs: Math.round(performance.now() - queued),
-            durationMs: Math.round(buffer.duration * 1000) });
-          node.start(audio.currentTime + 0.02);
-        });
-      } finally {
-        sources.current.delete(node);
-        node.disconnect();
-        gain.disconnect();
-      }
-    }).catch((cause: Error) => { if (!signal.aborted) _trace('playback-failed', { ...origin, phase, reason: cause.message }); });
-  }, [active, clip, url, phase, load, eventId, isBatch, latestAskId, declarationActive]);
+    const onFailure = (cause: Error) => {
+      if (!signal.aborted) _trace('playback-failed', { ...origin, phase, reason: cause.message });
+    };
+    // Decode the reply while the question plays so the handoff needs no extra network wait.
+    void load(url, audio).then(buffer => {
+      if (signal.aborted || (phase === 'ask' && readTable().visiblePhase !== 'ask')) return;
+      queue.current = queue.current.then(async () => {
+        if (signal.aborted) return;
+        const gain = audio.createGain();
+        gain.gain.value = soundManager.volume;
+        gain.connect(audio.destination);
+        const node = audio.createBufferSource();
+        node.buffer = buffer;
+        node.connect(gain);
+        sources.current.add(node);
+        const readUntil = performance.now() + (phase === 'ask' ? 0 : replyReadMs);
+        try {
+          await new Promise<void>(resolve => {
+            node.onended = () => {
+              _trace('ended', { ...origin, phase, clip, interrupted: signal.aborted, ...readTable() });
+              resolve();
+            };
+            _trace('scheduled', { ...origin, phase, clip, ...readTable(), queueMs: Math.round(performance.now() - queued),
+              durationMs: Math.round(buffer.duration * 1000) });
+            setSpoken(line);
+            node.start(audio.currentTime + 0.02);
+          });
+        } finally {
+          if (!signal.aborted) {
+            const clear = () => setSpoken(current => current === line ? null : current);
+            const remaining = readUntil - performance.now();
+            if (remaining > 0) clearCaptionTimer.current = setTimeout(clear, remaining);
+            else clear();
+          }
+          sources.current.delete(node);
+          node.disconnect();
+          gain.disconnect();
+        }
+      }).catch(onFailure);
+    }).catch(onFailure);
+  }, [active, clip, url, phase, load, eventId, isBatch, latestAskId, declarationActive, moveKey, roomCode, language]);
 
-  return null;
+  const visible = active && !isBatch && !declarationActive && spoken && spoken.moveKey === moveKey
+    ? spoken.bubble : bubble;
+  return visible ? <AskSpeechBubbleOverlay bubble={visible} players={players} /> : null;
 }
