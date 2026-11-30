@@ -7,6 +7,7 @@ import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
 import { cardLabel, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
 import { hasTableVoice } from '@/lib/tableSpeech';
+import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';
 import japaneseReplies from '@/locales/ja-avatar-replies.json';
 import avatarReplies from '@/locales/en-avatar-replies.json';
@@ -46,7 +47,7 @@ function _pickLine(lines: readonly string[], key: string): string {
 function _askReply(move: AskResultPayload, players: readonly GamePlayer[], language: Language) {
   const lines = move.success ? GIVEN_LINES : DENIED_LINES;
   const seed = hashString(`${move.askerId}|${move.targetId}|${move.cardId}`);
-  if (hasTableVoice(language)) {
+  if (hasTableVoice(language) && (language !== 'fr' || (move.batchCardIds?.length ?? 0) < 2)) {
     const target = players.find(player => player.playerId === move.targetId);
     const kind = move.success ? 'given' : 'denied';
     const custom = language === 'en' && !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind].filter(taunt =>
@@ -60,7 +61,7 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[], langu
     const folder = move.success ? 'given' : 'deny';
     const replies = language === 'en'
       ? (creature !== 'raccoon' ? avatarReplies[creature][kind] : undefined)
-      : { ja: japaneseReplies, es: spanishReplies }[language][creature][kind];
+      : { ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast }[language][creature][kind];
     if (replies) {
       const index = seed % replies.length;
       return { line: replies[index], replyClip: `${creature}/${folder}/${kind}_lines${index}` };

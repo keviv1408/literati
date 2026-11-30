@@ -5,10 +5,10 @@ import type { Language } from '@/lib/i18n';
 import { parseCard, type GamePlayer } from '@/types/game';
 import { getAvatarCreature } from '@/utils/avatar';
 
-type TableVoiceLanguage = 'en' | 'ja' | 'es';
+type TableVoiceLanguage = 'en' | 'ja' | 'es' | 'fr';
 
 export function hasTableVoice(language: Language): language is TableVoiceLanguage {
-  return language === 'en' || language === 'ja' || language === 'es';
+  return language === 'en' || language === 'ja' || language === 'es' || language === 'fr';
 }
 
 export function tableVoiceUrl(language: TableVoiceLanguage, clip: string) {

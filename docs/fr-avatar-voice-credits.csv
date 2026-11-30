@@ -1,0 +1,801 @@
+avatar,clip,voice,voice_id,model,text,tts_input,credits,take,selected
+crab,given/given_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"Prenez-la. Peuchère, à ce prix-là…","[reluctantly] Prenez-la. Peuchère, à ce prix-là…",19,1,no
+crab,ask/1_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous l’as de pique ?","Dans la salle, avez-vous l’as de pique ?",8,1,yes
+frog,given/given_lines0,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,Tiens. C’était mon oreiller.,[reluctantly] Tiens. C’était mon oreiller.,17,1,yes
+toucan,deny/denied_lines0,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Non ! À vous les studios.,[cheerfully] Non ! À vous les studios.,15,1,yes
+elephant,given/given_lines4,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"Elle est à toi. Quand j’étais gone, j’avais la même.","[reluctantly] Elle est à toi. Quand j’étais gone, j’avais la même.",26,1,yes
+penguin,ask/8_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,Puis-je vous prendre le huit de cœur ?,Puis-je vous prendre le huit de cœur ?,8,1,no
+gecko,preview,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,"Vu d’ici, le sol est en haut !","[playfully] Vu d’ici, le sol est en haut !",17,1,yes
+butterfly,ask/12_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,"De grâce, auriez-vous la dame de trèfle ?","De grâce, auriez-vous la dame de trèfle ?",8,1,no
+crab,given/given_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"Prenez-la. Peuchère, à ce prix-là…","[reluctantly] Prenez-la. Peuchère, à ce prix-là…",19,2,no
+penguin,ask/8_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le huit de cœur ?,[clearly] Puis-je vous prendre le huit de cœur ?,19,2,yes
+butterfly,ask/12_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous la dame de trèfle ?","[clearly] De grâce, auriez-vous la dame de trèfle ?",20,2,yes
+raccoon,ask/2_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le deux de pique ?,Tu aurais le deux de pique ?,6,1,yes
+raccoon,ask/1_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais l’as de pique ?,Tu aurais l’as de pique ?,5,1,no
+raccoon,ask/3_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le trois de pique ?,Tu aurais le trois de pique ?,6,1,yes
+raccoon,ask/4_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le quatre de pique ?,Tu aurais le quatre de pique ?,6,1,yes
+raccoon,ask/5_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le cinq de pique ?,Tu aurais le cinq de pique ?,6,1,yes
+raccoon,ask/6_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le six de pique ?,Tu aurais le six de pique ?,5,1,yes
+raccoon,ask/7_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le sept de pique ?,Tu aurais le sept de pique ?,6,1,yes
+raccoon,ask/8_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le huit de pique ?,Tu aurais le huit de pique ?,6,1,yes
+raccoon,ask/9_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le neuf de pique ?,Tu aurais le neuf de pique ?,6,1,yes
+raccoon,ask/10_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le dix de pique ?,Tu aurais le dix de pique ?,5,1,yes
+raccoon,ask/11_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le valet de pique ?,Tu aurais le valet de pique ?,6,1,yes
+raccoon,ask/12_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais la dame de pique ?,Tu aurais la dame de pique ?,6,1,yes
+raccoon,ask/13_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le roi de pique ?,Tu aurais le roi de pique ?,5,1,yes
+raccoon,ask/1_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais l’as de cœur ?,Tu aurais l’as de cœur ?,5,1,yes
+raccoon,ask/2_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le deux de cœur ?,Tu aurais le deux de cœur ?,5,1,yes
+raccoon,ask/3_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le trois de cœur ?,Tu aurais le trois de cœur ?,6,1,no
+raccoon,ask/4_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le quatre de cœur ?,Tu aurais le quatre de cœur ?,6,1,yes
+raccoon,ask/5_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le cinq de cœur ?,Tu aurais le cinq de cœur ?,5,1,yes
+raccoon,ask/6_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le six de cœur ?,Tu aurais le six de cœur ?,5,1,yes
+raccoon,ask/7_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le sept de cœur ?,Tu aurais le sept de cœur ?,5,1,yes
+raccoon,ask/8_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le huit de cœur ?,Tu aurais le huit de cœur ?,5,1,yes
+raccoon,ask/9_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le neuf de cœur ?,Tu aurais le neuf de cœur ?,5,1,yes
+raccoon,ask/10_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le dix de cœur ?,Tu aurais le dix de cœur ?,5,1,yes
+raccoon,ask/11_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le valet de cœur ?,Tu aurais le valet de cœur ?,6,1,yes
+raccoon,ask/12_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais la dame de cœur ?,Tu aurais la dame de cœur ?,5,1,yes
+raccoon,ask/13_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le roi de cœur ?,Tu aurais le roi de cœur ?,5,1,yes
+raccoon,ask/1_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais l’as de carreau ?,Tu aurais l’as de carreau ?,5,1,no
+raccoon,ask/2_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le deux de carreau ?,Tu aurais le deux de carreau ?,6,1,yes
+raccoon,ask/3_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le trois de carreau ?,Tu aurais le trois de carreau ?,6,1,yes
+raccoon,ask/4_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le quatre de carreau ?,Tu aurais le quatre de carreau ?,6,1,yes
+raccoon,ask/5_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le cinq de carreau ?,Tu aurais le cinq de carreau ?,6,1,yes
+raccoon,ask/6_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le six de carreau ?,Tu aurais le six de carreau ?,6,1,yes
+raccoon,ask/7_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le sept de carreau ?,Tu aurais le sept de carreau ?,6,1,yes
+raccoon,ask/8_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le huit de carreau ?,Tu aurais le huit de carreau ?,6,1,yes
+raccoon,ask/9_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le neuf de carreau ?,Tu aurais le neuf de carreau ?,6,1,yes
+raccoon,ask/10_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le dix de carreau ?,Tu aurais le dix de carreau ?,6,1,yes
+raccoon,ask/11_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le valet de carreau ?,Tu aurais le valet de carreau ?,6,1,yes
+raccoon,ask/12_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais la dame de carreau ?,Tu aurais la dame de carreau ?,6,1,yes
+raccoon,ask/13_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le roi de carreau ?,Tu aurais le roi de carreau ?,6,1,yes
+raccoon,ask/1_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais l’as de trèfle ?,Tu aurais l’as de trèfle ?,5,1,no
+raccoon,ask/2_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le deux de trèfle ?,Tu aurais le deux de trèfle ?,6,1,yes
+raccoon,ask/3_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le trois de trèfle ?,Tu aurais le trois de trèfle ?,6,1,yes
+raccoon,ask/4_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le quatre de trèfle ?,Tu aurais le quatre de trèfle ?,6,1,yes
+raccoon,ask/5_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le cinq de trèfle ?,Tu aurais le cinq de trèfle ?,6,1,yes
+raccoon,ask/6_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le six de trèfle ?,Tu aurais le six de trèfle ?,6,1,yes
+raccoon,ask/7_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le sept de trèfle ?,Tu aurais le sept de trèfle ?,6,1,yes
+raccoon,ask/8_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le huit de trèfle ?,Tu aurais le huit de trèfle ?,6,1,yes
+raccoon,ask/9_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le neuf de trèfle ?,Tu aurais le neuf de trèfle ?,6,1,yes
+raccoon,ask/10_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le dix de trèfle ?,Tu aurais le dix de trèfle ?,6,1,yes
+raccoon,ask/11_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le valet de trèfle ?,Tu aurais le valet de trèfle ?,6,1,yes
+raccoon,ask/12_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais la dame de trèfle ?,Tu aurais la dame de trèfle ?,6,1,yes
+raccoon,ask/13_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Tu aurais le roi de trèfle ?,Tu aurais le roi de trèfle ?,6,1,yes
+raccoon,given/given_lines0,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Tiens. Je commençais à m’y attacher.,[reluctantly] Tiens. Je commençais à m’y attacher.,20,1,yes
+raccoon,given/given_lines1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,La voilà. Encore une étiquette à refaire.,[reluctantly] La voilà. Encore une étiquette à refaire.,22,1,yes
+raccoon,given/given_lines2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Prends-la. Je garde la boîte.,[reluctantly] Prends-la. Je garde la boîte.,17,1,yes
+raccoon,given/given_lines3,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Tiens. Mon tiroir va sonner creux.,[reluctantly] Tiens. Mon tiroir va sonner creux.,19,1,yes
+raccoon,given/given_lines4,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,"Elle est à toi. Signe là, pour ma collection.","[reluctantly] Elle est à toi. Signe là, pour ma collection.",24,1,yes
+raccoon,deny/denied_lines0,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,"Non, mais j’ai retrouvé ma liste !","[cheerfully] Non, mais j’ai retrouvé ma liste !",19,1,yes
+raccoon,deny/denied_lines1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,"Rien ici. Un parapluie, peut-être ?","[cheerfully] Rien ici. Un parapluie, peut-être ?",19,1,yes
+raccoon,deny/denied_lines2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Pas cette carte. Une moufle cherche sa famille !,[cheerfully] Pas cette carte. Une moufle cherche sa famille !,24,1,yes
+raccoon,deny/denied_lines3,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,"Non, même la boîte est perdue !","[cheerfully] Non, même la boîte est perdue !",18,1,yes
+raccoon,deny/denied_lines4,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,"Je ne l’ai pas. Ça, c’est le reçu !","[cheerfully] Je ne l’ai pas. Ça, c’est le reçu !",19,1,yes
+raccoon,preview,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Qui a perdu le guichet ?,[playfully] Qui a perdu le guichet ?,14,1,yes
+crab,ask/2_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le deux de pique ?","Dans la salle, avez-vous le deux de pique ?",9,1,yes
+crab,ask/3_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le trois de pique ?","Dans la salle, avez-vous le trois de pique ?",9,1,yes
+crab,ask/4_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le quatre de pique ?","Dans la salle, avez-vous le quatre de pique ?",9,1,yes
+crab,ask/5_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le cinq de pique ?","Dans la salle, avez-vous le cinq de pique ?",9,1,no
+crab,ask/6_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le six de pique ?","Dans la salle, avez-vous le six de pique ?",8,1,yes
+crab,ask/7_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le sept de pique ?","Dans la salle, avez-vous le sept de pique ?",9,1,yes
+crab,ask/8_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le huit de pique ?","Dans la salle, avez-vous le huit de pique ?",9,1,yes
+crab,ask/9_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le neuf de pique ?","Dans la salle, avez-vous le neuf de pique ?",9,1,yes
+crab,ask/10_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le dix de pique ?","Dans la salle, avez-vous le dix de pique ?",8,1,yes
+crab,ask/11_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le valet de pique ?","Dans la salle, avez-vous le valet de pique ?",9,1,yes
+crab,ask/12_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous la dame de pique ?","Dans la salle, avez-vous la dame de pique ?",9,1,yes
+crab,ask/13_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le roi de pique ?","Dans la salle, avez-vous le roi de pique ?",8,1,yes
+crab,ask/1_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous l’as de cœur ?","Dans la salle, avez-vous l’as de cœur ?",8,1,yes
+crab,ask/2_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le deux de cœur ?","Dans la salle, avez-vous le deux de cœur ?",8,1,yes
+crab,ask/3_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le trois de cœur ?","Dans la salle, avez-vous le trois de cœur ?",9,1,yes
+crab,ask/4_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le quatre de cœur ?","Dans la salle, avez-vous le quatre de cœur ?",9,1,yes
+crab,ask/5_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le cinq de cœur ?","Dans la salle, avez-vous le cinq de cœur ?",8,1,yes
+crab,ask/6_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le six de cœur ?","Dans la salle, avez-vous le six de cœur ?",8,1,yes
+crab,ask/7_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le sept de cœur ?","Dans la salle, avez-vous le sept de cœur ?",8,1,yes
+crab,ask/8_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le huit de cœur ?","Dans la salle, avez-vous le huit de cœur ?",8,1,yes
+crab,ask/9_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le neuf de cœur ?","Dans la salle, avez-vous le neuf de cœur ?",8,1,yes
+crab,ask/10_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le dix de cœur ?","Dans la salle, avez-vous le dix de cœur ?",8,1,yes
+crab,ask/11_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le valet de cœur ?","Dans la salle, avez-vous le valet de cœur ?",9,1,yes
+crab,ask/12_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous la dame de cœur ?","Dans la salle, avez-vous la dame de cœur ?",8,1,yes
+crab,ask/13_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le roi de cœur ?","Dans la salle, avez-vous le roi de cœur ?",8,1,yes
+crab,ask/1_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous l’as de carreau ?","Dans la salle, avez-vous l’as de carreau ?",8,1,yes
+crab,ask/2_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le deux de carreau ?","Dans la salle, avez-vous le deux de carreau ?",9,1,yes
+crab,ask/3_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le trois de carreau ?","Dans la salle, avez-vous le trois de carreau ?",9,1,yes
+crab,ask/4_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le quatre de carreau ?","Dans la salle, avez-vous le quatre de carreau ?",9,1,yes
+crab,ask/5_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le cinq de carreau ?","Dans la salle, avez-vous le cinq de carreau ?",9,1,yes
+crab,ask/6_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le six de carreau ?","Dans la salle, avez-vous le six de carreau ?",9,1,yes
+crab,ask/7_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le sept de carreau ?","Dans la salle, avez-vous le sept de carreau ?",9,1,yes
+crab,ask/8_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le huit de carreau ?","Dans la salle, avez-vous le huit de carreau ?",9,1,yes
+crab,ask/9_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le neuf de carreau ?","Dans la salle, avez-vous le neuf de carreau ?",9,1,yes
+crab,ask/10_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le dix de carreau ?","Dans la salle, avez-vous le dix de carreau ?",9,1,yes
+crab,ask/11_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le valet de carreau ?","Dans la salle, avez-vous le valet de carreau ?",9,1,yes
+crab,ask/12_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous la dame de carreau ?","Dans la salle, avez-vous la dame de carreau ?",9,1,yes
+crab,ask/13_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le roi de carreau ?","Dans la salle, avez-vous le roi de carreau ?",9,1,yes
+crab,ask/1_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous l’as de trèfle ?","Dans la salle, avez-vous l’as de trèfle ?",8,1,yes
+crab,ask/2_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le deux de trèfle ?","Dans la salle, avez-vous le deux de trèfle ?",9,1,yes
+crab,ask/3_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le trois de trèfle ?","Dans la salle, avez-vous le trois de trèfle ?",9,1,yes
+crab,ask/4_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le quatre de trèfle ?","Dans la salle, avez-vous le quatre de trèfle ?",9,1,yes
+crab,ask/5_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le cinq de trèfle ?","Dans la salle, avez-vous le cinq de trèfle ?",9,1,yes
+crab,ask/6_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le six de trèfle ?","Dans la salle, avez-vous le six de trèfle ?",9,1,yes
+crab,ask/7_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le sept de trèfle ?","Dans la salle, avez-vous le sept de trèfle ?",9,1,yes
+crab,ask/8_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le huit de trèfle ?","Dans la salle, avez-vous le huit de trèfle ?",9,1,yes
+crab,ask/9_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le neuf de trèfle ?","Dans la salle, avez-vous le neuf de trèfle ?",9,1,yes
+crab,ask/10_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le dix de trèfle ?","Dans la salle, avez-vous le dix de trèfle ?",9,1,yes
+crab,ask/11_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le valet de trèfle ?","Dans la salle, avez-vous le valet de trèfle ?",9,1,yes
+crab,ask/12_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous la dame de trèfle ?","Dans la salle, avez-vous la dame de trèfle ?",9,1,yes
+crab,ask/13_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,"Dans la salle, avez-vous le roi de trèfle ?","Dans la salle, avez-vous le roi de trèfle ?",9,1,yes
+crab,given/given_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,Adjugé. Même pas une sardine en échange.,[reluctantly] Adjugé. Même pas une sardine en échange.,22,1,no
+crab,given/given_lines1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,La voici. Le marteau reste ici.,[reluctantly] La voici. Le marteau reste ici.,18,1,no
+crab,given/given_lines3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,Elle est à vous. Ça me fend la pince.,[reluctantly] Elle est à vous. Ça me fend la pince.,20,1,yes
+crab,given/given_lines4,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,Tenez. Mon plus beau lot.,[reluctantly] Tenez. Mon plus beau lot.,16,1,yes
+crab,deny/denied_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"Non ! J’ai du crabe, mais c’est moi.","[cheerfully] Non ! J’ai du crabe, mais c’est moi.",20,1,yes
+crab,deny/denied_lines1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,Rien en stock. Qui veut le seau ?,[cheerfully] Rien en stock. Qui veut le seau ?,18,1,yes
+crab,deny/denied_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"Non, ce lot sent la crevette !","[cheerfully] Non, ce lot sent la crevette !",17,1,no
+crab,deny/denied_lines3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,Pas cette carte ! La criée continue.,[cheerfully] Pas cette carte ! La criée continue.,20,1,yes
+crab,deny/denied_lines4,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,Je ne l’ai pas. Mes pinces sont témoins !,[cheerfully] Je ne l’ai pas. Mes pinces sont témoins !,22,1,yes
+crab,preview,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"Une fois, deux fois… adjugé !","[playfully] Une fois, deux fois… adjugé !",16,1,no
+frog,ask/1_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes l’as de pique ?,Tu me passes l’as de pique ?,6,1,yes
+frog,ask/2_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le deux de pique ?,Tu me passes le deux de pique ?,6,1,yes
+frog,ask/3_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le trois de pique ?,Tu me passes le trois de pique ?,6,1,yes
+frog,ask/4_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le quatre de pique ?,Tu me passes le quatre de pique ?,7,1,yes
+frog,ask/5_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le cinq de pique ?,Tu me passes le cinq de pique ?,6,1,yes
+frog,ask/6_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le six de pique ?,Tu me passes le six de pique ?,6,1,yes
+frog,ask/7_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le sept de pique ?,Tu me passes le sept de pique ?,6,1,yes
+frog,ask/8_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le huit de pique ?,Tu me passes le huit de pique ?,6,1,yes
+frog,ask/9_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le neuf de pique ?,Tu me passes le neuf de pique ?,6,1,yes
+frog,ask/10_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le dix de pique ?,Tu me passes le dix de pique ?,6,1,yes
+frog,ask/11_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le valet de pique ?,Tu me passes le valet de pique ?,6,1,yes
+frog,ask/12_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes la dame de pique ?,Tu me passes la dame de pique ?,6,1,yes
+frog,ask/13_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le roi de pique ?,Tu me passes le roi de pique ?,6,1,yes
+frog,ask/1_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes l’as de cœur ?,Tu me passes l’as de cœur ?,5,1,yes
+frog,ask/2_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le deux de cœur ?,Tu me passes le deux de cœur ?,6,1,yes
+frog,ask/3_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le trois de cœur ?,Tu me passes le trois de cœur ?,6,1,yes
+frog,ask/4_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le quatre de cœur ?,Tu me passes le quatre de cœur ?,6,1,yes
+frog,ask/5_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le cinq de cœur ?,Tu me passes le cinq de cœur ?,6,1,yes
+frog,ask/6_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le six de cœur ?,Tu me passes le six de cœur ?,6,1,yes
+frog,ask/7_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le sept de cœur ?,Tu me passes le sept de cœur ?,6,1,yes
+frog,ask/8_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le huit de cœur ?,Tu me passes le huit de cœur ?,6,1,yes
+frog,ask/9_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le neuf de cœur ?,Tu me passes le neuf de cœur ?,6,1,yes
+frog,ask/10_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le dix de cœur ?,Tu me passes le dix de cœur ?,6,1,yes
+frog,ask/11_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le valet de cœur ?,Tu me passes le valet de cœur ?,6,1,yes
+frog,ask/12_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes la dame de cœur ?,Tu me passes la dame de cœur ?,6,1,yes
+frog,ask/13_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le roi de cœur ?,Tu me passes le roi de cœur ?,6,1,yes
+frog,ask/1_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes l’as de carreau ?,Tu me passes l’as de carreau ?,6,1,yes
+frog,ask/2_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le deux de carreau ?,Tu me passes le deux de carreau ?,7,1,yes
+frog,ask/3_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le trois de carreau ?,Tu me passes le trois de carreau ?,7,1,yes
+frog,ask/4_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le quatre de carreau ?,Tu me passes le quatre de carreau ?,7,1,yes
+frog,ask/5_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le cinq de carreau ?,Tu me passes le cinq de carreau ?,7,1,yes
+frog,ask/6_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le six de carreau ?,Tu me passes le six de carreau ?,6,1,yes
+frog,ask/7_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le sept de carreau ?,Tu me passes le sept de carreau ?,7,1,yes
+frog,ask/8_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le huit de carreau ?,Tu me passes le huit de carreau ?,7,1,yes
+frog,ask/9_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le neuf de carreau ?,Tu me passes le neuf de carreau ?,7,1,yes
+frog,ask/10_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le dix de carreau ?,Tu me passes le dix de carreau ?,6,1,yes
+frog,ask/11_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le valet de carreau ?,Tu me passes le valet de carreau ?,7,1,yes
+frog,ask/12_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes la dame de carreau ?,Tu me passes la dame de carreau ?,7,1,yes
+frog,ask/13_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le roi de carreau ?,Tu me passes le roi de carreau ?,6,1,yes
+frog,ask/1_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes l’as de trèfle ?,Tu me passes l’as de trèfle ?,6,1,no
+frog,ask/2_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le deux de trèfle ?,Tu me passes le deux de trèfle ?,6,1,yes
+frog,ask/3_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le trois de trèfle ?,Tu me passes le trois de trèfle ?,7,1,yes
+frog,ask/4_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le quatre de trèfle ?,Tu me passes le quatre de trèfle ?,7,1,yes
+frog,ask/5_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le cinq de trèfle ?,Tu me passes le cinq de trèfle ?,6,1,yes
+frog,ask/6_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le six de trèfle ?,Tu me passes le six de trèfle ?,6,1,yes
+frog,ask/7_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le sept de trèfle ?,Tu me passes le sept de trèfle ?,6,1,yes
+frog,ask/8_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le huit de trèfle ?,Tu me passes le huit de trèfle ?,6,1,yes
+frog,ask/9_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le neuf de trèfle ?,Tu me passes le neuf de trèfle ?,6,1,yes
+frog,ask/10_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le dix de trèfle ?,Tu me passes le dix de trèfle ?,6,1,yes
+frog,ask/11_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le valet de trèfle ?,Tu me passes le valet de trèfle ?,7,1,yes
+frog,ask/12_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes la dame de trèfle ?,Tu me passes la dame de trèfle ?,6,1,yes
+frog,ask/13_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tu me passes le roi de trèfle ?,Tu me passes le roi de trèfle ?,6,1,yes
+frog,given/given_lines1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,"Prends-la. Doucement, l’eau dort.","[reluctantly] Prends-la. Doucement, l’eau dort.",19,1,no
+frog,given/given_lines2,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,La voilà. Je venais de me coucher.,[reluctantly] La voilà. Je venais de me coucher.,19,1,no
+frog,given/given_lines3,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,Tiens. Fais-moi un peu d’ombre.,[reluctantly] Tiens. Fais-moi un peu d’ombre.,18,1,yes
+frog,given/given_lines4,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,Elle est à toi. Je referme un œil.,[reluctantly] Elle est à toi. Je referme un œil.,19,1,yes
+frog,deny/denied_lines0,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,"Non. En rêve, peut-être !","[cheerfully] Non. En rêve, peut-être !",15,1,yes
+frog,deny/denied_lines1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,Pas ici. J’ai soulevé ma feuille !,[cheerfully] Pas ici. J’ai soulevé ma feuille !,19,1,yes
+frog,deny/denied_lines2,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,"Non, ça, c’est une mouche !","[cheerfully] Non, ça, c’est une mouche !",16,1,yes
+frog,deny/denied_lines3,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,Je ne l’ai pas. Bonne sieste !,[cheerfully] Je ne l’ai pas. Bonne sieste !,17,1,yes
+frog,deny/denied_lines4,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,"Rien de tel. Belle mare, hein ?","[cheerfully] Rien de tel. Belle mare, hein ?",18,1,no
+frog,preview,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,Je veille… d’un œil.,[playfully] Je veille… d’un œil.,13,1,yes
+octopus,ask/1_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez l’as de pique ?,Vous auriez l’as de pique ?,5,1,yes
+octopus,ask/2_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le deux de pique ?,Vous auriez le deux de pique ?,6,1,yes
+octopus,ask/3_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le trois de pique ?,Vous auriez le trois de pique ?,6,1,yes
+octopus,ask/4_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le quatre de pique ?,Vous auriez le quatre de pique ?,6,1,yes
+octopus,ask/5_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le cinq de pique ?,Vous auriez le cinq de pique ?,6,1,yes
+octopus,ask/6_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le six de pique ?,Vous auriez le six de pique ?,6,1,yes
+octopus,ask/7_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le sept de pique ?,Vous auriez le sept de pique ?,6,1,yes
+octopus,ask/8_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le huit de pique ?,Vous auriez le huit de pique ?,6,1,yes
+octopus,ask/9_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le neuf de pique ?,Vous auriez le neuf de pique ?,6,1,yes
+octopus,ask/10_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le dix de pique ?,Vous auriez le dix de pique ?,6,1,yes
+octopus,ask/11_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le valet de pique ?,Vous auriez le valet de pique ?,6,1,yes
+octopus,ask/12_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez la dame de pique ?,Vous auriez la dame de pique ?,6,1,yes
+octopus,ask/13_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le roi de pique ?,Vous auriez le roi de pique ?,6,1,yes
+octopus,ask/1_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez l’as de cœur ?,Vous auriez l’as de cœur ?,5,1,yes
+octopus,ask/2_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le deux de cœur ?,Vous auriez le deux de cœur ?,6,1,yes
+octopus,ask/3_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le trois de cœur ?,Vous auriez le trois de cœur ?,6,1,yes
+octopus,ask/4_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le quatre de cœur ?,Vous auriez le quatre de cœur ?,6,1,yes
+octopus,ask/5_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le cinq de cœur ?,Vous auriez le cinq de cœur ?,6,1,yes
+octopus,ask/6_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le six de cœur ?,Vous auriez le six de cœur ?,6,1,yes
+octopus,ask/7_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le sept de cœur ?,Vous auriez le sept de cœur ?,6,1,yes
+octopus,ask/8_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le huit de cœur ?,Vous auriez le huit de cœur ?,6,1,yes
+octopus,ask/9_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le neuf de cœur ?,Vous auriez le neuf de cœur ?,6,1,yes
+octopus,ask/10_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le dix de cœur ?,Vous auriez le dix de cœur ?,6,1,yes
+octopus,ask/11_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le valet de cœur ?,Vous auriez le valet de cœur ?,6,1,yes
+octopus,ask/12_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez la dame de cœur ?,Vous auriez la dame de cœur ?,6,1,yes
+octopus,ask/13_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le roi de cœur ?,Vous auriez le roi de cœur ?,6,1,yes
+octopus,ask/1_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez l’as de carreau ?,Vous auriez l’as de carreau ?,6,1,yes
+octopus,ask/2_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le deux de carreau ?,Vous auriez le deux de carreau ?,6,1,yes
+octopus,ask/3_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le trois de carreau ?,Vous auriez le trois de carreau ?,7,1,yes
+octopus,ask/4_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le quatre de carreau ?,Vous auriez le quatre de carreau ?,7,1,yes
+octopus,ask/5_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le cinq de carreau ?,Vous auriez le cinq de carreau ?,6,1,yes
+octopus,ask/6_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le six de carreau ?,Vous auriez le six de carreau ?,6,1,yes
+octopus,ask/7_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le sept de carreau ?,Vous auriez le sept de carreau ?,6,1,yes
+octopus,ask/8_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le huit de carreau ?,Vous auriez le huit de carreau ?,6,1,yes
+octopus,ask/9_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le neuf de carreau ?,Vous auriez le neuf de carreau ?,6,1,yes
+octopus,ask/10_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le dix de carreau ?,Vous auriez le dix de carreau ?,6,1,yes
+octopus,ask/11_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le valet de carreau ?,Vous auriez le valet de carreau ?,7,1,yes
+octopus,ask/12_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez la dame de carreau ?,Vous auriez la dame de carreau ?,6,1,yes
+octopus,ask/13_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le roi de carreau ?,Vous auriez le roi de carreau ?,6,1,yes
+octopus,ask/1_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez l’as de trèfle ?,Vous auriez l’as de trèfle ?,6,1,yes
+octopus,ask/2_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le deux de trèfle ?,Vous auriez le deux de trèfle ?,6,1,yes
+octopus,ask/3_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le trois de trèfle ?,Vous auriez le trois de trèfle ?,6,1,yes
+octopus,ask/4_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le quatre de trèfle ?,Vous auriez le quatre de trèfle ?,7,1,yes
+octopus,ask/5_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le cinq de trèfle ?,Vous auriez le cinq de trèfle ?,6,1,yes
+octopus,ask/6_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le six de trèfle ?,Vous auriez le six de trèfle ?,6,1,yes
+octopus,ask/7_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le sept de trèfle ?,Vous auriez le sept de trèfle ?,6,1,yes
+octopus,ask/8_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le huit de trèfle ?,Vous auriez le huit de trèfle ?,6,1,yes
+octopus,ask/9_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le neuf de trèfle ?,Vous auriez le neuf de trèfle ?,6,1,yes
+octopus,ask/10_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le dix de trèfle ?,Vous auriez le dix de trèfle ?,6,1,yes
+octopus,ask/11_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le valet de trèfle ?,Vous auriez le valet de trèfle ?,6,1,yes
+octopus,ask/12_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez la dame de trèfle ?,Vous auriez la dame de trèfle ?,6,1,yes
+octopus,ask/13_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Vous auriez le roi de trèfle ?,Vous auriez le roi de trèfle ?,6,1,yes
+octopus,given/given_lines0,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,La voici. Pardon pour les ventouses.,[reluctantly] La voici. Pardon pour les ventouses.,20,1,yes
+octopus,given/given_lines1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,"Prenez-la. Le cintre, je le garde.","[reluctantly] Prenez-la. Le cintre, je le garde.",19,1,yes
+octopus,given/given_lines2,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,Tenez. Elle allait si bien au manteau.,[reluctantly] Tenez. Elle allait si bien au manteau.,21,1,yes
+octopus,given/given_lines3,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,Elle est à vous. Une poche de libre…,[reluctantly] Elle est à vous. Une poche de libre…,20,1,yes
+octopus,given/given_lines4,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,La voilà. J’aimais bien son petit numéro.,[reluctantly] La voilà. J’aimais bien son petit numéro.,22,1,no
+octopus,deny/denied_lines0,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,"Non. Huit poches, huit mouchoirs !","[cheerfully] Non. Huit poches, huit mouchoirs !",19,1,yes
+octopus,deny/denied_lines1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,Pas ici. Un manteau vous tente ?,[cheerfully] Pas ici. Un manteau vous tente ?,18,1,yes
+octopus,deny/denied_lines2,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,Je ne l’ai pas. J’ai compté les bras !,[cheerfully] Je ne l’ai pas. J’ai compté les bras !,20,1,yes
+octopus,deny/denied_lines3,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,"Non, c’est un ticket de vestiaire !","[cheerfully] Non, c’est un ticket de vestiaire !",19,1,yes
+octopus,deny/denied_lines4,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,Aucune trace. Même sous les cintres !,[cheerfully] Aucune trace. Même sous les cintres !,20,1,yes
+octopus,preview,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,"Un instant, je me démêle.","[playfully] Un instant, je me démêle.",15,1,yes
+toucan,ask/1_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez l’as de pique ?","Allô, vous avez l’as de pique ?",6,1,yes
+toucan,ask/2_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le deux de pique ?","Allô, vous avez le deux de pique ?",7,1,yes
+toucan,ask/3_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le trois de pique ?","Allô, vous avez le trois de pique ?",7,1,yes
+toucan,ask/4_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le quatre de pique ?","Allô, vous avez le quatre de pique ?",7,1,yes
+toucan,ask/5_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le cinq de pique ?","Allô, vous avez le cinq de pique ?",7,1,yes
+toucan,ask/6_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le six de pique ?","Allô, vous avez le six de pique ?",7,1,yes
+toucan,ask/7_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le sept de pique ?","Allô, vous avez le sept de pique ?",7,1,yes
+toucan,ask/8_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le huit de pique ?","Allô, vous avez le huit de pique ?",7,1,yes
+toucan,ask/9_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le neuf de pique ?","Allô, vous avez le neuf de pique ?",7,1,yes
+toucan,ask/10_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le dix de pique ?","Allô, vous avez le dix de pique ?",7,1,yes
+toucan,ask/11_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le valet de pique ?","Allô, vous avez le valet de pique ?",7,1,yes
+toucan,ask/12_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez la dame de pique ?","Allô, vous avez la dame de pique ?",7,1,yes
+toucan,ask/13_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le roi de pique ?","Allô, vous avez le roi de pique ?",7,1,yes
+toucan,ask/1_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez l’as de cœur ?","Allô, vous avez l’as de cœur ?",6,1,yes
+toucan,ask/2_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le deux de cœur ?","Allô, vous avez le deux de cœur ?",7,1,yes
+toucan,ask/3_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le trois de cœur ?","Allô, vous avez le trois de cœur ?",7,1,yes
+toucan,ask/4_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le quatre de cœur ?","Allô, vous avez le quatre de cœur ?",7,1,yes
+toucan,ask/5_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le cinq de cœur ?","Allô, vous avez le cinq de cœur ?",7,1,yes
+toucan,ask/6_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le six de cœur ?","Allô, vous avez le six de cœur ?",6,1,yes
+toucan,ask/7_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le sept de cœur ?","Allô, vous avez le sept de cœur ?",7,1,yes
+toucan,ask/8_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le huit de cœur ?","Allô, vous avez le huit de cœur ?",7,1,yes
+toucan,ask/9_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le neuf de cœur ?","Allô, vous avez le neuf de cœur ?",7,1,yes
+toucan,ask/10_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le dix de cœur ?","Allô, vous avez le dix de cœur ?",6,1,yes
+toucan,ask/11_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le valet de cœur ?","Allô, vous avez le valet de cœur ?",7,1,yes
+toucan,ask/12_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez la dame de cœur ?","Allô, vous avez la dame de cœur ?",7,1,yes
+toucan,ask/13_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le roi de cœur ?","Allô, vous avez le roi de cœur ?",6,1,yes
+toucan,ask/1_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez l’as de carreau ?","Allô, vous avez l’as de carreau ?",7,1,yes
+toucan,ask/2_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le deux de carreau ?","Allô, vous avez le deux de carreau ?",7,1,yes
+toucan,ask/3_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le trois de carreau ?","Allô, vous avez le trois de carreau ?",7,1,yes
+toucan,ask/4_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le quatre de carreau ?","Allô, vous avez le quatre de carreau ?",8,1,yes
+toucan,ask/5_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le cinq de carreau ?","Allô, vous avez le cinq de carreau ?",7,1,yes
+toucan,ask/6_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le six de carreau ?","Allô, vous avez le six de carreau ?",7,1,yes
+toucan,ask/7_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le sept de carreau ?","Allô, vous avez le sept de carreau ?",7,1,yes
+toucan,ask/8_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le huit de carreau ?","Allô, vous avez le huit de carreau ?",7,1,yes
+toucan,ask/9_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le neuf de carreau ?","Allô, vous avez le neuf de carreau ?",7,1,yes
+toucan,ask/10_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le dix de carreau ?","Allô, vous avez le dix de carreau ?",7,1,yes
+toucan,ask/11_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le valet de carreau ?","Allô, vous avez le valet de carreau ?",7,1,yes
+toucan,ask/12_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez la dame de carreau ?","Allô, vous avez la dame de carreau ?",7,1,yes
+toucan,ask/13_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le roi de carreau ?","Allô, vous avez le roi de carreau ?",7,1,yes
+toucan,ask/1_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez l’as de trèfle ?","Allô, vous avez l’as de trèfle ?",6,1,yes
+toucan,ask/2_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le deux de trèfle ?","Allô, vous avez le deux de trèfle ?",7,1,yes
+toucan,ask/3_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le trois de trèfle ?","Allô, vous avez le trois de trèfle ?",7,1,yes
+toucan,ask/4_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le quatre de trèfle ?","Allô, vous avez le quatre de trèfle ?",7,1,yes
+toucan,ask/5_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le cinq de trèfle ?","Allô, vous avez le cinq de trèfle ?",7,1,yes
+toucan,ask/6_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le six de trèfle ?","Allô, vous avez le six de trèfle ?",7,1,yes
+toucan,ask/7_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le sept de trèfle ?","Allô, vous avez le sept de trèfle ?",7,1,yes
+toucan,ask/8_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le huit de trèfle ?","Allô, vous avez le huit de trèfle ?",7,1,yes
+toucan,ask/9_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le neuf de trèfle ?","Allô, vous avez le neuf de trèfle ?",7,1,yes
+toucan,ask/10_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le dix de trèfle ?","Allô, vous avez le dix de trèfle ?",7,1,yes
+toucan,ask/11_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le valet de trèfle ?","Allô, vous avez le valet de trèfle ?",7,1,yes
+toucan,ask/12_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez la dame de trèfle ?","Allô, vous avez la dame de trèfle ?",7,1,yes
+toucan,ask/13_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Allô, vous avez le roi de trèfle ?","Allô, vous avez le roi de trèfle ?",7,1,yes
+toucan,given/given_lines0,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Elle est à vous. On coupe le micro ?,[reluctantly] Elle est à vous. On coupe le micro ?,20,1,yes
+toucan,given/given_lines1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Tenez. Ça méritait un peu de musique.,[reluctantly] Tenez. Ça méritait un peu de musique.,20,1,yes
+toucan,given/given_lines2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,La voici. J’avais préparé tout un suspense.,[reluctantly] La voici. J’avais préparé tout un suspense.,23,1,yes
+toucan,given/given_lines3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Prenez-la. Moi, je garde le jingle.","[reluctantly] Prenez-la. Moi, je garde le jingle.",20,1,yes
+toucan,given/given_lines4,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Je vous la passe. Quel silence en studio…,[reluctantly] Je vous la passe. Quel silence en studio…,22,1,yes
+toucan,deny/denied_lines1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Pas ici ! On me le confirme à l’antenne.,[cheerfully] Pas ici ! On me le confirme à l’antenne.,21,1,yes
+toucan,deny/denied_lines2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Non. Merci pour ce beau direct !,[cheerfully] Non. Merci pour ce beau direct !,18,1,yes
+toucan,deny/denied_lines3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Je ne l’ai pas. Place à la météo !,[cheerfully] Je ne l’ai pas. Place à la météo !,19,1,no
+toucan,deny/denied_lines4,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Non ! Vous m’entendez au moins ?,[cheerfully] Non ! Vous m’entendez au moins ?,18,1,yes
+toucan,preview,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Micro ouvert, bec aussi !","[playfully] Micro ouvert, bec aussi !",15,1,yes
+elephant,ask/1_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais l’as de pique ?","Dis, tu aurais l’as de pique ?",6,1,no
+elephant,ask/2_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le deux de pique ?","Dis, tu aurais le deux de pique ?",7,1,yes
+elephant,ask/3_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le trois de pique ?","Dis, tu aurais le trois de pique ?",7,1,yes
+elephant,ask/4_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le quatre de pique ?","Dis, tu aurais le quatre de pique ?",7,1,yes
+elephant,ask/5_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le cinq de pique ?","Dis, tu aurais le cinq de pique ?",7,1,yes
+elephant,ask/6_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le six de pique ?","Dis, tu aurais le six de pique ?",6,1,yes
+elephant,ask/7_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le sept de pique ?","Dis, tu aurais le sept de pique ?",7,1,yes
+elephant,ask/8_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le huit de pique ?","Dis, tu aurais le huit de pique ?",7,1,yes
+elephant,ask/9_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le neuf de pique ?","Dis, tu aurais le neuf de pique ?",7,1,yes
+elephant,ask/10_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le dix de pique ?","Dis, tu aurais le dix de pique ?",6,1,yes
+elephant,ask/11_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le valet de pique ?","Dis, tu aurais le valet de pique ?",7,1,yes
+elephant,ask/12_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais la dame de pique ?","Dis, tu aurais la dame de pique ?",7,1,yes
+elephant,ask/13_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le roi de pique ?","Dis, tu aurais le roi de pique ?",6,1,yes
+elephant,ask/1_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais l’as de cœur ?","Dis, tu aurais l’as de cœur ?",6,1,no
+elephant,ask/2_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le deux de cœur ?","Dis, tu aurais le deux de cœur ?",6,1,yes
+elephant,ask/3_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le trois de cœur ?","Dis, tu aurais le trois de cœur ?",7,1,yes
+elephant,ask/4_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le quatre de cœur ?","Dis, tu aurais le quatre de cœur ?",7,1,yes
+elephant,ask/5_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le cinq de cœur ?","Dis, tu aurais le cinq de cœur ?",6,1,yes
+elephant,ask/6_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le six de cœur ?","Dis, tu aurais le six de cœur ?",6,1,yes
+elephant,ask/7_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le sept de cœur ?","Dis, tu aurais le sept de cœur ?",6,1,yes
+elephant,ask/8_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le huit de cœur ?","Dis, tu aurais le huit de cœur ?",6,1,yes
+elephant,ask/9_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le neuf de cœur ?","Dis, tu aurais le neuf de cœur ?",6,1,yes
+elephant,ask/10_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le dix de cœur ?","Dis, tu aurais le dix de cœur ?",6,1,yes
+elephant,ask/11_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le valet de cœur ?","Dis, tu aurais le valet de cœur ?",7,1,yes
+elephant,ask/12_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais la dame de cœur ?","Dis, tu aurais la dame de cœur ?",6,1,yes
+elephant,ask/13_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le roi de cœur ?","Dis, tu aurais le roi de cœur ?",6,1,yes
+elephant,ask/1_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais l’as de carreau ?","Dis, tu aurais l’as de carreau ?",6,1,no
+elephant,ask/2_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le deux de carreau ?","Dis, tu aurais le deux de carreau ?",7,1,yes
+elephant,ask/3_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le trois de carreau ?","Dis, tu aurais le trois de carreau ?",7,1,yes
+elephant,ask/4_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le quatre de carreau ?","Dis, tu aurais le quatre de carreau ?",7,1,yes
+elephant,ask/5_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le cinq de carreau ?","Dis, tu aurais le cinq de carreau ?",7,1,yes
+elephant,ask/6_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le six de carreau ?","Dis, tu aurais le six de carreau ?",7,1,yes
+elephant,ask/7_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le sept de carreau ?","Dis, tu aurais le sept de carreau ?",7,1,yes
+elephant,ask/8_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le huit de carreau ?","Dis, tu aurais le huit de carreau ?",7,1,yes
+elephant,ask/9_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le neuf de carreau ?","Dis, tu aurais le neuf de carreau ?",7,1,yes
+elephant,ask/10_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le dix de carreau ?","Dis, tu aurais le dix de carreau ?",7,1,yes
+elephant,ask/11_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le valet de carreau ?","Dis, tu aurais le valet de carreau ?",7,1,yes
+elephant,ask/12_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais la dame de carreau ?","Dis, tu aurais la dame de carreau ?",7,1,yes
+elephant,ask/13_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le roi de carreau ?","Dis, tu aurais le roi de carreau ?",7,1,yes
+elephant,ask/1_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais l’as de trèfle ?","Dis, tu aurais l’as de trèfle ?",6,1,no
+elephant,ask/2_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le deux de trèfle ?","Dis, tu aurais le deux de trèfle ?",7,1,yes
+elephant,ask/3_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le trois de trèfle ?","Dis, tu aurais le trois de trèfle ?",7,1,yes
+elephant,ask/4_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le quatre de trèfle ?","Dis, tu aurais le quatre de trèfle ?",7,1,yes
+elephant,ask/5_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le cinq de trèfle ?","Dis, tu aurais le cinq de trèfle ?",7,1,yes
+elephant,ask/6_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le six de trèfle ?","Dis, tu aurais le six de trèfle ?",7,1,yes
+elephant,ask/7_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le sept de trèfle ?","Dis, tu aurais le sept de trèfle ?",7,1,yes
+elephant,ask/8_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le huit de trèfle ?","Dis, tu aurais le huit de trèfle ?",7,1,yes
+elephant,ask/9_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le neuf de trèfle ?","Dis, tu aurais le neuf de trèfle ?",7,1,yes
+elephant,ask/10_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le dix de trèfle ?","Dis, tu aurais le dix de trèfle ?",7,1,yes
+elephant,ask/11_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le valet de trèfle ?","Dis, tu aurais le valet de trèfle ?",7,1,yes
+elephant,ask/12_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais la dame de trèfle ?","Dis, tu aurais la dame de trèfle ?",7,1,yes
+elephant,ask/13_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,"Dis, tu aurais le roi de trèfle ?","Dis, tu aurais le roi de trèfle ?",7,1,yes
+elephant,given/given_lines0,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,Tiens. Elle était pile à sa place.,[reluctantly] Tiens. Elle était pile à sa place.,19,1,yes
+elephant,given/given_lines1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,Prends-la. Je referai ma pile.,[reluctantly] Prends-la. Je referai ma pile.,18,1,yes
+elephant,given/given_lines2,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,La voilà. Je l’avais depuis tout petit.,[reluctantly] La voilà. Je l’avais depuis tout petit.,21,1,yes
+elephant,given/given_lines3,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,Tiens. Garde-la bien à plat.,[reluctantly] Tiens. Garde-la bien à plat.,17,1,yes
+elephant,deny/denied_lines0,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,Non. Mes piles sont formelles !,[cheerfully] Non. Mes piles sont formelles !,18,1,yes
+elephant,deny/denied_lines1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,Pas celle-là. Je connais mon tiroir !,[cheerfully] Pas celle-là. Je connais mon tiroir !,20,1,no
+elephant,deny/denied_lines2,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"Non, j’y ai déjà regardé deux fois !","[cheerfully] Non, j’y ai déjà regardé deux fois !",20,1,yes
+elephant,deny/denied_lines3,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"Je ne l’ai pas. Un bonbon, peut-être ?","[cheerfully] Je ne l’ai pas. Un bonbon, peut-être ?",20,1,yes
+elephant,deny/denied_lines4,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"Non. Pour une fois, j’ai bien rangé !","[cheerfully] Non. Pour une fois, j’ai bien rangé !",20,1,yes
+elephant,preview,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,Qui a rangé mes lunettes ?,[playfully] Qui a rangé mes lunettes ?,15,1,yes
+kangaroo,ask/1_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies l’as de pique ?,Tu me confies l’as de pique ?,6,1,yes
+kangaroo,ask/2_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le deux de pique ?,Tu me confies le deux de pique ?,6,1,yes
+kangaroo,ask/3_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le trois de pique ?,Tu me confies le trois de pique ?,7,1,yes
+kangaroo,ask/4_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le quatre de pique ?,Tu me confies le quatre de pique ?,7,1,yes
+kangaroo,ask/5_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le cinq de pique ?,Tu me confies le cinq de pique ?,6,1,yes
+kangaroo,ask/6_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le six de pique ?,Tu me confies le six de pique ?,6,1,yes
+kangaroo,ask/7_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le sept de pique ?,Tu me confies le sept de pique ?,6,1,yes
+kangaroo,ask/8_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le huit de pique ?,Tu me confies le huit de pique ?,6,1,yes
+kangaroo,ask/9_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le neuf de pique ?,Tu me confies le neuf de pique ?,6,1,yes
+kangaroo,ask/10_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le dix de pique ?,Tu me confies le dix de pique ?,6,1,yes
+kangaroo,ask/11_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le valet de pique ?,Tu me confies le valet de pique ?,7,1,yes
+kangaroo,ask/12_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies la dame de pique ?,Tu me confies la dame de pique ?,6,1,yes
+kangaroo,ask/13_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le roi de pique ?,Tu me confies le roi de pique ?,6,1,yes
+kangaroo,ask/1_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies l’as de cœur ?,Tu me confies l’as de cœur ?,6,1,yes
+kangaroo,ask/2_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le deux de cœur ?,Tu me confies le deux de cœur ?,6,1,yes
+kangaroo,ask/3_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le trois de cœur ?,Tu me confies le trois de cœur ?,6,1,yes
+kangaroo,ask/4_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le quatre de cœur ?,Tu me confies le quatre de cœur ?,7,1,yes
+kangaroo,ask/5_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le cinq de cœur ?,Tu me confies le cinq de cœur ?,6,1,yes
+kangaroo,ask/6_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le six de cœur ?,Tu me confies le six de cœur ?,6,1,yes
+kangaroo,ask/7_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le sept de cœur ?,Tu me confies le sept de cœur ?,6,1,yes
+kangaroo,ask/8_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le huit de cœur ?,Tu me confies le huit de cœur ?,6,1,yes
+kangaroo,ask/9_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le neuf de cœur ?,Tu me confies le neuf de cœur ?,6,1,yes
+kangaroo,ask/10_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le dix de cœur ?,Tu me confies le dix de cœur ?,6,1,yes
+kangaroo,ask/11_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le valet de cœur ?,Tu me confies le valet de cœur ?,6,1,yes
+kangaroo,ask/12_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies la dame de cœur ?,Tu me confies la dame de cœur ?,6,1,yes
+kangaroo,ask/13_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le roi de cœur ?,Tu me confies le roi de cœur ?,6,1,yes
+kangaroo,ask/1_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies l’as de carreau ?,Tu me confies l’as de carreau ?,6,1,yes
+kangaroo,ask/2_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le deux de carreau ?,Tu me confies le deux de carreau ?,7,1,yes
+kangaroo,ask/3_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le trois de carreau ?,Tu me confies le trois de carreau ?,7,1,yes
+kangaroo,ask/4_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le quatre de carreau ?,Tu me confies le quatre de carreau ?,7,1,yes
+kangaroo,ask/5_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le cinq de carreau ?,Tu me confies le cinq de carreau ?,7,1,yes
+kangaroo,ask/6_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le six de carreau ?,Tu me confies le six de carreau ?,7,1,yes
+kangaroo,ask/7_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le sept de carreau ?,Tu me confies le sept de carreau ?,7,1,yes
+kangaroo,ask/8_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le huit de carreau ?,Tu me confies le huit de carreau ?,7,1,yes
+kangaroo,ask/9_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le neuf de carreau ?,Tu me confies le neuf de carreau ?,7,1,yes
+kangaroo,ask/10_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le dix de carreau ?,Tu me confies le dix de carreau ?,7,1,yes
+kangaroo,ask/11_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le valet de carreau ?,Tu me confies le valet de carreau ?,7,1,yes
+kangaroo,ask/12_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies la dame de carreau ?,Tu me confies la dame de carreau ?,7,1,yes
+kangaroo,ask/13_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le roi de carreau ?,Tu me confies le roi de carreau ?,7,1,yes
+kangaroo,ask/1_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies l’as de trèfle ?,Tu me confies l’as de trèfle ?,6,1,yes
+kangaroo,ask/2_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le deux de trèfle ?,Tu me confies le deux de trèfle ?,7,1,yes
+kangaroo,ask/3_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le trois de trèfle ?,Tu me confies le trois de trèfle ?,7,1,yes
+kangaroo,ask/4_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le quatre de trèfle ?,Tu me confies le quatre de trèfle ?,7,1,yes
+kangaroo,ask/5_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le cinq de trèfle ?,Tu me confies le cinq de trèfle ?,7,1,yes
+kangaroo,ask/6_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le six de trèfle ?,Tu me confies le six de trèfle ?,6,1,yes
+kangaroo,ask/7_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le sept de trèfle ?,Tu me confies le sept de trèfle ?,7,1,yes
+kangaroo,ask/8_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le huit de trèfle ?,Tu me confies le huit de trèfle ?,7,1,yes
+kangaroo,ask/9_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le neuf de trèfle ?,Tu me confies le neuf de trèfle ?,7,1,yes
+kangaroo,ask/10_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le dix de trèfle ?,Tu me confies le dix de trèfle ?,6,1,yes
+kangaroo,ask/11_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le valet de trèfle ?,Tu me confies le valet de trèfle ?,7,1,yes
+kangaroo,ask/12_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies la dame de trèfle ?,Tu me confies la dame de trèfle ?,7,1,yes
+kangaroo,ask/13_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tu me confies le roi de trèfle ?,Tu me confies le roi de trèfle ?,6,1,yes
+kangaroo,given/given_lines0,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Tiens. J’avais déjà collé le timbre.,[reluctantly] Tiens. J’avais déjà collé le timbre.,20,1,yes
+kangaroo,given/given_lines1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Prends-la. Ma tournée raccourcit.,[reluctantly] Prends-la. Ma tournée raccourcit.,19,1,yes
+kangaroo,given/given_lines2,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,La voilà. Un saut pour rien.,[reluctantly] La voilà. Un saut pour rien.,17,1,yes
+kangaroo,given/given_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Tiens. Je garde le papier bulle.,[reluctantly] Tiens. Je garde le papier bulle.,18,1,no
+kangaroo,given/given_lines4,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Elle est à toi. Même pas un reçu ?,[reluctantly] Elle est à toi. Même pas un reçu ?,19,1,yes
+kangaroo,deny/denied_lines0,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Non. Mauvais code postal !,[cheerfully] Non. Mauvais code postal !,16,1,yes
+kangaroo,deny/denied_lines1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Pas ici. Ma poche fait relâche !,[cheerfully] Pas ici. Ma poche fait relâche !,18,1,yes
+kangaroo,deny/denied_lines2,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,"Non. Ce colis, c’est mon goûter !","[cheerfully] Non. Ce colis, c’est mon goûter !",18,1,yes
+kangaroo,deny/denied_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Je ne l’ai pas. Même en express !,[cheerfully] Je ne l’ai pas. Même en express !,18,1,no
+kangaroo,deny/denied_lines4,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Rien pour toi. J’ai sauté une rue !,[cheerfully] Rien pour toi. J’ai sauté une rue !,19,1,yes
+kangaroo,preview,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,Colis pour le fond de la salle !,[playfully] Colis pour le fond de la salle !,18,1,yes
+penguin,ask/1_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre l’as de pique ?,[clearly] Puis-je vous prendre l’as de pique ?,18,1,yes
+penguin,ask/2_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le deux de pique ?,[clearly] Puis-je vous prendre le deux de pique ?,20,1,yes
+penguin,ask/3_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le trois de pique ?,[clearly] Puis-je vous prendre le trois de pique ?,20,1,yes
+penguin,ask/4_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le quatre de pique ?,[clearly] Puis-je vous prendre le quatre de pique ?,20,1,yes
+penguin,ask/5_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le cinq de pique ?,[clearly] Puis-je vous prendre le cinq de pique ?,20,1,yes
+penguin,ask/6_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le six de pique ?,[clearly] Puis-je vous prendre le six de pique ?,19,1,yes
+penguin,ask/7_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le sept de pique ?,[clearly] Puis-je vous prendre le sept de pique ?,20,1,yes
+penguin,ask/8_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le huit de pique ?,[clearly] Puis-je vous prendre le huit de pique ?,20,1,yes
+penguin,ask/9_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le neuf de pique ?,[clearly] Puis-je vous prendre le neuf de pique ?,20,1,yes
+penguin,ask/10_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le dix de pique ?,[clearly] Puis-je vous prendre le dix de pique ?,19,1,yes
+penguin,ask/11_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le valet de pique ?,[clearly] Puis-je vous prendre le valet de pique ?,20,1,yes
+penguin,ask/12_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre la dame de pique ?,[clearly] Puis-je vous prendre la dame de pique ?,20,1,yes
+penguin,ask/13_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le roi de pique ?,[clearly] Puis-je vous prendre le roi de pique ?,19,1,yes
+penguin,ask/1_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre l’as de cœur ?,[clearly] Puis-je vous prendre l’as de cœur ?,18,1,yes
+penguin,ask/2_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le deux de cœur ?,[clearly] Puis-je vous prendre le deux de cœur ?,19,1,yes
+penguin,ask/3_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le trois de cœur ?,[clearly] Puis-je vous prendre le trois de cœur ?,20,1,yes
+penguin,ask/4_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le quatre de cœur ?,[clearly] Puis-je vous prendre le quatre de cœur ?,20,1,yes
+penguin,ask/5_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le cinq de cœur ?,[clearly] Puis-je vous prendre le cinq de cœur ?,19,1,yes
+penguin,ask/6_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le six de cœur ?,[clearly] Puis-je vous prendre le six de cœur ?,19,1,yes
+penguin,ask/7_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le sept de cœur ?,[clearly] Puis-je vous prendre le sept de cœur ?,19,1,yes
+penguin,ask/9_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le neuf de cœur ?,[clearly] Puis-je vous prendre le neuf de cœur ?,19,1,yes
+penguin,ask/10_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le dix de cœur ?,[clearly] Puis-je vous prendre le dix de cœur ?,19,1,yes
+penguin,ask/11_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le valet de cœur ?,[clearly] Puis-je vous prendre le valet de cœur ?,20,1,yes
+penguin,ask/12_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre la dame de cœur ?,[clearly] Puis-je vous prendre la dame de cœur ?,19,1,yes
+penguin,ask/13_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le roi de cœur ?,[clearly] Puis-je vous prendre le roi de cœur ?,19,1,yes
+penguin,ask/1_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre l’as de carreau ?,[clearly] Puis-je vous prendre l’as de carreau ?,19,1,yes
+penguin,ask/2_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le deux de carreau ?,[clearly] Puis-je vous prendre le deux de carreau ?,20,1,yes
+penguin,ask/3_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le trois de carreau ?,[clearly] Puis-je vous prendre le trois de carreau ?,21,1,yes
+penguin,ask/4_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le quatre de carreau ?,[clearly] Puis-je vous prendre le quatre de carreau ?,21,1,yes
+penguin,ask/5_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le cinq de carreau ?,[clearly] Puis-je vous prendre le cinq de carreau ?,20,1,yes
+penguin,ask/6_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le six de carreau ?,[clearly] Puis-je vous prendre le six de carreau ?,20,1,yes
+penguin,ask/7_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le sept de carreau ?,[clearly] Puis-je vous prendre le sept de carreau ?,20,1,yes
+penguin,ask/8_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le huit de carreau ?,[clearly] Puis-je vous prendre le huit de carreau ?,20,1,yes
+penguin,ask/9_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le neuf de carreau ?,[clearly] Puis-je vous prendre le neuf de carreau ?,20,1,yes
+penguin,ask/10_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le dix de carreau ?,[clearly] Puis-je vous prendre le dix de carreau ?,20,1,yes
+penguin,ask/11_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le valet de carreau ?,[clearly] Puis-je vous prendre le valet de carreau ?,21,1,yes
+penguin,ask/12_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre la dame de carreau ?,[clearly] Puis-je vous prendre la dame de carreau ?,20,1,yes
+penguin,ask/13_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le roi de carreau ?,[clearly] Puis-je vous prendre le roi de carreau ?,20,1,yes
+penguin,ask/1_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre l’as de trèfle ?,[clearly] Puis-je vous prendre l’as de trèfle ?,19,1,yes
+penguin,ask/2_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le deux de trèfle ?,[clearly] Puis-je vous prendre le deux de trèfle ?,20,1,yes
+penguin,ask/3_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le trois de trèfle ?,[clearly] Puis-je vous prendre le trois de trèfle ?,20,1,yes
+penguin,ask/4_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le quatre de trèfle ?,[clearly] Puis-je vous prendre le quatre de trèfle ?,21,1,yes
+penguin,ask/5_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le cinq de trèfle ?,[clearly] Puis-je vous prendre le cinq de trèfle ?,20,1,yes
+penguin,ask/6_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le six de trèfle ?,[clearly] Puis-je vous prendre le six de trèfle ?,20,1,yes
+penguin,ask/7_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le sept de trèfle ?,[clearly] Puis-je vous prendre le sept de trèfle ?,20,1,yes
+penguin,ask/8_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le huit de trèfle ?,[clearly] Puis-je vous prendre le huit de trèfle ?,20,1,yes
+penguin,ask/9_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le neuf de trèfle ?,[clearly] Puis-je vous prendre le neuf de trèfle ?,20,1,yes
+penguin,ask/10_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le dix de trèfle ?,[clearly] Puis-je vous prendre le dix de trèfle ?,20,1,yes
+penguin,ask/11_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le valet de trèfle ?,[clearly] Puis-je vous prendre le valet de trèfle ?,20,1,yes
+penguin,ask/12_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre la dame de trèfle ?,[clearly] Puis-je vous prendre la dame de trèfle ?,20,1,yes
+penguin,ask/13_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Puis-je vous prendre le roi de trèfle ?,[clearly] Puis-je vous prendre le roi de trèfle ?,20,1,yes
+penguin,given/given_lines0,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,La voici. Mon plateau fait bien vide.,[reluctantly] La voici. Mon plateau fait bien vide.,20,1,yes
+penguin,given/given_lines1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,"Tenez. Attention, l’assiette glisse.","[reluctantly] Tenez. Attention, l’assiette glisse.",20,1,yes
+penguin,given/given_lines2,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Elle est à vous. Le service est compris.,[reluctantly] Elle est à vous. Le service est compris.,22,1,yes
+penguin,given/given_lines3,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Prenez-la. Je venais de la dresser.,[reluctantly] Prenez-la. Je venais de la dresser.,20,1,yes
+penguin,given/given_lines4,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,La voilà. J’emporte la cloche.,[reluctantly] La voilà. J’emporte la cloche.,18,1,yes
+penguin,deny/denied_lines0,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,"Non. Ce soir, on sert du hareng !","[cheerfully] Non. Ce soir, on sert du hareng !",18,1,yes
+penguin,deny/denied_lines1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Pas en cuisine. J’ai soulevé la cloche !,[cheerfully] Pas en cuisine. J’ai soulevé la cloche !,21,1,no
+penguin,deny/denied_lines2,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,"Non, ça, c’est la carte des vins !","[cheerfully] Non, ça, c’est la carte des vins !",19,1,yes
+penguin,deny/denied_lines3,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Je ne l’ai pas. Un peu d’eau fraîche ?,[cheerfully] Je ne l’ai pas. Un peu d’eau fraîche ?,20,1,no
+penguin,deny/denied_lines4,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Non. Le chef propose un glaçon !,[cheerfully] Non. Le chef propose un glaçon !,18,1,yes
+penguin,preview,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Vous avez réservé sur la banquise ?,[playfully] Vous avez réservé sur la banquise ?,19,1,yes
+spider,ask/1_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez l’as de pique ?,Vous me passez l’as de pique ?,6,1,yes
+spider,ask/2_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le deux de pique ?,Vous me passez le deux de pique ?,7,1,yes
+spider,ask/3_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le trois de pique ?,Vous me passez le trois de pique ?,7,1,yes
+spider,ask/4_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le quatre de pique ?,Vous me passez le quatre de pique ?,7,1,yes
+spider,ask/5_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le cinq de pique ?,Vous me passez le cinq de pique ?,7,1,yes
+spider,ask/6_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le six de pique ?,Vous me passez le six de pique ?,6,1,yes
+spider,ask/7_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le sept de pique ?,Vous me passez le sept de pique ?,7,1,yes
+spider,ask/8_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le huit de pique ?,Vous me passez le huit de pique ?,7,1,yes
+spider,ask/9_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le neuf de pique ?,Vous me passez le neuf de pique ?,7,1,yes
+spider,ask/10_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le dix de pique ?,Vous me passez le dix de pique ?,6,1,yes
+spider,ask/11_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le valet de pique ?,Vous me passez le valet de pique ?,7,1,yes
+spider,ask/12_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez la dame de pique ?,Vous me passez la dame de pique ?,7,1,yes
+spider,ask/13_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le roi de pique ?,Vous me passez le roi de pique ?,6,1,yes
+spider,ask/1_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez l’as de cœur ?,Vous me passez l’as de cœur ?,6,1,yes
+spider,ask/2_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le deux de cœur ?,Vous me passez le deux de cœur ?,6,1,yes
+spider,ask/3_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le trois de cœur ?,Vous me passez le trois de cœur ?,7,1,yes
+spider,ask/4_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le quatre de cœur ?,Vous me passez le quatre de cœur ?,7,1,yes
+spider,ask/5_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le cinq de cœur ?,Vous me passez le cinq de cœur ?,6,1,yes
+spider,ask/6_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le six de cœur ?,Vous me passez le six de cœur ?,6,1,yes
+spider,ask/7_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le sept de cœur ?,Vous me passez le sept de cœur ?,6,1,yes
+spider,ask/8_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le huit de cœur ?,Vous me passez le huit de cœur ?,6,1,yes
+spider,ask/9_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le neuf de cœur ?,Vous me passez le neuf de cœur ?,6,1,yes
+spider,ask/10_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le dix de cœur ?,Vous me passez le dix de cœur ?,6,1,yes
+spider,ask/11_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le valet de cœur ?,Vous me passez le valet de cœur ?,7,1,yes
+spider,ask/12_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez la dame de cœur ?,Vous me passez la dame de cœur ?,6,1,yes
+spider,ask/13_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le roi de cœur ?,Vous me passez le roi de cœur ?,6,1,yes
+spider,ask/1_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez l’as de carreau ?,Vous me passez l’as de carreau ?,6,1,yes
+spider,ask/2_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le deux de carreau ?,Vous me passez le deux de carreau ?,7,1,yes
+spider,ask/3_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le trois de carreau ?,Vous me passez le trois de carreau ?,7,1,yes
+spider,ask/4_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le quatre de carreau ?,Vous me passez le quatre de carreau ?,7,1,yes
+spider,ask/5_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le cinq de carreau ?,Vous me passez le cinq de carreau ?,7,1,yes
+spider,ask/6_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le six de carreau ?,Vous me passez le six de carreau ?,7,1,yes
+spider,ask/7_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le sept de carreau ?,Vous me passez le sept de carreau ?,7,1,yes
+spider,ask/8_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le huit de carreau ?,Vous me passez le huit de carreau ?,7,1,yes
+spider,ask/9_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le neuf de carreau ?,Vous me passez le neuf de carreau ?,7,1,yes
+spider,ask/10_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le dix de carreau ?,Vous me passez le dix de carreau ?,7,1,yes
+spider,ask/11_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le valet de carreau ?,Vous me passez le valet de carreau ?,7,1,yes
+spider,ask/12_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez la dame de carreau ?,Vous me passez la dame de carreau ?,7,1,yes
+spider,ask/13_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le roi de carreau ?,Vous me passez le roi de carreau ?,7,1,yes
+spider,ask/1_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez l’as de trèfle ?,Vous me passez l’as de trèfle ?,6,1,yes
+spider,ask/2_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le deux de trèfle ?,Vous me passez le deux de trèfle ?,7,1,yes
+spider,ask/3_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le trois de trèfle ?,Vous me passez le trois de trèfle ?,7,1,yes
+spider,ask/4_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le quatre de trèfle ?,Vous me passez le quatre de trèfle ?,7,1,yes
+spider,ask/5_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le cinq de trèfle ?,Vous me passez le cinq de trèfle ?,7,1,yes
+spider,ask/6_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le six de trèfle ?,Vous me passez le six de trèfle ?,7,1,yes
+spider,ask/7_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le sept de trèfle ?,Vous me passez le sept de trèfle ?,7,1,yes
+spider,ask/8_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le huit de trèfle ?,Vous me passez le huit de trèfle ?,7,1,yes
+spider,ask/9_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le neuf de trèfle ?,Vous me passez le neuf de trèfle ?,7,1,yes
+spider,ask/10_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le dix de trèfle ?,Vous me passez le dix de trèfle ?,7,1,yes
+spider,ask/11_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le valet de trèfle ?,Vous me passez le valet de trèfle ?,7,1,yes
+spider,ask/12_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez la dame de trèfle ?,Vous me passez la dame de trèfle ?,7,1,yes
+spider,ask/13_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Vous me passez le roi de trèfle ?,Vous me passez le roi de trèfle ?,7,1,yes
+spider,given/given_lines0,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,Tenez. Je coupe le dernier fil.,[reluctantly] Tenez. Je coupe le dernier fil.,18,1,yes
+spider,given/given_lines1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,La voici. J’aimais bien le motif.,[reluctantly] La voici. J’aimais bien le motif.,19,1,yes
+spider,given/given_lines2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,Prenez-la. Gare à l’épingle.,[reluctantly] Prenez-la. Gare à l’épingle.,17,1,yes
+spider,given/given_lines3,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,Elle est à vous. Sans les retouches.,[reluctantly] Elle est à vous. Sans les retouches.,20,1,yes
+spider,given/given_lines4,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,La voilà. Je découds la poche.,[reluctantly] La voilà. Je découds la poche.,18,1,no
+spider,deny/denied_lines0,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,"Non. Du fil, en revanche !","[cheerfully] Non. Du fil, en revanche !",16,1,yes
+spider,deny/denied_lines1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,Pas celle-là. J’ai fouillé mes bobines !,[cheerfully] Pas celle-là. J’ai fouillé mes bobines !,21,1,yes
+spider,deny/denied_lines2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,"Non, ça, c’est un patron !","[cheerfully] Non, ça, c’est un patron !",16,1,yes
+spider,deny/denied_lines3,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,"Je ne l’ai pas. Un ourlet, peut-être ?","[cheerfully] Je ne l’ai pas. Un ourlet, peut-être ?",20,1,yes
+spider,deny/denied_lines4,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,Non. Mes huit manches sont vides !,[cheerfully] Non. Mes huit manches sont vides !,19,1,yes
+spider,preview,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,"Ne bougez plus, je prends vos mesures.","[playfully] Ne bougez plus, je prends vos mesures.",20,1,yes
+gecko,ask/1_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer l’as de pique ?,Tu peux me passer l’as de pique ?,7,1,yes
+gecko,ask/2_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le deux de pique ?,Tu peux me passer le deux de pique ?,7,1,yes
+gecko,ask/3_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le trois de pique ?,Tu peux me passer le trois de pique ?,7,1,yes
+gecko,ask/4_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le quatre de pique ?,Tu peux me passer le quatre de pique ?,8,1,yes
+gecko,ask/5_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le cinq de pique ?,Tu peux me passer le cinq de pique ?,7,1,yes
+gecko,ask/6_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le six de pique ?,Tu peux me passer le six de pique ?,7,1,yes
+gecko,ask/7_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le sept de pique ?,Tu peux me passer le sept de pique ?,7,1,yes
+gecko,ask/8_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le huit de pique ?,Tu peux me passer le huit de pique ?,7,1,yes
+gecko,ask/9_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le neuf de pique ?,Tu peux me passer le neuf de pique ?,7,1,yes
+gecko,ask/10_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le dix de pique ?,Tu peux me passer le dix de pique ?,7,1,yes
+gecko,ask/11_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le valet de pique ?,Tu peux me passer le valet de pique ?,7,1,yes
+gecko,ask/12_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer la dame de pique ?,Tu peux me passer la dame de pique ?,7,1,yes
+gecko,ask/13_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le roi de pique ?,Tu peux me passer le roi de pique ?,7,1,yes
+gecko,ask/1_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer l’as de cœur ?,Tu peux me passer l’as de cœur ?,6,1,yes
+gecko,ask/2_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le deux de cœur ?,Tu peux me passer le deux de cœur ?,7,1,yes
+gecko,ask/3_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le trois de cœur ?,Tu peux me passer le trois de cœur ?,7,1,yes
+gecko,ask/4_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le quatre de cœur ?,Tu peux me passer le quatre de cœur ?,7,1,yes
+gecko,ask/5_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le cinq de cœur ?,Tu peux me passer le cinq de cœur ?,7,1,yes
+gecko,ask/6_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le six de cœur ?,Tu peux me passer le six de cœur ?,7,1,yes
+gecko,ask/7_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le sept de cœur ?,Tu peux me passer le sept de cœur ?,7,1,yes
+gecko,ask/8_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le huit de cœur ?,Tu peux me passer le huit de cœur ?,7,1,yes
+gecko,ask/9_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le neuf de cœur ?,Tu peux me passer le neuf de cœur ?,7,1,yes
+gecko,ask/10_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le dix de cœur ?,Tu peux me passer le dix de cœur ?,7,1,yes
+gecko,ask/11_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le valet de cœur ?,Tu peux me passer le valet de cœur ?,7,1,no
+gecko,ask/12_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer la dame de cœur ?,Tu peux me passer la dame de cœur ?,7,1,yes
+gecko,ask/13_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le roi de cœur ?,Tu peux me passer le roi de cœur ?,7,1,yes
+gecko,ask/1_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer l’as de carreau ?,Tu peux me passer l’as de carreau ?,7,1,yes
+gecko,ask/2_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le deux de carreau ?,Tu peux me passer le deux de carreau ?,8,1,yes
+gecko,ask/3_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le trois de carreau ?,Tu peux me passer le trois de carreau ?,8,1,yes
+gecko,ask/4_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le quatre de carreau ?,Tu peux me passer le quatre de carreau ?,8,1,yes
+gecko,ask/5_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le cinq de carreau ?,Tu peux me passer le cinq de carreau ?,8,1,yes
+gecko,ask/6_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le six de carreau ?,Tu peux me passer le six de carreau ?,7,1,yes
+gecko,ask/7_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le sept de carreau ?,Tu peux me passer le sept de carreau ?,8,1,yes
+gecko,ask/8_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le huit de carreau ?,Tu peux me passer le huit de carreau ?,8,1,yes
+gecko,ask/9_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le neuf de carreau ?,Tu peux me passer le neuf de carreau ?,8,1,yes
+gecko,ask/10_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le dix de carreau ?,Tu peux me passer le dix de carreau ?,7,1,yes
+gecko,ask/11_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le valet de carreau ?,Tu peux me passer le valet de carreau ?,8,1,yes
+gecko,ask/12_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer la dame de carreau ?,Tu peux me passer la dame de carreau ?,8,1,yes
+gecko,ask/13_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le roi de carreau ?,Tu peux me passer le roi de carreau ?,7,1,yes
+gecko,ask/1_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer l’as de trèfle ?,Tu peux me passer l’as de trèfle ?,7,1,yes
+gecko,ask/2_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le deux de trèfle ?,Tu peux me passer le deux de trèfle ?,7,1,yes
+gecko,ask/3_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le trois de trèfle ?,Tu peux me passer le trois de trèfle ?,8,1,yes
+gecko,ask/4_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le quatre de trèfle ?,Tu peux me passer le quatre de trèfle ?,8,1,yes
+gecko,ask/5_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le cinq de trèfle ?,Tu peux me passer le cinq de trèfle ?,7,1,yes
+gecko,ask/6_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le six de trèfle ?,Tu peux me passer le six de trèfle ?,7,1,yes
+gecko,ask/7_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le sept de trèfle ?,Tu peux me passer le sept de trèfle ?,7,1,yes
+gecko,ask/8_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le huit de trèfle ?,Tu peux me passer le huit de trèfle ?,7,1,yes
+gecko,ask/9_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le neuf de trèfle ?,Tu peux me passer le neuf de trèfle ?,7,1,yes
+gecko,ask/10_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le dix de trèfle ?,Tu peux me passer le dix de trèfle ?,7,1,yes
+gecko,ask/11_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le valet de trèfle ?,Tu peux me passer le valet de trèfle ?,8,1,yes
+gecko,ask/12_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer la dame de trèfle ?,Tu peux me passer la dame de trèfle ?,7,1,yes
+gecko,ask/13_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Tu peux me passer le roi de trèfle ?,Tu peux me passer le roi de trèfle ?,7,1,yes
+gecko,given/given_lines0,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Tiens. Je perds mon échantillon.,[reluctantly] Tiens. Je perds mon échantillon.,18,1,yes
+gecko,given/given_lines1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Prends-la. Je note la chute.,[reluctantly] Prends-la. Je note la chute.,17,1,yes
+gecko,given/given_lines2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,La voilà. J’avais presque fini le calcul.,[reluctantly] La voilà. J’avais presque fini le calcul.,22,1,yes
+gecko,given/given_lines3,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Tiens. Ma ventouse lâche prise.,[reluctantly] Tiens. Ma ventouse lâche prise.,18,1,no
+gecko,given/given_lines4,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Elle est à toi. Mon graphique va être plat.,[reluctantly] Elle est à toi. Mon graphique va être plat.,23,1,yes
+gecko,deny/denied_lines0,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Non ! Hypothèse suivante.,[cheerfully] Non ! Hypothèse suivante.,15,1,yes
+gecko,deny/denied_lines1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Pas ici. J’ai vérifié au plafond !,[cheerfully] Pas ici. J’ai vérifié au plafond !,19,1,yes
+gecko,deny/denied_lines2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,"Non. Ça, c’est mon ombre !","[cheerfully] Non. Ça, c’est mon ombre !",16,1,yes
+gecko,deny/denied_lines3,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Je ne l’ai pas. Expérience concluante !,[cheerfully] Je ne l’ai pas. Expérience concluante !,21,1,yes
+gecko,deny/denied_lines4,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Non ! Même en retournant le tableau.,[cheerfully] Non ! Même en retournant le tableau.,20,1,yes
+beetle,ask/1_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes l’as de pique ?,Tu me donnes l’as de pique ?,6,1,yes
+beetle,ask/2_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le deux de pique ?,Tu me donnes le deux de pique ?,6,1,yes
+beetle,ask/3_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le trois de pique ?,Tu me donnes le trois de pique ?,6,1,yes
+beetle,ask/4_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le quatre de pique ?,Tu me donnes le quatre de pique ?,7,1,yes
+beetle,ask/5_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le cinq de pique ?,Tu me donnes le cinq de pique ?,6,1,yes
+beetle,ask/6_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le six de pique ?,Tu me donnes le six de pique ?,6,1,yes
+beetle,ask/7_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le sept de pique ?,Tu me donnes le sept de pique ?,6,1,yes
+beetle,ask/8_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le huit de pique ?,Tu me donnes le huit de pique ?,6,1,yes
+beetle,ask/9_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le neuf de pique ?,Tu me donnes le neuf de pique ?,6,1,yes
+beetle,ask/10_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le dix de pique ?,Tu me donnes le dix de pique ?,6,1,yes
+beetle,ask/11_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le valet de pique ?,Tu me donnes le valet de pique ?,6,1,yes
+beetle,ask/12_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes la dame de pique ?,Tu me donnes la dame de pique ?,6,1,yes
+beetle,ask/13_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le roi de pique ?,Tu me donnes le roi de pique ?,6,1,yes
+beetle,ask/1_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes l’as de cœur ?,Tu me donnes l’as de cœur ?,5,1,yes
+beetle,ask/2_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le deux de cœur ?,Tu me donnes le deux de cœur ?,6,1,yes
+beetle,ask/3_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le trois de cœur ?,Tu me donnes le trois de cœur ?,6,1,yes
+beetle,ask/4_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le quatre de cœur ?,Tu me donnes le quatre de cœur ?,6,1,yes
+beetle,ask/5_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le cinq de cœur ?,Tu me donnes le cinq de cœur ?,6,1,yes
+beetle,ask/6_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le six de cœur ?,Tu me donnes le six de cœur ?,6,1,yes
+beetle,ask/7_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le sept de cœur ?,Tu me donnes le sept de cœur ?,6,1,yes
+beetle,ask/8_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le huit de cœur ?,Tu me donnes le huit de cœur ?,6,1,yes
+beetle,ask/9_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le neuf de cœur ?,Tu me donnes le neuf de cœur ?,6,1,yes
+beetle,ask/10_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le dix de cœur ?,Tu me donnes le dix de cœur ?,6,1,yes
+beetle,ask/11_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le valet de cœur ?,Tu me donnes le valet de cœur ?,6,1,yes
+beetle,ask/12_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes la dame de cœur ?,Tu me donnes la dame de cœur ?,6,1,yes
+beetle,ask/13_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le roi de cœur ?,Tu me donnes le roi de cœur ?,6,1,yes
+beetle,ask/1_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes l’as de carreau ?,Tu me donnes l’as de carreau ?,6,1,yes
+beetle,ask/2_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le deux de carreau ?,Tu me donnes le deux de carreau ?,7,1,yes
+beetle,ask/3_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le trois de carreau ?,Tu me donnes le trois de carreau ?,7,1,yes
+beetle,ask/4_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le quatre de carreau ?,Tu me donnes le quatre de carreau ?,7,1,yes
+beetle,ask/5_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le cinq de carreau ?,Tu me donnes le cinq de carreau ?,7,1,yes
+beetle,ask/6_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le six de carreau ?,Tu me donnes le six de carreau ?,6,1,yes
+beetle,ask/7_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le sept de carreau ?,Tu me donnes le sept de carreau ?,7,1,yes
+beetle,ask/8_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le huit de carreau ?,Tu me donnes le huit de carreau ?,7,1,yes
+beetle,ask/9_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le neuf de carreau ?,Tu me donnes le neuf de carreau ?,7,1,yes
+beetle,ask/10_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le dix de carreau ?,Tu me donnes le dix de carreau ?,6,1,yes
+beetle,ask/11_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le valet de carreau ?,Tu me donnes le valet de carreau ?,7,1,yes
+beetle,ask/12_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes la dame de carreau ?,Tu me donnes la dame de carreau ?,7,1,yes
+beetle,ask/13_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le roi de carreau ?,Tu me donnes le roi de carreau ?,6,1,yes
+beetle,ask/1_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes l’as de trèfle ?,Tu me donnes l’as de trèfle ?,6,1,yes
+beetle,ask/2_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le deux de trèfle ?,Tu me donnes le deux de trèfle ?,6,1,yes
+beetle,ask/3_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le trois de trèfle ?,Tu me donnes le trois de trèfle ?,7,1,yes
+beetle,ask/4_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le quatre de trèfle ?,Tu me donnes le quatre de trèfle ?,7,1,yes
+beetle,ask/5_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le cinq de trèfle ?,Tu me donnes le cinq de trèfle ?,6,1,yes
+beetle,ask/6_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le six de trèfle ?,Tu me donnes le six de trèfle ?,6,1,yes
+beetle,ask/7_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le sept de trèfle ?,Tu me donnes le sept de trèfle ?,6,1,yes
+beetle,ask/8_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le huit de trèfle ?,Tu me donnes le huit de trèfle ?,6,1,yes
+beetle,ask/9_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le neuf de trèfle ?,Tu me donnes le neuf de trèfle ?,6,1,yes
+beetle,ask/10_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le dix de trèfle ?,Tu me donnes le dix de trèfle ?,6,1,yes
+beetle,ask/11_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le valet de trèfle ?,Tu me donnes le valet de trèfle ?,7,1,yes
+beetle,ask/12_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes la dame de trèfle ?,Tu me donnes la dame de trèfle ?,6,1,yes
+beetle,ask/13_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Tu me donnes le roi de trèfle ?,Tu me donnes le roi de trèfle ?,6,1,yes
+beetle,given/given_lines0,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,Tiens. C’était mon poids lourd.,[reluctantly] Tiens. C’était mon poids lourd.,18,1,yes
+beetle,given/given_lines1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,Prends-la. Je redescends d’une catégorie.,[reluctantly] Prends-la. Je redescends d’une catégorie.,22,1,yes
+beetle,given/given_lines2,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,La voilà. Mon record s’en va.,[reluctantly] La voilà. Mon record s’en va.,17,1,yes
+beetle,given/given_lines3,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,"Tiens. À deux pattes, surtout.","[reluctantly] Tiens. À deux pattes, surtout.",18,1,yes
+beetle,given/given_lines4,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,Elle est à toi. Je reprends avec une miette.,[reluctantly] Elle est à toi. Je reprends avec une miette.,23,1,yes
+beetle,deny/denied_lines0,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,"Non ! Même sous le banc, rien.","[cheerfully] Non ! Même sous le banc, rien.",17,1,no
+beetle,deny/denied_lines1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,Pas ici. J’ai soulevé tout le paquet !,[cheerfully] Pas ici. J’ai soulevé tout le paquet !,20,1,yes
+beetle,deny/denied_lines2,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,"Non. Ça, c’est ma barre !","[cheerfully] Non. Ça, c’est ma barre !",15,1,yes
+beetle,deny/denied_lines3,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,Je ne l’ai pas. Mais quelle détente !,[cheerfully] Je ne l’ai pas. Mais quelle détente !,20,1,yes
+beetle,deny/denied_lines4,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,Non ! Juste une miette de compétition.,[cheerfully] Non ! Juste une miette de compétition.,20,1,yes
+beetle,preview,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,Une miette de plus sur la barre !,[playfully] Une miette de plus sur la barre !,18,1,yes
+butterfly,ask/1_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous l’as de pique ?","[clearly] De grâce, auriez-vous l’as de pique ?",19,1,no
+butterfly,ask/2_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le deux de pique ?","[clearly] De grâce, auriez-vous le deux de pique ?",20,1,yes
+butterfly,ask/3_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le trois de pique ?","[clearly] De grâce, auriez-vous le trois de pique ?",20,1,yes
+butterfly,ask/4_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le quatre de pique ?","[clearly] De grâce, auriez-vous le quatre de pique ?",21,1,yes
+butterfly,ask/5_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le cinq de pique ?","[clearly] De grâce, auriez-vous le cinq de pique ?",20,1,yes
+butterfly,ask/6_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le six de pique ?","[clearly] De grâce, auriez-vous le six de pique ?",20,1,yes
+butterfly,ask/7_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le sept de pique ?","[clearly] De grâce, auriez-vous le sept de pique ?",20,1,yes
+butterfly,ask/8_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le huit de pique ?","[clearly] De grâce, auriez-vous le huit de pique ?",20,1,yes
+butterfly,ask/9_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le neuf de pique ?","[clearly] De grâce, auriez-vous le neuf de pique ?",20,1,yes
+butterfly,ask/10_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le dix de pique ?","[clearly] De grâce, auriez-vous le dix de pique ?",20,1,yes
+butterfly,ask/11_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le valet de pique ?","[clearly] De grâce, auriez-vous le valet de pique ?",20,1,yes
+butterfly,ask/12_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous la dame de pique ?","[clearly] De grâce, auriez-vous la dame de pique ?",20,1,yes
+butterfly,ask/13_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le roi de pique ?","[clearly] De grâce, auriez-vous le roi de pique ?",20,1,yes
+butterfly,ask/1_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous l’as de cœur ?","[clearly] De grâce, auriez-vous l’as de cœur ?",18,1,no
+butterfly,ask/2_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le deux de cœur ?","[clearly] De grâce, auriez-vous le deux de cœur ?",20,1,yes
+butterfly,ask/3_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le trois de cœur ?","[clearly] De grâce, auriez-vous le trois de cœur ?",20,1,yes
+butterfly,ask/4_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le quatre de cœur ?","[clearly] De grâce, auriez-vous le quatre de cœur ?",20,1,yes
+butterfly,ask/5_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le cinq de cœur ?","[clearly] De grâce, auriez-vous le cinq de cœur ?",20,1,yes
+butterfly,ask/6_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le six de cœur ?","[clearly] De grâce, auriez-vous le six de cœur ?",19,1,yes
+butterfly,ask/7_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le sept de cœur ?","[clearly] De grâce, auriez-vous le sept de cœur ?",20,1,yes
+butterfly,ask/8_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le huit de cœur ?","[clearly] De grâce, auriez-vous le huit de cœur ?",20,1,yes
+butterfly,ask/9_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le neuf de cœur ?","[clearly] De grâce, auriez-vous le neuf de cœur ?",20,1,yes
+butterfly,ask/10_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le dix de cœur ?","[clearly] De grâce, auriez-vous le dix de cœur ?",19,1,yes
+butterfly,ask/11_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le valet de cœur ?","[clearly] De grâce, auriez-vous le valet de cœur ?",20,1,yes
+butterfly,ask/12_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous la dame de cœur ?","[clearly] De grâce, auriez-vous la dame de cœur ?",20,1,yes
+butterfly,ask/13_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le roi de cœur ?","[clearly] De grâce, auriez-vous le roi de cœur ?",19,1,yes
+butterfly,ask/1_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous l’as de carreau ?","[clearly] De grâce, auriez-vous l’as de carreau ?",20,1,no
+butterfly,ask/2_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le deux de carreau ?","[clearly] De grâce, auriez-vous le deux de carreau ?",21,1,yes
+butterfly,ask/3_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le trois de carreau ?","[clearly] De grâce, auriez-vous le trois de carreau ?",21,1,yes
+butterfly,ask/4_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le quatre de carreau ?","[clearly] De grâce, auriez-vous le quatre de carreau ?",22,1,yes
+butterfly,ask/5_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le cinq de carreau ?","[clearly] De grâce, auriez-vous le cinq de carreau ?",21,1,yes
+butterfly,ask/6_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le six de carreau ?","[clearly] De grâce, auriez-vous le six de carreau ?",20,1,yes
+butterfly,ask/7_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le sept de carreau ?","[clearly] De grâce, auriez-vous le sept de carreau ?",21,1,yes
+butterfly,ask/8_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le huit de carreau ?","[clearly] De grâce, auriez-vous le huit de carreau ?",21,1,yes
+butterfly,ask/9_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le neuf de carreau ?","[clearly] De grâce, auriez-vous le neuf de carreau ?",21,1,yes
+butterfly,ask/10_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le dix de carreau ?","[clearly] De grâce, auriez-vous le dix de carreau ?",20,1,yes
+butterfly,ask/11_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le valet de carreau ?","[clearly] De grâce, auriez-vous le valet de carreau ?",21,1,yes
+butterfly,ask/12_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous la dame de carreau ?","[clearly] De grâce, auriez-vous la dame de carreau ?",21,1,yes
+butterfly,ask/13_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le roi de carreau ?","[clearly] De grâce, auriez-vous le roi de carreau ?",20,1,yes
+butterfly,ask/1_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous l’as de trèfle ?","[clearly] De grâce, auriez-vous l’as de trèfle ?",19,1,yes
+butterfly,ask/2_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le deux de trèfle ?","[clearly] De grâce, auriez-vous le deux de trèfle ?",20,1,yes
+butterfly,ask/3_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le trois de trèfle ?","[clearly] De grâce, auriez-vous le trois de trèfle ?",21,1,yes
+butterfly,ask/4_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le quatre de trèfle ?","[clearly] De grâce, auriez-vous le quatre de trèfle ?",21,1,yes
+butterfly,ask/5_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le cinq de trèfle ?","[clearly] De grâce, auriez-vous le cinq de trèfle ?",20,1,yes
+butterfly,ask/6_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le six de trèfle ?","[clearly] De grâce, auriez-vous le six de trèfle ?",20,1,yes
+butterfly,ask/7_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le sept de trèfle ?","[clearly] De grâce, auriez-vous le sept de trèfle ?",20,1,yes
+butterfly,ask/8_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le huit de trèfle ?","[clearly] De grâce, auriez-vous le huit de trèfle ?",20,1,yes
+butterfly,ask/9_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le neuf de trèfle ?","[clearly] De grâce, auriez-vous le neuf de trèfle ?",20,1,yes
+butterfly,ask/10_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le dix de trèfle ?","[clearly] De grâce, auriez-vous le dix de trèfle ?",20,1,yes
+butterfly,ask/11_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le valet de trèfle ?","[clearly] De grâce, auriez-vous le valet de trèfle ?",21,1,yes
+butterfly,ask/13_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous le roi de trèfle ?","[clearly] De grâce, auriez-vous le roi de trèfle ?",20,1,yes
+butterfly,given/given_lines0,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,Prenez-la. C’était mon seul duo.,[reluctantly] Prenez-la. C’était mon seul duo.,18,1,yes
+butterfly,given/given_lines1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,La voici. Son rôle était si beau.,[reluctantly] La voici. Son rôle était si beau.,19,1,yes
+butterfly,given/given_lines2,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,Elle est à vous. Je salue seule.,[reluctantly] Elle est à vous. Je salue seule.,18,1,yes
+butterfly,given/given_lines3,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,Tenez. Laissez-moi le dernier mot.,[reluctantly] Tenez. Laissez-moi le dernier mot.,19,1,yes
+butterfly,given/given_lines4,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"La voilà. Adieu, partenaire de scène.","[reluctantly] La voilà. Adieu, partenaire de scène.",20,1,yes
+butterfly,deny/denied_lines0,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"Non ! Quelle entrée, tout de même !","[cheerfully] Non ! Quelle entrée, tout de même !",19,1,yes
+butterfly,deny/denied_lines1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,Pas ce soir. La carte fait relâche !,[cheerfully] Pas ce soir. La carte fait relâche !,20,1,no
+butterfly,deny/denied_lines2,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"Non, elle a manqué son audition !","[cheerfully] Non, elle a manqué son audition !",18,1,yes
+butterfly,deny/denied_lines3,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,Je ne l’ai pas. Rideau !,[cheerfully] Je ne l’ai pas. Rideau !,15,1,no
+butterfly,deny/denied_lines4,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,Non ! Essayez côté jardin.,[cheerfully] Non ! Essayez côté jardin.,16,1,yes
+butterfly,preview,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,Le rideau se lève sur mes ailes !,[playfully] Le rideau se lève sur mes ailes !,18,1,yes
+raccoon,ask/1_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Tu aurais l’as de pique ?,[clearly] Tu aurais l’asse de pique ?,15,2,yes
+raccoon,ask/3_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Tu aurais le trois de cœur ?,[clearly] Tu aurais le trois de cœur ?,15,2,yes
+raccoon,ask/1_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Tu aurais l’as de carreau ?,[clearly] Tu aurais l’asse de carreau ?,16,2,yes
+raccoon,ask/1_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Tu aurais l’as de trèfle ?,[clearly] Tu aurais l’asse de trèfle ?,15,2,yes
+crab,ask/5_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"Dans la salle, avez-vous le cinq de pique ?","[clearly] Dans la salle, avez-vous le cinq de pique ?",21,2,yes
+frog,ask/1_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,Tu me passes l’as de trèfle ?,[clearly] Tu me passes l’asse de trèfle ?,16,2,yes
+elephant,ask/1_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"Dis, tu aurais l’as de carreau ?","[clearly] Dis, tu aurais l’asse de carreau ?",18,2,yes
+elephant,ask/1_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"Dis, tu aurais l’as de trèfle ?","[clearly] Dis, tu aurais l’asse de trèfle ?",17,2,yes
+crab,given/given_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"Prenez-la. Peuchère, à ce prix-là…",[reluctantly] Prenez-la. Peu chère ! À ce prix-là…,20,3,yes
+butterfly,ask/1_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous l’as de cœur ?","[clearly] De grâce, auriez-vous l’asse de cœur ?",19,2,yes
+butterfly,ask/1_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous l’as de carreau ?","[clearly] De grâce, auriez-vous l’asse de carreau ?",20,2,yes
+butterfly,ask/1_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"De grâce, auriez-vous l’as de pique ?","[clearly] De grâce, auriez-vous l’asse de pique ?",20,2,yes
+elephant,ask/1_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"Dis, tu aurais l’as de pique ?","[clearly] Dis, tu aurais l’asse de pique ?",17,2,yes
+gecko,ask/11_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,Tu peux me passer le valet de cœur ?,[clearly] Tu peux me passer le valet de cœur ?,18,2,yes
+elephant,ask/1_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"Dis, tu aurais l’as de cœur ?","[clearly] Dis, tu aurais l’asse de cœur ?",16,2,yes
+frog,given/given_lines1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,"Prends-la. Doucement, l’eau dort.","[gently] Prends-la. Doucement, l’eau dort.",17,2,yes
+frog,given/given_lines2,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,La voilà. Je venais de me coucher.,[gently] La voilà. Je venais de me coucher.,17,2,yes
+spider,given/given_lines4,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,La voilà. Je découds la poche.,[gently] La voilà. Je découds la poche.,16,2,yes
+frog,deny/denied_lines4,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,"Rien de tel. Belle mare, hein ?","[brightly] Rien de tel. Belle mare, hein ?",17,2,no
+octopus,given/given_lines4,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,La voilà. J’aimais bien son petit numéro.,[gently] La voilà. J’aimais bien son petit numéro.,20,2,no
+butterfly,deny/denied_lines1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,Pas ce soir. La carte fait relâche !,[brightly] Pas ce soir. La carte fait relâche !,19,2,yes
+octopus,given/given_lines4,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_multilingual_v2,La voilà. J’aimais bien son petit numéro.,La voilà. J’aimais bien son petit numéro.,16,3,yes
+crab,given/given_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,Adjugé. Même pas une sardine en échange.,[gently] Adjugé. Même pas une sardine en échange.,20,2,no
+crab,given/given_lines1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,La voici. Le marteau reste ici.,[gently] La voici. Le marteau reste ici.,16,2,yes
+crab,preview,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"Une fois, deux fois… adjugé !","[brightly] Une fois, deux fois… adjugé !",16,2,no
+toucan,deny/denied_lines3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,Je ne l’ai pas. Place à la météo !,[brightly] Je ne l’ai pas. Place à la météo !,18,2,yes
+elephant,deny/denied_lines1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,Pas celle-là. Je connais mon tiroir !,[brightly] Pas celle-là. Je connais mon tiroir !,19,2,yes
+penguin,deny/denied_lines3,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,Je ne l’ai pas. Un peu d’eau fraîche ?,[brightly] Je ne l’ai pas. Un peu d’eau fraîche ?,20,2,no
+beetle,deny/denied_lines0,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,"Non ! Même sous le banc, rien.","[brightly] Non ! Même sous le banc, rien.",16,2,no
+crab,given/given_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_multilingual_v2,Adjugé. Même pas une sardine en échange.,Adjugé. Même pas une sardine en échange.,16,3,yes
+crab,preview,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_multilingual_v2,"Une fois, deux fois… adjugé !","Une fois, deux fois… adjugé !",12,3,no
+crab,deny/denied_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_multilingual_v2,"Non, ce lot sent la crevette !","Non, ce lot sent la crevette !",12,2,yes
+kangaroo,given/given_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_multilingual_v2,Tiens. Je garde le papier bulle.,Tiens. Je garde le papier bulle.,13,2,yes
+kangaroo,deny/denied_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_multilingual_v2,Je ne l’ai pas. Même en express !,Je ne l’ai pas. Même en express !,13,2,yes
+penguin,deny/denied_lines1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_multilingual_v2,Pas en cuisine. J’ai soulevé la cloche !,Pas en cuisine. J’ai soulevé la cloche !,16,2,yes
+gecko,given/given_lines3,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_multilingual_v2,Tiens. Ma ventouse lâche prise.,Tiens. Ma ventouse lâche prise.,12,2,yes
+butterfly,deny/denied_lines3,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_multilingual_v2,Je ne l’ai pas. Rideau !,Je ne l’ai pas. Rideau !,10,2,yes
+frog,deny/denied_lines4,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_multilingual_v2,"Rien de tel. Belle mare, hein ?","Rien de tel. Belle mare, hein ?",12,3,yes
+penguin,deny/denied_lines3,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_multilingual_v2,Je ne l’ai pas. Un peu d’eau fraîche ?,Je ne l’ai pas. Un peu d’eau fraîche ?,15,3,yes
+beetle,deny/denied_lines0,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_multilingual_v2,"Non ! Même sous le banc, rien.","Non ! Même sous le banc, rien.",12,3,yes
+crab,preview,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_multilingual_v2,Qui dit mieux sur le quai ?,Qui dit mieux sur le quai ?,11,4,yes
