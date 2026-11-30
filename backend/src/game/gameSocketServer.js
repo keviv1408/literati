@@ -144,6 +144,8 @@ const {
 } = require('./gameStore');
 const {
   BOT_TURN_DELAY_MS,
+  MIN_BOT_DELAY_MS,
+  MAX_BOT_DELAY_MS,
   createGameState,
   serializePublicState,
   serializePlayers,
@@ -231,10 +233,6 @@ function _getRoomSocketServer() {
 // ---------------------------------------------------------------------------
 // Turn timer configuration
 // ---------------------------------------------------------------------------
-
-/** Bounds for the per-game bot delay set by players via `set_bot_speed` (ms) */
-const MIN_BOT_DELAY_MS = 3_000;
-const MAX_BOT_DELAY_MS = 12_000;
 
 /** Time a human player has to act before the server auto-moves for them (ms) */
 const HUMAN_TURN_TIMEOUT_MS = 60_000;

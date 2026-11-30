@@ -1,7 +1,7 @@
 'use client';
 import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
-import DeclarationDndContext from '@/components/DeclarationDndContext';
+import DeclarationDndContext, { declarationSeatCollision } from '@/components/DeclarationDndContext';
 
 import Translate from '@/components/Translate';
 
@@ -41,18 +41,14 @@ import { useTurnIndicator } from '@/hooks/useTurnIndicator';
 import { GameProvider } from '@/contexts/GameContext';
 import { VoiceProvider } from '@/contexts/VoiceContext';
 import HalfSuitHand from '@/components/HalfSuitHand';
-import PlayingCard from '@/components/PlayingCard';
 import InlineAskTray, { getAvailableAskHalfSuits } from '@/components/InlineAskTray';
 import {
   DragEndEvent,
-  DragOverlay,
-  DragStartEvent,
   PointerSensor,
   useSensor,
   useSensors,
-  pointerWithin,
 } from '@dnd-kit/core';
-import { DeclareDropSeat } from '@/components/InlineDeclare';
+import { DeclareDragOverlay, DeclareDropSeat } from '@/components/InlineDeclare';
 import InlineDeclareTray from '@/components/InlineDeclareTray';
 import DeclarationProgressBanner from '@/components/DeclarationProgressBanner';
 import LastMoveDisplay from '@/components/LastMoveDisplay';
@@ -143,9 +139,7 @@ export default function GamePage({ params }: PageProps) {
   const [declareMode, setDeclareMode]     = useState(false);
   const [declareSelectedSuit, setDeclareSelectedSuit] = useState<HalfSuitId | null>(null);
   const [declareAssignment, setDeclareAssignment] = useState<Record<CardId, string>>({});
-  const [declareActiveDragId, setDeclareActiveDragId] = useState<string | null>(null);
   const [declareSelectedCard, setDeclareSelectedCard] = useState<CardId | null>(null);
-  const declareTrayRef = useRef<HTMLDivElement | null>(null);
   const [showAskInline, setShowAskInline] = useState(false);
   const askTrayRef = useRef<HTMLDivElement | null>(null);
   const [selectedAskHalfSuit, setSelectedAskHalfSuit] = useState<HalfSuitId | null>(null);
@@ -442,7 +436,6 @@ export default function GamePage({ params }: PageProps) {
       setDeclareMode(false);
       setDeclareSelectedSuit(null);
       setDeclareAssignment({});
-      setDeclareActiveDragId(null);
       setDeclareSelectedCard(null);
       setSelectedAskCardIds([]);
       setSelectedAskHalfSuit(null);
@@ -483,7 +476,7 @@ export default function GamePage({ params }: PageProps) {
   // a new turn begins (i.e. when the server sends a new `turn_timer` event).
   useEffect(() => {
     // A backend restart gives the turn a fresh deadline, so the old one must not close trays during a drop.
-    if (!turnTimer || !canSend) return;
+    if (!turnTimer || !canSend || (declareSelectedSuit && declarationTimer)) return;
 
     const remaining = Math.max(0, turnTimer.expiresAt - Date.now());
 
@@ -493,7 +486,6 @@ export default function GamePage({ params }: PageProps) {
       setDeclareMode(false);
       setDeclareSelectedSuit(null);
       setDeclareAssignment({});
-      setDeclareActiveDragId(null);
       setDeclareSelectedCard(null);
       setShowAskInline(false);
       updatePendingAskBatch(null);
@@ -502,7 +494,7 @@ export default function GamePage({ params }: PageProps) {
 
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnTimer?.expiresAt, canSend]);
+  }, [turnTimer?.expiresAt, canSend, declareSelectedSuit, declarationTimer?.expiresAt]);
 
   const myPlayer          = players.find((p) => p.playerId === myPlayerId) ?? null;
   const myTeamId          = myPlayer?.teamId ?? null;
@@ -542,7 +534,6 @@ export default function GamePage({ params }: PageProps) {
     setDeclareMode(false);
     setDeclareSelectedSuit(null);
     setDeclareAssignment({});
-    setDeclareActiveDragId(null);
     setDeclareSelectedCard(null);
   }, [declareSelectedSuit, sendDeclareSelecting, sendDeclareProgress]);
 
@@ -615,7 +606,6 @@ export default function GamePage({ params }: PageProps) {
     setDeclareSelectedSuit(halfSuitId);
     setDeclareAssignment(initial);
     setDeclareSelectedCard(null);
-    setDeclareActiveDragId(null);
 
     sendDeclareSelecting(halfSuitId);
     sendDeclareProgress(halfSuitId, initial);
@@ -627,12 +617,6 @@ export default function GamePage({ params }: PageProps) {
   );
 
   // ── Inline declare: DnD handlers ────────────────────────────
-  const handleDeclareDragStart = useCallback((event: DragStartEvent) => {
-    if (!canSend) return;
-    setDeclareActiveDragId(String(event.active.id));
-    setDeclareSelectedCard(null);
-  }, [canSend]);
-
   const assignDeclareCard = useCallback((cardId: CardId, playerId: string) => {
     if (!canSend || actionLoading || !declareSelectedSuit || myHand.includes(cardId)) return;
     if (playerId === myPlayerId || !players.some(p => p.playerId === playerId && p.teamId === myTeamId)) return;
@@ -645,8 +629,7 @@ export default function GamePage({ params }: PageProps) {
   }, [canSend, actionLoading, declareSelectedSuit, myHand, myPlayerId, players, myTeamId, declareAssignment, sendDeclareProgress]);
 
   const handleDeclareDragEnd = useCallback(({ active, over }: DragEndEvent) => {
-    setDeclareActiveDragId(null);
-    if (over) assignDeclareCard(String(active.id).replace(/^declare-/, ''), String(over.id));
+    if (over) assignDeclareCard(active.data.current?.cardId, String(over.id));
   }, [assignDeclareCard]);
 
   const handleDeclareTapCard = useCallback((cardId: CardId) => {
@@ -691,9 +674,6 @@ export default function GamePage({ params }: PageProps) {
 
   // ── Inline declare: derived data ─────────────────────────────
   const declareSuitCards = declareSelectedSuit ? getHalfSuitCards(declareSelectedSuit, resolvedVariant) : [];
-  const declareUnassignedCards = declareSuitCards.filter((c) => !declareAssignment[c]);
-  const declareIsComplete = declareSuitCards.length > 0 && declareSuitCards.every((c) => declareAssignment[c]);
-  const declareAssignedCount = declareSuitCards.length - declareUnassignedCards.length;
 
   const handleAskCardToggle = useCallback((cardId: CardId) => {
     if (!canSend || !selectedAskHalfSuit) return;
@@ -771,24 +751,6 @@ export default function GamePage({ params }: PageProps) {
   const isSelectingNextTurn = postDeclarationHighlight !== null || pendingTurnPassAck;
   const isTurnPassMode = isMyTurn && isSelectingNextTurn;
   const showDeclareTray = declareMode && !!declareSelectedSuit && isMyTurn && !isTurnPassMode;
-
-  useEffect(() => {
-    if (!canSend || !showDeclareTray) return;
-
-    const handleOutsideClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (declareTrayRef.current?.contains(target) || target.closest('[data-memory-hints]')) return;
-      if (target.closest('[data-testid="declare-drop-seat"]')) return;
-      if (target.closest('[data-testid="ws-reconnecting-banner"]')) return;
-      resetDeclareMode();
-    };
-
-    document.addEventListener('click', handleOutsideClick, true);
-    return () => {
-      document.removeEventListener('click', handleOutsideClick, true);
-    };
-  }, [canSend, resetDeclareMode, showDeclareTray]);
 
   const handleAsk = useCallback((targetId: string, cardId: CardId, batchCardIds?: CardId[]) => {
     setActionLoading(true);
@@ -1171,25 +1133,21 @@ export default function GamePage({ params }: PageProps) {
       {/* Render function that wraps teammate seats with DeclareDropSeat during inline declare */}
       {(() => {
         const declareSeatWrapper = declareMode && declareSelectedSuit
-          ? (player: import('@/types/game').GamePlayer, seatElement: React.ReactNode) => {
-              if (player.teamId === myTeamId) {
-                return (
-                  <DeclareDropSeat
-                    playerId={player.playerId}
-                    name={player.displayName}
-                    assignedCards={declareSuitCards.filter(card => declareAssignment[card] === player.playerId)}
-                    onRemoveCard={handleDeclareRemoveCard}
-                    disabled={!canSend || actionLoading}
-                    hasSelectedCard={!!declareSelectedCard}
-                    onTapZone={() => { if (declareSelectedCard) assignDeclareCard(declareSelectedCard, player.playerId); }}
-                    isMe={player.playerId === myPlayerId}
-                  >
-                    {seatElement}
-                  </DeclareDropSeat>
-                );
-              }
-              return seatElement;
-            }
+          ? (player: import('@/types/game').GamePlayer, seatElement: React.ReactNode) => (
+              <DeclareDropSeat
+                playerId={player.playerId}
+                isOpponent={player.teamId !== myTeamId}
+                name={player.displayName}
+                assignedCards={declareSuitCards.filter(card => declareAssignment[card] === player.playerId)}
+                onRemoveCard={handleDeclareRemoveCard}
+                disabled={!canSend || actionLoading}
+                hasSelectedCard={!!declareSelectedCard}
+                onTapZone={() => { if (declareSelectedCard) assignDeclareCard(declareSelectedCard, player.playerId); }}
+                isMe={player.playerId === myPlayerId}
+              >
+                {seatElement}
+              </DeclareDropSeat>
+            )
           : undefined;
 
         const mainContent = (
@@ -1228,9 +1186,7 @@ export default function GamePage({ params }: PageProps) {
           const currentPlayer = players.find((player) => player.playerId === (presentingAskerId ?? gameState?.currentTurnPlayerId));
           handPrompt = currentPlayer ? t('game.playerTurn', { name: currentPlayer.displayName }) : t('game.labels.waitingForTheNextTurn');
         } else if (declareMode) {
-          if (!declareSelectedSuit) handPrompt = t('game.labels.pickAHalfSuitToDeclare');
-          else if (declareIsComplete) handPrompt = t('game.labels.reviewAndConfirm');
-          else handPrompt = declareSelectedCard ? t('game.labels.tapATeammateToAssign') : t('game.labels.dragOrTapACardToAssign');
+          handPrompt = t('game.labels.pickAHalfSuitToDeclare');
         } else if (selectedAskCardIds.length) {
           handPrompt = selectedAskCardIds.length === 1
             ? t('asks.tapOpponentForCard', { card: cardLabel(selectedAskCardIds[0]) })
@@ -1243,6 +1199,13 @@ export default function GamePage({ params }: PageProps) {
 
         const askTraySuit = showAskInline && isMyTurn && !isTurnPassMode ? selectedAskHalfSuit : null;
         const hintSuit = showDeclareTray ? declareSelectedSuit : askTraySuit;
+        const memoryHints = hintSuit && gameState && gameState.memoryHintsEnabled !== false && (
+          <KnowledgePanel
+            players={players} myPlayerId={myPlayerId} myHand={myHand} askHistory={askHistory}
+            declaredSuits={declaredSuits.map(suit => suit.halfSuitId)} variant={effectiveVariant}
+            key={hintSuit} selectedSuit={hintSuit}
+          />
+        );
         const handTimer = handoffPending ? null : postDeclarationTimer ?? (isSelectingNextTurn ? null : turnTimer);
         const isMyTimer = postDeclarationTimer ? isMyTurn : turnTimer?.playerId === myPlayerId;
 
@@ -1251,7 +1214,7 @@ export default function GamePage({ params }: PageProps) {
           <footer className="relative z-20 border-t hand-tray px-3 py-2.5 lg:px-5 lg:py-3" data-testid="player-hand-area">
             {myPlayer ? (
               <div className="mx-auto flex w-full max-w-[82rem] flex-col gap-2 xl:max-w-[90rem] 2xl:max-w-[98rem]" data-testid="game-controls">
-                <div className="hand-status">
+                {!showDeclareTray && <div className="hand-status">
                   {isSelectingNextTurn ? (
                     <DeclarationTurnPassPrompt
                       isMyTurn={isMyTurn}
@@ -1265,13 +1228,7 @@ export default function GamePage({ params }: PageProps) {
                       {handPrompt}
                     </span>
                   )}
-                  {hintSuit && gameState && gameState.memoryHintsEnabled !== false && (
-                    <KnowledgePanel
-                      players={players} myPlayerId={myPlayerId} myHand={myHand} askHistory={askHistory}
-                      declaredSuits={declaredSuits.map(suit => suit.halfSuitId)} variant={effectiveVariant}
-                      key={hintSuit} selectedSuit={hintSuit}
-                    />
-                  )}
+                  {memoryHints}
                   {handTimer && gameState && (
                     <CountdownTimer
                       className="tray-timer"
@@ -1298,7 +1255,7 @@ export default function GamePage({ params }: PageProps) {
                       />
                     </div>
                   )}
-                </div>
+                </div>}
                 {askTraySuit && (
                   <div ref={askTrayRef} role="dialog" aria-modal="true" aria-label={t('game.page.askForACard')}>
                     <InlineAskTray
@@ -1312,22 +1269,22 @@ export default function GamePage({ params }: PageProps) {
                   </div>
                 )}
                 {showDeclareTray && (
-                  <div ref={declareTrayRef} role="dialog" aria-modal="true" aria-label={t('game.page.declareAHalfSuit')}>
-                    <InlineDeclareTray
-                      halfSuitId={declareSelectedSuit!}
-                      unassignedCards={declareUnassignedCards}
-                      selectedCard={declareSelectedCard}
-                      onTapCard={handleDeclareTapCard}
-                      totalCards={declareSuitCards.length}
-                      assignedCount={declareAssignedCount}
-                      declarationTimer={declarationTimer}
-                      onTimerExpiry={handleDeclareTimerExpiry}
-                      isComplete={declareIsComplete}
-                      isLoading={actionLoading}
-                      disabled={!canSend}
-                      onConfirm={handleDeclareConfirm}
-                    />
-                  </div>
+                  <InlineDeclareTray
+                    halfSuitId={declareSelectedSuit!}
+                    cards={declareSuitCards}
+                    assignment={declareAssignment}
+                    players={players}
+                    myPlayerId={myPlayer.playerId}
+                    hints={memoryHints}
+                    selectedCard={declareSelectedCard}
+                    onTapCard={handleDeclareTapCard}
+                    declarationTimer={declarationTimer}
+                    onTimerExpiry={handleDeclareTimerExpiry}
+                    isLoading={actionLoading}
+                    disabled={!canSend}
+                    onConfirm={handleDeclareConfirm}
+                    onCancel={resetDeclareMode}
+                  />
                 )}
                 <div className={[
                   'transition-opacity',
@@ -1375,20 +1332,14 @@ export default function GamePage({ params }: PageProps) {
           return (
             <DeclarationDndContext
               sensors={declareSensors}
-              collisionDetection={pointerWithin}
-              onDragStart={handleDeclareDragStart}
+              collisionDetection={declarationSeatCollision}
+              autoScroll={false}
+              onDragStart={() => setDeclareSelectedCard(null)}
               onDragEnd={handleDeclareDragEnd}
-              onDragCancel={() => setDeclareActiveDragId(null)}
             >
               {mainContent}
               {footerContent}
-              <DragOverlay dropAnimation={null}>
-                {declareActiveDragId ? (
-                  <div className="opacity-90 scale-110 rotate-3 pointer-events-none">
-                    <PlayingCard cardId={declareActiveDragId.replace(/^declare-/, '')} size="md" selected />
-                  </div>
-                ) : null}
-              </DragOverlay>
+              <DeclareDragOverlay />
             </DeclarationDndContext>
           );
         }

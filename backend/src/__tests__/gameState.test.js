@@ -107,6 +107,10 @@ describe('createGameState', () => {
     expect(gs.currentTurnPlayerId).toBe('p1');
   });
 
+  it('starts the room at a six-second bot delay', () => {
+    expect(serializePublicState(gs).botDelayMs).toBe(6_000);
+  });
+
   it('scores start at 0-0', () => {
     expect(gs.scores).toEqual({ team1: 0, team2: 0 });
   });
@@ -262,6 +266,15 @@ describe('serializeForPlayer', () => {
 // ---------------------------------------------------------------------------
 
 describe('buildPersistedSnapshot / restoreGameState', () => {
+  it.each([[3_000, 6_000], [8_000, 8_000], [12_000, 10_000], [undefined, 6_000], ['fast', 6_000]])(
+    'restores a saved bot delay of %s as %i ms',
+    (saved, expected) => {
+      const gs = makeGame();
+      const snapshot = { ...buildPersistedSnapshot(gs), botDelayMs: saved };
+      expect(restoreGameState(snapshot, gs.roomCode, gs.roomId).botDelayMs).toBe(expected);
+    },
+  );
+
   it('preserves teamIntentMemory across persistence', () => {
     const gs = makeGame();
     gs.teamIntentMemory.set(1, new Map([

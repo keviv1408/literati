@@ -58,8 +58,7 @@ async function _startGame(page: Page) {
     }).observe(document.body, { childList: true, subtree: true });
   });
   await page.getByTestId('game-menu-toggle').click();
-  await page.getByTestId('bot-speed-slider').fill('3000');
-  await expect(page.getByTestId('bot-speed-value')).toHaveText('3s');
+  await expect(page.getByTestId('bot-speed-value')).toHaveText('6s');
   await page.getByTestId('game-menu-toggle').click();
 }
 
@@ -113,6 +112,7 @@ async function _askAndSeeResult(page: Page, socket: GameSocket, me: string): Pro
     await expect(page.locator(`[data-testid="game-player-seat"][data-player-id="${me}"]`)).not.toHaveAttribute(
       'data-active-turn',
       'true',
+      { timeout: result.msg.animation.checkMs + result.msg.animation.replyMs + result.msg.animation.motionMs + 5000 },
     );
   }
   return result;

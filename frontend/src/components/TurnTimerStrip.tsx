@@ -1,5 +1,8 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '@/lib/i18n';
+import type { TurnTimerPayload } from '@/hooks/useGameSocket';
+import { WARNING_THRESHOLD_S } from './CountdownTimer';
 
 /**
  * TurnTimerStrip — compact inline timer for use inside modals.
@@ -17,13 +20,8 @@ import { t } from '@/lib/i18n';
  * Behaviour:
  *   • Uses requestAnimationFrame for smooth 60fps progress animation
  *   • Bar turns red (warning state) when ≤ 10 s remain (WARNING_THRESHOLD_S)
- *   • Countdown label pulses when in the warning zone (≤ 10 s)
  *   • Automatically stops the RAF loop once remaining reaches 0
  */
-
-import { useState, useEffect, useRef } from 'react';
-import type { TurnTimerPayload } from '@/hooks/useGameSocket';
-import { WARNING_THRESHOLD_S } from './CountdownTimer';
 
 export interface TurnTimerStripProps {
   /** Full `turn_timer` payload from the server. */
@@ -83,6 +81,8 @@ export default function TurnTimerStrip({
     ? 'text-emerald-300'
     : 'text-slate-400';
 
+  const secondsColour = isWarning ? 'text-red-400' : 'text-slate-300';
+
   return (
     <div
       className={`flex flex-col gap-1 ${className}`}
@@ -91,21 +91,12 @@ export default function TurnTimerStrip({
       {/* Label row */}
       <div className="flex items-center justify-between text-xs">
         <span
-          className={[
-            'font-medium',
-            labelColour,
-            isWarning ? 'animate-pulse' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          className={`min-w-0 flex-1 font-medium ${labelColour}`}
         >
           {isMyTimer ? t('game.labels.yourTurn') : t('game.labels.turnTimer')}
         </span>
         <span
-          className={[
-            'font-mono font-bold tabular-nums',
-            isWarning ? 'text-red-400 animate-pulse' : 'text-slate-300',
-          ].join(' ')}
+          className={`w-[4ch] shrink-0 whitespace-nowrap text-end font-mono font-bold tabular-nums ${secondsColour}`}
           aria-label={t('game.timer.remaining', { count: secs })}
           data-testid="turn-timer-seconds"
         >

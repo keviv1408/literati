@@ -16,9 +16,15 @@ it('selects each avatar and plays its own recording, including on a repeat tap',
   const pause = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   const select = jest.fn();
   const view = render(<AvatarPicker value="avatar-1" onChange={select} />);
+  const frog = screen.getByRole('button', { name: 'Frog' });
+  fireEvent.pointerEnter(frog);
+  fireEvent.focus(frog);
+  expect(frog).not.toHaveAttribute('data-shaking');
   expect(play).not.toHaveBeenCalled();
   for (const [id, creature, voice] of [...AVATAR_VOICES, AVATAR_VOICES[11]]) {
-    fireEvent.click(screen.getByRole('button', { name: CREATURE_NAMES[creature] }));
+    const option = screen.getByRole('button', { name: CREATURE_NAMES[creature] });
+    fireEvent.click(option);
+    expect(option).toHaveAttribute('data-shaking');
     const clip = '/sounds/table/en/' + voice + '/preview.mp3';
     expect(select).toHaveBeenLastCalledWith(id);
     expect(play.mock.contexts.at(-1)).toHaveAttribute('src', clip);

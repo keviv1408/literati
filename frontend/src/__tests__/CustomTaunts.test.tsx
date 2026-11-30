@@ -100,7 +100,16 @@ it('loads nothing without an account token and keeps the editor outside the pref
   jest.mocked(useAccount).mockReturnValue({ session: { access_token: 'signed-in' } } as ReturnType<typeof useAccount>);
   jest.mocked(useAccountProfile).mockReturnValue({ profile: { display_name: 'Ada', avatar_id: 'avatar-3', default_language: 'en' }, failed: false, retry: jest.fn(), save: jest.fn() });
   const settings = render(<AccountPreferences />);
-  await screen.findByRole('textbox', { name: 'When I give a card 1' });
+  expect(getMyTaunts).not.toHaveBeenCalled();
+  const disclosure = screen.getByText('Custom taunts');
+  fireEvent.click(disclosure);
+  const draft = await screen.findByRole('textbox', { name: 'When I give a card 1' });
+  fireEvent.change(draft, { target: { value: 'Keep my draft!' } });
+  fireEvent.click(disclosure);
+  expect(draft).not.toBeVisible();
+  fireEvent.click(disclosure);
+  expect(draft).toHaveValue('Keep my draft!');
+  expect(getMyTaunts).toHaveBeenCalledTimes(1);
   expect(settings.container.querySelector('form form')).toBeNull();
 });
 

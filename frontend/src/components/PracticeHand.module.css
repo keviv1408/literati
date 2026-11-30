@@ -60,6 +60,7 @@
   gap: 2px;
   pointer-events: none;
 }
+.openCards[data-above] { top: auto; bottom: calc(100% + 4px); }
 .mini { position: relative; }
 .mini [role='img'] { width: 1.6rem; height: auto; aspect-ratio: 2 / 3; }
 .mini b {

@@ -36,8 +36,7 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string | 
     await next.play();
   }
 
-  return <section className="mb-3 space-y-3 border-b border-sage/40 pb-3" aria-label={t('taunts.title')}>
-    <h3 className="font-semibold">{t('taunts.title')}</h3>
+  return <section className="space-y-4 pt-2" aria-label={t('taunts.title')}>
     <p className="text-sm text-paper/70">{t('taunts.description')}</p>
     <p className="text-sm text-paper/70">{t('taunts.avatarHelp')}</p>
     {!avatarId || !AVATAR_IDS.includes(avatarId) ? <p role="status">{t('taunts.chooseAvatar')}</p> : null}

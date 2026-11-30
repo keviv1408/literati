@@ -335,6 +335,9 @@
     "change": "Cambiar"
   },
   "account": {
+    "signedIn": "Sesión iniciada",
+    "playerSettings": "Ajustes del jugador",
+    "signInForSettings": "Inicia sesión para cambiar tus ajustes de jugador.",
     "defaultLanguage": "Idioma predeterminado",
     "defaultAvatar": "Avatar predeterminado",
     "saveSettings": "Guardar ajustes",
@@ -965,9 +968,11 @@
       "back": "← Volver",
       "cancelDeclaration": "Cancelar declaración"
     },
-    "InlineDeclareTray": {
-      "clickAnywhereOutsideToCancel": "Haz clic fuera para cancelar."
-    },
+    "inTransit": "En tránsito",
+    "unassigned": "Sin asignar",
+    "dropOn": "Soltar en {{name}}",
+    "reassignCard": "{{card}}, asignada a {{name}}. Selecciónala o arrástrala para cambiar de jugador.",
+    "inlineInstructions": "Pulsa Intro o Espacio para seleccionar una carta. Ve a un compañero con Tab y pulsa Intro o Espacio para asignársela. Para cambiar una asignación, selecciona la carta en la fila. Tus cartas son fijas.",
     "progressLabel": "{{name}} está declarando {{halfSuit}}, {{assigned}} de {{total}} cartas asignadas",
     "timer": {
       "remaining": "Quedan {{count}} segundos para completar la declaración",

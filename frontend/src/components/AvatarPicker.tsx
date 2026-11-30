@@ -19,7 +19,7 @@ interface AvatarPickerProps {
 
 export default function AvatarPicker({ value, taken, onChange }: AvatarPickerProps) {
   const language = useLanguage();
-  const [shaking, setShaking] = useState<string | null>(null);
+  const [selection, setSelection] = useState({ id: '', count: 0 });
   const preview = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
@@ -36,10 +36,6 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
     void audio.play()?.catch(() => {});
   }
 
-  function _stop(id: string) {
-    setShaking(active => active === id ? null : active);
-  }
-
   return (
     <div role="group" aria-label={t('lobby.yourAvatar')} className={styles.grid} data-testid="avatar-picker">
       <audio ref={preview} preload="none" />
@@ -49,17 +45,15 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
         return (
           <button key={id} type="button" aria-label={name} title={name}
             disabled={taken?.includes(id)} aria-pressed={value === id} className={styles.option}
-            data-shaking={shaking === id ? '' : undefined}
-            onPointerEnter={() => setShaking(id)}
-            onPointerLeave={event => { if (event.pointerType !== 'touch') _stop(id); }}
-            onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setShaking(id); }}
-            onBlur={() => _stop(id)}
-            onAnimationEnd={() => _stop(id)}
+            data-shaking={selection.id === id ? '' : undefined}
+            onAnimationEnd={() => setSelection(active => active.id === id ? { ...active, id: '' } : active)}
             onClick={() => {
+              const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+              setSelection(previous => ({ id: reduceMotion ? '' : id, count: previous.count + 1 }));
               onChange(id);
               _preview(creature);
             }}>
-            <Avatar displayName="" avatarId={id} variant="picker" />
+            <Avatar key={selection.id === id ? selection.count : 0} displayName="" avatarId={id} variant="picker" />
           </button>
         );
       })}

@@ -77,7 +77,9 @@ export interface AskMoveSummary {
 
 export type MovePresentation = PublicMove | AskMoveSummary | string;
 
-export const DEFAULT_BOT_DELAY_MS = 5000;
+export const MIN_BOT_DELAY_MS = 6_000;
+export const MAX_BOT_DELAY_MS = 10_000;
+export const DEFAULT_BOT_DELAY_MS = MIN_BOT_DELAY_MS;
 
 /** Public game state broadcast to all players. */
 export interface PublicGameState {

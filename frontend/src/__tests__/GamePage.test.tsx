@@ -701,7 +701,11 @@ describe('GamePage — in_progress game view', () => {
     });
     expect(screen.queryByText('Connected')).toBeNull();
     expect(screen.queryByTestId('ws-status-indicator')).toBeNull();
-    expect(screen.getByTestId('bot-speed-slider')).toBeVisible();
+    const slider = screen.getByTestId('bot-speed-slider');
+    expect(slider).toBeVisible();
+    expect(slider).toHaveAttribute('min', '6000');
+    expect(slider).toHaveAttribute('max', '10000');
+    expect(slider).toHaveValue('6000');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('bot-speed-slider')).toBeNull();
     expect(button).toHaveFocus();
@@ -837,7 +841,7 @@ describe('GamePage — in_progress game view', () => {
     });
   });
 
-  it.each([3000, 5000, 12000])('keeps the last ask in the ribbon after the denial clears at bot speed %i ms', async delay => {
+  it.each([6000, 8000, 10000])('keeps the last ask in the ribbon after the denial clears at bot speed %i ms', async delay => {
     render(<GamePage params={makeParams('ABC123')} />);
     await waitFor(() => {
       expect(screen.getByTestId('game-view')).toBeTruthy();
@@ -891,7 +895,7 @@ describe('GamePage — in_progress game view', () => {
       expect(recipient).toContainElement(screen.getByTestId('asked-ring'));
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
 
-      await _advanceTime(delay === 3000 ? 1000 : 1400);
+      await _advanceTime(1400);
       await _advanceTime(1);
       expect(screen.getByTestId('denied-speech-bubble-text')).toHaveTextContent(/\S/);
       expect(fan).toHaveTextContent('No');
@@ -911,8 +915,8 @@ describe('GamePage — in_progress game view', () => {
         ...init.gameState, currentTurnPlayerId: 'p4', lastMove: 'Me asked Carol for 5♥ — denied',
       } }));
       const denialMs = Number.parseFloat(centerCard.style.getPropertyValue('--denial-ms'));
-      const checkMs = delay === 3000 ? 1000 : 1400;
-      const replyMs = delay === 3000 ? 150 : 400;
+      const checkMs = 1400;
+      const replyMs = 400;
       expect(checkMs + replyMs + denialMs - 440).toBe(delay - 1000);
       await _advanceTime(denialMs);
       expect(screen.queryByLabelText('Requested cards')).toBeNull();
@@ -1200,7 +1204,7 @@ describe('queued ask animations', () => {
     act(() => {
       openWs();
       sendWsMessage({ ...init, type: viewer === 'player' ? 'game_init' : 'spectator_init', hands: {},
-        gameState: { ...init.gameState, botDelayMs: 3000 } });
+        gameState: { ...init.gameState, botDelayMs: 6000 } });
     });
     await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
     const ask = (askerId: string, targetId: string, cardId: string, success: boolean) => act(() =>
@@ -1211,18 +1215,18 @@ describe('queued ask animations', () => {
       ask(me, 'p2', '5_h', false);
       await _advanceTime(20);
       expect(screen.getByLabelText('Requested cards')).toHaveTextContent('5');
-      await _advanceTime(1200);
+      await _advanceTime(1800);
       expect(screen.getByTestId('ask-denied-card')).toHaveTextContent('5');
       ask('p2', me, '9_s', false);
       expect(screen.queryByTestId('ask-denied-card')).toBeNull();
       await _advanceTime(20);
       expect(screen.getByLabelText('Requested cards')).toHaveTextContent('9');
-      await _advanceTime(1000);
+      await _advanceTime(1400);
       await _advanceTime(1);
       expect(screen.getByTestId('denied-speech-bubble-overlay')).toBeInTheDocument();
       ask(me, 'p2', '8_s', true);
       expect(screen.queryByTestId('denied-speech-bubble-overlay')).toBeNull();
-      await _advanceTime(2020);
+      await _advanceTime(5020);
       expect(screen.getByTestId('card-flight-card')).toBeInTheDocument();
     } finally {
       jest.useRealTimers();
@@ -1283,7 +1287,7 @@ describe('queued ask animations', () => {
       expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', bot);
       for (const [index, rank] of ['A', '2', '3', '4', '5'].entries()) {
         expect(askedSeat).toHaveClass('asked-seat');
-        await _advanceTime(index === 0 ? 4000 : 450);
+        await _advanceTime(index === 0 ? 5000 : 450);
         if (allGiven || index < 4) {
           expectRank('card-flight-card', rank);
           expect(leaves()).toHaveLength(4 - index);
@@ -1405,9 +1409,9 @@ describe('GamePage — game controls always available', () => {
         .find((seat) => seat.getAttribute('data-player-id') === MY_PLAYER_ID);
       expect(mySeat).toBeTruthy();
       expect(mySeat).toHaveAttribute('aria-disabled', 'true');
-      expect(within(mySeat!).getByRole('img', { name: 'A of Spades' })).toBeInTheDocument();
+      expect(within(mySeat!).getByRole('img', { name: 'A♠ is fixed in your hand' })).toBeInTheDocument();
       expect(within(mySeat!).queryByTestId('declare-draggable-card')).toBeNull();
-      expect(within(tray).queryByRole('img', { name: 'A of Spades' })).toBeNull();
+      expect(within(tray).getByRole('img', { name: 'A♠ is fixed in your hand' })).toBeInTheDocument();
 
       const cards = within(tray).getAllByTestId('declare-draggable-card');
       fireEvent.click(cards[0]);
@@ -1442,13 +1446,21 @@ describe('GamePage — game controls always available', () => {
       expect(screen.getByTestId('inline-declare-tray')).toBeTruthy();
       expect(screen.getByText(/2\/6 assigned/)).toBeTruthy();
       const assigned = within(teammateSeat!).getByRole('button', { name: /Unassign 2♠/ });
-      expect(within(tray).queryByRole('img', { name: '2 of Spades' })).toBeNull();
-      fireEvent.click(assigned);
+      const slot = cards[0].parentElement;
+      expect(slot).toHaveAttribute('data-owner', 'p2');
+      fireEvent.click(document.body);
+      expect(slot).toHaveAttribute('data-owner', 'p2');
+      fireEvent.click(cards[0]);
+      const secondSeat = screen.getAllByTestId('declare-drop-seat').find(seat => seat.getAttribute('data-player-id') === 'p3')!;
+      fireEvent.click(secondSeat);
+      expect(slot).toHaveAttribute('data-owner', 'p3');
+      expect(assigned).not.toBeInTheDocument();
+      fireEvent.click(within(secondSeat).getByRole('button', { name: /Unassign 2♠/ }));
       expect(within(tray).getByRole('img', { name: '2 of Spades' })).toBeInTheDocument();
       expect(within(tray).getByText(/1\/6 assigned/)).toBeInTheDocument();
     });
 
-    it('dismisses the declare tray when the player clicks outside it', async () => {
+    it('preserves the declaration on outside taps and exits on explicit cancellation', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
@@ -1467,9 +1479,11 @@ describe('GamePage — game controls always available', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Hints' }));
       expect(screen.getByRole('region', { name: 'Memory hints' })).toHaveTextContent('Low Spades');
+      fireEvent.pointerDown(document.body);
       fireEvent.click(document.body);
-      expect(screen.queryByRole('button', { name: 'Hints' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Hints' })).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Memory hints' })).toBeNull();
+      fireEvent.click(screen.getByTestId('inline-declare-cancel'));
 
       await waitFor(() => {
         expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
@@ -1607,7 +1621,7 @@ describe('GamePage — game controls always available', () => {
           lastMove: '',
         }));
 
-        await _advanceTime(4020);
+        await _advanceTime(5020);
         await _advanceTime(2000);
         await _advanceTime(1450);
         await waitFor(() => {
@@ -1755,7 +1769,7 @@ describe('GamePage — game controls always available', () => {
           lastMove: 'Carol asked Me for J♣ — denied',
         }));
 
-        await _advanceTime(4020);
+        await _advanceTime(5020);
         await _advanceTime(2000);
         await _advanceTime(1450);
         await waitFor(() => {
@@ -2623,8 +2637,8 @@ describe('GamePage — while the game socket reconnects', () => {
     const fake = fakeGameSocket();
     const update = await renderWithFake(fake, 'game-view');
     const tray = openDeclareTray();
-    for (let i = 0; i < 5; i++) {
-      fireEvent.click(within(tray).getAllByTestId('declare-draggable-card')[0]);
+    for (const card of within(tray).getAllByTestId('declare-draggable-card')) {
+      fireEvent.click(card);
       fireEvent.click(
         screen.getAllByTestId('declare-drop-seat').find((s) => s.getAttribute('data-player-id') === 'p2')!,
       );
@@ -2804,6 +2818,24 @@ describe('GamePage — while the game socket reconnects', () => {
       jest.useRealTimers();
     });
 
+    it('keeps assignments past the replaced turn clock and submits at the declaration deadline', async () => {
+      const fake = fakeGameSocket();
+      const update = await renderWithFake(fake, 'game-view');
+      const tray = openDeclareTray();
+      jest.useFakeTimers();
+      update({ turnTimer: turnTimerIn(1000) });
+      update({ declarationTimer: { type: 'declaration_timer', playerId: MY_PLAYER_ID, durationMs: 60_000, expiresAt: Date.now() + 2000 } });
+      fireEvent.click(within(tray).getByRole('button', { name: /2♠/ }));
+      fireEvent.click(teammateDropSeat('p3'));
+      fireEvent.click(document.body);
+      act(() => jest.advanceTimersByTime(1100));
+      expect(tray).toBeInTheDocument();
+      expect(fake.state.sendDeclare).not.toHaveBeenCalled();
+      act(() => jest.advanceTimersByTime(1000));
+      expect(fake.state.sendDeclare).toHaveBeenCalledTimes(1);
+      expect(fake.state.sendDeclare).toHaveBeenCalledWith('low_s', expect.objectContaining({ '1_s': MY_PLAYER_ID, '2_s': 'p3' }));
+    });
+
     it('keeps the ask tray open when the old deadline passes during the drop', async () => {
       await dropPastTheDeadlineWithAskTrayOpen();
 
@@ -2882,7 +2914,7 @@ describe('GamePage — while the game socket reconnects', () => {
 
         update({ wsStatus: 'connected', declarationTimer: null, myHand: [...HAND], gameState: activeState(MY_PLAYER_ID) });
 
-        expect(screen.getByTestId('toggle-declare')).toBeEnabled();
+        expect(screen.getByTestId('inline-declare-cancel')).toBeEnabled();
         expect(fake.state.sendDeclare).not.toHaveBeenCalled();
       } finally {
         jest.useRealTimers();

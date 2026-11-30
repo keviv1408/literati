@@ -130,8 +130,10 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
   await button('Confirm').tap();
   await expect(tutorial.getByText(/Check who holds 2♦/)).toBeVisible();
   await expect(reveal).toHaveCount(0);
-  await button('Unassign 2♦ from Raj, or drag to another teammate').tap();
-  await assign('2♦', 'Ana');
+  const tray = tutorial.getByTestId('inline-declare-tray');
+  await tray.getByRole('button', { name: /2♦, assigned to Raj/ }).tap();
+  await button('Assign selected card to Ana').tap();
+  await expect(tray.getByRole('button', { name: /2♦, assigned to Ana/ })).toBeVisible();
   await button('Confirm').tap();
   await expect(banner).toContainText('correct! Team 1 scores');
   await expect(tutorial.getByTestId('game-score')).toHaveText(/Us\s*4\s*·\s*2\s*Them/);

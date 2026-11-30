@@ -54,7 +54,9 @@ const { buildDeck, shuffleDeck, dealCards, cardLabel } = require('./deck');
 const { buildCardToHalfSuitMap, halfSuitLabel } = require('./halfSuits');
 
 /** Default delay before a bot takes its turn (ms). Adjustable per game via `set_bot_speed`. */
-const BOT_TURN_DELAY_MS = 5_000;
+const MIN_BOT_DELAY_MS = 6_000;
+const MAX_BOT_DELAY_MS = 10_000;
+const BOT_TURN_DELAY_MS = MIN_BOT_DELAY_MS;
 
 /**
  * Create a brand-new game state from a lobby seat snapshot.
@@ -560,7 +562,9 @@ function restoreGameState(snapshot, roomCode, roomId) {
     lastMove:      snapshot.lastMove,
     winner:        snapshot.winner,
     tiebreakerWinner: snapshot.tiebreakerWinner,
-    botDelayMs:    snapshot.botDelayMs ?? BOT_TURN_DELAY_MS,
+    botDelayMs: Number.isFinite(snapshot.botDelayMs)
+      ? Math.max(MIN_BOT_DELAY_MS, Math.min(MAX_BOT_DELAY_MS, snapshot.botDelayMs))
+      : BOT_TURN_DELAY_MS,
     botKnowledge:  new Map(),
     teamIntentMemory: new Map(
       Object.entries(snapshot.teamIntentMemory ?? {}).map(([teamId, suitMap]) => [
@@ -584,6 +588,8 @@ function findReturningSeat(players, playerId, recoveryKey) {
 module.exports = {
   findReturningSeat,
   BOT_TURN_DELAY_MS,
+  MIN_BOT_DELAY_MS,
+  MAX_BOT_DELAY_MS,
   createGameState,
   getTeamPlayers,
   getPlayerTeam,
