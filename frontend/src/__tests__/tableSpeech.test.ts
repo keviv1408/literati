@@ -27,7 +27,7 @@ it.each(AVATAR_VOICES)('uses %s (%s) for every card question', (avatarId, creatu
       const card = `${rank}_${suit}`;
       const clip = `${folder}/ask/${card}`;
       expect(tableSpeechClip({ ...ask, cards: [card] }, 'en', asker)).toBe(clip);
-      for (const language of ['ja', 'es', 'fr'] as const) {
+      for (const language of ['ja', 'es', 'fr', 'pt-BR'] as const) {
         const localized = tableSpeechClip({ ...ask, cards: [card] }, language, asker);
         expect(localized).toBe(`${creature}/ask/${card}`);
         expect(existsSync(path.join(process.cwd(), 'public/sounds/table', language, localized + '.mp3'))).toBe(true);
@@ -47,15 +47,14 @@ it('speaks only the card question when the bubble includes a bot lead-in', () =>
   expect(tableSpeechClip({ ...ask, leadInKey: 'asks.leadIns.pretty_sure', leadIn: "I'm pretty sure." }, 'en')).toBe('amuro/ask/12_c');
 });
 
-it('keeps other locales and batch asks silent', () => {
-  expect(tableSpeechClip(ask, 'pt-BR')).toBeUndefined();
+it('keeps batch asks silent', () => {
   expect(tableSpeechClip({ ...ask, cards: ['1_d', '11_d'] }, 'en')).toBeUndefined();
 });
 
-it.each(['given', 'denied'] as const)('keeps %s replies silent for batch requests and other locales', variant => {
+it.each(['given', 'denied'] as const)('keeps %s replies silent for batch requests', variant => {
   const reply = { variant, text: '', seat, replyClip: 'octopus/given/given_lines0' };
   expect(tableSpeechClip({ ...reply, replyCard: '11_d' }, 'en')).toBeUndefined();
-  expect(tableSpeechClip(reply, 'pt-BR')).toBeUndefined();
+  expect(tableSpeechClip({ ...reply, replyCard: '11_d' }, 'pt-BR')).toBeUndefined();
   expect(tableSpeechClip({ ...reply, replyClip: undefined }, 'en')).toBeUndefined();
 });
 

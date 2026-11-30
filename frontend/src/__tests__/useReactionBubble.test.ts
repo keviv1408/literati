@@ -171,9 +171,9 @@ describe('useReactionBubble', () => {
     }
   });
 
-  it('keeps the named opponent quip in languages without recordings and uses a recorded denial in English', async () => {
+  it('keeps the named opponent quip for French batch asks and a stock reply for English', async () => {
     mountSeat('t', {});
-    const ask = { ...deniedAsk, cardId: '9_s' };
+    const ask = { ...deniedAsk, cardId: '9_s', batchCardIds: ['9_s', '10_s'] };
     const asker: GamePlayer = {
       playerId: 'a', displayName: 'Asker', teamId: 1, seatIndex: 0, avatarId: null,
       cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: true,
@@ -188,10 +188,8 @@ describe('useReactionBubble', () => {
     act(() => jest.advanceTimersByTime(0));
     expect(result.current).toMatchObject({ variant: 'denied', replyClip: expect.stringMatching(/denied_lines/) });
     try {
-      for (const language of ['pt-BR']) {
-        await act(async () => { await i18n.changeLanguage(language); });
-        expect(result.current?.text).toBe(i18n.t('asks.reactions.otherPlayer', { name: 'Echo' }));
-      }
+      await act(async () => { await i18n.changeLanguage('fr'); });
+      expect(result.current?.text).toContain(i18n.t('asks.reactions.otherPlayer', { name: 'Echo' }));
     } finally {
       await act(async () => { await i18n.changeLanguage('en'); });
     }

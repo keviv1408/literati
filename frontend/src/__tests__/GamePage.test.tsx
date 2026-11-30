@@ -24,6 +24,7 @@ import { i18n } from '@/lib/i18n';
 import { queueOpeningDeal } from '@/lib/openingDeal';
 import type { ReconnectResult } from '@/hooks/useReconnect';
 import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
+import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';
 import japaneseReplies from '@/locales/ja-avatar-replies.json';
@@ -1064,7 +1065,8 @@ describe('queued ask animations', () => {
   });
 
   it.each([
-    ['player', 'pt-BR', false],
+    ['player', 'pt-BR', false], ['player', 'pt-BR', true, true],
+    ['spectator', 'pt-BR', true], ['spectator', 'pt-BR', false, true],
     ['player', 'fr', false], ['player', 'fr', true, true],
     ['spectator', 'fr', true], ['spectator', 'fr', false, true],
     ['player', 'ja', true], ['player', 'ja', false],
@@ -1100,18 +1102,16 @@ describe('queued ask animations', () => {
     });
     await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
     const start = jest.fn();
-    if (language === 'en' || language === 'ja' || language === 'es' || language === 'fr') {
-      jest.mocked(getTableAudioContext).mockReturnValue({
-        currentTime: 0,
-        decodeAudioData: async () => ({ duration: 0.1 }),
-        createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
-        createBufferSource: () => ({
-          onended: null as (() => void) | null,
-          start() { start(); this.onended?.(); },
-          connect() {}, disconnect() {}, stop() {},
-        }),
-      } as unknown as AudioContext);
-    }
+    jest.mocked(getTableAudioContext).mockReturnValue({
+      currentTime: 0,
+      decodeAudioData: async () => ({ duration: 0.1 }),
+      createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
+      createBufferSource: () => ({
+        onended: null as (() => void) | null,
+        start() { start(); this.onended?.(); },
+        connect() {}, disconnect() {}, stop() {},
+      }),
+    } as unknown as AudioContext);
     jest.useFakeTimers();
     try {
       act(() => sendWsMessage({
@@ -1121,39 +1121,33 @@ describe('queued ask animations', () => {
       }));
       await _advanceTime(20);
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
-      if (language === 'en' || language === 'ja' || language === 'es' || language === 'fr') {
-        expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/gecko/ask/5_h.mp3`);
-        if (language === 'fr') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('Alice, tu peux me passer le cinq de cœur ?');
-        if (language === 'es') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('¿tienes el cinco de corazones en la mano?');
-        expect(start).toHaveBeenCalledTimes(1);
-      }
+      expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/gecko/ask/5_h.mp3`);
+      if (language === 'pt-BR') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent(/será que você tem o cinco de copas\?/i);
+      if (language === 'fr') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('Alice, tu peux me passer le cinq de cœur ?');
+      if (language === 'es') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('¿tienes el cinco de corazones en la mano?');
+      expect(start).toHaveBeenCalledTimes(1);
       await _advanceTime(1400);
       await _advanceTime(1);
       expect(screen.getByTestId((success ? 'given' : 'denied') + '-speech-bubble-overlay')).toBeInTheDocument();
-      if (language === 'en' || language === 'ja' || language === 'es' || language === 'fr') {
-        const kind = success ? 'given' : 'denied';
-        const text = screen.getByTestId(kind + '-speech-bubble-text').textContent!;
-        if (custom && language === 'en') {
-          expect(text).toBe(success ? 'Enjoy the gift!' : 'Ask the elephant later!');
-          expect(mockFetch).toHaveBeenCalledWith(`https://media.test/${kind}.wav`);
-          act(() => sendWsMessage({ type: 'game_players', players: init.players.map(player => ({ ...player })) }));
-          await _advanceTime(1);
-          expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
-          expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
-        } else {
-          const lines = { en: avatarReplies, ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast }[language];
-          const index = lines.elephant[kind].indexOf(text);
-          expect(index).toBeGreaterThanOrEqual(0);
-          expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`);
-        }
-        expect(start).toHaveBeenCalledTimes(2);
-        expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/table-voice'))).toBe(false);
-        expect(playAskSuccess).not.toHaveBeenCalled();
-        expect(playAskFail).not.toHaveBeenCalled();
+      const kind = success ? 'given' : 'denied';
+      const text = screen.getByTestId(kind + '-speech-bubble-text').textContent!;
+      if (custom && language === 'en') {
+        expect(text).toBe(success ? 'Enjoy the gift!' : 'Ask the elephant later!');
+        expect(mockFetch).toHaveBeenCalledWith(`https://media.test/${kind}.wav`);
+        act(() => sendWsMessage({ type: 'game_players', players: init.players.map(player => ({ ...player })) }));
+        await _advanceTime(1);
+        expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
+        expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
       } else {
-        expect(getTableAudioContext).not.toHaveBeenCalled();
-        expect(success ? playAskSuccess : playAskFail).toHaveBeenCalledTimes(1);
+        const lines = { en: avatarReplies, ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast, 'pt-BR': portugueseVoices }[language];
+        const index = lines.elephant[kind].indexOf(text);
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`);
       }
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/table-voice'))).toBe(false);
+      expect(playAskSuccess).not.toHaveBeenCalled();
+      expect(playAskFail).not.toHaveBeenCalled();
     } finally {
       jest.mocked(getTableAudioContext).mockReturnValue(null);
       unmount();
@@ -1240,6 +1234,7 @@ describe('queued ask animations', () => {
     ['spectator', 'en', true], ['spectator', 'en', false],
     ['player', 'ja', false], ['spectator', 'ja', false],
     ['player', 'fr', false], ['spectator', 'fr', true],
+    ['player', 'pt-BR', false], ['spectator', 'pt-BR', false],
   ] as const)('plays a five-card ask for a %s in %s with final success %s', async (viewer, language, allGiven) => {
     await i18n.changeLanguage(language);
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
