@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
+const { createClient } = require('@supabase/supabase-js');
 const { startGame } = require('../game/gameSocketServer');
 const { getGame, setGame, deleteGame } = require('../game/gameStore');
 const { applyAsk, applyForcedFailedDeclaration } = require('../game/gameEngine');
@@ -130,6 +131,35 @@ test('an overlapping save retries a lost response with the same write ID and the
   expect(next.p_event.changes).toEqual([[['currentTurnPlayerId'], '4']]);
   await persistGameState(gs, db);
   expect(_writes(db)).toHaveLength(4);
+});
+
+test('aborts a stalled Supabase request and retries the original write ID', async () => {
+  jest.useFakeTimers();
+  const calls = [];
+  let aborted = false;
+  const fetch = jest.fn((_url, { signal, body }) => {
+    calls.push(JSON.parse(body));
+    if (calls.length > 1) return Promise.resolve(new Response(null, { status: 204 }));
+    return new Promise((_, reject) => signal.addEventListener('abort', () => {
+      aborted = true;
+      reject(signal.reason);
+    }, { once: true }));
+  });
+  try {
+    const db = createClient('https://example.invalid', 'test-key', {
+      global: { fetch }, auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const gs = _game();
+    const failed = expect(persistGameState(gs, db)).rejects.toThrow('Game save timed out');
+    await jest.advanceTimersByTimeAsync(10_000);
+    await failed;
+    expect(aborted).toBe(true);
+    await persistGameState(gs, db);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toEqual(calls[0]);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 describe('publishing a saved deal', () => {
