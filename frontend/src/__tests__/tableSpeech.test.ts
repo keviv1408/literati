@@ -27,6 +27,9 @@ it.each(AVATAR_VOICES)('uses %s (%s) for every card question', (avatarId, creatu
       const card = `${rank}_${suit}`;
       const clip = `${folder}/ask/${card}`;
       expect(tableSpeechClip({ ...ask, cards: [card] }, 'en', asker)).toBe(clip);
+      const japanese = tableSpeechClip({ ...ask, cards: [card] }, 'ja', asker);
+      expect(japanese).toBe(`${creature}/ask/${card}`);
+      expect(existsSync(path.join(process.cwd(), 'public/sounds/table/ja', japanese + '.mp3'))).toBe(true);
       expect(existsSync(path.join(process.cwd(), 'public/sounds/table/en', clip + '.mp3'))).toBe(true);
     }
   }
@@ -43,14 +46,14 @@ it('speaks only the card question when the bubble includes a bot lead-in', () =>
 });
 
 it('keeps other locales and batch asks silent', () => {
-  expect(tableSpeechClip(ask, 'ja')).toBeUndefined();
+  expect(tableSpeechClip(ask, 'fr')).toBeUndefined();
   expect(tableSpeechClip({ ...ask, cards: ['1_d', '11_d'] }, 'en')).toBeUndefined();
 });
 
 it.each(['given', 'denied'] as const)('keeps %s replies silent for batch requests and other locales', variant => {
   const reply = { variant, text: '', seat, replyClip: 'octopus/given/given_lines0' };
   expect(tableSpeechClip({ ...reply, replyCard: '11_d' }, 'en')).toBeUndefined();
-  expect(tableSpeechClip(reply, 'ja')).toBeUndefined();
+  expect(tableSpeechClip(reply, 'fr')).toBeUndefined();
   expect(tableSpeechClip({ ...reply, replyClip: undefined }, 'en')).toBeUndefined();
 });
 

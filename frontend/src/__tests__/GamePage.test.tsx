@@ -24,6 +24,7 @@ import { i18n } from '@/lib/i18n';
 import { queueOpeningDeal } from '@/lib/openingDeal';
 import type { ReconnectResult } from '@/hooks/useReconnect';
 import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
+import japaneseReplies from '@/locales/ja-avatar-replies.json';
 import avatarReplies from '@/locales/en-avatar-replies.json';
 
 // ---------------------------------------------------------------------------
@@ -1061,7 +1062,9 @@ describe('queued ask animations', () => {
   });
 
   it.each([
-    ['player', 'fr', false], ['spectator', 'ja', true],
+    ['player', 'fr', false],
+    ['player', 'ja', true], ['player', 'ja', false],
+    ['spectator', 'ja', true], ['spectator', 'ja', false],
     ['player', 'en', true], ['player', 'en', false],
     ['spectator', 'en', true], ['spectator', 'en', false],
     ['player', 'en', true, true], ['player', 'en', false, true],
@@ -1091,7 +1094,7 @@ describe('queued ask animations', () => {
     });
     await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
     const start = jest.fn();
-    if (language === 'en') {
+    if (language === 'en' || language === 'ja') {
       jest.mocked(getTableAudioContext).mockReturnValue({
         currentTime: 0,
         decodeAudioData: async () => ({ duration: 0.1 }),
@@ -1112,14 +1115,14 @@ describe('queued ask animations', () => {
       }));
       await _advanceTime(20);
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
-      if (language === 'en') {
-        expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/gecko/ask/5_h.mp3');
+      if (language === 'en' || language === 'ja') {
+        expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/gecko/ask/5_h.mp3`);
         expect(start).toHaveBeenCalledTimes(1);
       }
       await _advanceTime(1400);
       await _advanceTime(1);
       expect(screen.getByTestId((success ? 'given' : 'denied') + '-speech-bubble-overlay')).toBeInTheDocument();
-      if (language === 'en') {
+      if (language === 'en' || language === 'ja') {
         const kind = success ? 'given' : 'denied';
         const text = screen.getByTestId(kind + '-speech-bubble-text').textContent!;
         if (custom) {
@@ -1130,9 +1133,10 @@ describe('queued ask animations', () => {
           expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
           expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
         } else {
-          const index = avatarReplies.elephant[kind].indexOf(text);
+          const lines = language === 'ja' ? japaneseReplies : avatarReplies;
+          const index = lines.elephant[kind].indexOf(text);
           expect(index).toBeGreaterThanOrEqual(0);
-          expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`);
+          expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`);
         }
         expect(start).toHaveBeenCalledTimes(2);
         expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/table-voice'))).toBe(false);
@@ -1223,8 +1227,12 @@ describe('queued ask animations', () => {
     }
   });
 
-  it.each([['player', true], ['player', false], ['spectator', true], ['spectator', false]] as const)(
-    'plays a five-card ask for a %s with final success %s', async (viewer, allGiven) => {
+  it.each([
+    ['player', 'en', true], ['player', 'en', false],
+    ['spectator', 'en', true], ['spectator', 'en', false],
+    ['player', 'ja', false], ['spectator', 'ja', false],
+  ] as const)('plays a five-card ask for a %s in %s with final success %s', async (viewer, language, allGiven) => {
+    await i18n.changeLanguage(language);
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
@@ -1263,9 +1271,10 @@ describe('queued ask animations', () => {
       const expectRank = (overlay: string, rank: string) =>
         expect(screen.getByTestId(overlay).querySelector('[data-rank]')).toHaveAttribute('data-rank', rank);
       await _advanceTime(20);
-      const leaves = () => screen.getByLabelText('Requested cards').querySelectorAll('.asked-card-leaf');
+      const requestedCards = i18n.t('asks.AskedCardFan.requestedCards');
+      const leaves = () => screen.getByLabelText(requestedCards).querySelectorAll('.asked-card-leaf');
       expect(leaves()).toHaveLength(5);
-      const askedSeat = screen.getByLabelText(/being asked/);
+      const askedSeat = screen.getByLabelText(i18n.t('game.seat.status.beingAsked'), { exact: false });
       expect(askedSeat).toHaveAttribute('data-player-id', me);
       expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', bot);
       for (const [index, rank] of ['A', '2', '3', '4', '5'].entries()) {
@@ -1277,12 +1286,12 @@ describe('queued ask animations', () => {
           await _advanceTime(2000);
         } else {
           expectRank('ask-denied-card', rank);
-          expect(screen.getByLabelText('Requested cards')).toHaveTextContent('No');
+          expect(screen.getByLabelText(requestedCards)).toHaveTextContent(i18n.t('asks.AskedCardFan.no'));
           await _advanceTime(1800);
         }
         await _advanceTime(20);
       }
-      expect(screen.queryByLabelText('Requested cards')).toBeNull();
+      expect(screen.queryByLabelText(requestedCards)).toBeNull();
       expect(screen.queryByTestId('card-flight-card')).toBeNull();
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
       expect(document.querySelector('.asked-seat')).toBe(allGiven ? null : askedSeat);
@@ -1294,6 +1303,7 @@ describe('queued ask animations', () => {
       expect(playAskFail).toHaveBeenCalledTimes(allGiven ? 0 : 1);
     } finally {
       jest.useRealTimers();
+      await act(async () => { await i18n.changeLanguage('en'); });
     }
   });
 });

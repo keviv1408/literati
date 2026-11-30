@@ -6,7 +6,7 @@ import type { AskResultPayload, GamePlayer } from '@/types/game';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getTableAudioContext, unlockGameAudio } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
-import { tableSpeechClip } from '@/lib/tableSpeech';
+import { hasTableVoice, tableSpeechClip, tableVoiceUrl } from '@/lib/tableSpeech';
 
 type Props = {
   bubble: AskSpeechBubbleState | null;
@@ -31,9 +31,10 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
   const sources = useRef(new Set<AudioBufferSourceNode>());
   const playback = useRef<AbortController | null>(null);
   const queue = useRef(Promise.resolve());
-  const active = !muted && language === 'en';
+  const active = !muted && hasTableVoice(language);
   const asker = players.find(player => player.playerId === move?.askerId);
   const clip = active && !isBatch && bubble ? tableSpeechClip(bubble, language, asker) : undefined;
+  const url = active && clip ? (/^https?:\/\//.test(clip) ? clip : tableVoiceUrl(language, clip)) : undefined;
   const phase = bubble?.variant;
   const eventId = move?.voiceEventId;
   const readMove = useEffectEvent(() => ({
@@ -53,15 +54,15 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
     };
   }, [active]);
 
-  const load = useCallback((clip: string, audio: AudioContext) => {
-    const cached = buffers.current.get(clip);
+  const load = useCallback((url: string, audio: AudioContext) => {
+    const cached = buffers.current.get(url);
     if (cached) return cached;
     const result = (async () => {
-      const response = await fetch(/^https?:\/\//.test(clip) ? clip : '/sounds/table/en/' + clip + '.mp3');
+      const response = await fetch(url);
       if (!response.ok) throw new Error('Recording unavailable');
       return audio.decodeAudioData(await response.arrayBuffer());
-    })().catch(cause => { buffers.current.delete(clip); throw cause; });
-    buffers.current.set(clip, result);
+    })().catch(cause => { buffers.current.delete(url); throw cause; });
+    buffers.current.set(url, result);
     return result;
   }, []);
 
@@ -74,7 +75,7 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
       for (const node of playing) node.stop();
       queue.current = Promise.resolve();
     };
-  }, [active, isBatch, roomCode, latestAskId, declarationActive]);
+  }, [active, language, isBatch, roomCode, latestAskId, declarationActive]);
 
   useEffect(() => {
     if (!active || !phase || soundManager.volume === 0) return;
@@ -83,7 +84,7 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
       _trace('skipped', { ...origin, phase, reason: 'superseded', ...readTable() });
       return;
     }
-    if (!clip) {
+    if (!url) {
       _trace('silent', { ...origin, phase, reason: isBatch ? 'multi-card' : 'no-recording' });
       return;
     }
@@ -98,7 +99,7 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
     _trace('queued', { ...origin, phase, clip });
     queue.current = queue.current.then(async () => {
       if (signal.aborted) return;
-      const buffer = await load(clip, audio);
+      const buffer = await load(url, audio);
       if (signal.aborted) return;
       const gain = audio.createGain();
       gain.gain.value = soundManager.volume;
@@ -123,7 +124,7 @@ export default function TableVoiceControl({ bubble, muted, isBatch = false, room
         gain.disconnect();
       }
     }).catch((cause: Error) => { if (!signal.aborted) _trace('playback-failed', { ...origin, phase, reason: cause.message }); });
-  }, [active, clip, phase, load, eventId, isBatch, latestAskId, declarationActive]);
+  }, [active, clip, url, phase, load, eventId, isBatch, latestAskId, declarationActive]);
 
   return null;
 }

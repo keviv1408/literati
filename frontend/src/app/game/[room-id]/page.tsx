@@ -64,6 +64,7 @@ import GameOverScreen from '@/components/GameOverScreen';
 import SpectatorView from '@/components/SpectatorView';
 import { takeOpeningDeal } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
+import { hasTableVoice } from '@/lib/tableSpeech';
 import TableVoiceControl from '@/components/TableVoiceControl';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
@@ -356,7 +357,7 @@ export default function GamePage({ params }: PageProps) {
     lastAsk: myPlayerId ? lastAskResult : null, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
     savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
-    declaration: lastDeclareResult, players, onReply: language !== 'en' || tableAsk?.isBatch ? playReply : undefined,
+    declaration: lastDeclareResult, players, onReply: !hasTableVoice(language) || tableAsk?.isBatch ? playReply : undefined,
   });
 
   const updatePendingAskBatch = useCallback((nextBatch: PendingAskBatch | null) => {

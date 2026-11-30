@@ -1,6 +1,6 @@
 # Literati table-voice recording scripts
 
-The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Turbo. Each clip is a separate file under `frontend/public/sounds/table/en/amuro`. Japanese is prepared for a later recording session. Spanish, Brazilian Portuguese and French use the same recording list with local wording. Each TXT file contains the exact synthesis input in recording order. The TSV matches every line to a language and a clip ID, such as `ja/ask/12_c` when the language and ID are combined. Its `speech` column contains the intended words and `tts_input` includes the delivery tag. Use an audio-tag-capable model such as Eleven v4 Turbo for the happy denials.
+The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Turbo. Each clip is a separate file under `frontend/public/sounds/table/en/amuro`. Spanish, Brazilian Portuguese and French use the same recording list with local wording. Each TXT file contains the exact synthesis input in recording order. The TSV matches every line to a language and a clip ID, such as `ja/ask/12_c` when the language and ID are combined. Its `speech` column contains the intended words and `tts_input` includes the delivery tag. Use an audio-tag-capable model such as Eleven v4 Turbo for the happy denials.
 
 ## What to record
 
@@ -12,6 +12,10 @@ The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Tur
 The game ships 52 card questions for each avatar. The raccoon uses Amuro’s original “Can I have the…” recordings. The other 11 avatars use the quick asks in `frontend/src/locales/en-avatar-asks.json`. The exact text, voice ID and ElevenLabs credits for each take are in `docs/avatar-voice-credits.csv`. On a single-card ask, the asker speaks the card question and the target speaks the give or denial shown in its bubble. The game loads 64 kbps mono MP3s from `frontend/public/sounds/table/en`. The game’s volume and mute controls apply to both.
 
 For a multi-card request, play the existing success or denial effect for each attempted card. The question and replies appear as text. The original request size determines the audio through the last card. Declarations play their existing success or failure effect.
+
+## Japanese games
+
+Each of the 12 avatars has 52 card questions, five gives, five denials and one lobby or profile preview under `frontend/public/sounds/table/ja/<creature>`. The MP3s use 64 kbps constant bitrate, mono, at 24 kHz. The raccoon uses the `raccoon` folder. The Japanese ask and reply catalogs match the recordings. In a single-card question, the bubble can name the target while the voice speaks only the card request.
 
 ## Following a turn in the logs
 

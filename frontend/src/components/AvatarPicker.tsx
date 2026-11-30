@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { isMuted } from '@/lib/audio';
+import { useLanguage } from '@/hooks/useLanguage';
+import { tableVoiceUrl, voiceFolder } from '@/lib/tableSpeech';
 import { t } from '@/lib/i18n';
 import { soundManager } from '@/lib/soundManager';
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
@@ -16,19 +18,20 @@ interface AvatarPickerProps {
 }
 
 export default function AvatarPicker({ value, taken, onChange }: AvatarPickerProps) {
+  const language = useLanguage();
   const [shaking, setShaking] = useState<string | null>(null);
   const preview = useRef<HTMLAudioElement>(null);
 
   useEffect(() => {
     const audio = preview.current;
     return () => { if (audio?.hasAttribute('src')) audio.pause(); };
-  }, []);
+  }, [language]);
 
   function _preview(creature: CreatureKind) {
     const audio = preview.current;
     if (!audio || isMuted() || soundManager.volume === 0) return;
-    const voice = creature === 'raccoon' ? 'amuro' : creature;
-    audio.src = '/sounds/table/en/' + voice + '/preview.mp3';
+    const locale = language === 'ja' ? 'ja' : 'en';
+    audio.src = tableVoiceUrl(locale, voiceFolder(locale, creature) + '/preview');
     audio.volume = soundManager.volume;
     void audio.play()?.catch(() => {});
   }
