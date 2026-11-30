@@ -3252,7 +3252,20 @@ function createGame(options) {
   return _registerGame(options, createGameState(options));
 }
 
+const _openingDeals = new Set();
+
 async function startGame(options, db) {
+  const { roomCode } = options;
+  if (_openingDeals.has(roomCode)) throw new Error('Another deal is already being saved');
+  _openingDeals.add(roomCode);
+  try {
+    return await _saveOpeningDeal(options, db);
+  } finally {
+    _openingDeals.delete(roomCode);
+  }
+}
+
+async function _saveOpeningDeal(options, db) {
   const gs = createGameState(options);
   const previous = getGame(options.roomCode);
   try {
@@ -3353,6 +3366,7 @@ function syncRecoveredGameToLiveGamesStore(gs) {
  * @returns {Object} Restored GameState
  */
 function recoverGame(roomCode, roomId, snapshot) {
+  if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
   const gs = restoreGameState(snapshot, roomCode, roomId);
   setGame(roomCode, gs);
   if (gs.status === 'active') {
@@ -3497,6 +3511,10 @@ function attachGameSocketServer(httpServer) {
           return;
         }
 
+        if (room.status === 'starting' && _openingDeals.has(roomCode)) {
+          closeWithNotice(ws, 4500, 'Opening deal is still being confirmed');
+          return;
+        }
         if (room.status !== 'in_progress' && room.status !== 'completed') {
           sendJson(ws, { type: 'error', code: 'GAME_NOT_STARTED', message: 'Game has not started yet' });
           closeWithNotice(ws, 4005, 'Game not started');

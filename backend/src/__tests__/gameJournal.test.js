@@ -2,7 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { createClient } = require('@supabase/supabase-js');
-const { startGame } = require('../game/gameSocketServer');
+const { startGame, recoverGame } = require('../game/gameSocketServer');
 const { getGame, setGame, deleteGame } = require('../game/gameStore');
 const { applyAsk, applyForcedFailedDeclaration } = require('../game/gameEngine');
 const { updateKnowledgeAfterAsk, updateKnowledgeAfterDeclaration, updateTeamIntentAfterAsk } = require('../game/botLogic');
@@ -181,6 +181,34 @@ describe('publishing a saved deal', () => {
     expect(getGame(options.roomCode)).toBe(previous);
     confirm({ error: null });
     expect(await starting).toBe(getGame(options.roomCode));
+  });
+
+  test.each([false, true])('a socket cannot replace a pending deal during recovery (readback %p)', async (readback) => {
+    let saved;
+    let respond;
+    const db = {
+      rpc: jest.fn(async (_name, write) => {
+        saved = write;
+        await new Promise(resolve => { respond = resolve; });
+        if (readback) throw new Error('lost write reply');
+        return { error: null };
+      }),
+      from: () => db, select: () => db, eq: () => db,
+      maybeSingle: async () => ({ data: { ..._room([saved]), status: 'in_progress' } }),
+    };
+    const starting = startGame(options, db);
+    await Promise.resolve();
+    const fromDatabase = readGameSnapshot(_room([saved]));
+    expect(() => recoverGame(options.roomCode, options.roomId, fromDatabase)).toThrow('still being confirmed');
+    expect(getGame(options.roomCode)).toBeUndefined();
+    respond();
+    if (readback) {
+      while (db.rpc.mock.calls.length < 2) await Promise.resolve();
+      respond();
+    }
+    const published = await starting;
+    expect(getGame(options.roomCode)).toBe(published);
+    expect(buildPersistedSnapshot(published)).toEqual(saved.p_checkpoint);
   });
 
   test('uses the committed deal when both identical writes lose their replies', async () => {
