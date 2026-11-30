@@ -7,7 +7,7 @@
  * bot turn processing, and broadcasting state updates.
  *
  * Connection URL format:
- * ws(s)://host/ws/game/<ROOMCODE>?token=<bearer>
+ * ws(s)://host/ws/game/<ROOMCODE>?token=<bearer>[&updates=delta-v1]
  *
  * ── Client → Server messages ──────────────────────────────────────────────
  * { type: 'ask_card', targetPlayerId: string, cardId: string,
@@ -43,8 +43,7 @@
  * spectator's connection — never broadcast to player connections.
  * • Unrecognised message types (e.g. any "preview" message) are rejected
  * with UNKNOWN_TYPE ONLY to the sender.
- * • `ask_result`, `game_state`, `game_players` are broadcast to ALL
- * connected clients (players + spectators) ONLY after a valid ask.
+ * • Valid asks publish the result and public state changes to players and spectators.
  * • `hand_update` is sent ONLY to the two players whose hands changed.
  * ──────────────────────────────────────────────────────────────────────────
  *
@@ -58,6 +57,9 @@
  * { type: 'game_state', state: { status, currentTurnPlayerId, scores,
  * lastMove, declaredSuits, winner } }
  * { type: 'game_players', players: [...] }
+ * With updates=delta-v1, the full init is followed by { type: 'game_delta', state?, players? }.
+ * Spectators also receive { type: 'spectator_delta', hands?, moveHistory? } with newly appended moves.
+ * Compact clients count down from expiresAt and receive no periodic timer frames.
  * { type: 'ask_result', askerId, targetId, cardId, success, newTurnPlayerId }
  * { type: 'declaration_result', declarerId, halfSuitId, correct, winningTeam,
  * newTurnPlayerId, assignment }
@@ -120,7 +122,11 @@
  */
 
 const { getSocketProfile } = require('../sessions/accountProfile');
-const { WebSocketServer, WebSocket } = require('ws');
+const { WebSocketServer } = require('ws');
+const {
+  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
+  sendGameInit, sendSpectatorInit, isSpectatorConnection,
+} = require('./gameBroadcast');
 const url = require('url');
 const crypto = require('crypto');
 
@@ -147,15 +153,11 @@ const {
   MIN_BOT_DELAY_MS,
   MAX_BOT_DELAY_MS,
   createGameState,
-  serializePublicState,
-  serializePlayers,
-  serializeForPlayer,
-  serializeSpectatorHands,
-  serializeSpectatorMoveHistory,
   persistGameState,
   restoreGameState,
+  readGameSnapshot,
+  GAME_SNAPSHOT_FIELDS,
   findReturningSeat,
-  markRoomAbandoned,
   cardHalfSuit,
   getPlayerTeam,
   getTeamPlayers,
@@ -291,7 +293,8 @@ const HEARTBEAT_INTERVAL_MS = 15_000;
 
 /** @param {import('ws').WebSocketServer} wss */
 function _broadcastHeartbeat(wss) {
-  for (const ws of wss.clients) sendJson(ws, { type: 'heartbeat' });
+  const frame = JSON.stringify({ type: 'heartbeat' });
+  for (const ws of wss.clients) sendFrame(ws, frame);
 }
 
 /**
@@ -500,83 +503,6 @@ async function resolveSpectatorToken(roomCode, spectatorToken) {
   }
 }
 
-/**
- * Send a JSON message to a single WebSocket if it is OPEN.
- * @param {import('ws').WebSocket} ws
- * @param {Object} data
- */
-function sendJson(ws, data) {
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    try {
-      ws.send(JSON.stringify(data));
-    } catch (err) {
-      console.error('[game-ws] sendJson error:', err.message);
-    }
-  }
-}
-
-/**
- * Broadcast a message to all connected clients in a room.
- * @param {string} roomCode
- * @param {Object} data
- * @param {string} [excludePlayerId]
- */
-function broadcastToGame(roomCode, data, excludePlayerId) {
-  const connections = getRoomConnections(roomCode);
-  for (const [pid, ws] of connections) {
-    if (excludePlayerId && pid === excludePlayerId) continue;
-    sendJson(ws, data);
-  }
-}
-
-/**
- * Send a personalized `game_init` to a specific player, plus the public
- * game state and player list to all connected players.
- * @param {Object} gs
- * @param {string} playerId
- * @param {import('ws').WebSocket} ws
- */
-function sendGameInit(gs, playerId, ws) {
-  sendJson(ws, serializeForPlayer(gs, playerId));
-}
-
-/**
- * Broadcast updated public game state and player list to all connections.
- * Also sends personalized `hand_update` to each player whose hand changed and
- * spectator-only `spectator_hands` payloads to God-mode spectators.
- * @param {Object} gs
- * @param {Set<string>} [changedHands] - Player IDs whose hands changed
- */
-function broadcastStateUpdate(gs, changedHands = new Set()) {
-  const roomCode    = gs.roomCode;
-  const connections = getRoomConnections(roomCode);
-  const publicState = serializePublicState(gs);
-  const players     = serializePlayers(gs);
-  const spectatorHands = serializeSpectatorHands(gs);
-  const spectatorMoveHistory = serializeSpectatorMoveHistory(gs);
-
-  for (const [pid, ws] of connections) {
-    // Send public state update
-    sendJson(ws, { type: 'game_state', state: publicState });
-    sendJson(ws, { type: 'game_players', players });
-
-    // God-mode spectators receive the full hand map on every state update.
-    if (!gs.players.find((player) => player.playerId === pid)) {
-      sendJson(ws, {
-        type: 'spectator_hands',
-        hands: spectatorHands,
-        moveHistory: spectatorMoveHistory,
-      });
-      continue;
-    }
-
-    // Send personalized hand update if this player's hand changed
-    if (changedHands.has(pid)) {
-      sendJson(ws, { type: 'hand_update', hand: Array.from(getHand(gs, pid)) });
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Stats persistence
 // ---------------------------------------------------------------------------
@@ -654,24 +580,17 @@ function scheduleBotTurnIfNeeded(gs, elapsedMs = 0, minimumDelayMs = 0) {
         `[game-ws] Recovered invalid turn holder in room ${gs.roomCode}: ` +
         `${previousTurn} had no cards, advanced turn to ${recoveredTurn}`
       );
-      gs.currentTurnPlayerId = recoveredTurn;
-      broadcastStateUpdate(gs, new Set());
+      _advanceStalledTurn(gs.roomCode, previousTurn, recoveredTurn);
+      return;
     }
   }
 
   const currentPlayer = gs.players.find((p) => p.playerId === gs.currentTurnPlayerId);
   if (!currentPlayer || !currentPlayer.isBot) return;
 
-  // ── Seat reclaim at turn boundary ───────────────────────────────
-  // If the original human player reconnected after the reconnect window expired,
-  // they are in the reclaim queue. Execute the reclaim now (at this turn boundary)
-  // instead of scheduling a bot turn. After _executeReclaim returns:
-  // - player.isBot === false
-  // - The calling action handler will call scheduleTurnTimerIfNeeded(gs) next,
-  // which will detect isBot=false and schedule the 60-second human turn timer.
+  // The returning human's clock starts once the seat reclaim commits.
   if (isInReclaimQueue(gs.roomCode, currentPlayer.playerId)) {
-    _executeReclaim(gs, currentPlayer.playerId);
-    return; // Do NOT schedule a bot turn — human resumes control.
+    return _executeReclaim(gs, currentPlayer.playerId);
   }
   // ─────────────────────────────────────────────────────────────────────────
 
@@ -747,23 +666,88 @@ function scheduleTurnTimerIfNeeded(gs) {
   _turnTimers.set(roomCode, { playerId, expiresAt });
 }
 
+const _roomActions = new WeakMap();
+
+function _serializeAction(handler) {
+  return function run(roomCode, ...args) {
+    const gs = getGame(roomCode);
+    if (!gs) return Promise.resolve(handler(roomCode, ...args));
+    const previous = _roomActions.get(gs);
+    const execute = () => getGame(roomCode) === gs && handler(roomCode, ...args);
+    const task = (previous ? previous.then(execute) : Promise.resolve(execute())).catch((error) => {
+      console.error('[game-ws] Game action failed:', roomCode, error.message);
+      _evictForRecovery(roomCode, gs);
+    }).finally(() => {
+      if (_roomActions.get(gs) === task) _roomActions.delete(gs);
+    });
+    _roomActions.set(gs, task);
+    return task;
+  };
+}
+
+function _evictForRecovery(roomCode, gs) {
+  if (!gs || getGame(roomCode) !== gs) return;
+  _clearRoomRuntimeState(roomCode);
+  deleteGame(roomCode);
+  for (const ws of getRoomConnections(roomCode).values()) {
+    sendJson(ws, { type: 'error', code: 'SAVE_FAILED', message: 'Reconnecting to verify the saved game.' });
+    ws.close(1011, 'Reload saved game');
+  }
+}
+
+function _moveDraft(gs) {
+  const draft = Object.create(gs);
+  for (const field of ['hands', 'scores', 'declaredSuits', 'eliminatedPlayerIds', 'turnRecipients',
+    'botKnowledge', 'botHalfSuitPresence', 'teamIntentMemory']) {
+    if (gs[field] !== undefined) draft[field] = structuredClone(gs[field]);
+  }
+  draft.moveHistory = gs.moveHistory.slice();
+  return draft;
+}
+
+async function _commitDraft(gs, changes) {
+  const draft = Object.assign(Object.create(gs), changes);
+  await persistGameState(gs, getSupabaseClient(), draft);
+  if (getGame(gs.roomCode) !== gs) throw new Error('Game replaced during save');
+  Object.assign(gs, changes);
+}
+
+const _saveSeats = _serializeAction(async (roomCode, gs) => {
+  if (getGame(roomCode) === gs) await persistGameState(gs, getSupabaseClient());
+});
+
+function _persistSeatChange(gs) {
+  return _saveSeats(gs.roomCode, gs);
+}
+
+const _advanceStalledTurn = _serializeAction(async (roomCode, previousTurn, nextPlayerId) => {
+  const gs = getGame(roomCode);
+  if (!gs || gs.status !== 'active' || gs.currentTurnPlayerId !== previousTurn) return;
+  await _commitDraft(gs, { currentTurnPlayerId: nextPlayerId });
+  broadcastStateUpdate(gs);
+  scheduleBotTurnIfNeeded(gs);
+  scheduleTurnTimerIfNeeded(gs);
+});
+
+const handleAskCard = _serializeAction(_handleAskCard);
+const handleDeclare = _serializeAction(_handleDeclare);
+const handleForcedFailedDeclaration = _serializeAction(_handleForcedFailedDeclaration);
+const handleChooseNextTurn = _serializeAction(_handleChooseNextTurn);
+const handleChooseTurnRecipient = _serializeAction(_handleChooseTurnRecipient);
+const handlePassTurn = _serializeAction(_handlePassTurn);
+const _setBotSpeed = _serializeAction(async (roomCode, delayMs) => {
+  const gs = getGame(roomCode);
+  if (!gs || gs.status !== 'active') return;
+  await _commitDraft(gs, { botDelayMs: delayMs });
+  broadcastStateUpdate(gs, undefined, 'game_state');
+});
+
 /**
  * Cancel the human turn timer (and its tick interval) for a room.
  * Call when a valid move is made or the room is torn down.
  * Also clears the declaration-phase-started flag.
  * @param {string} roomCode
  */
-/** Fire-and-forget persist. getSupabaseClient throws synchronously when unconfigured. */
-function _persistTurnChange(gs) {
-  try {
-    persistGameState(gs, getSupabaseClient()).catch((err) => {
-      console.error('[game-ws] Failed to persist turn change:', err.message);
-    });
-  } catch (err) {
-    console.error('[game-ws] Failed to persist turn change:', err.message);
-  }
-}
-
 function cancelTurnTimer(roomCode) {
   // Delegate actual timer cancellation to timerService (handles tickId + timerId).
   timerService.cancelCountdownTimer(roomCode);
@@ -885,8 +869,14 @@ function cancelPostDeclarationTimer(roomCode) {
  *
  * @param {string} roomCode
  */
-function _cancelReconnectWindowsForRoom(roomCode) {
+function _cancelRoomReconnectTimers(roomCode) {
   const code = roomCode.toUpperCase();
+  for (const [key, timer] of _seatHolds) {
+    if (key.startsWith(code + ':')) {
+      clearTimeout(timer);
+      _seatHolds.delete(key);
+    }
+  }
   for (const [playerId, entry] of _reconnectWindows.entries()) {
     if (entry.roomCode?.toUpperCase() === code) {
       _cancelReconnectWindow(playerId);
@@ -921,7 +911,7 @@ function _clearRoomRuntimeState(roomCode) {
   cancelBotTimer(roomCode);
   cancelBotDeclarationTimer(roomCode);
   cancelPostDeclarationTimer(roomCode);
-  _cancelReconnectWindowsForRoom(roomCode);
+  _cancelRoomReconnectTimers(roomCode);
   clearRoomPartialSelections(roomCode);
   clearDisconnectRoom(roomCode);
   clearBlocklistRoom(roomCode);
@@ -951,32 +941,23 @@ function _allPlayersAreBots(gs) {
  *
  * @param {string} roomCode
  */
-async function _abandonGameIfAllBots(roomCode) {
+const _abandonGameIfAllBots = _serializeAction(async (roomCode) => {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
   if (!_allPlayersAreBots(gs)) return;
   if (_hasReconnectWindowsForRoom(roomCode)) return;
 
-  gs.status = 'abandoned';
-  gs.lastMove = 'All human players disconnected, so the game was abandoned.';
-
-  console.log(
-    `[game-ws] Room ${roomCode} abandoned automatically — all player seats are now bot-controlled`
-  );
-
-  try {
-    await markRoomAbandoned(roomCode, getSupabaseClient(), gs);
-  } catch (err) {
-    console.error('[game-ws] Failed to mark room abandoned after all-bot takeover:', err.message);
-  }
-
+  await _commitDraft(gs, {
+    status: 'abandoned',
+    lastMove: 'All human players disconnected, so the game was abandoned.',
+  });
   broadcastStateUpdate(gs);
   broadcastToGame(roomCode, { type: 'room_dissolved', reason: 'all_bots' });
 
   liveGamesStore.removeGame(roomCode);
   _clearRoomRuntimeState(roomCode);
   deleteGame(roomCode);
-}
+});
 
 /**
  * Start the 30-second post-declaration turn-selection timer.
@@ -1000,7 +981,8 @@ function startPostDeclarationTimer(roomCode, declarerId, eligiblePlayers) {
 
   const expiresAt = Date.now() + POST_DECLARATION_TURN_SELECTION_MS;
 
-  const timerId = setTimeout(() => {
+  const selectOnExpiry = _serializeAction(async () => {
+    if (_postDeclarationTimers.get(roomCode)?.timerId !== timerId) return;
     _postDeclarationTimers.delete(roomCode);
 
     const gs = getGame(roomCode);
@@ -1020,8 +1002,7 @@ function startPostDeclarationTimer(roomCode, declarerId, eligiblePlayers) {
 
     // Auto-select a random eligible player.
     const selected = stillEligible[Math.floor(Math.random() * stillEligible.length)];
-    gs.currentTurnPlayerId = selected;
-    _persistTurnChange(gs);
+    await _commitDraft(gs, { currentTurnPlayerId: selected });
 
     console.log(
       `[game-ws] Post-declaration timer expired for room ${roomCode} — ` +
@@ -1041,9 +1022,10 @@ function startPostDeclarationTimer(roomCode, declarerId, eligiblePlayers) {
     // Now schedule the selected player's turn.
     scheduleBotTurnIfNeeded(gs);
     scheduleTurnTimerIfNeeded(gs);
-  }, POST_DECLARATION_TURN_SELECTION_MS);
+  });
+  const timerId = setTimeout(() => selectOnExpiry(roomCode), POST_DECLARATION_TURN_SELECTION_MS);
 
-  _postDeclarationTimers.set(roomCode, { timerId, expiresAt, eligiblePlayers });
+  _postDeclarationTimers.set(roomCode, { timerId, expiresAt, declarerId, eligiblePlayers });
 
   // Broadcast timer start to ALL clients (players + spectators).
   broadcastToGame(roomCode, {
@@ -1179,7 +1161,7 @@ async function startBotDeclarationCountdown(roomCode, playerId, effectivePartial
     await handleDeclare(roomCode, playerId, halfSuitId, assignment, null, false);
   }, BOT_DECLARATION_TAKEOVER_MS);
 
-  _botDeclarationTimers.set(roomCode, { timerId, tickId, expiresAt });
+  _botDeclarationTimers.set(roomCode, { timerId, tickId, expiresAt, playerId });
 
   // Broadcast the timer start to ALL clients (public — bot is visibly declaring)
   broadcastToGame(roomCode, {
@@ -1257,85 +1239,30 @@ function _clearAllSeatHolds() {
   _seatHolds.clear();
 }
 
-/**
- * Execute a seat reclaim for an original human player at a turn boundary.
- *
- * Called from `scheduleBotTurnIfNeeded` when the current-turn player is
- * bot-flagged but has a pending reclaim entry in disconnectStore.
- * Restores the human flag, removes the reclaim entry, broadcasts updates,
- * and persists the change. After this returns, the calling code falls
- * through to `scheduleTurnTimerIfNeeded` which will see `isBot = false`
- * and start the 60-second human turn timer.
- *
- * Mid-game reclaim at next turn boundary.
- *
- * @param {Object} gs - Current GameState (mutated in place)
- * @param {string} playerId - The original human player reclaiming their seat
- */
-function _executeReclaim(gs, playerId) {
-  const player = gs.players.find((p) => p.playerId === playerId);
-  if (!player) return;
+const _reclaimSeat = _serializeAction(async (roomCode, gs, playerId, event, identity) => {
+  if (getGame(roomCode) !== gs || gs.status !== 'active') return;
+  const player = gs.players.find(p => p.playerId === playerId);
+  if (!player?.isBot) return;
+  const restored = { ...player, ...identity, isBot: false };
+  delete restored.botReplacedAt;
+  const players = gs.players.map(p => p === player ? restored : p);
+  await persistGameState(gs, getSupabaseClient(), Object.assign(Object.create(gs), { players }));
+  if (getGame(roomCode) !== gs) return;
 
-  // Restore human seat — flip bot flag back, clear the permanent-replacement marker.
-  player.isBot = false;
+  Object.assign(player, restored);
   delete player.botReplacedAt;
-
-  // Remove from the reclaim queue so this only fires once.
-  removeFromReclaimQueue(gs.roomCode, playerId);
-
-  console.log(
-    `[game-ws] Player ${playerId} reclaimed permanent bot seat in room ${gs.roomCode} ` +
-    `at turn boundary`
-  );
-
-  // Notify ALL clients that the human has reclaimed their seat.
-  broadcastToGame(gs.roomCode, {
-    type:        'seat_reclaimed',
-    playerId,
-    displayName: player.displayName,
-  });
-
-  // Broadcast updated player list so the bot badge disappears from this seat.
-  broadcastToGame(gs.roomCode, {
-    type:    'game_players',
-    players: serializePlayers(gs),
-  });
-
-  // Persist the restored human state for crash recovery (fire-and-forget).
-  persistGameState(gs, getSupabaseClient()).catch((err) => {
-    console.error('[game-ws] Failed to persist game state after seat reclaim:', err.message);
-  });
-}
-
-function _restoreHumanSeat(gs, player, displayName) {
-  const { roomCode } = gs;
-  const { playerId } = player;
-  player.isBot = false;
-  player.botReplacedAt = undefined;
-
-  if (gs.currentTurnPlayerId === playerId) {
-    const botTimer = _botTimers.get(roomCode);
-    if (botTimer) {
-      clearTimeout(botTimer);
-      _botTimers.delete(roomCode);
-    }
+  removeFromReclaimQueue(roomCode, playerId);
+  broadcastToGame(roomCode, { type: event, playerId, displayName: player.displayName },
+    event === 'player_reconnected' ? playerId : undefined);
+  broadcastStateUpdate(gs, undefined, event === 'seat_reclaimed' ? 'game_players' : undefined);
+  if (gs.currentTurnPlayerId === playerId && !_turnTimers.has(roomCode) &&
+      !_postDeclarationTimers.has(roomCode) && !_botDeclarationTimers.has(roomCode)) {
+    scheduleTurnTimerIfNeeded(gs);
   }
+});
 
-  if (isInReclaimQueue(roomCode, playerId)) {
-    removeFromReclaimQueue(roomCode, playerId);
-  }
-
-  broadcastToGame(roomCode, {
-    type:        'player_reconnected',
-    playerId,
-    displayName,
-  }, playerId);
-
-  broadcastStateUpdate(gs);
-
-  persistGameState(gs, getSupabaseClient()).catch((err) => {
-    console.warn('[game-ws] Failed to persist after restoring a returning player:', err.message);
-  });
+function _executeReclaim(gs, playerId) {
+  return _reclaimSeat(gs.roomCode, gs, playerId, 'seat_reclaimed');
 }
 
 /**
@@ -1382,8 +1309,10 @@ function _startReconnectWindow(gs, player) {
   // ── Expiry timer ───────────────────────────────────────────────────────────
   const timerId = setTimeout(() => {
     const winEntry = _reconnectWindows.get(playerId);
-    if (winEntry && winEntry.tickId) clearInterval(winEntry.tickId);
+    if (winEntry?.timerId !== timerId) return;
+    if (winEntry.tickId) clearInterval(winEntry.tickId);
     _reconnectWindows.delete(playerId);
+    if (getGame(roomCode) !== gs || gs.status !== 'active') return;
     console.log(
       `[game-ws] Reconnect window expired for player ${playerId} in room ${roomCode} ` +
       '— bot takes over permanently'
@@ -1399,7 +1328,7 @@ function _startReconnectWindow(gs, player) {
         p.botReplacedAt = Date.now();
         // Persist the permanent replacement to Supabase so crash recovery
         // can identify formerly-human slots.
-        persistGameState(currentGs, getSupabaseClient()).catch((err) => {
+        _persistSeatChange(currentGs).catch((err) => {
           console.error('[game-ws] Failed to persist botReplacedAt stamp:', err.message);
         });
       }
@@ -1902,8 +1831,8 @@ async function executeBotTurn(roomCode, botId) {
         (p) => p.playerId !== botId && getCardCount(gs2, p.playerId) > 0
       );
       if (next) {
-        gs2.currentTurnPlayerId = next.playerId;
-        broadcastStateUpdate(gs2, new Set());
+        await _advanceStalledTurn(roomCode, botId, next.playerId);
+        return;
       }
     }
     scheduleBotTurnIfNeeded(gs2 ?? gs);
@@ -1960,7 +1889,7 @@ function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
     if (getGame(roomCode) !== gs || gs.askHandoff?.timer !== timer) return;
     _cancelAskHandoff(gs);
     if (gs.status !== 'active') return;
-    broadcastToGame(roomCode, { type: 'game_state', state: serializePublicState(gs) });
+    broadcastStateUpdate(gs, undefined, 'game_state');
     // Humans can act at card exit; automatic turns leave time to read the result.
     scheduleBotTurnIfNeeded(gs, Date.now() - now, pauseMs);
     scheduleTurnTimerIfNeeded(gs);
@@ -2012,7 +1941,7 @@ function _turnOnHold(gs, ws) {
  * @param {boolean} maybeIsBot
  * @param {{ reason: string, sourcePlayerId?: string, focusCardId?: string }|null} [botAskNarration]
  */
-async function handleAskCard(
+async function _handleAskCard(
   roomCode,
   askerId,
   targetId,
@@ -2060,15 +1989,13 @@ async function handleAskCard(
   cancelPostDeclarationTimer(roomCode);
 
   // Track which hands changed
-  const changedHands = new Set([askerId, targetId]);
   const publicBatchCardIds = continuesFan ? held.batch : sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds);
-
-  // Apply the ask (mutates gs)
-  const { success, newTurnPlayerId, lastMove } = applyAsk(gs, askerId, targetId, cardId);
-
-  // Update bot knowledge
-  updateKnowledgeAfterAsk(gs, askerId, targetId, cardId, success);
-  updateTeamIntentAfterAsk(gs, askerId, cardId, success);
+  const draft = _moveDraft(gs);
+  const { success, newTurnPlayerId, lastMove } = applyAsk(draft, askerId, targetId, cardId);
+  updateKnowledgeAfterAsk(draft, askerId, targetId, cardId, success);
+  updateTeamIntentAfterAsk(draft, askerId, cardId, success);
+  await _commitDraft(gs, draft);
+  const changedHands = success ? new Set([askerId, targetId]) : new Set();
 
   const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success);
   const voiceEventId = crypto.randomUUID();
@@ -2095,8 +2022,6 @@ async function handleAskCard(
 
   // Broadcast updated state + personalized hands
   broadcastStateUpdate(gs, changedHands);
-
-  await persistGameState(gs, getSupabaseClient());
 }
 
 // ---------------------------------------------------------------------------
@@ -2119,6 +2044,15 @@ async function handleAskCard(
  * @param {Object} gs - Live GameState (already mutated with eliminations)
  * @param {string[]} newlyEliminated - Player IDs whose hands just reached 0
  */
+function _assignEliminatedBots(gs, eliminatedIds) {
+  for (const id of eliminatedIds) {
+    const player = gs.players.find(p => p.playerId === id);
+    if (!player?.isBot) continue;
+    const teammate = getTeamPlayers(gs, player.teamId).find(p => getCardCount(gs, p.playerId) > 0);
+    if (teammate) gs.turnRecipients.set(id, teammate.playerId);
+  }
+}
+
 function _processNewlyEliminatedPlayers(gs, newlyEliminated) {
   if (!newlyEliminated || newlyEliminated.length === 0) return;
 
@@ -2145,12 +2079,7 @@ function _processNewlyEliminatedPlayers(gs, newlyEliminated) {
       (p) => p.playerId !== eliminatedId && getCardCount(gs, p.playerId) > 0
     );
 
-    if (eliminatedPlayer.isBot) {
-      // Bots auto-pick first eligible teammate.
-      if (eligibleTeammates.length > 0) {
-        gs.turnRecipients.set(eliminatedId, eligibleTeammates[0].playerId);
-      }
-    } else {
+    if (!eliminatedPlayer.isBot) {
       // Human: send a targeted prompt so the client can show the choose-modal.
       // AC 31: if no eligible teammates remain (last survivor scenario — the
       // eliminated player's entire team is now out), skip the prompt entirely.
@@ -2182,7 +2111,7 @@ function _processNewlyEliminatedPlayers(gs, newlyEliminated) {
  * @param {string} playerId - The eliminated player making the choice
  * @param {string} recipientId - The teammate they chose
  */
-function handleChooseTurnRecipient(roomCode, playerId, recipientId) {
+async function _handleChooseTurnRecipient(roomCode, playerId, recipientId) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
 
@@ -2195,20 +2124,14 @@ function handleChooseTurnRecipient(roomCode, playerId, recipientId) {
   if (!playerTeam || playerTeam !== recipientTeam) return;
   if (getCardCount(gs, recipientId) === 0) return;
 
-  if (!gs.turnRecipients) gs.turnRecipients = new Map();
-  gs.turnRecipients.set(playerId, recipientId);
+  const turnRecipients = new Map(gs.turnRecipients).set(playerId, recipientId);
+  const stalled = gs.currentTurnPlayerId === playerId && getCardCount(gs, playerId) === 0;
+  const next = stalled ? _resolveValidTurn({ ...gs, turnRecipients }, playerId) : gs.currentTurnPlayerId;
+  await _commitDraft(gs, { turnRecipients, currentTurnPlayerId: next });
 
-  console.log(
-    `[game-ws] Stored turn recipient in room ${roomCode}: eliminated=${playerId}, recipient=${recipientId}`
-  );
-
-  // Defensive recovery: if the eliminated player is still the active turn
-  // holder, immediately resolve and schedule the recovered turn.
-  if (gs.currentTurnPlayerId === playerId && getCardCount(gs, playerId) === 0) {
-    const recoveredTurn = _resolveValidTurn(gs, playerId);
+  if (stalled) {
+    const recoveredTurn = next;
     if (recoveredTurn !== playerId) {
-      gs.currentTurnPlayerId = recoveredTurn;
-
       console.warn(
         `[game-ws] Recovered stalled turn after recipient choice in room ${roomCode}: ` +
         `${playerId} -> ${recoveredTurn}`
@@ -2263,7 +2186,7 @@ function handleChooseTurnRecipient(roomCode, playerId, recipientId) {
  * @param {string} chosenPlayerId - The teammate chosen to receive the turn
  * @param {WebSocket|null} ws
  */
-function handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) {
+async function _handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
   if (_turnOnHold(gs, ws)) return;
@@ -2313,8 +2236,7 @@ function handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) {
   );
 
   // Redirect the turn.
-  gs.currentTurnPlayerId = chosenPlayerId;
-  _persistTurnChange(gs);
+  await _commitDraft(gs, { currentTurnPlayerId: chosenPlayerId });
 
   // Broadcast updated game state so all clients immediately see the new turn.
   broadcastStateUpdate(gs, new Set());
@@ -2367,7 +2289,7 @@ function handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) {
  * @param {number} targetSeatIndex - Seat index of the intended recipient
  * @param {import('ws').WebSocket|null} ws - Requester's socket (for error replies)
  */
-function handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
+async function _handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
   if (_turnOnHold(gs, ws)) return;
@@ -2406,7 +2328,7 @@ function handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
   }
 
   // Transfer the active turn.
-  gs.currentTurnPlayerId = target.playerId;
+  await _commitDraft(gs, { currentTurnPlayerId: target.playerId });
 
   // Broadcast the updated game state so all clients see the new active turn.
   broadcastStateUpdate(gs, new Set());
@@ -2426,7 +2348,6 @@ function handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
   if (_postDeclarationTimers.has(roomCode)) {
     cancelPostDeclarationTimer(roomCode);
   }
-  _persistTurnChange(gs);
 
   // Cancel the old turn timer (started for requesterId) and schedule a fresh
   // timer for the new active player.
@@ -2452,9 +2373,9 @@ function handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
  * @param {string} declarerId
  * @param {string} halfSuitId
  */
-async function handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) {
+async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) {
   const gs = getGame(roomCode);
-  if (!gs || gs.status !== 'active') return;
+  if (!gs || gs.status !== 'active' || gs.currentTurnPlayerId !== declarerId || gs.declaredSuits.has(halfSuitId)) return;
 
   // Clear bot-controlled declaration tracking — forced failure resolves the declaration
   _botControlledDeclarations.delete(roomCode);
@@ -2463,16 +2384,21 @@ async function handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) {
   cancelPostDeclarationTimer(roomCode);
 
   // All hands may change (6 cards removed)
-  const changedHands = new Set(gs.players.map((p) => p.playerId));
+  const draft = _moveDraft(gs);
 
   // Apply forced failure (mutates gs)
   const { winningTeam, newTurnPlayerId, lastMove, newlyEliminated } = applyForcedFailedDeclaration(
-    gs, declarerId, halfSuitId
+    draft, declarerId, halfSuitId
   );
 
   // Update bot knowledge — cards are gone; no assignment to record
-  updateKnowledgeAfterDeclaration(gs, halfSuitId, {}, false);
-  updateTeamIntentAfterDeclaration(gs, halfSuitId);
+  updateKnowledgeAfterDeclaration(draft, halfSuitId, {}, false);
+  updateTeamIntentAfterDeclaration(draft, halfSuitId);
+
+  _assignEliminatedBots(draft, newlyEliminated ?? []);
+  const changedHands = new Set(gs.players.filter(p =>
+    getCardCount(gs, p.playerId) !== getCardCount(draft, p.playerId)).map(p => p.playerId));
+  await _commitDraft(gs, draft);
 
   // compute eligible next-turn players AFTER cards are removed
   // (applyForcedFailedDeclaration has already mutated gs).
@@ -2520,16 +2446,10 @@ async function handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) {
     liveGamesStore.removeGame(roomCode);
     clearDisconnectRoom(roomCode);
     clearRoomPartialSelections(roomCode);
-    const supabase = getSupabaseClient();
-    await persistGameState(gs, supabase);
     await updateStats(gs);
     _openRematchVote(gs);
     return;
   }
-
-  // Persist to Supabase
-  const supabase = getSupabaseClient();
-  await persistGameState(gs, supabase);
 
   // Schedule next bot or human turn timer
   scheduleBotTurnIfNeeded(gs);
@@ -2546,7 +2466,7 @@ async function handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) {
  * @param {import('ws').WebSocket|null} ws
  * @param {boolean} isBot
  */
-async function handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, isBot = false) {
+async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, isBot = false) {
   const gs = getGame(roomCode);
   if (!gs) {
     if (ws) sendJson(ws, { type: 'error', message: 'Game not found', code: 'GAME_NOT_FOUND' });
@@ -2573,15 +2493,20 @@ async function handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, i
   cancelPostDeclarationTimer(roomCode);
 
   // All hands may change (cards get removed from everyone)
-  const changedHands = new Set(gs.players.map((p) => p.playerId));
+  const draft = _moveDraft(gs);
 
   // Apply declaration (mutates gs)
   const { correct, winningTeam, newTurnPlayerId, lastMove, actualHolders, wrongAssignmentDiffs, newlyEliminated } =
-    applyDeclaration(gs, declarerId, halfSuitId, assignment);
+    applyDeclaration(draft, declarerId, halfSuitId, assignment);
 
   // Update bot knowledge
-  updateKnowledgeAfterDeclaration(gs, halfSuitId, assignment, correct);
-  updateTeamIntentAfterDeclaration(gs, halfSuitId);
+  updateKnowledgeAfterDeclaration(draft, halfSuitId, assignment, correct);
+  updateTeamIntentAfterDeclaration(draft, halfSuitId);
+
+  _assignEliminatedBots(draft, newlyEliminated ?? []);
+  const changedHands = new Set(gs.players.filter(p =>
+    getCardCount(gs, p.playerId) !== getCardCount(draft, p.playerId)).map(p => p.playerId));
+  await _commitDraft(gs, draft);
 
   // compute eligible next-turn players AFTER cards are removed
   // (applyDeclaration has already mutated gs — hands are updated, newly
@@ -2651,20 +2576,12 @@ async function handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, i
     clearDisconnectRoom(roomCode);
     clearRoomPartialSelections(roomCode);
 
-    // Persist final state
-    const supabase = getSupabaseClient();
-    await persistGameState(gs, supabase);
-
     // Update player stats
     await updateStats(gs);
 
     _openRematchVote(gs);
     return;
   }
-
-  // Persist to Supabase
-  const supabase = getSupabaseClient();
-  await persistGameState(gs, supabase);
 
   // ── AC 28: Post-declaration turn-selection timer ──────────────
   // After a CORRECT declaration, give a human on the declaring team 30 seconds
@@ -2707,7 +2624,7 @@ async function handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, i
 
       if (chooserId && eligiblePlayers.length > 1) {
         // Hand the turn to the human chooser so they can click a seat.
-        gs.currentTurnPlayerId = chooserId;
+        if (gs.currentTurnPlayerId !== chooserId) await _commitDraft(gs, { currentTurnPlayerId: chooserId });
         broadcastStateUpdate(gs, new Set());
         startPostDeclarationTimer(roomCode, chooserId, eligiblePlayers);
         // Timer will schedule the next turn after selection (or on expiry).
@@ -3077,13 +2994,13 @@ function _startRematchGatheringCountdown(roomCode, players) {
   const durationMs = REMATCH_GATHER_TIMEOUT_MS;
   const expiresAt  = Date.now() + durationMs;
 
-  const broadcastGathering = () => {
+  const broadcastGathering = (legacyOnly = false) => {
     const s = _getGatheringSummary(code);
     if (!s) return;
-    broadcastToGame(code, { type: 'rematch_gathering', ...s });
+    broadcastToGame(code, { type: 'rematch_gathering', ...s }, undefined, legacyOnly);
   };
 
-  const tickId = setInterval(broadcastGathering, TIMER_TICK_INTERVAL_MS);
+  const tickId = setInterval(() => broadcastGathering(true), TIMER_TICK_INTERVAL_MS);
 
   const timerId = setTimeout(() => {
     clearInterval(tickId);
@@ -3233,7 +3150,10 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
     let claimed = false;
     try {
       claimed = await _claimRoomStart(supabase, roomCode, 'completed');
-      if (getGame(roomCode) !== finishedGs) return;
+      if (getGame(roomCode) !== finishedGs) {
+        if (claimed) await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
+        return;
+      }
       if (!claimed) {
         broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
         return;
@@ -3243,22 +3163,20 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       // Spin up a new game instance with the same team assignments and seat
       // positions — cards are freshly dealt but player identities, teams, and
       // seat indices are preserved exactly.
-      const newGs = createGame({
+      const newGs = await startGame({
         roomCode,
         roomId:      rematchRoomId,
+        generation:  claimed.game_start_id,
         variant:     rematchVariant,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         playerCount: rematchPlayerCount,
         seats,
-      });
+      }, supabase);
 
       console.log(
         `[game-ws] Rematch game created for room ${roomCode} — ` +
         `${seats.length} players, variant=${rematchVariant}`
       );
-
-      // Persist the new game state for crash recovery.
-      await persistGameState(newGs, supabase);
 
       // ── Broadcast rematch_starting to ALL connections ─────────────────────
       // Signals that a new game has been spun up; clients should clear the
@@ -3269,18 +3187,9 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       // We reuse the existing open connections — no page reload required.
       const connections = getRoomConnections(roomCode);
       for (const [pid, connWs] of connections) {
-        const isSpectator = !newGs.players.find((p) => p.playerId === pid);
+        const isSpectator = isSpectatorConnection(newGs, pid, connWs);
         if (isSpectator) {
-          sendJson(connWs, {
-            type:          'spectator_init',
-            roomCode:      newGs.roomCode,
-            variant:       newGs.variant,
-            playerCount:   newGs.playerCount,
-            players:     serializePlayers(newGs),
-            hands:       serializeSpectatorHands(newGs),
-            moveHistory: serializeSpectatorMoveHistory(newGs),
-            gameState:   serializePublicState(newGs),
-          });
+          sendSpectatorInit(newGs, connWs);
         } else {
           sendGameInit(newGs, pid, connWs);
         }
@@ -3290,10 +3199,8 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       scheduleBotTurnIfNeeded(newGs);
       scheduleTurnTimerIfNeeded(newGs);
     } catch (err) {
-      if (getGame(roomCode) === finishedGs) {
-        if (claimed) await _releaseFailedStart(supabase, roomCode, 'completed');
-        if (finishedGs) _openRematchVote(finishedGs);
-      }
+      if (claimed) await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
+      if (finishedGs && getGame(roomCode) === finishedGs) _openRematchVote(finishedGs);
       console.error('[game-ws] Failed to create rematch game:', err.message);
       if (ws) sendJson(ws, { type: 'error', code: 'REMATCH_START_FAILED', message: 'Could not start the rematch.' });
     } finally {
@@ -3339,7 +3246,42 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
  * @returns {Object} The created GameState
  */
 function createGame(options) {
+  return _registerGame(options, createGameState(options));
+}
+
+async function startGame(options, db) {
   const gs = createGameState(options);
+  const previous = getGame(options.roomCode);
+  try {
+    await persistGameState(gs, db);
+  } catch {
+    try {
+      // A lost reply can leave this exact deal committed.
+      await persistGameState(gs, db);
+    } catch (saveError) {
+      let room;
+      try {
+        const { data, error } = await db.from('rooms').select(`status,${GAME_SNAPSHOT_FIELDS}`)
+          .eq('id', options.roomId).maybeSingle();
+        if (error) throw error;
+        room = data;
+        if (room?.game_generation === options.generation && room.status === 'in_progress') {
+          const saved = restoreGameState(readGameSnapshot(room), options.roomCode, options.roomId);
+          return _registerGame(options, saved);
+        }
+      } catch (readError) {
+        _evictForRecovery(options.roomCode, previous);
+        throw readError;
+      }
+      if (room?.status === 'in_progress') _evictForRecovery(options.roomCode, previous);
+      throw saveError;
+    }
+  }
+  return _registerGame(options, gs);
+}
+
+function _registerGame(options, gs) {
+  _cancelRoomReconnectTimers(options.roomCode);
   setGame(options.roomCode, gs);
 
   const humanCount = Array.isArray(options.seats)
@@ -3529,7 +3471,7 @@ function attachGameSocketServer(httpServer) {
         const supabase = getSupabaseClient();
         const { data: room, error } = await supabase
           .from('rooms')
-          .select('id, status, game_state')
+          .select(`id, status, ${GAME_SNAPSHOT_FIELDS}`)
           .eq('code', roomCode)
           .maybeSingle();
 
@@ -3562,7 +3504,7 @@ function attachGameSocketServer(httpServer) {
           // Another connection may have recovered the game while this read was in flight.
           gs = getGame(roomCode);
           if (!gs) {
-            gs = recoverGame(roomCode, room.id, room.game_state);
+            gs = recoverGame(roomCode, room.id, readGameSnapshot(room));
             console.log(`[game-ws] Recovered game state for room ${roomCode} from Supabase`);
           }
         } else {
@@ -3589,18 +3531,10 @@ function attachGameSocketServer(httpServer) {
 
     // Verify this player is in the game (or is a spectator)
     const playerInGame = findReturningSeat(gs.players, playerId, user.isGuest && guestRecoveryKey);
-    if (playerInGame && playerInGame.playerId !== playerId) {
+    const recoveredIdentity = playerInGame && playerInGame.playerId !== playerId;
+    if (recoveredIdentity) {
       playerId = playerInGame.playerId;
       displayName = playerInGame.displayName || displayName;
-      if (playerInGame.isBot) _restoreHumanSeat(gs, playerInGame, displayName);
-    } else if (
-      playerInGame &&
-      playerInGame.isBot &&
-      !playerInGame.botReplacedAt &&
-      !_reconnectWindows.has(playerId)
-    ) {
-      // A restart wiped the reconnect window, so neither reclaim path below would fire.
-      _restoreHumanSeat(gs, playerInGame, displayName);
     }
     const isExplicitSpectator = Boolean(spectatorToken);
 
@@ -3626,7 +3560,7 @@ function attachGameSocketServer(httpServer) {
 
     // Holds a seat this socket took back but never registered; a superseding socket keeps it.
     const holdIfUnclaimed = () => {
-      if (!isSpectator && !getConnection(roomCode, playerId)) _startSeatHold(roomCode, playerId);
+      if (!isSpectator && getGame(roomCode) === gs && !getConnection(roomCode, playerId)) _startSeatHold(roomCode, playerId);
     };
     // The reclaim persist below is awaited before the main close listener exists.
     ws.once('close', holdIfUnclaimed);
@@ -3635,50 +3569,20 @@ function attachGameSocketServer(httpServer) {
     // If this player has an active reconnect window, they are reclaiming their
     // seat from the temporary bot that filled in while they were disconnected.
     const reconnectEntry = _reconnectWindows.get(playerId);
-    if (!isSpectator && reconnectEntry && reconnectEntry.roomCode === roomCode) {
-      _cancelReconnectWindow(playerId);
-      // Also cancel the tick-based reconnect timer if one was started via
-      // startReconnectWindow.
-      cancelReconnectWindow(roomCode, playerId);
-
-      // Restore the player's human identity in the game state.
-      const botPlayer = gs.players.find((p) => p.playerId === playerId);
-      if (botPlayer) {
-        botPlayer.isBot        = false;
-        botPlayer.displayName  = reconnectEntry.originalDisplayName;
-        botPlayer.avatarId     = reconnectEntry.originalAvatarId;
-        botPlayer.isGuest      = reconnectEntry.originalIsGuest;
-
-        // Cancel a pending bot turn scheduled for this player's seat so it
-        // doesn't fire after the human has already reconnected.
-        if (gs.currentTurnPlayerId === playerId) {
-          const botTimer = _botTimers.get(roomCode);
-          if (botTimer) {
-            clearTimeout(botTimer);
-            _botTimers.delete(roomCode);
-          }
-        }
+    const inWindow = reconnectEntry?.roomCode === roomCode;
+    if (gs.status === 'active' && playerInGame?.isBot && (inWindow || recoveredIdentity || !playerInGame.botReplacedAt)) {
+      let identity;
+      if (inWindow) {
+        _cancelReconnectWindow(playerId);
+        cancelReconnectWindow(roomCode, playerId);
+        identity = {
+          displayName: reconnectEntry.originalDisplayName,
+          avatarId: reconnectEntry.originalAvatarId,
+          isGuest: reconnectEntry.originalIsGuest,
+        };
       }
-
-      console.log(`[game-ws] Player ${playerId} reclaimed seat in room ${roomCode}`);
-
-      // Notify all OTHER clients that the human has returned.
-      broadcastToGame(roomCode, {
-        type:        'player_reconnected',
-        playerId,
-        displayName: reconnectEntry.originalDisplayName,
-      }, playerId);
-
-      // Broadcast updated player list (bot badge disappears from this seat).
-      broadcastStateUpdate(gs);
-
-      // Persist the restored human state to Supabase for crash recovery.
-      try {
-        const supabase = getSupabaseClient();
-        await persistGameState(gs, supabase);
-      } catch (err) {
-        console.warn('[game-ws] Failed to persist after seat reclaim:', err.message);
-      }
+      if (gs.currentTurnPlayerId === playerId) cancelBotTimer(roomCode);
+      await _reclaimSeat(roomCode, gs, playerId, 'player_reconnected', identity);
     }
     // ── Late reconnect after permanent bot assignment ──────────────
     // If the reconnect window has already expired (no _reconnectWindows entry)
@@ -3690,7 +3594,7 @@ function attachGameSocketServer(httpServer) {
     // bot assignment, `_reconnectWindows` is empty but `botReplacedAt` survives
     // in the Supabase snapshot, so the reclaim queue is properly re-populated.
     else if (
-      !isSpectator &&
+      gs.status === 'active' && !isSpectator &&
       playerInGame &&
       playerInGame.isBot &&
       playerInGame.botReplacedAt
@@ -3704,11 +3608,15 @@ function attachGameSocketServer(httpServer) {
         );
       }
       // An eliminated seat never gets a turn, so the boundary reclaim would never fire.
-      if (getCardCount(gs, playerId) === 0) _executeReclaim(gs, playerId);
+      if (getCardCount(gs, playerId) === 0) await _executeReclaim(gs, playerId);
     }
     // ─────────────────────────────────────────────────────────────────────────
 
     ws.off('close', holdIfUnclaimed);
+    if (getGame(roomCode) !== gs) {
+      closeWithNotice(ws, 1011, 'Reload saved game');
+      return;
+    }
     if (ws.readyState !== 1) {
       // It closed during the reclaim persist, after taking the seat back.
       holdIfUnclaimed();
@@ -3719,6 +3627,8 @@ function attachGameSocketServer(httpServer) {
 
     // Register the connection
     _cancelSeatHold(roomCode, playerId);
+    const compact = parsed.query.updates === 'delta-v1';
+    if (compact) enableCompactUpdates(ws);
     registerConnection(roomCode, playerId, ws);
 
     if (isSpectator) {
@@ -3735,21 +3645,7 @@ function attachGameSocketServer(httpServer) {
 
     // Send game init to this player
     if (isSpectator) {
-      // Spectators receive the current public snapshot plus the full hand map
-      // for God mode. serializePublicState() still includes only:
-      // status, currentTurnPlayerId, scores, lastMove, winner,
-      // tiebreakerWinner, declaredSuits.
-      // moveHistory is intentionally excluded.
-      sendJson(ws, {
-        type:          'spectator_init',
-        roomCode:      gs.roomCode,
-        variant:       gs.variant,
-        playerCount:   gs.playerCount,
-        players:     serializePlayers(gs),
-        hands:       serializeSpectatorHands(gs),
-        moveHistory: serializeSpectatorMoveHistory(gs),
-        gameState:   serializePublicState(gs),
-      });
+      sendSpectatorInit(gs, ws);
     } else {
       sendGameInit(gs, playerId, ws);
 
@@ -3764,24 +3660,39 @@ function attachGameSocketServer(httpServer) {
 
     }
 
-    // If a human player reconnects and game is active, reschedule timers so
-    // they can see the countdown and bots don't stall.
-    // Spectators do NOT trigger timer rescheduling — they are observers only,
-    // and broadcasting turn_timer on spectator connect would race with the
-    // spectator SPECTATOR-error response when they try to send a message.
-    if (gs.status === 'active' && !isSpectator) {
-      // Resume, don't restart: a live timer keeps its deadline and this socket just learns it.
-      const liveTimer = _turnTimers.get(gs.roomCode);
-      if (liveTimer) {
-        sendJson(ws, liveTimer.isDeclarationPhase
-          ? { type: 'declaration_timer', playerId: liveTimer.playerId, durationMs: DECLARATION_PHASE_TIMEOUT_MS, expiresAt: liveTimer.expiresAt }
-          : { type: 'turn_timer', playerId: liveTimer.playerId, durationMs: HUMAN_TURN_TIMEOUT_MS, expiresAt: liveTimer.expiresAt });
-      } else {
-        scheduleTurnTimerIfNeeded(gs);
+    if (gs.status === 'active') {
+      const live = _turnTimers.get(roomCode);
+      const selection = _postDeclarationTimers.get(roomCode);
+      const takeover = _botDeclarationTimers.get(roomCode);
+      if (live && (!isSpectator || compact)) {
+        sendJson(ws, {
+          type: live.isDeclarationPhase ? 'declaration_timer' : 'turn_timer',
+          playerId: live.playerId,
+          durationMs: live.isDeclarationPhase ? DECLARATION_PHASE_TIMEOUT_MS : HUMAN_TURN_TIMEOUT_MS,
+          expiresAt: live.expiresAt,
+        });
       }
-      // scheduleBotTurnIfNeeded also executes a queued reclaim when it is this player's turn.
-      if (!_botTimers.has(gs.roomCode) || isInReclaimQueue(roomCode, playerId)) {
-        scheduleBotTurnIfNeeded(gs);
+      if (compact) {
+        if (selection) sendJson(ws, {
+          type: 'post_declaration_timer', declarerId: selection.declarerId, eligiblePlayers: selection.eligiblePlayers,
+          durationMs: POST_DECLARATION_TURN_SELECTION_MS, expiresAt: selection.expiresAt,
+        });
+        if (takeover) sendJson(ws, {
+          type: 'bot_declaration_timer', playerId: takeover.playerId,
+          durationMs: BOT_DECLARATION_TAKEOVER_MS, expiresAt: takeover.expiresAt,
+        });
+        for (const player of gs.players) {
+          const window = _reconnectWindows.get(player.playerId);
+          if (window?.roomCode === roomCode) sendJson(ws, {
+            type: 'player_disconnected', playerId: player.playerId,
+            reconnectWindowMs: RECONNECT_WINDOW_MS, expiresAt: window.expiresAt,
+          });
+        }
+      }
+      // A joining socket must never extend a running clock or start a second action during selection.
+      if (!isSpectator && !selection && !takeover) {
+        if (!live) scheduleTurnTimerIfNeeded(gs);
+        if (!_botTimers.has(roomCode) || isInReclaimQueue(roomCode, playerId)) scheduleBotTurnIfNeeded(gs);
       }
     }
 
@@ -3983,8 +3894,7 @@ function attachGameSocketServer(httpServer) {
             sendJson(ws, { type: 'error', message: `delayMs must be a number between ${MIN_BOT_DELAY_MS} and ${MAX_BOT_DELAY_MS}`, code: 'INVALID_BOT_SPEED' });
             break;
           }
-          gs.botDelayMs = delayMs;
-          broadcastToGame(roomCode, { type: 'game_state', state: serializePublicState(gs) });
+          _setBotSpeed(roomCode, delayMs);
           break;
         }
 
@@ -4036,6 +3946,7 @@ function attachGameSocketServer(httpServer) {
 module.exports = {
   attachGameSocketServer,
   createGame,
+  startGame,
   recoverGame,
   handleAskCard,
   handleDeclare,

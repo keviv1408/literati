@@ -12,7 +12,8 @@ describe('starting status recovery', () => {
     };
     const db = { from: jest.fn().mockReturnThis(), update: jest.fn().mockReturnValue(write) };
     await expect(_claimRoomStart(db, 'ABCDEF', previousStatus)).rejects.toThrow('lost response');
-    expect(db.update.mock.calls).toEqual([[{ status: 'starting' }], [{ status: previousStatus }]]);
+    expect(db.update.mock.calls).toEqual([[{ status: 'starting', game_start_id: expect.any(String) }], [{ status: previousStatus, game_start_id: null }]])
+    expect(write.eq).toHaveBeenCalledWith('game_start_id', db.update.mock.calls[0][0].game_start_id);
     expect(write.eq).toHaveBeenCalledWith('status', 'starting');
   });
 
@@ -50,7 +51,7 @@ describe('starting status recovery', () => {
       const claimed = action === 'start'
         ? await _claimRoomStart(db, 'ABCDEF', 'waiting', 'host_user_id', 'owner')
         : await _cancelWaitingRoom(db, 'ABCDEF', 'host_user_id', 'owner');
-      expect(claimed).toEqual(action === 'start' ? { code: 'ABCDEF' } : true);
+      expect(claimed).toEqual(action === 'start' ? { code: 'ABCDEF', game_start_id: expect.any(String) } : true);
       await jest.advanceTimersByTimeAsync(60_000);
       expect(status).toBe(action === 'start' ? 'starting' : 'cancelled');
     } finally {

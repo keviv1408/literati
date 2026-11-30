@@ -68,20 +68,23 @@ function buildMockSupabase(roomData = null, updateError = null) {
   select.mockReturnValue(chain);
   eq.mockReturnValue(chain);
   update.mockReturnValue({
-    eq: jest.fn().mockResolvedValue({ data: null, error: updateError }),
+    eq: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    maybeSingle: jest.fn().mockResolvedValue({ data: roomData, error: updateError }),
   });
 
   return {
     from:   jest.fn().mockReturnValue(chain),
+    rpc: jest.fn().mockResolvedValue({ error: null }),
     auth:   { getUser: jest.fn() },
     _chain: chain,
   };
 }
 
-/** Minimal mock game server — createGame returns a trivial game state. */
+/** Minimal mock game server — startGame returns a trivial game state. */
 function buildMockGameServer(overrides = {}) {
   return {
-    createGame: jest.fn().mockReturnValue({
+    startGame: jest.fn().mockReturnValue({
       status: 'active',
       players: [],
       currentTurnPlayerId: null,
@@ -308,7 +311,7 @@ describe('F. handleAutoStartMatchmaking broadcasts lobby-starting', () => {
     expect(msg.seats.length).toBe(6); // always full count
   });
 
-  it('keeps a guest recovery key out of lobby-starting but passes it to createGame', async () => {
+  it('keeps a guest recovery key out of lobby-starting but passes it to startGame', async () => {
     _setSupabaseClientFactory(() => buildMockSupabase(makeRoom()));
     const gameServer = buildMockGameServer();
     _setGameServer(gameServer);
@@ -327,7 +330,7 @@ describe('F. handleAutoStartMatchmaking broadcasts lobby-starting', () => {
       expect(raw).not.toContain('guestRecoveryKey');
       expect(raw).not.toContain(key);
     }
-    const { seats } = gameServer.createGame.mock.calls[0][0];
+    const { seats } = gameServer.startGame.mock.calls[0][0];
     expect(seats.find((s) => s.playerId === 'user-2').guestRecoveryKey).toBe(key);
   });
 });
@@ -375,7 +378,7 @@ describe('H. handleAutoStartMatchmaking fills empty seats with bots', () => {
 
     let capturedSeats = null;
     const mockGameServer = {
-      createGame: jest.fn().mockImplementation(({ seats }) => {
+      startGame: jest.fn().mockImplementation(({ seats }) => {
         capturedSeats = seats;
         return { status: 'active', players: [], currentTurnPlayerId: null };
       }),

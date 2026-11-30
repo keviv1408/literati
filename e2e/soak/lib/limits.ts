@@ -32,14 +32,12 @@ export const MOVES_WHILE_DOWN = [1, 4] as const;
 // Under the server's 60 s turn timer.
 export const STEP_WAIT_MS = 50_000;
 export const GAME_CAP_MS = { short: 360_000, long: 600_000 };
-export const LOST_MOVES_MAX = 2;
 export const AFTER_MOVE_POLL_MS = 5_000;
-// The summary follows the seven-second final declaration reveal.
+// The page reveals the final declaration for seven seconds before showing the score.
 export const FINAL_SCREEN_POLL_MS = 7_000 + AFTER_MOVE_POLL_MS;
 
 export const LOBBY_WAIT_MS = 30_000;
 export const FIRST_SAVE_MS = 10_000;
-// game_over goes out before the final save, so the game summary trails it.
 export const FINAL_SAVE_MS = 10_000;
 export const LOG_TAIL_LINES = 20;
 // Ten chained 100 ms timers: about 1 s on a live page, 5 s or more on a throttled background one.

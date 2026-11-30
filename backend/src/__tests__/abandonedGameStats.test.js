@@ -16,8 +16,8 @@
  *  markRoomAbandoned:
  *   6.  Calls supabase.update({ status: 'abandoned' }) for the correct room
  *   7.  Only updates rooms whose current status is in_progress / starting / waiting
- *   8.  Logs a console warning when Supabase returns an error (non-fatal)
- *   9.  Does not throw when Supabase throws (non-fatal)
+ *   8.  Propagates a Supabase update error
+ *   9.  Propagates a transport error
  *
  *  markStaleGamesAbandoned:
  *  10.  Calls the mark_stale_games_abandoned RPC with a 'seconds' interval
@@ -66,7 +66,7 @@ jest.mock('../game/rematchStore', () => ({
 // ---------------------------------------------------------------------------
 
 const { updateStats } = require('../game/gameSocketServer');
-const { markRoomAbandoned, markStaleGamesAbandoned } = require('../game/gameState');
+const { restoreGameState, markRoomAbandoned, markStaleGamesAbandoned } = require('../game/gameState');
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -197,47 +197,25 @@ describe('markRoomAbandoned (AC 52)', () => {
     expect(statusValues).not.toContain('abandoned');
   });
 
-  it('8. logs a warning but does not throw when Supabase returns an error', async () => {
-    const sb = makeSupabaseMock({ updateError: new Error('constraint violation') });
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    await expect(markRoomAbandoned('ROOM03', sb)).resolves.toBeUndefined();
-    warnSpy.mockRestore();
+  it('propagates update and transport failures', async () => {
+    await expect(markRoomAbandoned('ROOM03', makeSupabaseMock({ updateError: new Error('constraint violation') })))
+      .rejects.toThrow('constraint violation');
+    await expect(markRoomAbandoned('ROOM04', makeSupabaseMock({ updateThrows: true })))
+      .rejects.toThrow('DB connection lost');
   });
 
-  it('9. does not throw when Supabase itself throws', async () => {
-    const sb = makeSupabaseMock({ updateThrows: true });
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    await expect(markRoomAbandoned('ROOM04', sb)).resolves.toBeUndefined();
-    errorSpy.mockRestore();
-  });
-
-  it('9b. persists an abandoned game_state snapshot when one is provided', async () => {
+  it('checkpoints an abandoned game through the ordered writer', async () => {
     const sb = makeSupabaseMock();
-    const gs = {
-      variant: 'remove_7s',
-      playerCount: 6,
-      status: 'abandoned',
-      currentTurnPlayerId: null,
-      players: [],
-      hands: new Map(),
-      declaredSuits: new Map(),
-      scores: { team1: 0, team2: 0 },
-      lastMove: 'All humans left',
-      winner: null,
-      tiebreakerWinner: null,
-      moveHistory: [],
-      eliminatedPlayerIds: new Set(),
-      turnRecipients: new Map(),
-    };
-
+    const gs = restoreGameState({
+      variant: 'remove_7s', playerCount: 6, status: 'active', players: [],
+      hands: {}, declaredSuits: {}, scores: { team1: 0, team2: 0 }, moveHistory: [],
+    }, 'ROOM05', 'room-id');
+    gs.lastMove = 'All humans left';
     await markRoomAbandoned('ROOM05', sb, gs);
-
-    expect(sb._updateFn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'abandoned',
-        game_state: expect.objectContaining({ status: 'abandoned', lastMove: 'All humans left' }),
-      })
-    );
+    expect(sb.rpc).toHaveBeenCalledWith('save_game_update', expect.objectContaining({
+      p_status: 'abandoned', p_sequence: 1,
+      p_checkpoint: expect.objectContaining({ status: 'abandoned', lastMove: 'All humans left' }),
+    }));
   });
 });
 

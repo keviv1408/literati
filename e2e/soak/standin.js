@@ -5,12 +5,15 @@ const PORT = 54321;
 const ROOM_COLUMNS = [
   'id', 'code', 'invite_code', 'spectator_token', 'host_user_id', 'host_guest_id', 'player_count',
   'card_removal_variant', 'memory_hints_enabled', 'status', 'game_state', 'is_matchmaking', 'created_at', 'updated_at',
+  'game_start_id', 'game_generation', 'game_sequence', 'checkpoint_sequence', 'game_write_id',
 ];
 const STATUSES = ['waiting', 'starting', 'in_progress', 'completed', 'cancelled', 'abandoned'];
 const VARIANTS = ['remove_2s', 'remove_7s', 'remove_8s'];
-const NOT_NULL = ROOM_COLUMNS.filter((c) => !['host_user_id', 'host_guest_id', 'game_state'].includes(c));
+const NULLABLE = ['host_user_id', 'host_guest_id', 'game_state', 'game_start_id', 'game_generation', 'game_write_id'];
+const NOT_NULL = ROOM_COLUMNS.filter((c) => !NULLABLE.includes(c));
+const UPDATES = 'game_updates(sequence,event)';
 const UNIQUE = ['id', 'code', 'invite_code', 'spectator_token'];
-const UUID_COLUMNS = ['id', 'host_user_id', 'host_guest_id'];
+const UUID_COLUMNS = ['id', 'host_user_id', 'host_guest_id', 'game_start_id', 'game_generation', 'game_write_id'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SINGLE = 'application/vnd.pgrst.object+json';
 const PREFER = ['return=representation', 'return=minimal', 'missing=default'];
@@ -46,8 +49,13 @@ function _filter(column, expr) {
 function _query(url, method) {
   const q = { columns: ROOM_COLUMNS, filters: [], order: [], limit: null };
   for (const [key, value] of url.searchParams) {
-    if (key === 'select') q.columns = value.split(',').flatMap((c) => (c === '*' ? ROOM_COLUMNS : [_column(c)]));
-    else if (key === 'limit' && method === 'GET') q.limit = Number(value);
+    if (key === 'select') {
+      const columns = value.split(/,(?![^()]*\))/);
+      q.columns = columns.flatMap((column) => {
+        if (column === '*') return ROOM_COLUMNS;
+        return column === UPDATES ? UPDATES : _column(column);
+      });
+    } else if (key === 'limit' && method === 'GET') q.limit = Number(value);
     else if (key === 'order' && method === 'GET') {
       q.order = value.split(',').map((term) => {
         const [column, dir, ...rest] = term.split('.');
@@ -70,6 +78,7 @@ function _compare(a, b) {
 
 function createStandin() {
   const rows = [];
+  const updates = new Map();
   const unknown = [];
   const refused = [];
   let lastStamp = 0;
@@ -124,7 +133,8 @@ function createStandin() {
       const stamp = _now();
       const row = {
         ...Object.fromEntries(ROOM_COLUMNS.map((c) => [c, null])),
-        id: randomUUID(), status: 'waiting', is_matchmaking: false, memory_hints_enabled: true, created_at: stamp, updated_at: stamp,
+        id: randomUUID(), status: 'waiting', game_sequence: 0, checkpoint_sequence: 0,
+        is_matchmaking: false, memory_hints_enabled: true, created_at: stamp, updated_at: stamp,
         ...values,
       };
       _checkRow(row, [...rows, ...created]);
@@ -178,12 +188,62 @@ function createStandin() {
 
     const ok = method === 'POST' ? 201 : 200;
     if (method !== 'GET' && !prefer.includes('return=representation')) return [method === 'POST' ? 201 : 204];
-    const data = found.map((row) => Object.fromEntries(q.columns.map((c) => [c, row[c]])));
+    const data = found.map((row) => Object.fromEntries(q.columns.map((column) =>
+      column === UPDATES ? ['game_updates', updates.get(row.id) ?? []] : [column, row[column]],
+    )));
     if (!(req.headers.accept ?? '').includes(SINGLE)) return [ok, data];
     if (data.length !== 1) {
       throw _error(406, 'PGRST116', 'Cannot coerce the result to a single JSON object', `The result contains ${data.length} rows`);
     }
     return [ok, data[0]];
+  }
+
+  function _saveGameUpdate({
+    p_room_id: roomId, p_generation: generation, p_sequence: sequence, p_write_id: writeId,
+    p_checkpoint: checkpoint, p_event: event, p_status: status,
+  }) {
+    const room = rows.find((row) => row.id === roomId);
+    if (!room) throw _error(400, 'P0002', 'unknown game room');
+    if (!UUID.test(generation) || !UUID.test(writeId) || !Number.isInteger(sequence) || sequence < 0 ||
+        !['in_progress', 'completed', 'abandoned'].includes(status) || (checkpoint == null) === (event == null) ||
+        (status !== 'in_progress' && !checkpoint)) {
+      throw _error(400, 'P0001', 'Invalid game update');
+    }
+    if (room.game_generation === generation && room.game_sequence === sequence &&
+        room.game_write_id === writeId && room.status === status) return [204];
+
+    if (sequence === 0) {
+      if (room.status !== 'starting' || room.game_start_id !== generation || room.game_generation === generation ||
+          !checkpoint || status !== 'in_progress') {
+        throw _error(400, 'P0001', 'Game start claim has changed');
+      }
+    } else {
+      if (room.status !== 'in_progress' || room.game_sequence + 1 !== sequence) {
+        throw _error(400, 'P0001', 'Game update is out of order or the room is closed');
+      }
+      if (room.game_generation === null && (!checkpoint || !room.game_state || generation !== room.id)) {
+        throw _error(400, 'P0001', 'Game update does not match the legacy snapshot');
+      }
+      if (room.game_generation !== null && room.game_generation !== generation) {
+        throw _error(400, 'P0001', 'Game generation has changed');
+      }
+    }
+    if (checkpoint) {
+      if (checkpoint.status !== (status === 'in_progress' ? 'active' : status)) {
+        throw _error(400, 'P0001', 'Checkpoint status does not match the room');
+      }
+      room.game_start_id = null;
+      room.game_state = checkpoint;
+      room.checkpoint_sequence = sequence;
+      updates.delete(room.id);
+    } else {
+      if (!updates.has(room.id)) updates.set(room.id, []);
+      updates.get(room.id).push({ sequence, event });
+    }
+    Object.assign(room, {
+      game_generation: generation, game_sequence: sequence, game_write_id: writeId, status, updated_at: _now(),
+    });
+    return [204];
   }
 
   function _route(req, url, raw) {
@@ -192,6 +252,7 @@ function createStandin() {
     // auth-js turns a 401 with a JSON body into an error at once; GoTrue's own shape.
     if (line === 'GET /auth/v1/user') return [401, { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' }];
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
+    if (line === 'POST /rest/v1/rpc/save_game_update') return _saveGameUpdate(_body(raw));
     if (url.pathname === '/rest/v1/rooms') return _rooms(req, url, raw);
     throw _unknown('this route');
   }

@@ -109,11 +109,14 @@ function buildMockSupabase(roomData = null, updateError = null) {
   inFn.mockReturnValue(chain);
   insert.mockReturnValue(chain);
   update.mockReturnValue({
-    eq: jest.fn().mockResolvedValue({ data: null, error: updateError }),
+    eq: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    maybeSingle: jest.fn().mockResolvedValue({ data: roomData, error: updateError }),
   });
 
   return {
     from:  jest.fn().mockReturnValue(chain),
+    rpc: jest.fn().mockResolvedValue({ error: null }),
     auth:  { getUser: jest.fn() },
     _chain: chain,
     update,
@@ -447,7 +450,7 @@ describe('D. _handleGameStart', () => {
 
     // Verify Supabase update was called with status='starting'
     expect(supabase.from).toHaveBeenCalledWith('rooms');
-    expect(supabase.update).toHaveBeenCalledWith({ status: 'starting' });
+    expect(supabase.update).toHaveBeenCalledWith({ status: 'starting', game_start_id: expect.any(String) });
   });
 
   it('adds the correct number of bots to lobbyManager seats', async () => {

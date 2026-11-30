@@ -84,3 +84,17 @@ export async function cut(socket: GameSocket, sides: 'both' | 'server') {
 export function findFrame(socket: GameSocket, type: string, match: (msg: Msg) => boolean = () => true) {
   return socket.frames.find((frame) => frame.msg.type === type && match(frame.msg));
 }
+
+export function publicStateAt(socket: GameSocket, index = socket.frames.length - 1): Record<string, any> {
+  let state: Record<string, any> = {};
+  for (let i = 0; i <= index; i++) {
+    const { msg } = socket.frames[i];
+    if (msg.type === 'game_init') state = msg.gameState;
+    if (msg.type === 'game_state') state = msg.state;
+    if (msg.type === 'game_delta' && msg.state) {
+      state = { ...state, ...msg.state };
+      if (msg.state.askHandoffFrom === null) delete state.askHandoffFrom;
+    }
+  }
+  return state;
+}

@@ -1,6 +1,5 @@
 import type { Msg } from '../../tests/helpers/gameWire';
 import { failure } from './fail';
-import { LOST_MOVES_MAX } from './limits';
 import { halfSuits, type Move } from './policy';
 
 export type Team = 1 | 2;
@@ -131,10 +130,7 @@ export class Model {
     // Counted in checkpoints, because a handoff is a move of its own.
     const index = this.history.indexOf(matched);
     const lostMoves = this.history.length - 1 - index;
-    if (lostMoves > LOST_MOVES_MAX) throw failure(`after restart: lost ${lostMoves} moves, limit ${LOST_MOVES_MAX}`);
-
-    this.history = this.history.slice(0, index + 1);
-    this._restore(matched);
+    if (lostMoves > 0) throw failure(`after restart: acknowledged moves lost: ${lostMoves}`);
     this.turn = turn;
     return { lostMoves, pendingKept: false };
   }

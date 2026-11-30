@@ -27,7 +27,7 @@ const {
   generateInviteCode,
   generateSpectatorToken,
 } = require('../utils/roomCode');
-const { findReturningSeat } = require('../game/gameState');
+const { findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
 const { getGame } = require('../game/gameStore');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const { roomClients, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
@@ -143,10 +143,10 @@ router.post('/return', requireAuth, async (req, res) => {
     }
     if (cold.length) {
       // The game socket also restores seats from the saved snapshot after a restart.
-      const snapshots = await db.from('rooms').select('code, game_state')
+      const snapshots = await db.from('rooms').select(`code,${GAME_SNAPSHOT_FIELDS}`)
         .in('code', cold).eq('status', ROOM_STATUS.IN_PROGRESS);
       if (snapshots.error) throw snapshots.error;
-      for (const row of snapshots.data) games.set(row.code, row.game_state);
+      for (const row of snapshots.data) games.set(row.code, readGameSnapshot(row));
     }
     const otherLobby = hostedLobby ? { hostedLobby } : {};
     for (const code of candidates) {
@@ -827,35 +827,26 @@ router.post('/:code/start', requireAuth, async (req, res) => {
   try {
     claimed = await roomHost._claimRoomStart(supabase, roomCode, 'waiting', 'host_user_id', getPlayerIdentifier(req.user));
     if (!claimed) return res.status(409).json({ error: 'Room or host changed before the game could start.' });
-    const { createGame, clearPendingRematchSettings } = require('../game/gameSocketServer');
-    gameState = createGame({
+    const { startGame, clearPendingRematchSettings } = require('../game/gameSocketServer');
+    gameState = await startGame({
+      generation: claimed.game_start_id,
       roomCode,
       roomId:      room.id,
       variant:     room.card_removal_variant,
       memoryHintsEnabled: claimed.memory_hints_enabled,
       playerCount,
       seats:       await loadGameTaunts(allSeats, supabase),
-    });
+    }, supabase);
     // clear any stored pending rematch snapshot now that the new
     // game has been created — prevents stale data bleeding into future rounds.
     clearPendingRematchSettings(roomCode);
   } catch (err) {
-    if (claimed && !gameState) await roomHost._releaseFailedStart(supabase, roomCode);
+    if (claimed && !gameState) await roomHost._releaseFailedStart(supabase, roomCode, claimed.game_start_id);
     console.error('[rooms/start] createGame error for room', roomCode, ':', err);
     return res.status(500).json({ error: 'Failed to initialise game' });
   } finally {
     roomHost._startingRooms.delete(roomCode);
   }
-
-  // ── Persist initial game snapshot asynchronously (→ 'in_progress') ────────
-  process.nextTick(async () => {
-    try {
-      const { persistGameState } = require('../game/gameState');
-      await persistGameState(gameState, supabase);
-    } catch (err) {
-      console.error('[rooms/start] persist error for room', roomCode, ':', err);
-    }
-  });
 
   // ── Broadcast game_starting to all WebSocket clients ──────────────────────
   broadcastToRoomClients(roomCode, {

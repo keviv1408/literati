@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Browser } from '@playwright/test';
-import { cut, findFrame, type Frame, type GameSocket, type Msg } from '../../tests/helpers/gameWire';
+import { cut, findFrame, publicStateAt, type Frame, type GameSocket, type Msg } from '../../tests/helpers/gameWire';
 import { afterMove, afterRecovery, atEnd, scanDrops, scanFrames } from './checks';
 import { mayTakeHolderDown, mayWaitForSeats } from './deadline';
 import { failure } from './fail';
@@ -33,6 +33,7 @@ export interface KillRecord {
 }
 
 export interface GameResult {
+  roomCode: string;
   seed: number;
   moves: number;
   kills: KillRecord[];
@@ -536,7 +537,8 @@ class _Game {
       down.record.heldTurnThroughout = false;
     }
 
-    const pending = inDoubt?.kind === 'restart' ? { moverId: mover.playerId, move: move as _Doubtful } : null;
+    const keptDuringRestart = inDoubt?.kind === 'restart' && model.asks + model.declarations > before;
+    const pending = keptDuringRestart ? { moverId: mover.playerId, move: move as _Doubtful } : null;
     await this._checkResultCopies(settled?.result ?? null, before, pending, deadline);
     if (!final) await afterMove(this.table, number);
     this.moves = number;
@@ -633,8 +635,11 @@ class _Game {
       );
       if (result.msg.correct !== true) throw failure(`the server judged ${mover.name}'s ${move.halfSuitId} wrong`, { move: this.moves + 1 });
       // The server saves the state it broadcasts first, then may park the turn on the declarer for the choice.
-      const saved = await this._frame(socket, result.index + 1, 'game_state after the declaration', deadline, (m) => m.type === 'game_state');
-      const savedHolder: string = saved.msg.state.currentTurnPlayerId;
+      const saved = await this._frame(socket, result.index + 1, 'declared suit in the public state', deadline, (m) =>
+        (m.type === 'game_state' || m.type === 'game_delta') &&
+        m.state?.declaredSuits?.some((suit: Msg) => suit.halfSuitId === move.halfSuitId),
+      );
+      const savedHolder: string = publicStateAt(socket, saved.index).currentTurnPlayerId;
       if (final) {
         await this._frame(socket, result.index + 1, 'game_over', deadline, (m) => m.type === 'game_over');
         return { kind: 'declaration', result, turns: [savedHolder], choice: null };
@@ -665,11 +670,7 @@ class _Game {
     }
 
     const chosen = move.chosenPlayerId;
-    // Searched from the send, because the park before a choice already named the declarer.
-    const state = await this._frame(socket, from, `game_state with the turn on ${this._name(chosen)}`, deadline, (m) =>
-      m.type === 'game_state' && m.state.currentTurnPlayerId === chosen,
-    );
-    let after = state.index;
+    let fromClock = from;
     if (this.choice) {
       const selected = await this._frame(socket, from, 'post_declaration_turn_selected', deadline, (m) => m.type === 'post_declaration_turn_selected');
       if (selected.msg.reason !== 'player_choice' || selected.msg.selectedPlayerId !== chosen) {
@@ -678,11 +679,14 @@ class _Game {
           { move: this.moves + 1 },
         );
       }
-      after = Math.max(after, selected.index);
+      fromClock = selected.index + 1;
     }
-    await this._frame(socket, after + 1, `turn_timer for ${this._name(chosen)} after the handoff`, deadline, (m) =>
+    const clock = await this._frame(socket, fromClock, `turn_timer for ${this._name(chosen)} after the handoff`, deadline, (m) =>
       m.type === 'turn_timer' && m.playerId === chosen,
     );
+    if (publicStateAt(socket, clock.index).currentTurnPlayerId !== chosen) {
+      throw failure(`public turn after handoff differs from ${this._name(chosen)}`, { move: this.moves + 1 });
+    }
     return { kind: 'handoff', result: null, turns: [chosen], choice: null };
   }
 
@@ -711,7 +715,7 @@ class _Game {
     for (const seat of this.table.seats) {
       for (const socket of seat.wire.sockets) {
         const mark = this.marks.get(socket) ?? 0;
-        // A socket from before a mid-move restart may have heard the move the restart then kept or lost.
+        // A socket from before a mid-move restart may have heard a result for the move recovered from storage.
         const known = (msg: Msg) =>
           (result !== null && _sameResult(msg, result)) ||
           (pending !== null && socket.openedAt < this.epoch && _isResultOf(msg, pending.moverId, pending.move));
@@ -762,6 +766,7 @@ class _Game {
   private _result(): GameResult {
     const worst = (kind: KillKind) => Math.max(0, ...this.kills.filter((r) => r.kill.kind === kind).map((r) => r.backMs));
     return {
+      roomCode: this.table.roomCode,
       seed: this.seed,
       moves: this.moves,
       kills: [...this.kills],

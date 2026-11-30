@@ -68,7 +68,6 @@ const { blockPlayer, isBlocked, clearRoom: clearBlocklistRoom } = require('../ro
 const rateLimiter = require('./rateLimiter');
 const { closeWithNotice } = require('./closeWs');
 const { buildGameSeats, toPublicSeat } = require('../game/gameInitService');
-const { persistGameState } = require('../game/gameState');
 const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
 const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
@@ -1276,19 +1275,20 @@ async function handleStartGame(ctx) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
-      gameState = gameServer.createGame({
+      gameState = await gameServer.startGame({
         roomCode,
         roomId,
         variant,
         playerCount,
+        generation: claimed.game_start_id,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         spectatorUrl: dbRoom?.spectator_token
           ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
           : undefined,
         seats: await loadGameTaunts(allSeats, getSupabase()),
-      });
+      }, getSupabase());
     } catch (err) {
-      await _releaseFailedStart(getSupabase(), roomCode);
+      await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
       console.error('[RoomWS] handleStartGame: createGame failed for room', roomCode, ':', err);
       ws.send(JSON.stringify({ type: 'error', message: 'Failed to initialise game. Please try again.' }));
       return;
@@ -1304,21 +1304,7 @@ async function handleStartGame(ctx) {
       botsAdded: bots.map((b) => b.playerId),
     });
 
-    // ── Persist game state asynchronously ──────────────────────────────────────
-    // Runs after the broadcast so clients start navigating immediately.
-    // persistGameState sets the final room status to 'in_progress' in Supabase
-    // and stores the game_state JSON snapshot for crash recovery.
     if (gameState) {
-      process.nextTick(async () => {
-        try {
-          const supabase = getSupabase();
-          await persistGameState(gameState, supabase);
-          console.log(`[RoomWS] Game state persisted for room ${roomCode}`);
-        } catch (err) {
-          console.error('[RoomWS] handleStartGame: persistGameState failed for room', roomCode, ':', err);
-        }
-      });
-
       // ── Schedule first bot turn if opening player is a bot ──────────────────
       // The delay gives clients 3 s to connect to /ws/game/<CODE> before the
       // bot fires — matching the timing used in wsServer._handleGameStart.
@@ -1377,7 +1363,7 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
     return;
   }
 
-  if (dbRoom.status !== 'waiting' && dbRoom.status !== 'starting') {
+  if (dbRoom.status !== 'waiting') {
     // Room already started or cancelled — nothing to do.
     console.log(`[RoomWS] handleAutoStartMatchmaking: room ${roomCode} is already '${dbRoom.status}' — skipping.`);
     return;
@@ -1404,10 +1390,14 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
   }
 
   // ── Create in-memory game state ──────────────────────────────────────────
-  let gameState = null;
+  let gameState;
+  let claimed;
   try {
+    claimed = await _claimRoomStart(getSupabase(), roomCode, 'waiting', undefined, undefined, true);
+    if (!claimed) return;
     const gameServer = _getGameServer();
-    gameState = gameServer.createGame({
+    gameState = await gameServer.startGame({
+      generation: claimed.game_start_id,
       roomCode,
       roomId,
       variant,
@@ -1416,21 +1406,12 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
         ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
         : undefined,
       seats: await loadGameTaunts(allSeats, getSupabase()),
-    });
+    }, getSupabase());
   } catch (err) {
+    if (claimed) await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
     console.error('[RoomWS] handleAutoStartMatchmaking: createGame failed for room', roomCode, ':', err);
     // Broadcast an error to all clients so they can retry or navigate home
     broadcast(roomCode, { type: 'error', message: 'Failed to initialise game. Please try again.' });
-    return;
-  }
-
-  // ── Update Supabase room status to 'starting' ────────────────────────────
-  try {
-    const supabase = getSupabase();
-    await supabase.from('rooms').update({ status: 'starting' }).eq('code', roomCode);
-  } catch (err) {
-    console.error('[RoomWS] handleAutoStartMatchmaking: Supabase status update failed for room', roomCode, ':', err);
-    broadcast(roomCode, { type: 'error', message: 'Failed to start game. Please try again.' });
     return;
   }
 
@@ -1450,18 +1431,7 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
     currentPlayers: allSeats.length,
   });
 
-  // ── Persist game state asynchronously ───────────────────────────────────
   if (gameState) {
-    process.nextTick(async () => {
-      try {
-        const supabase = getSupabase();
-        await persistGameState(gameState, supabase);
-        console.log(`[RoomWS] Matchmaking game state persisted for room ${roomCode}`);
-      } catch (err) {
-        console.error('[RoomWS] handleAutoStartMatchmaking: persistGameState failed for room', roomCode, ':', err);
-      }
-    });
-
     // Schedule first bot turn if the opening player is a bot.
     const firstPlayer = gameState.players.find(
       (p) => p.playerId === gameState.currentTurnPlayerId,
@@ -1682,33 +1652,23 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
-      gameState = gameServer.createGame({
+      gameState = await gameServer.startGame({
         roomCode:    code,
         roomId,
         variant,
         playerCount,
+        generation: claimed.game_start_id,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         spectatorUrl: dbRoom.spectator_token
           ? `/game/${code}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
           : undefined,
         seats: allSeats,
-      });
+      }, getSupabase());
     } catch (err) {
-      await _releaseFailedStart(getSupabase(), code);
+      await _releaseFailedStart(getSupabase(), code, claimed.game_start_id);
       console.error('[RoomWS] _executeRematchBotFill: createGame failed for room', code, ':', err);
       broadcast(code, { type: 'error', message: 'Failed to start rematch. Please try again.' });
       return;
-    }
-
-    // ── Update Supabase room status to 'in_progress' ──────────────────────────
-    try {
-      const supabase = getSupabase();
-      await supabase.from('rooms').update({ status: 'in_progress' }).eq('code', code);
-    } catch (err) {
-      console.error(
-        '[RoomWS] _executeRematchBotFill: Supabase status update failed for room', code, ':', err
-      );
-      // Non-fatal — continue so the in-memory game starts even if the DB update fails.
     }
 
     // ── Broadcast lobby-starting to all connected clients ─────────────────────
@@ -1725,18 +1685,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
       `${allSeats.length} seats (${botSeats.length} bot(s)), variant=${variant}`
     );
 
-    // ── Persist game state asynchronously ─────────────────────────────────────
     if (gameState) {
-      process.nextTick(async () => {
-        try {
-          const supabase = getSupabase();
-          await persistGameState(gameState, supabase);
-          console.log(`[RoomWS] Rematch game state persisted for room ${code}`);
-        } catch (err) {
-          console.error('[RoomWS] _executeRematchBotFill: persistGameState failed for room', code, ':', err);
-        }
-      });
-
       // ── Schedule first bot turn if opening player is a bot ────────────────
       const firstPlayer = gameState.players.find(
         (p) => p.playerId === gameState.currentTurnPlayerId

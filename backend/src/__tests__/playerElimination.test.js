@@ -12,6 +12,8 @@
  * 6. _processNewlyEliminatedPlayers broadcasts player_eliminated and prompts
  */
 
+jest.mock('../db/supabase', () => ({ getSupabaseClient: () => ({ rpc: async () => ({ error: null }) }) }));
+
 const {
   applyDeclaration,
   applyForcedFailedDeclaration,
@@ -21,6 +23,7 @@ const {
 const { createGameState, getPlayerTeam, getCardCount } = require('../game/gameState');
 const {
   handleChooseTurnRecipient,
+  handleDeclare,
   _processNewlyEliminatedPlayers,
 } = require('../game/gameSocketServer');
 const { _clearAll, setGame, getGame } = require('../game/gameStore');
@@ -286,54 +289,54 @@ describe('handleChooseTurnRecipient', () => {
     return gs;
   }
 
-  test('stores recipientId in gs.turnRecipients', () => {
+  test('stores recipientId in gs.turnRecipients', async () => {
     const gs = setup();
-    handleChooseTurnRecipient('ELIM01', 'p1', 'p2');
+    await handleChooseTurnRecipient('ELIM01', 'p1', 'p2');
     expect(gs.turnRecipients.get('p1')).toBe('p2');
   });
 
-  test('rejects non-eliminated player', () => {
+  test('rejects non-eliminated player', async () => {
     const gs = setup();
     // p2 is not eliminated
-    handleChooseTurnRecipient('ELIM01', 'p2', 'p1');
+    await handleChooseTurnRecipient('ELIM01', 'p2', 'p1');
     expect(gs.turnRecipients.has('p2')).toBe(false);
   });
 
-  test('rejects cross-team recipient', () => {
+  test('rejects cross-team recipient', async () => {
     const gs = setup();
     // p4 is on team 2, p1 is on team 1
-    handleChooseTurnRecipient('ELIM01', 'p1', 'p4');
+    await handleChooseTurnRecipient('ELIM01', 'p1', 'p4');
     expect(gs.turnRecipients.has('p1')).toBe(false);
   });
 
-  test('rejects recipient with no cards', () => {
+  test('rejects recipient with no cards', async () => {
     const gs = setup();
     gs.hands.get('p2').clear(); // p2 also has no cards
-    handleChooseTurnRecipient('ELIM01', 'p1', 'p2');
+    await handleChooseTurnRecipient('ELIM01', 'p1', 'p2');
     expect(gs.turnRecipients.has('p1')).toBe(false);
   });
 
-  test('is idempotent — can update recipient choice', () => {
+  test('is idempotent — can update recipient choice', async () => {
     const gs = setup();
-    handleChooseTurnRecipient('ELIM01', 'p1', 'p2');
+    await handleChooseTurnRecipient('ELIM01', 'p1', 'p2');
     expect(gs.turnRecipients.get('p1')).toBe('p2');
-    handleChooseTurnRecipient('ELIM01', 'p1', 'p3');
+    await handleChooseTurnRecipient('ELIM01', 'p1', 'p3');
     expect(gs.turnRecipients.get('p1')).toBe('p3');
   });
 
-  test('recovers turn immediately when eliminated chooser is currentTurnPlayerId', () => {
+  test('recovers turn immediately when eliminated chooser is currentTurnPlayerId', async () => {
     const gs = setup();
     // Simulate a stalled state where the eliminated player still owns the turn.
     gs.currentTurnPlayerId = 'p1';
 
-    handleChooseTurnRecipient('ELIM01', 'p1', 'p2');
+    await handleChooseTurnRecipient('ELIM01', 'p1', 'p2');
 
     expect(gs.turnRecipients.get('p1')).toBe('p2');
     expect(gs.currentTurnPlayerId).toBe('p2');
   });
 
-  test('handles missing game gracefully', () => {
-    expect(() => handleChooseTurnRecipient('XXXXX', 'p1', 'p2')).not.toThrow();
+  test('handles missing game gracefully', async () => {
+    await handleChooseTurnRecipient('XXXXX', 'p1', 'p2');
   });
 });
 
@@ -420,17 +423,17 @@ describe('_processNewlyEliminatedPlayers', () => {
     expect(recipientIds).not.toContain('p1');
   });
 
-  test('auto-picks first teammate for bot-eliminated players', () => {
+  test('auto-picks a teammate when a declaration empties a bot hand', async () => {
     const { gs } = buildGsWithBroadcast();
-    // Make p1 a bot
-    const p1 = gs.players.find((p) => p.playerId === 'p1');
-    p1.isBot = true;
-    gs.hands.get('p1').clear();
-    gs.eliminatedPlayerIds.add('p1');
+    gs.players.find(p => p.playerId === 'p1').isBot = true;
+    gs.currentTurnPlayerId = 'p1';
+    for (const hand of gs.hands.values()) {
+      for (const card of LOW_S_CARDS) hand.delete(card);
+    }
+    gs.hands.set('p1', new Set(LOW_S_CARDS));
+    const assignment = Object.fromEntries(LOW_S_CARDS.map(card => [card, 'p1']));
+    await handleDeclare('ELIM01', 'p1', 'low_s', assignment, null, true);
 
-    _processNewlyEliminatedPlayers(gs, ['p1']);
-
-    // turnRecipients should have been set automatically
     expect(gs.turnRecipients.has('p1')).toBe(true);
     const recipient = gs.turnRecipients.get('p1');
     expect(['p2', 'p3']).toContain(recipient);

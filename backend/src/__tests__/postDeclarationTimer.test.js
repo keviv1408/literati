@@ -34,8 +34,8 @@ jest.mock('../db/supabase', () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       update: () => ({ eq: () => Promise.resolve({ error: null }) }),
       upsert: () => Promise.resolve({ error: null }),
-      rpc:    () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
@@ -354,7 +354,7 @@ describe('post_declaration_timer — expiry (bot auto-selection)', () => {
   // These tests call startPostDeclarationTimer directly (bypassing handleDeclare's
   // async Supabase persist) to avoid fake-timer deadlocks in async code.
 
-  test('8. On expiry, post_declaration_turn_selected broadcast with reason:timeout', () => {
+  test('8. On expiry, post_declaration_turn_selected broadcast with reason:timeout', async () => {
     jest.useFakeTimers();
 
     // Eligible players on team 1 who have cards
@@ -363,7 +363,7 @@ describe('post_declaration_timer — expiry (bot auto-selection)', () => {
     expect(_postDeclarationTimers.has(ROOM)).toBe(true);
 
     // Advance timers to trigger expiry
-    jest.runAllTimers();
+    await jest.advanceTimersByTimeAsync(POST_DECLARATION_TURN_SELECTION_MS);
 
     const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator];
     for (const ws of allWs) {
@@ -374,13 +374,13 @@ describe('post_declaration_timer — expiry (bot auto-selection)', () => {
     }
   });
 
-  test('9. On expiry, selected player is in the eligible list', () => {
+  test('9. On expiry, selected player is in the eligible list', async () => {
     jest.useFakeTimers();
 
     const eligiblePlayers = ['p1', 'p3', 'p5'];
     startPostDeclarationTimer(ROOM, 'p1', eligiblePlayers);
 
-    jest.runAllTimers();
+    await jest.advanceTimersByTimeAsync(POST_DECLARATION_TURN_SELECTION_MS);
 
     const selMsg = wsP1._sent.find((m) => m.type === 'post_declaration_turn_selected');
     expect(selMsg).toBeDefined();
@@ -390,13 +390,13 @@ describe('post_declaration_timer — expiry (bot auto-selection)', () => {
     expect(selMsg.selectedPlayerId.length).toBeGreaterThan(0);
   });
 
-  test('10. After expiry, _postDeclarationTimers is cleared', () => {
+  test('10. After expiry, _postDeclarationTimers is cleared', async () => {
     jest.useFakeTimers();
 
     startPostDeclarationTimer(ROOM, 'p1', ['p1', 'p3', 'p5']);
     expect(_postDeclarationTimers.has(ROOM)).toBe(true);
 
-    jest.runAllTimers();
+    await jest.advanceTimersByTimeAsync(POST_DECLARATION_TURN_SELECTION_MS);
 
     expect(_postDeclarationTimers.has(ROOM)).toBe(false);
   });
@@ -424,7 +424,7 @@ describe('handleChooseNextTurn — manual selection', () => {
     }
     const chosenId = candidates[0];
 
-    handleChooseNextTurn(ROOM, currentTurnId, chosenId, wsP1);
+    await handleChooseNextTurn(ROOM, currentTurnId, chosenId, wsP1);
 
     // Timer should be cancelled
     expect(_postDeclarationTimers.has(ROOM)).toBe(false);

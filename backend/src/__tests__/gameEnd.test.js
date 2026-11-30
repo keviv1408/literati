@@ -1,5 +1,7 @@
 'use strict';
 
+const { startGameJournal } = require('../game/gameJournal');
+
 /**
  * Game-end detection: triggers when the 8th half-suit is
  * declared, updating game state to 'completed' and halting
@@ -142,7 +144,7 @@ function buildGame({
     }
   }
 
-  return {
+  const gs = {
     roomCode:            ROOM,
     roomId:              'room-uuid',
     variant,
@@ -166,6 +168,8 @@ function buildGame({
     botKnowledge:     new Map(),
     moveHistory:      [],
   };
+  startGameJournal(gs, gs.roomId);
+  return gs;
 }
 
 /**

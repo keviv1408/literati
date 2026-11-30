@@ -18,6 +18,7 @@
  *   6. Successful ask_card: turn stays with asker (regression guard)
  */
 
+const { startGameJournal } = require('../game/gameJournal');
 const http      = require('http');
 const express   = require('express');
 const WebSocket = require('ws');
@@ -85,7 +86,6 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
   // ── beforeAll ──────────────────────────────────────────────────────────────
 
   beforeAll((done) => {
-    jest.resetModules();
 
     mockSupabase = buildSupabaseMock();
     const { _setSupabaseClient } = require('../db/supabase');
@@ -216,6 +216,7 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
     gs.winner              = null;
     gs.tiebreakerWinner    = null;
     gs.moveHistory         = [];
+    startGameJournal(gs, gs.roomId);
     gs.declaredSuits       = new Map();
 
     // Reset isBot to original values now that close events have been drained.

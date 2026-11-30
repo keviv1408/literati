@@ -1,5 +1,8 @@
 'use strict';
 
+const { startGameJournal } = require('../game/gameJournal');
+
+
 /**
  * A dropped seat is held for SEAT_HOLD_MS before the disconnect flow (bot flag,
  * player_disconnected, bot move) starts, so a client that reconnects in place
@@ -12,8 +15,8 @@ jest.mock('../db/supabase', () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       update: () => ({ eq: () => Promise.resolve({ error: null }) }),
       upsert: () => Promise.resolve({ error: null }),
-      rpc:    () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
@@ -184,7 +187,7 @@ describe('seat hold', () => {
       ['p5', new Set(['1_d', '2_d', '3_d', '8_d', '9_d', '10_d'])],
       ['p6', new Set(['4_d', '5_d', '6_d', '11_d', '12_d', '13_d'])],
     ]);
-    setGame('DECLTO', {
+    const gs = {
       roomCode:            'DECLTO',
       roomId:              'room-uuid',
       variant:             'remove_7s',
@@ -207,7 +210,9 @@ describe('seat hold', () => {
       tiebreakerWinner: null,
       botKnowledge:     new Map(),
       moveHistory:      [],
-    });
+    };
+    startGameJournal(gs, gs.roomId);
+    setGame(gs.roomCode, gs);
     setPartialSelection('DECLTO', 'p1', {
       flow:       'declare',
       halfSuitId: 'low_s',
@@ -233,7 +238,7 @@ describe('seat hold', () => {
       ['p5', new Set(['1_d', '2_d', '3_d', '8_d', '9_d', '10_d'])],
       ['p6', new Set(['4_d', '5_d', '6_d', '11_d', '12_d', '13_d'])],
     ]);
-    setGame('DECLTO', {
+    const gs = {
       roomCode:            'DECLTO',
       roomId:              'room-uuid',
       variant:             'remove_7s',
@@ -256,7 +261,9 @@ describe('seat hold', () => {
       tiebreakerWinner: null,
       botKnowledge:     new Map(),
       moveHistory:      [],
-    });
+    };
+    startGameJournal(gs, gs.roomId);
+    setGame(gs.roomCode, gs);
     setPartialSelection('DECLTO', 'p1', {
       flow:       'declare',
       halfSuitId: 'low_s',

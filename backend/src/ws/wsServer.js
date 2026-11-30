@@ -41,6 +41,7 @@
  * { type: 'lobby-starting', roomCode, seats, botsAdded: string[] }
  */
 
+const { _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
 const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer, WebSocket } = require('ws');
@@ -213,68 +214,32 @@ async function _handleGameStart(roomCode, playerCount) {
     ? Array.from(lobbyRoom.seats.values()).sort((a, b) => a.seatIndex - b.seatIndex)
     : bots;
 
-  // Fetch room metadata (id and variant) for game creation.
-  let roomData;
-  let roomId   = null;
-  let variant  = 'remove_7s';
+  const db = getSupabaseClient();
+  let claimed;
+  let gameState;
   try {
-    const supabase = getSupabaseClient();
-    ({ data: roomData } = await supabase
-      .from('rooms')
-      .select('id, card_removal_variant, spectator_token')
-      .eq('code', roomCode)
-      .maybeSingle());
-
-    if (roomData) {
-      roomId  = roomData.id;
-      variant = roomData.card_removal_variant || 'remove_7s';
-    }
-  } catch (err) {
-    console.error('[game-start] Failed to fetch room metadata for', roomCode, ':', err);
-  }
-
-  // ── Create the game state ──────────────────────────────────────────────────
-  let gameState = null;
-  try {
-    const gameServer = _getGameServer();
-    gameState = gameServer.createGame({
+    const { data: room, error } = await db.from('rooms')
+      .select('id, card_removal_variant, spectator_token').eq('code', roomCode).maybeSingle();
+    if (error) throw error;
+    if (!room) return;
+    claimed = await _claimRoomStart(db, roomCode, 'waiting', undefined, undefined, true);
+    if (!claimed) return;
+    gameState = await _getGameServer().startGame({
       roomCode,
-      roomId:      roomId ?? roomCode, // fallback if DB fetch failed
-      variant,
+      roomId: room.id,
+      generation: claimed.game_start_id,
+      variant: room.card_removal_variant || 'remove_7s',
       playerCount,
-      spectatorUrl: roomData?.spectator_token
-        ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(roomData.spectator_token)}`
+      spectatorUrl: room.spectator_token
+        ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(room.spectator_token)}`
         : undefined,
-      seats:       snapshotSeats,
-    });
+      seats: snapshotSeats,
+    }, db);
   } catch (err) {
-    console.error('[game-start] Failed to create game state for room', roomCode, ':', err);
-  }
-
-  // ── Update Supabase room status to 'starting' then 'in_progress' ─────────
-  // First set to 'starting' so clients redirect to the game page.
-  // Then set to 'in_progress' with the initial game_state snapshot.
-  try {
-    const supabase = getSupabaseClient();
-    await supabase
-      .from('rooms')
-      .update({ status: 'starting' })
-      .eq('code', roomCode);
-  } catch (err) {
-    console.error('[game-start] Supabase status update (starting) failed for room', roomCode, ':', err);
-  }
-
-  // Persist game state (sets status to in_progress) — done async after broadcast
-  if (gameState) {
-    process.nextTick(async () => {
-      try {
-        const { persistGameState } = require('../game/gameState');
-        const supabase = getSupabaseClient();
-        await persistGameState(gameState, supabase);
-      } catch (err) {
-        console.error('[game-start] Failed to persist initial game state:', err);
-      }
-    });
+    if (claimed) await _releaseFailedStart(db, roomCode, claimed.game_start_id);
+    console.error('[game-start] Failed to start room', roomCode, err);
+    broadcastToRoom(roomCode, { type: 'error', message: 'Could not save the deal. Please try again.' });
+    return;
   }
 
   // ── Broadcast to all connected human players ───────────────────────────────

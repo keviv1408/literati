@@ -39,7 +39,10 @@ const app = require('../index');
 
 beforeEach(() => {
   const roomsEq = jest.fn().mockResolvedValue({ data: [], error: null });
-  const roomsSelect = jest.fn(() => ({ eq: roomsEq }));
+  const snapshotRows = jest.fn().mockResolvedValue({ data: [], error: null });
+  const roomsSelect = jest.fn(fields => fields.includes('game_state')
+    ? { eq: () => ({ in: snapshotRows }) }
+    : { eq: roomsEq });
   mockSupabase = {
     from: jest.fn((table) => {
       if (table === 'rooms') {
@@ -52,6 +55,7 @@ beforeEach(() => {
     auth: { getUser: jest.fn() },
     rpc: jest.fn(),
     _roomsEq: roomsEq,
+    _snapshots: snapshotRows,
   };
   liveGamesStore._clearAll();
 });
@@ -100,19 +104,22 @@ describe('GET /api/live-games', () => {
         spectator_token: 'token-abcd12',
         created_at: new Date(Date.now() - 60_000).toISOString(),
         updated_at: new Date(Date.now() - 30_000).toISOString(),
-        game_state: {
-          variant: 'remove_7s',
-          scores: { team1: 1, team2: 0 },
-          players: [
-            { playerId: 'h1', isBot: false },
-            { playerId: 'h2', isBot: false },
-            { playerId: 'h3', isBot: false },
-            { playerId: 'h4', isBot: false },
-          ],
-        },
       }],
       error: null,
     });
+    mockSupabase._snapshots.mockResolvedValueOnce({ data: [{
+      code: 'ABCD12',
+      game_state: {
+        variant: 'remove_7s',
+        scores: { team1: 1, team2: 0 },
+        players: [
+          { playerId: 'h1', isBot: false },
+          { playerId: 'h2', isBot: false },
+          { playerId: 'h3', isBot: false },
+          { playerId: 'h4', isBot: false },
+        ],
+      },
+    }], error: null });
 
     const res = await request(app).get('/api/live-games');
     expect(res.status).toBe(200);
@@ -167,18 +174,21 @@ describe('GET /api/live-games', () => {
         spectator_token: 'spectator-yt66qt',
         created_at: '2026-03-17T10:00:00.000Z',
         updated_at: '2026-03-17T10:10:00.000Z',
-        game_state: {
-          variant: 'remove_7s',
-          scores: { team1: 1, team2: 0 },
-          players: [
-            { playerId: 'bot-1', isBot: true },
-            { playerId: 'human-1', isBot: false },
-            { playerId: 'human-2', isBot: false },
-          ],
-        },
       }],
       error: null,
     });
+    mockSupabase._snapshots.mockResolvedValueOnce({ data: [{
+      code: 'YT66QT',
+      game_state: {
+        variant: 'remove_7s',
+        scores: { team1: 1, team2: 0 },
+        players: [
+          { playerId: 'bot-1', isBot: true },
+          { playerId: 'human-1', isBot: false },
+          { playerId: 'human-2', isBot: false },
+        ],
+      },
+    }], error: null });
 
     const res = await request(app).get('/api/live-games');
 

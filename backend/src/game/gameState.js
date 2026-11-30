@@ -50,6 +50,7 @@
  * }
  */
 
+const { GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot } = require('./gameJournal');
 const { buildDeck, shuffleDeck, dealCards, cardLabel } = require('./deck');
 const { buildCardToHalfSuitMap, halfSuitLabel } = require('./halfSuits');
 
@@ -79,7 +80,7 @@ const BOT_TURN_DELAY_MS = MIN_BOT_DELAY_MS;
  * }} options
  * @returns {Object} A fresh GameState
  */
-function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true }) {
+function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true, generation }) {
   // Sort seats by seatIndex to get a consistent player order.
   const sortedSeats = [...seats].sort((a, b) => a.seatIndex - b.seatIndex);
 
@@ -97,7 +98,7 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
   // The first turn goes to the player in seat 0.
   const firstTurnPlayerId = sortedSeats[0].playerId;
 
-  return {
+  const gs = {
     roomCode,
     roomId,
     variant,
@@ -156,6 +157,8 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
     /** @type {Map<string, string>} */
     turnRecipients: new Map(),
   };
+  startGameJournal(gs, generation);
+  return gs;
 }
 
 // ---------------------------------------------------------------------------
@@ -380,8 +383,21 @@ function _latestPublicMove(gs) {
   return entry.message === gs.lastMove ? entry.move : null;
 }
 
-function serializeSpectatorMoveHistory(gs) {
-  return (gs.moveHistory ?? []).map(move => _serializeMove(gs, move));
+function serializeSpectatorMoveHistory(gs, from = 0) {
+  const history = gs.moveHistory ?? [];
+  return (from ? history.slice(from) : history).map(move => _serializeMove(gs, move));
+}
+
+function _serializeNestedMap(entries) {
+  return Object.fromEntries(Array.from(entries ?? [], ([id, values]) => [
+    id, Object.fromEntries(values instanceof Set ? Array.from(values, key => [key, 1]) : values),
+  ]));
+}
+
+function _restoreNestedMap(entries, castKey = String) {
+  return new Map(Object.entries(entries ?? {}).map(([id, values]) => [
+    castKey(id), new Map(Object.entries(values ?? {})),
+  ]));
 }
 
 /**
@@ -410,89 +426,27 @@ function buildPersistedSnapshot(gs) {
     tiebreakerWinner: gs.tiebreakerWinner,
     botDelayMs:     gs.botDelayMs,
     moveHistory:    gs.moveHistory,
-    teamIntentMemory: Object.fromEntries(
-      Array.from(gs.teamIntentMemory ?? new Map()).map(([teamId, suitMap]) => [
-        String(teamId),
-        Object.fromEntries(Array.from(suitMap ?? new Map())),
-      ])
-    ),
+    teamIntentMemory: _serializeNestedMap(gs.teamIntentMemory),
+    botKnowledge: _serializeNestedMap(gs.botKnowledge),
+    botHalfSuitPresence: _serializeNestedMap(gs.botHalfSuitPresence),
     // persist eliminated player IDs and turn recipients
     eliminatedPlayerIds: Array.from(gs.eliminatedPlayerIds ?? []),
     turnRecipients:      Object.fromEntries(gs.turnRecipients ?? new Map()),
   };
 }
 
-/**
- * Persist the game state snapshot to Supabase.
- * Called after every move to enable crash recovery.
- * Non-fatal: if it fails we log and continue.
- *
- * @param {Object} gs - GameState
- * @param {Object} supabase - Supabase client
- * @returns {Promise<void>}
- */
-async function persistGameState(gs, supabase) {
-  const snapshot = buildPersistedSnapshot(gs);
-  const roomStatus = gs.status === 'completed'
-    ? 'completed'
-    : gs.status === 'abandoned'
-    ? 'abandoned'
-    : 'in_progress';
-
-  try {
-    await supabase
-      .from('rooms')
-      .update({ game_state: snapshot, status: roomStatus })
-      .eq('code', gs.roomCode);
-  } catch (err) {
-    console.error('[gameState] Failed to persist game state for room', gs.roomCode, ':', err);
-  }
+function persistGameState(gs, supabase, draft = gs) {
+  return saveGameSnapshot(gs, supabase, buildPersistedSnapshot(draft));
 }
 
-/**
- * Mark a room as abandoned in Supabase.
- *
- * Called when an in-progress game is cleaned up without ever completing (e.g.
- * all players disconnected and the reconnect window expired with no activity,
- * or the game was explicitly dissolved before all 8 half-suits were declared).
- *
- * IMPORTANT: stats are NEVER written for abandoned games — updateStats() in
- * gameSocketServer.js guards `gs.status !== 'completed'` before touching the
- * user_stats table, and this function is only called when the game is NOT
- * completing normally.
- *
- * Non-fatal: failures are logged but do not propagate.
- *
- * @param {string} roomCode
- * @param {Object} supabase - Supabase client (service-role)
- * @param {Object|null} [snapshotSource=null] - Optional GameState to persist as
- * the final abandoned snapshot so recovery cannot resurrect an old active game.
- * @returns {Promise<void>}
- */
 async function markRoomAbandoned(roomCode, supabase, snapshotSource = null) {
-  const updatePayload = { status: 'abandoned' };
   if (snapshotSource) {
-    updatePayload.game_state = buildPersistedSnapshot(snapshotSource);
+    const draft = Object.assign(Object.create(snapshotSource), { status: 'abandoned' });
+    return persistGameState(snapshotSource, supabase, draft);
   }
-
-  try {
-    const { error } = await supabase
-      .from('rooms')
-      .update(updatePayload)
-      .eq('code', roomCode)
-      .in('status', ['in_progress', 'starting', 'waiting']);
-
-    if (error) {
-      console.warn(
-        `[gameState] markRoomAbandoned: failed to update room ${roomCode}:`,
-        error.message
-      );
-    } else {
-      console.log(`[gameState] Room ${roomCode} marked as abandoned`);
-    }
-  } catch (err) {
-    console.error('[gameState] markRoomAbandoned error:', err);
-  }
+  const { error } = await supabase.from('rooms').update({ status: 'abandoned' })
+    .eq('code', roomCode).in('status', ['in_progress', 'starting', 'waiting']);
+  if (error) throw error;
 }
 
 /**
@@ -565,18 +519,15 @@ function restoreGameState(snapshot, roomCode, roomId) {
     botDelayMs: Number.isFinite(snapshot.botDelayMs)
       ? Math.max(MIN_BOT_DELAY_MS, Math.min(MAX_BOT_DELAY_MS, snapshot.botDelayMs))
       : BOT_TURN_DELAY_MS,
-    botKnowledge:  new Map(),
-    teamIntentMemory: new Map(
-      Object.entries(snapshot.teamIntentMemory ?? {}).map(([teamId, suitMap]) => [
-        Number(teamId),
-        new Map(Object.entries(suitMap ?? {})),
-      ])
-    ),
+    botKnowledge: _restoreNestedMap(snapshot.botKnowledge),
+    botHalfSuitPresence: _restoreNestedMap(snapshot.botHalfSuitPresence),
+    teamIntentMemory: _restoreNestedMap(snapshot.teamIntentMemory, Number),
     moveHistory:   snapshot.moveHistory ?? [],
     // restore elimination state
     eliminatedPlayerIds: new Set(snapshot.eliminatedPlayerIds ?? []),
     turnRecipients:      new Map(Object.entries(snapshot.turnRecipients ?? {})),
   };
+  resumeGameJournal(gs, snapshot.gameCursor, buildPersistedSnapshot(gs));
   return gs;
 }
 
@@ -586,6 +537,8 @@ function findReturningSeat(players, playerId, recoveryKey) {
 }
 
 module.exports = {
+  GAME_SNAPSHOT_FIELDS,
+  readGameSnapshot,
   findReturningSeat,
   BOT_TURN_DELAY_MS,
   MIN_BOT_DELAY_MS,

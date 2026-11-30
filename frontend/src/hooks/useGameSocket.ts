@@ -73,6 +73,7 @@ function toWsUrl(
   if (token) params.set('token', token);
   if (spectatorToken) params.set('spectatorToken', spectatorToken);
   if (guestRecoveryKey) params.set('guestRecoveryKey', guestRecoveryKey);
+  params.set('updates', 'delta-v1');
   return `${wsBase}/ws/game/${roomCode}?${params.toString()}`;
 }
 
@@ -463,7 +464,16 @@ export function useGameSocket({
     let lost: { drop: SocketDrop; at: number } | null = null;
     let countTimer: ReturnType<typeof setTimeout> | undefined;
 
-    let handoffPending = false;
+    let currentState: PublicGameState | null = null;
+    let spectating = false;
+
+    function _applyState(state: PublicGameState) {
+      if (currentState?.askHandoffFrom && !state.askHandoffFrom) _discardAskAnimations();
+      currentState = state;
+      setGameState(state);
+      if (state.status === 'completed' || state.status === 'abandoned') _resetAskPlayback();
+      if (state.status === 'abandoned') setLastDeclareResult(null);
+    }
 
     function _discardAskAnimations() {
       setAskAnimations([]);
@@ -528,6 +538,7 @@ export function useGameSocket({
           const initVariant = payload.variant ?? null;
           variantRef.current = initVariant;
 
+          spectating = false;
           setMyPlayerId(payload.myPlayerId);
           myPlayerIdRef.current = payload.myPlayerId;
           setReclaimQueued(false);
@@ -537,8 +548,8 @@ export function useGameSocket({
           setSpectatorHands({});
           setSpectatorMoveHistory([]);
           setPlayers(payload.players ?? []);
-          handoffPending = Boolean(payload.gameState?.askHandoffFrom);
-          setGameState(payload.gameState ?? null);
+          currentState = payload.gameState ?? null;
+          setGameState(currentState);
           setVariant(initVariant);
           setPlayerCount(payload.playerCount ?? null);
           // Reset ephemeral timer state on fresh init to avoid stale countdowns
@@ -562,13 +573,16 @@ export function useGameSocket({
           };
           const spectatorVariant = payload.variant ?? null;
           variantRef.current = spectatorVariant;
+          spectating = true;
+          myPlayerIdRef.current = null;
           setMyPlayerId(null);
           setMyHand([]);
+          setAskHistory([]);
           setPlayers(payload.players ?? []);
           setSpectatorHands(sortSpectatorHands(payload.hands, spectatorVariant));
           setSpectatorMoveHistory(payload.moveHistory ?? []);
-          handoffPending = Boolean(payload.gameState?.askHandoffFrom);
-          setGameState(payload.gameState ?? null);
+          currentState = payload.gameState ?? null;
+          setGameState(currentState);
           setVariant(spectatorVariant);
           setPlayerCount(payload.playerCount ?? null);
           // Spectators should not carry over a player's previous turn timer.
@@ -605,13 +619,47 @@ export function useGameSocket({
 
         case 'game_state': {
           const { state } = msg as { state: PublicGameState };
+          if (state) _applyState(state);
+          break;
+        }
+
+        case 'game_delta': {
+          if (!currentState) break;
+          const { state, players: updates } = msg as {
+            state?: Partial<Omit<PublicGameState, 'askHandoffFrom'>> & { askHandoffFrom?: string | null };
+            players?: (Partial<Omit<GamePlayer, 'customTaunts'>> & {
+              playerId: string;
+              customTaunts?: GamePlayer['customTaunts'] | null;
+            })[];
+          };
           if (state) {
-            if (handoffPending && !state.askHandoffFrom) _discardAskAnimations();
-            handoffPending = Boolean(state.askHandoffFrom);
-            setGameState(state);
-            if (state.status === 'completed' || state.status === 'abandoned') _resetAskPlayback();
-            if (state.status === 'abandoned') setLastDeclareResult(null);
+            const next = { ...currentState };
+            Object.assign(next, state);
+            if (state.askHandoffFrom === null) delete next.askHandoffFrom;
+            _applyState(next);
           }
+          if (updates) {
+            const byId = new Map(updates.map(update => [update.playerId, update]));
+            setPlayers(previous => previous.map(player => {
+              const update = byId.get(player.playerId);
+              if (!update) return player;
+              const next = { ...player };
+              Object.assign(next, update);
+              if (update.customTaunts === null) delete next.customTaunts;
+              return next;
+            }));
+          }
+          break;
+        }
+
+        case 'spectator_delta': {
+          if (!spectating) break;
+          const { hands, moveHistory } = msg as { hands?: SpectatorHands; moveHistory?: SpectatorMoveEntry[] };
+          if (hands) {
+            const sorted = sortSpectatorHands(hands, variantRef.current);
+            setSpectatorHands(previous => ({ ...previous, ...sorted }));
+          }
+          if (moveHistory) setSpectatorMoveHistory(previous => [...previous, ...moveHistory]);
           break;
         }
 

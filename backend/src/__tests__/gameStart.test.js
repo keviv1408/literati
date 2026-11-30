@@ -90,7 +90,7 @@ function makeFakeRoom(overrides = {}) {
   };
 }
 
-// ── Fake game state returned by createGame mock ───────────────────────────────
+// ── Fake game state returned by startGame mock ───────────────────────────────
 
 function makeFakeGameState(overrides = {}) {
   return {
@@ -340,7 +340,7 @@ describe('handleStartGame() WS handler', () => {
     _setSupabaseClientFactory(() => mockSupabase);
 
     mockGameServer = {
-      createGame:              jest.fn().mockReturnValue(makeFakeGameState()),
+      startGame:              jest.fn().mockReturnValue(makeFakeGameState()),
       scheduleBotTurnIfNeeded: jest.fn(),
     };
     _setGameServer(mockGameServer);
@@ -470,7 +470,7 @@ describe('handleStartGame() WS handler', () => {
     await handleStartGame({ ws, userId: 'guest', isHost: true, roomCode: 'ABCDEF', clients });
     expect(write.eq).toHaveBeenCalledWith('host_guest_id', 'guest');
     expect(write.eq).toHaveBeenCalledWith('status', 'waiting');
-    expect(mockGameServer.createGame).not.toHaveBeenCalled();
+    expect(mockGameServer.startGame).not.toHaveBeenCalled();
     expect(allSent(ws)).toContainEqual(expect.objectContaining({ code: 'ROOM_NOT_WAITING' }));
   });
 
@@ -522,7 +522,7 @@ describe('handleStartGame() WS handler', () => {
     expect(startMsg.botsAdded).toHaveLength(6); // 2 humans + 6 bots
   });
 
-  it('calls createGame with correct roomId and variant from DB', async () => {
+  it('calls startGame with correct roomId and variant from DB', async () => {
     const code   = 'ROOM09';
     const hostWs = createMockWs();
     const fakeRoom = makeFakeRoom({
@@ -540,13 +540,14 @@ describe('handleStartGame() WS handler', () => {
 
     await handleStartGame({ ws: hostWs, userId: 'host-id', isHost: true, roomCode: code, clients });
 
-    expect(mockGameServer.createGame).toHaveBeenCalledWith(
+    expect(mockGameServer.startGame).toHaveBeenCalledWith(
       expect.objectContaining({
         roomCode:    code,
         roomId:      'room-uuid-123',
         variant:     'remove_2s',
         playerCount: 6,
       }),
+      expect.anything(),
     );
   });
 
@@ -647,7 +648,7 @@ describe('POST /api/rooms/:code/start', () => {
     rss._resetRoomState();
 
     mockGameServer = {
-      createGame:              jest.fn().mockReturnValue(makeFakeGameState()),
+      startGame:              jest.fn().mockReturnValue(makeFakeGameState()),
       scheduleBotTurnIfNeeded: jest.fn(),
     };
     rss._setGameServer(mockGameServer);
@@ -862,7 +863,7 @@ describe('POST /api/rooms/:code/start', () => {
     expect(res.body.botsAdded).toHaveLength(5); // 1 human + 5 bots
   });
 
-  it('keeps a guest recovery key out of game_starting and the response but passes it to createGame', async () => {
+  it('keeps a guest recovery key out of game_starting and the response but passes it to startGame', async () => {
     mockSupabase.auth.getUser.mockResolvedValue({
       data: { user: { id: 'host-id', email: 'host@test.com', user_metadata: {} } },
       error: null,
@@ -871,7 +872,7 @@ describe('POST /api/rooms/:code/start', () => {
       data: makeFakeRoom({ host_user_id: 'host-id', player_count: 6 }),
       error: null,
     });
-    const createGameSpy = jest.spyOn(require('../game/gameSocketServer'), 'createGame');
+    const createGameSpy = jest.spyOn(require('../game/gameSocketServer'), 'startGame');
 
     const key     = 'k'.repeat(32);
     const hostWs  = createMockWs();

@@ -105,7 +105,7 @@ function buildMockSupabase({ roomData = null, updateError = null } = {}) {
 /** Build a minimal mock game server (injectable via _setGameServer). */
 function buildMockGameServer() {
   return {
-    createGame:               jest.fn().mockReturnValue({ players: [], currentTurnPlayerId: null }),
+    startGame:               jest.fn().mockReturnValue({ players: [], currentTurnPlayerId: null }),
     scheduleBotTurnIfNeeded:  jest.fn(),
   };
 }
@@ -349,7 +349,7 @@ describe('handleStartGame ', () => {
 
     // Supabase.from('rooms').update({ status: 'starting' }).eq('code', ROOM) called
     expect(mockSupa.from).toHaveBeenCalledWith('rooms');
-    expect(mockSupa._update).toHaveBeenCalledWith({ status: 'starting' });
+    expect(mockSupa._update).toHaveBeenCalledWith({ status: 'starting', game_start_id: expect.any(String) });
     expect(mockSupa._eqWrite).toHaveBeenCalledWith('code', ROOM);
   });
 
