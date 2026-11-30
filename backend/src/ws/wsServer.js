@@ -41,7 +41,7 @@
  * { type: 'lobby-starting', roomCode, seats, botsAdded: string[] }
  */
 
-const { _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
+const { _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
 const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer, WebSocket } = require('ws');
@@ -60,7 +60,7 @@ const {
 } = require('../lobby/lobbyStore');
 const { blockPlayer } = require('../rooms/roomBlocklist');
 const lobbyManager = require('./lobbyManager');
-const { startLobbyTimer, cancelLobbyTimer, isLobbyTimerActive } = require('../matchmaking/lobbyTimer');
+const { startLobbyTimer, cancelLobbyTimer } = require('../matchmaking/lobbyTimer');
 const { fillWithBots } = require('../matchmaking/botFiller');
 const { toPublicSeat } = require('../game/gameInitService');
 const {
@@ -169,61 +169,58 @@ function broadcastToRoom(roomCode, data, excludeConnectionId) {
  */
 function _nextAvailableSeat(seats, playerCount) {
   for (let i = 0; i < playerCount; i++) {
-    if (!seats.has(i)) return i;
+    if (!seats.has(i) || seats.get(i).isBot) return i;
   }
   return -1;
 }
 
-/**
- * Trigger the game start sequence.
- *
- * Steps:
- * 1. Cancel any pending lobby fill timer (safe to call even if already fired).
- * 2. Retrieve the current seats from lobbyManager.
- * 3. Generate bot players for every empty seat.
- * 4. Add the bots to lobbyManager (so the full seat map is consistent).
- * 5. Update the room status in Supabase to 'starting'.
- * 6. Broadcast 'lobby-starting' to all connected human players.
- *
- * This function is safe to call multiple times for the same room; subsequent
- * calls are no-ops once the status transitions away from 'waiting'.
- *
- * @param {string} roomCode - Uppercase 6-char room code.
- * @param {number} playerCount - Total seats (6 or 8).
- * @returns {Promise<void>}
- */
+function _armLobbyTimer(roomCode, lobby) {
+  if (!lobby?.players.size || getLobby(roomCode) !== lobby) return;
+  const { started, expiresAt } = startLobbyTimer(roomCode, () => {
+    if (getLobby(roomCode) === lobby && lobby.players.size) return _handleTimerExpiry(roomCode, lobby);
+  });
+  if (started) broadcastToRoom(roomCode, { type: 'lobby-timer-started', roomCode, expiresAt });
+}
+
 async function _handleGameStart(roomCode, playerCount) {
-  // Cancel any pending timer (idempotent).
+  const lobby = getLobby(roomCode);
   cancelLobbyTimer(roomCode);
-
-  const lobbyRoom = lobbyManager.getLobbyRoom(roomCode);
-
-  // Determine the occupied seat map (may be null if no lobbyManager init happened).
-  const seats = lobbyRoom ? lobbyRoom.seats : new Map();
-
-  // Fill empty seats with bots.
-  const bots = fillWithBots(playerCount, seats);
-  for (const bot of bots) {
-    if (lobbyRoom) {
-      lobbyManager.addPlayerToLobby(roomCode, bot);
-    }
+  if (_startingRooms.has(roomCode)) {
+    _armLobbyTimer(roomCode, lobby);
+    return;
   }
+  _startingRooms.add(roomCode);
+  try {
+    await _startMatchmakingGame(roomCode, playerCount, lobby);
+  } finally {
+    _startingRooms.delete(roomCode);
+  }
+}
 
-  // Build the final seat snapshot (sorted by seatIndex).
-  const snapshotSeats = lobbyRoom
-    ? Array.from(lobbyRoom.seats.values()).sort((a, b) => a.seatIndex - b.seatIndex)
-    : bots;
-
+async function _startMatchmakingGame(roomCode, playerCount, lobby) {
+  const lobbyRoom = lobbyManager.getLobbyRoom(roomCode);
   const db = getSupabaseClient();
   let claimed;
   let gameState;
+  let bots;
+  let snapshotSeats;
   try {
     const { data: room, error } = await db.from('rooms')
       .select('id, card_removal_variant, spectator_token').eq('code', roomCode).maybeSingle();
     if (error) throw error;
-    if (!room) return;
+    if (!room || getLobby(roomCode) !== lobby) return;
     claimed = await _claimRoomStart(db, roomCode, 'waiting', undefined, undefined, true);
-    if (!claimed) return;
+    if (!claimed) {
+      _armLobbyTimer(roomCode, lobby);
+      return;
+    }
+    if (getLobby(roomCode) !== lobby || lobbyManager.getLobbyRoom(roomCode) !== lobbyRoom) {
+      await _releaseFailedStart(db, roomCode, claimed.game_start_id);
+      return;
+    }
+    const occupied = new Map(Array.from(lobbyRoom?.seats ?? []).filter(([, seat]) => !seat.isBot));
+    bots = fillWithBots(playerCount, occupied);
+    snapshotSeats = [...occupied.values(), ...bots].sort((a, b) => a.seatIndex - b.seatIndex);
     gameState = await _getGameServer().startGame({
       roomCode,
       roomId: room.id,
@@ -238,8 +235,15 @@ async function _handleGameStart(roomCode, playerCount) {
   } catch (err) {
     if (claimed) await _releaseFailedStart(db, roomCode, claimed.game_start_id);
     console.error('[game-start] Failed to start room', roomCode, err);
-    broadcastToRoom(roomCode, { type: 'error', message: 'Could not save the deal. Please try again.' });
+    if (getLobby(roomCode) === lobby) {
+      broadcastToRoom(roomCode, { type: 'error', message: 'Could not save the deal. Retrying automatically.' });
+      _armLobbyTimer(roomCode, lobby);
+    }
     return;
+  }
+
+  if (lobbyRoom && lobbyManager.getLobbyRoom(roomCode) === lobbyRoom) {
+    for (const bot of bots) lobbyManager.addPlayerToLobby(roomCode, bot);
   }
 
   // ── Broadcast to all connected human players ───────────────────────────────
@@ -276,7 +280,7 @@ async function _handleGameStart(roomCode, playerCount) {
  * @param {string} roomCode - Uppercase room code (passed by lobbyTimer).
  * @returns {Promise<void>}
  */
-async function _handleTimerExpiry(roomCode) {
+async function _handleTimerExpiry(roomCode, lobby = getLobby(roomCode)) {
   let playerCount;
   try {
     const supabase = getSupabaseClient();
@@ -286,11 +290,16 @@ async function _handleTimerExpiry(roomCode) {
       .eq('code', roomCode)
       .maybeSingle();
 
-    if (error || !data) {
+    if (error) throw error;
+    if (!data || getLobby(roomCode) !== lobby) {
       console.warn('[lobby-timer] Room not found in DB on expiry:', roomCode);
       return;
     }
 
+    if (data.status === 'starting') {
+      _armLobbyTimer(roomCode, lobby);
+      return;
+    }
     if (data.status !== 'waiting') {
       // Room is no longer waiting (already started, cancelled, etc.) — skip.
       return;
@@ -299,6 +308,7 @@ async function _handleTimerExpiry(roomCode) {
     playerCount = data.player_count;
   } catch (err) {
     console.error('[lobby-timer] DB error on timer expiry for room', roomCode, ':', err);
+    _armLobbyTimer(roomCode, lobby);
     return;
   }
 
@@ -546,21 +556,7 @@ async function handleJoinRoom(ws, connectionId, user, msg) {
       // Lobby is full — cancel any pending timer and start immediately.
       await _handleGameStart(upperCode, room.player_count);
     } else {
-      // Lobby still has open seats.
-      // Start the 2-minute timer if this is the first player to join.
-      if (!isLobbyTimerActive(upperCode)) {
-        const { started, expiresAt } = startLobbyTimer(
-          upperCode,
-          _handleTimerExpiry,
-        );
-        if (started) {
-          broadcastToRoom(upperCode, {
-            type:      'lobby-timer-started',
-            roomCode:  upperCode,
-            expiresAt,
-          });
-        }
-      }
+      _armLobbyTimer(upperCode, getLobby(upperCode));
     }
   }
 }
@@ -900,6 +896,7 @@ function createWsServer(httpServer) {
       if (removed) {
         // Also update lobbyManager connection registry and seat state.
         lobbyManager.removePlayerConnection(removed.roomCode, removed.playerId);
+        if (!getLobby(removed.roomCode)) cancelLobbyTimer(removed.roomCode);
 
         // Notify remaining players that this person disconnected.
         broadcastToRoom(removed.roomCode, {
