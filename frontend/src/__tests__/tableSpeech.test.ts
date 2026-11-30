@@ -1,5 +1,5 @@
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
-import { tableSpeechClip } from '@/lib/tableSpeech';
+import { englishAskParts, tableSpeechClip } from '@/lib/tableSpeech';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { AVATAR_VOICES } from '../../test/avatarVoices';
@@ -9,6 +9,15 @@ const seat = document.createElement('div');
 const ask: Extract<AskSpeechBubbleState, { variant: 'ask' }> = {
   variant: 'ask', seat, text: '', targetName: 'Leo', cards: ['12_c'],
 };
+
+it.each([['1_s', 'an'], ['8_c', 'an'], ['6_d', 'a']])('uses the spoken article for the crab asking for %s', (card, article) => {
+  expect(englishAskParts({ ...ask, cards: [card] }, 'crab')).toEqual([`Leo, do I hear ${article} `, '?']);
+});
+
+it('keeps the original wording for the raccoon and for multi-card asks', () => {
+  expect(englishAskParts(ask, 'raccoon')).toBeUndefined();
+  expect(englishAskParts({ ...ask, cards: ['1_h', '2_h'] }, 'frog')).toBeUndefined();
+});
 
 it.each(AVATAR_VOICES)('uses %s (%s) for every card question', (avatarId, creature, folder) => {
   const asker = { avatarId, displayName: 'Mina' };

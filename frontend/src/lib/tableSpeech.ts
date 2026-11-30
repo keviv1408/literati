@@ -1,10 +1,22 @@
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
+import type { CreatureKind } from '@/components/creatures/kind';
+import avatarAsks from '@/locales/en-avatar-asks.json';
 import type { Language } from '@/lib/i18n';
-import type { GamePlayer } from '@/types/game';
+import { parseCard, type GamePlayer } from '@/types/game';
 import { getAvatarCreature } from '@/utils/avatar';
 
 export function askQuestionKey(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>) {
   return 'asks.question.' + (bubble.questionKey ?? 'unnamed') + (bubble.leadIn ? 'WithLeadIn' : '');
+}
+
+export function englishAskParts(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, creature: CreatureKind) {
+  const { cards, targetName, leadIn } = bubble;
+  if (creature === 'raccoon' || cards.length !== 1) return;
+  const { rank } = parseCard(cards[0]);
+  const [opening, ending] = avatarAsks[creature]
+    .replace('{article}', rank === 1 || rank === 8 ? 'an' : 'a').split('{card}');
+  const address = targetName ? targetName + ', ' + opening[0].toLowerCase() + opening.slice(1) : opening;
+  return [leadIn ? leadIn + '. ' + address : address, ending];
 }
 
 export function tableSpeechClip(

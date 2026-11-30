@@ -9,7 +9,7 @@ The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Tur
 
 ## English games
 
-The game ships 52 card questions for each avatar. On a single-card ask, the asker speaks the card question and the target speaks the give or denial shown in its bubble. Both recordings come from `frontend/public/sounds/table/en`. The game’s volume and mute controls apply to both.
+The game ships 52 card questions for each avatar. The raccoon uses Amuro’s original “Can I have the…” recordings. The other 11 avatars use the quick asks in `frontend/src/locales/en-avatar-asks.json`. The exact text, voice ID and ElevenLabs credits for each take are in `docs/avatar-voice-credits.csv`. On a single-card ask, the asker speaks the card question and the target speaks the give or denial shown in its bubble. The prerecorded audio comes from `frontend/public/sounds/table/en`. The game’s volume and mute controls apply to both.
 
 For a multi-card request, play the existing success or denial effect for each attempted card. The question and replies appear as text. The original request size determines the audio through the last card. Declarations play their existing success or failure effect.
 
@@ -17,4 +17,4 @@ For a multi-card request, play the existing success or denial effect for each at
 
 Filter Render logs for `[table-voice]` and the room code. Each accepted `ask-result` includes a UTC timestamp, event ID, asker and target IDs and display names, card, outcome and bot speed.
 
-In the browser console, enable debug messages and filter for the same event ID. The player logs the requested clips, their scheduled delays and durations, and the last server ask and visible phase when each clip ends. Prerecorded clip IDs match the exact English lines in `recordings.tsv`.
+In the browser console, enable debug messages and filter for the same event ID. The player logs the requested clips, their scheduled delays and durations, and the last server ask and visible phase when each clip ends.

@@ -289,7 +289,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           </footer>
           <DragOverlay dropAnimation={null}>{dragged && <PlayingCard cardId={dragged} size="md" selected />}</DragOverlay>
         </DeclarationDndContext>
-        {bubble && <AskSpeechBubbleOverlay bubble={bubble} />}
+        {bubble && <AskSpeechBubbleOverlay players={players} bubble={bubble} />}
       </div>
       {stage === 'intro' && <div className={styles.popupOverlay}>
         <TutorialIntro onDone={() => { unlockGameAudio(); setStage('play'); }} onExit={() => dialog.current?.close()} />

@@ -126,7 +126,7 @@ it.each(AVATAR_VOICES.flatMap((voice, index) => [true, false].map(success => ({
   await act(async () => {});
   view.rerender(<Table />);
   await act(async () => {});
-  const question = `/sounds/table/en/${askerVoice[2]}/ask/4_d.wav`;
+  const question = `/sounds/table/en/${askerVoice[2]}/ask/4_d.wav` + (askerVoice[2] === 'amuro' ? '' : '?v=2');
   expect(_clipLabels()).toEqual([question]);
   const asking = [...sources];
   view.rerender(<Table turn="target" />);

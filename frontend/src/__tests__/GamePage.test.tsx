@@ -873,7 +873,7 @@ describe('GamePage — in_progress game view', () => {
 
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeTruthy();
       expect(screen.getByTestId('ask-speech-bubble-text').textContent).toBe(
-        'Carol, can I have the 5♥?',
+        'Carol, cue the 5♥, darling.',
       );
       const banner = screen.getByTestId('last-move-display');
       expect(banner.textContent).toBe('Me asked Carol for 5♥ - ?');
@@ -1113,7 +1113,7 @@ describe('queued ask animations', () => {
       await _advanceTime(20);
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
       if (language === 'en') {
-        expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/gecko/ask/5_h.wav');
+        expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/gecko/ask/5_h.wav?v=2');
         expect(start).toHaveBeenCalledTimes(1);
       }
       await _advanceTime(1400);
@@ -1699,7 +1699,7 @@ describe('GamePage — game controls always available', () => {
 
         const bubbleText = screen.getByTestId('ask-speech-bubble-text').textContent ?? '';
         expect(bubbleText).toMatch(
-          /^(Locking in|Pretty sure)\. Me, can I have the A♥\?$/,
+          /^(Locking in|Pretty sure)\. Me, may I take your A♥\?$/,
         );
       } finally {
         jest.useRealTimers();

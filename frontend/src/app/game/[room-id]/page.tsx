@@ -1403,7 +1403,7 @@ export default function GamePage({ params }: PageProps) {
         </div>
       )}
 
-      {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}
+      {speechBubble && <AskSpeechBubbleOverlay players={players} bubble={speechBubble} />}
 
     </div>
     </VoiceProvider>
