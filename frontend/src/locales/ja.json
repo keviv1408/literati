@@ -334,6 +334,9 @@
     "change": "変更"
   },
   "account": {
+    "signedIn": "ログイン中",
+    "playerSettings": "プレイヤー設定",
+    "signInForSettings": "プレイヤー設定を変更するにはログインしてください。",
     "defaultLanguage": "既定の言語",
     "defaultAvatar": "既定のアバター",
     "saveSettings": "設定を保存",
@@ -935,9 +938,11 @@
       "back": "← 戻る",
       "cancelDeclaration": "宣言をキャンセル"
     },
-    "InlineDeclareTray": {
-      "clickAnywhereOutsideToCancel": "枠の外をクリックするとキャンセルできます。"
-    },
+    "inTransit": "移動中",
+    "unassigned": "未割当",
+    "dropOn": "{{name}} に割り当て",
+    "reassignCard": "{{card}}は{{name}}さんに割り当て済みです。選択またはドラッグして変更できます。",
+    "inlineInstructions": "Enterキーまたはスペースキーでカードを選択します。Tabキーで味方に移動し、Enterキーまたはスペースキーで割り当てます。割り当てを変更するには、カードの列からもう一度選択します。自分の手札は変更できません。",
     "progressLabel": "{{name}}が{{halfSuit}}を宣言中。{{total}}枚中{{assigned}}枚を割り当て済み",
     "timer": {
       "remaining": "宣言の締め切りまで残り{{count}}秒",

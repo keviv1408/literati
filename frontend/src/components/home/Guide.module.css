@@ -25,12 +25,15 @@
 .profilePanel {
   position: absolute; z-index: 10; top: calc(100% + .5rem); right: 0;
   max-height: calc(100dvh - 5rem); overflow-y: auto;
-  width: min(20rem, calc(100vw - 2 * var(--gutter))); padding: 1rem;
+  width: min(16rem, calc(100vw - 2 * var(--gutter))); padding: .75rem;
   border: 1px solid var(--line); border-radius: .65rem; background: var(--color-felt-panel);
   box-shadow: 0 .65rem 1.5rem #071a1770; overflow-wrap: anywhere; font-size: .875rem;
 }
 .guest { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-.guest:has(+ section) { padding-bottom: .6rem; margin-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.identity { display: flex; align-items: center; gap: .65rem; margin-bottom: .25rem; padding: 0 .25rem .5rem; border-bottom: 1px solid var(--line); }
+.identity > div { display: grid; place-items: center; width: 2.75rem; flex-shrink: 0; }
+.identity svg { width: 1.35rem; height: 1.35rem; }
+.profilePanel > label + section { margin-top: .75rem; }
 .guest button { min-height: 2.75rem; color: var(--gold); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .profilePanel section button { min-height: 2.75rem; }
 .hero {
@@ -57,7 +60,7 @@
 .play::after { content: '→'; font-size: 1.65rem; font-weight: 400; }
 .play:hover { background: var(--color-copper-hover); }
 .play:disabled { opacity: .7; }
-.read { display: inline-flex; align-items: center; gap: .7rem; font-size: .84rem; color: #ece8d8; }
+.read { display: inline-flex; align-items: center; min-height: 2.75rem; gap: .7rem; font-size: .84rem; color: #ece8d8; }
 .read span { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--color-sage); border-radius: 50%; color: var(--gold); }
 .cover { position: relative; width: 100%; aspect-ratio: 1.18; display: grid; place-items: center; }
 .cover::before, .cover::after { content: ''; position: absolute; width: 98%; height: 77%; border: 1px solid var(--line); border-radius: 50%; transform: rotate(-25deg); }

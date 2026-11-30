@@ -2,9 +2,9 @@
 
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { t } from '@/lib/i18n';
-import DeclarationDndContext from '@/components/DeclarationDndContext';
+import DeclarationDndContext, { declarationSeatCollision } from '@/components/DeclarationDndContext';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors } from '@dnd-kit/core';
+import { PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { VoiceProvider } from '@/contexts/VoiceContext';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
@@ -27,7 +27,7 @@ import DeclarationCardReveal from './DeclarationCardReveal';
 import DeclaredBooksTable from './DeclaredBooksTable';
 import { TableScore } from './GameHeader';
 import InlineAskTray from './InlineAskTray';
-import { DeclareDropSeat } from './InlineDeclare';
+import { DeclareDragOverlay, DeclareDropSeat } from './InlineDeclare';
 import InlineDeclareTray from './InlineDeclareTray';
 import LastMoveDisplay from './LastMoveDisplay';
 import PlayingCard from './PlayingCard';
@@ -59,7 +59,6 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const [assignment, setAssignment] = useState<Record<CardId, string>>({});
   const [declarationResult, setDeclarationResult] = useState<DeclarationResultPayload | null>(null);
   const [selected, setSelected] = useState<CardId | null>(null);
-  const [dragged, setDragged] = useState<CardId | null>(null);
   const [hint, setHint] = useLocalizedMessage();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
@@ -126,7 +125,6 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
     setPicker(null);
     setRequested([]);
     setSelected(null);
-    setDragged(null);
     setHint(null);
   }
 
@@ -204,7 +202,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       <div className={styles.seat}>
         {seat}
         {id !== 'you' && (
-          <div className={styles.openCards} role="group" aria-label={t('practice.faceUpCards', { player: player.displayName })}>
+          <div className={styles.openCards} data-above={picker === 'declare' && player.teamId === 1 || undefined} role="group" aria-label={t('practice.faceUpCards', { player: player.displayName })}>
             {sortHand(table.hands[id]).map(card => (
               <div className={styles.mini} key={card}>
                 <PlayingCard cardId={card} size="sm" />
@@ -215,9 +213,9 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
         )}
       </div>
     );
-    if (picker !== 'declare' || player.teamId !== 1) return practiceSeat;
+    if (picker !== 'declare') return practiceSeat;
     return (
-      <DeclareDropSeat playerId={id} name={player.displayName} isMe={id === 'you'} disabled={false}
+      <DeclareDropSeat playerId={id} name={player.displayName} isMe={id === 'you'} isOpponent={player.teamId !== 1} disabled={false}
         hasSelectedCard={!!selected} onTapZone={() => { if (selected) assign(selected, id); }}
         assignedCards={diamonds.filter(c => assignment[c] === id)}
         onRemoveCard={card => {
@@ -233,7 +231,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       aria-labelledby={stage === 'intro' ? 'intro-title' : stage === 'done' ? 'practice-popup-title' : undefined}
       aria-describedby={stage === 'done' ? 'practice-popup-rules practice-popup-note' : undefined}>
       <div inert={showPopup} aria-hidden={showPopup} className="relative isolate flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950" onClickCapture={event => {
-        if (!picker || !(event.target instanceof Element)) return;
+        if (picker !== 'ask' || !(event.target instanceof Element)) return;
         if (!event.target.closest('.action-tray, [data-ask-targetable="true"], [data-testid="declare-drop-seat"], [role="radiogroup"]')) closePicker();
       }}>
         <header className="player-header">
@@ -243,12 +241,11 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
         </header>
         <LastMoveDisplay message={lastMove} players={players} />
         <DeclarationCardReveal reveal={stage === 'play' ? declarationResult : null} players={players} variant={TUTORIAL_VARIANT} />
-        <DeclarationDndContext sensors={sensors} collisionDetection={pointerWithin}
-          onDragStart={({ active }) => { setDragged(String(active.id).replace(/^declare-/, '')); setSelected(null); }}
+        <DeclarationDndContext sensors={sensors} collisionDetection={declarationSeatCollision} autoScroll={false}
+          onDragStart={() => setSelected(null)}
           onDragEnd={({ active, over }) => {
-            setDragged(null);
-            if (over) assign(String(active.id).replace(/^declare-/, ''), String(over.id));
-          }} onDragCancel={() => setDragged(null)}>
+            if (over) assign(active.data.current?.cardId, String(over.id));
+          }}>
           <div className="relative flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 lg:px-5">
             <div className="game-table-space h-full w-full">
               <CircularGameTable players={players} myPlayerId="you" playerCount={6} currentTurnPlayerId={table.turn}
@@ -262,7 +259,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           </div>
           <footer className="hand-tray relative z-20 border-t px-3 py-2.5 lg:px-5 lg:py-3" data-testid="practice-hand-area">
             <div className="mx-auto flex w-full max-w-[82rem] flex-col gap-2">
-              {stage === 'play' && !declarationResult && (
+              {stage === 'play' && !declarationResult && picker !== 'declare' && (
                 <div className="hand-status">
                   <span role="status" ref={instruction} tabIndex={-1} className="text-sm font-medium text-slate-200">{prompt()}</span>
                   {canAct && picker !== 'ask' && <ActionModeToggle declareMode={declareMode}
@@ -276,9 +273,9 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
                     setRequested(previous => previous.includes(card) ? previous.filter(c => c !== card) : [...previous, card]);
                   }} />
               ) : picker === 'declare' ? (
-                <InlineDeclareTray halfSuitId="low_d" unassignedCards={remaining} selectedCard={selected}
-                  assignedCount={diamonds.length - remaining.length} totalCards={diamonds.length} isComplete={!remaining.length}
-                  isLoading={false} onTimerExpiry={() => {}} onConfirm={confirm}
+                <InlineDeclareTray halfSuitId="low_d" cards={diamonds} selectedCard={selected}
+                  assignment={assignment} players={players} myPlayerId="you" instruction={prompt()}
+                  isLoading={false} onTimerExpiry={() => {}} onConfirm={confirm} onCancel={closePicker}
                   onTapCard={card => { setHint(null); setSelected(selected === card ? null : card); }} />
               ) : (
                 <HalfSuitHand hand={table.hands.you} variant={TUTORIAL_VARIANT}
@@ -287,7 +284,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
               )}
             </div>
           </footer>
-          <DragOverlay dropAnimation={null}>{dragged && <PlayingCard cardId={dragged} size="md" selected />}</DragOverlay>
+          <DeclareDragOverlay />
         </DeclarationDndContext>
         {bubble && <AskSpeechBubbleOverlay players={players} bubble={bubble} />}
       </div>

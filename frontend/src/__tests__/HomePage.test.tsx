@@ -110,11 +110,32 @@ describe('Home entry points', () => {
     process.env = originalEnv;
   });
 
-  it('shows the custom-voice signup prompt beside the guest sign-in controls', () => {
+  it('offers guests language and sign-in in the profile menu', () => {
+    render(<Home />);
+    const trigger = screen.getByRole('button', { name: 'Profile' });
+    expect(trigger.querySelector('[data-creature]')).toBeNull();
+    fireEvent.click(trigger);
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
+    expect(screen.queryByText(/spoken taunts/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Player settings' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Google/ })).toBeVisible();
+  });
+
+  it('opens the profile and announces an unsuccessful Google return', () => {
+    window.history.replaceState({}, '', '/?signin=failed');
+    render(<Home />);
+    expect(screen.getByRole('button', { name: 'Profile' })).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent('Google sign-in didn’t finish');
+    expect(window.location.search).toBe('');
+  });
+
+  it('keeps Google account controls off Android', () => {
+    process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
     render(<Home />);
     fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
-    expect(screen.getByText('Sign up to give your avatar its own spoken taunts.')).toBeVisible();
-    expect(screen.getByRole('button', { name: /Google/ })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Player settings' })).toBeNull();
   });
 
   it('creates the bot game with the signed-in account even when a guest identity exists', async () => {
@@ -124,16 +145,29 @@ describe('Home entry points', () => {
       displayName: 'Ada',
       loading: false,
     });
+    const profile = jest.spyOn(Account, 'useAccountProfile').mockReturnValue({
+      profile: { avatar_id: 'avatar-3', display_name: 'Ada', default_language: 'en' },
+      failed: false, retry: jest.fn(), save: jest.fn(),
+    });
     try {
       mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
       mockCreatePrivateLobby.mockResolvedValue({ code: 'ABC123' });
       await act(async () => { render(<Home />); });
       const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
       expect(nav.queryByRole('button', { name: 'Sign out' })).toBeNull();
-      fireEvent.click(nav.getByRole('button', { name: 'Profile' }));
-      expect(nav.getByText('Signed in as Ada')).toBeVisible();
+      const trigger = nav.getByRole('button', { name: 'Profile' });
+      expect(trigger.querySelector('[data-creature="frog"]')).toBeInTheDocument();
+      fireEvent.click(trigger);
+      expect(nav.getByText('Ada')).toBeVisible();
+      expect(nav.getByText('Signed in')).toBeVisible();
+      expect(nav.getByRole('link', { name: 'Player settings' })).toHaveAttribute('href', '/settings');
       expect(nav.getByRole('link', { name: 'My stats' })).toHaveAttribute('href', '/stats');
       expect(nav.getByRole('button', { name: 'Sign out' })).toBeEnabled();
+      expect(nav.queryByTestId('avatar-picker')).toBeNull();
+      expect(nav.queryByText('Custom taunts')).toBeNull();
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play with bots' })); });
       expect(mockCreatePrivateLobby).toHaveBeenCalledWith(6, 'Ada', {
         bearerToken: 'account-token', recoveryKey: null, startWithBots: true,
@@ -142,6 +176,7 @@ describe('Home entry points', () => {
     } finally {
       mockGuest = null;
       account.mockRestore();
+      profile.mockRestore();
     }
   });
 

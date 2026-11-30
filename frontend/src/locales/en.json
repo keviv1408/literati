@@ -334,6 +334,9 @@
     "change": "Change"
   },
   "account": {
+    "signedIn": "Signed in",
+    "playerSettings": "Player settings",
+    "signInForSettings": "Sign in to edit your player settings.",
     "defaultLanguage": "Default language",
     "defaultAvatar": "Default avatar",
     "saveSettings": "Save settings",
@@ -935,9 +938,11 @@
       "back": "← Back",
       "cancelDeclaration": "Cancel Declaration"
     },
-    "InlineDeclareTray": {
-      "clickAnywhereOutsideToCancel": "Click anywhere outside to cancel."
-    },
+    "inTransit": "In transit",
+    "unassigned": "Unassigned",
+    "dropOn": "Drop on {{name}}",
+    "reassignCard": "{{card}}, assigned to {{name}}. Select or drag to change the holder.",
+    "inlineInstructions": "Press Enter or Space to select a card. Tab to a teammate and press Enter or Space to assign it. Select an assigned card in the tray to change its holder. Your own cards are fixed.",
     "progressLabel": "{{name}} is declaring {{halfSuit}}, {{assigned}} of {{total}} cards assigned",
     "timer": {
       "remaining": "{{count}} seconds remaining to complete declaration",

@@ -1,7 +1,7 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountProvider, useAccount } from '@/contexts/AccountContext';
-import AccountPreferences from '@/components/AccountPreferences';
+import PlayerSettingsPage from '@/app/settings/page';
 import { i18n, selectLanguage } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -11,8 +11,16 @@ jest.mock('@/lib/supabase/client', () => ({ getSupabaseBrowserClient: jest.fn() 
 function Settings() {
   useLanguage();
   const { displayName } = useAccount();
-  return <><p>{displayName}</p><AccountPreferences /></>;
+  return <><p>{displayName}</p><PlayerSettingsPage /></>;
 }
+
+it('requires sign-in before showing private settings to a direct visitor', () => {
+  render(<PlayerSettingsPage />);
+  expect(screen.getByRole('heading', { name: 'Player settings' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByText('Custom taunts')).toBeNull();
+});
 
 it('saves the signed-in profile and restores its defaults with a different device language', async () => {
   const row = { display_name: 'Original', avatar_id: 'avatar-1', default_language: null };

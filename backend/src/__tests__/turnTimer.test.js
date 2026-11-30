@@ -365,7 +365,7 @@ describe('scheduleBotTurnIfNeeded', () => {
     removeConnection('TIMER1', 'p1');
   });
 
-  it.each([3000, 5000, 12000])('lets a successful bot pickup finish at room speed %i', async speed => {
+  it.each([6000, 8000, 10000])('lets a successful bot pickup finish at room speed %i', async speed => {
     const gs = makeGame({ botPlayers: ['p1'] });
     gs.botDelayMs = speed;
     gs.hands.set('p1', new Set(['1_h']));
@@ -419,7 +419,6 @@ describe('scheduleBotTurnIfNeeded', () => {
 
   it.each([false, true])('hands over at denial exit and paces the next bot (respondent is a bot: %s)', async isBot => {
     const gs = makeGame({ botPlayers: isBot ? ['p2'] : [] });
-    gs.botDelayMs = 5000;
     gs.hands.set('p1', new Set(['1_h']));
     gs.hands.set('p2', new Set(['3_h']));
     setGame('TIMER1', gs);

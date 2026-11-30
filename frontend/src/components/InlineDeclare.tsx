@@ -1,34 +1,26 @@
 'use client';
-import { t } from '@/lib/i18n';
-
-/**
- * InlineDeclare — sub-components for the inline (no-modal) declaration flow.
- *
- * Instead of a modal overlay, declaring happens directly on the game table:
- * 1. Player enters "declare mode" via the Declare toggle button
- * 2. Cards in hand get a purple glow; player clicks a card to select its half-suit
- * 3. Non-hand cards from that half-suit appear in a floating pool
- * 4. Player drags (or taps) cards to teammate avatar seats (which become drop zones)
- * 5. A floating "Confirm" button appears when all 6 cards are assigned
- *
- * Components exported:
- * - DeclareDropSeat: wrapper that makes a GamePlayerSeat a droppable zone
- * - DeclareDraggableCard: a card in the unassigned pool that can be dragged
- * - DeclareCardPool: the floating pool of unassigned cards (center of table)
- * - DeclareActionBar: floating confirm/cancel buttons
- */
 
 import React from 'react';
-import { useDraggable, useDroppable } from '@dnd-kit/core';
-import PlayingCard from './PlayingCard';
-import { cardLabel, cardRankLabel, halfSuitLabel, parseCard } from '@/types/game';
+import { DragOverlay, useDndContext, useDraggable, useDroppable } from '@dnd-kit/core';
+import { t } from '@/lib/i18n';
+import { cardLabel, halfSuitLabel } from '@/types/game';
 import type { CardId, HalfSuitId } from '@/types/game';
-import DeclarationTimerBar from './DeclarationTimerBar';
 import type { DeclarationTimerPayload } from '@/hooks/useGameSocket';
+import PlayingCard from './PlayingCard';
+import DeclarationTimerBar from './DeclarationTimerBar';
 
-// ── DeclareDraggableCard ──────────────────────────────────────────────────────
+export function DeclareDragOverlay() {
+  const { active } = useDndContext();
+  const cardId = active?.data.current?.cardId;
+  return (
+    <div className="declare-drag-layer" aria-hidden="true">
+      <DragOverlay dropAnimation={null}>
+        {cardId && <PlayingCard cardId={cardId} size="md" className="rotate-3 shadow-xl" />}
+      </DragOverlay>
+    </div>
+  );
+}
 
-/** A card in the unassigned pool that can be dragged to a teammate seat. */
 export function DeclareDraggableCard({
   cardId,
   isSelected,
@@ -36,6 +28,7 @@ export function DeclareDraggableCard({
   size = 'md',
   disabled = false,
   label,
+  seatChip = false,
 }: {
   cardId: CardId;
   isSelected: boolean;
@@ -43,9 +36,11 @@ export function DeclareDraggableCard({
   size?: 'sm' | 'md' | 'lg' | 'xl';
   disabled?: boolean;
   label?: string;
+  seatChip?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `declare-${cardId}`,
+    id: `${seatChip ? 'seat' : 'declare'}-${cardId}`,
+    data: { cardId },
     attributes: { roleDescription: t('declarations.drag.role') },
     disabled,
   });
@@ -57,12 +52,11 @@ export function DeclareDraggableCard({
       {...attributes}
       {...listeners}
       disabled={disabled}
-      className={[
-        'block touch-none select-none rounded-md cursor-grab active:cursor-grabbing disabled:cursor-default',
-        isDragging ? 'opacity-30' : '',
-        isSelected ? 'ring-2 ring-amber-400' : '',
-      ].join(' ')}
-      onClick={(event) => {
+      aria-pressed={isSelected}
+      className={seatChip ? 'declare-chip' : 'declare-card'}
+      data-red={/[hd]$/.test(cardId) || undefined}
+      data-dragging={isDragging || undefined}
+      onClick={event => {
         event.stopPropagation();
         onTap();
       }}
@@ -70,7 +64,7 @@ export function DeclareDraggableCard({
       data-testid="declare-draggable-card"
       data-card-id={cardId}
     >
-      <PlayingCard cardId={cardId} size={size} selected={isSelected} />
+      {seatChip ? cardLabel(cardId) : <PlayingCard cardId={cardId} size={size} />}
     </button>
   );
 }
@@ -84,6 +78,7 @@ export function DeclareDropSeat({
   onTapZone,
   onRemoveCard,
   isMe,
+  isOpponent,
   disabled,
 }: {
   playerId: string;
@@ -94,55 +89,52 @@ export function DeclareDropSeat({
   onTapZone: () => void;
   onRemoveCard: (cardId: CardId) => void;
   isMe: boolean;
+  isOpponent: boolean;
   disabled: boolean;
 }) {
-  const canAssign = !isMe && !disabled;
-  const { setNodeRef, isOver } = useDroppable({ id: playerId, data: { name }, disabled: !canAssign });
+  const canAssign = !isMe && !isOpponent && !disabled;
+  // Register every seat so a near miss cannot land on the wrong team.
+  const { setNodeRef, isOver } = useDroppable({ id: playerId, data: { name, canAssign } });
+  if (isOpponent) return <div ref={setNodeRef}>{children}</div>;
 
   return (
     <div
       ref={setNodeRef}
-      className="relative"
+      className="declare-seat"
+      data-self={isMe || undefined}
+      data-eligible={canAssign || undefined}
+      data-over={isOver || undefined}
       onClick={canAssign && hasSelectedCard ? onTapZone : undefined}
       aria-disabled={!canAssign}
       data-testid="declare-drop-seat"
       data-player-id={playerId}
     >
-      <div className={[
-        'rounded-xl',
-        isMe ? '' : isOver ? 'ring-2 ring-amber-400' : 'ring-2 ring-violet-500/60',
-      ].join(' ')}>
+      <div className="declare-seat-face">
         {children}
+        {canAssign && hasSelectedCard && (
+          <button
+            type="button"
+            className="declare-seat-target"
+            aria-label={t('declarations.assignLabel', { name })}
+          />
+        )}
+        {canAssign && (
+          <span className="declare-drop-label" aria-hidden="true">
+            {t('declarations.dropOn', { name })}
+          </span>
+        )}
       </div>
-      {canAssign && hasSelectedCard && (
-        <button
-          type="button"
-          className="absolute inset-0 z-20 rounded-xl cursor-pointer focus-visible:ring-2 focus-visible:ring-amber-400"
-          aria-label={t('declarations.assignLabel', { name })}
-        />
-      )}
       {assignedCards.length > 0 && (
         <div className="seat-assignment-cards" aria-label={t('declarations.assignedLabel', { name })} role="group">
-          {assignedCards.map(cardId => (
-            <div className="seat-assignment-slot" key={cardId}>
-              {isMe ? (
-                <div title={t('declarations.fixedCard', { card: cardLabel(cardId) })}>
-                  <PlayingCard cardId={cardId} size="sm" />
-                </div>
-              ) : (
-                <DeclareDraggableCard
-                  cardId={cardId}
-                  isSelected={false}
-                  size="sm"
-                  disabled={disabled}
-                  label={t('declarations.unassignLabel', { card: cardLabel(cardId), name })}
-                  onTap={() => onRemoveCard(cardId)}
-                />
-              )}
-              <span className="seat-card-rank" aria-hidden="true">
-                {cardRankLabel(parseCard(cardId).rank)}
-              </span>
-            </div>
+          {assignedCards.map(cardId => isMe ? (
+            <span key={cardId} className="declare-chip" data-red={/[hd]$/.test(cardId) || undefined}
+              role="img" aria-label={t('declarations.fixedCard', { card: cardLabel(cardId) })}>
+              {cardLabel(cardId)}
+            </span>
+          ) : (
+            <DeclareDraggableCard key={cardId} cardId={cardId} seatChip isSelected={false} disabled={disabled}
+              label={t('declarations.unassignLabel', { card: cardLabel(cardId), name })}
+              onTap={() => onRemoveCard(cardId)} />
           ))}
         </div>
       )}

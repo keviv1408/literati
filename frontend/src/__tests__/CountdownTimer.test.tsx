@@ -24,8 +24,8 @@
  * • Seconds text is rendered with base slate colour above warning threshold
  * Warning state (≤ WARNING_THRESHOLD_S seconds remaining):
  * • Fill switches to red colour class in warning zone
- * • Seconds label gains animate-pulse class in warning zone
- * • Label gains animate-pulse class in warning zone
+ * • Seconds label stays steady in the warning zone
+ * • Label stays steady in the warning zone
  * • Fill uses red even when isMyTimer=false in warning zone
  * Already-expired timer:
  * • Renders without crashing when expiresAt is already in the past
@@ -216,16 +216,18 @@ describe('CountdownTimer — warning state', () => {
     expect(fill.className).toContain('bg-red-500');
   });
 
-  it('seconds label gains animate-pulse class in warning zone', () => {
+  it('seconds label stays steady in the warning zone', () => {
     renderTimer(5_000);
     const secsEl = screen.getByTestId('countdown-timer-seconds');
-    expect(secsEl.className).toContain('animate-pulse');
+    expect(secsEl).toHaveClass('text-red-400', 'w-[4ch]', 'tabular-nums');
+    expect(secsEl).not.toHaveClass('animate-pulse');
   });
 
-  it('label element gains animate-pulse class in warning zone', () => {
+  it('label element stays steady in the warning zone', () => {
     renderTimer(5_000);
     const labelEl = screen.getByTestId('countdown-timer-label');
-    expect(labelEl.className).toContain('animate-pulse');
+    expect(labelEl).toHaveClass('text-red-400');
+    expect(labelEl).not.toHaveClass('animate-pulse');
   });
 
   it('fill uses red even when isMyTimer=false in warning zone', () => {

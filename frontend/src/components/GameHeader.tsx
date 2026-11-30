@@ -5,7 +5,7 @@ import Translate from '@/components/Translate';
 
 import { useEffect, useRef, useState } from 'react';
 import type { GameWsStatus } from '@/hooks/useGameSocket';
-import { DEFAULT_BOT_DELAY_MS, type PublicGameState } from '@/types/game';
+import { DEFAULT_BOT_DELAY_MS, MAX_BOT_DELAY_MS, MIN_BOT_DELAY_MS, type PublicGameState } from '@/types/game';
 import MuteToggle from './MuteToggle';
 import LanguageControl from './LanguageControl';
 
@@ -85,7 +85,7 @@ export default function GameHeader({
             <MuteToggle className="header-menu-row" muted={muted} onToggle={onToggleMute} />
             <label className="header-bot-speed">
               <span><Translate i18nKey="game.botSpeed" values={{ count: delay / 1000 }} components={{ value: <span className="menu-value" data-testid="bot-speed-value" /> }} /></span>
-              <input type="range" min={3000} max={12000} step={1000} value={delay}
+              <input type="range" min={MIN_BOT_DELAY_MS} max={MAX_BOT_DELAY_MS} step={1000} value={delay}
                 onChange={(event) => onBotSpeed(Number(event.target.value))} disabled={!connected}
                 aria-label={t('game.GameHeader.botSpeed')} data-testid="bot-speed-slider" />
             </label>

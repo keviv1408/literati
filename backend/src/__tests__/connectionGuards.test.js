@@ -172,6 +172,25 @@ describe('connection-handler guards', () => {
 
   const player = (pid) => gs.players.find((p) => p.playerId === pid);
 
+  test('broadcasts bot delays from 6 to 10 seconds and rejects values outside the range', async () => {
+    const { ws, messages } = await connect(`token=${p1Token}`);
+    const other = await connect(`token=${p2Token}`);
+    await waitFor(() => [messages, other.messages].every(frames => frames.some(m => m.type === 'game_init')));
+
+    for (const delayMs of [10_000, 6_000]) {
+      const start = other.messages.length;
+      ws.send(JSON.stringify({ type: 'set_bot_speed', delayMs }));
+      await waitFor(() => other.messages.slice(start).some(m => m.type === 'game_state' && m.state.botDelayMs === delayMs));
+    }
+
+    for (const delayMs of [5_999, 10_001]) {
+      const start = messages.length;
+      ws.send(JSON.stringify({ type: 'set_bot_speed', delayMs }));
+      await waitFor(() => messages.slice(start).some(m => m.code === 'INVALID_BOT_SPEED'));
+      expect(gs.botDelayMs).toBe(6_000);
+    }
+  });
+
   test('a socket that closes during auth never evicts the live socket', async () => {
     const b = await connect(`token=${p1Token}`);
     await waitFor(() => b.messages.some((m) => m.type === 'game_init'));

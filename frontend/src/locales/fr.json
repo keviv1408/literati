@@ -335,6 +335,9 @@
     "change": "Changer"
   },
   "account": {
+    "signedIn": "Session ouverte",
+    "playerSettings": "Paramètres du joueur",
+    "signInForSettings": "Connectez-vous pour modifier vos paramètres de joueur.",
     "defaultLanguage": "Langue par défaut",
     "defaultAvatar": "Avatar par défaut",
     "saveSettings": "Enregistrer",
@@ -965,9 +968,11 @@
       "back": "← Retour",
       "cancelDeclaration": "Annuler la déclaration"
     },
-    "InlineDeclareTray": {
-      "clickAnywhereOutsideToCancel": "Clique à l’extérieur pour annuler."
-    },
+    "inTransit": "En transit",
+    "unassigned": "À attribuer",
+    "dropOn": "Déposer sur {{name}}",
+    "reassignCard": "{{card}}, carte attribuée à {{name}}. Sélectionne-la ou fais-la glisser pour changer de joueur.",
+    "inlineInstructions": "Appuie sur Entrée ou Espace pour sélectionner une carte. Va jusqu’à un partenaire avec Tab, puis appuie sur Entrée ou Espace pour lui attribuer la carte. Pour modifier une attribution, sélectionne la carte dans la rangée. Tes propres cartes sont fixes.",
     "progressLabel": "{{name}} déclare la demi-couleur {{halfSuit}}, {{assigned}} cartes attribuées sur {{total}}",
     "timer": {
       "remaining": "{{count}} secondes restantes pour terminer la déclaration",

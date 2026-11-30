@@ -7,7 +7,7 @@ import { useAccount } from '@/contexts/AccountContext';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
 export default function AccountControls({ signInOnly = false, onSignInFailure }: { signInOnly?: boolean; onSignInFailure?: () => void }) {
-  const { session, loading, displayName } = useAccount();
+  const { session, loading } = useAccount();
   const signedIn = !!session && !signInOnly;
   const [busy, setBusy] = useState(false);
   const [messageKey, setMessageKey] = useState('');
@@ -41,12 +41,20 @@ export default function AccountControls({ signInOnly = false, onSignInFailure }:
   }
 
   return (
-    <section aria-label={t('account.playerAccount')} className="space-y-2 text-sm text-emerald-100">
-      {signedIn && <p>{t('account.signedInAs', { name: displayName })}</p>}
-      <div className="flex items-center justify-center gap-4">
-        {signedIn && <Link className="font-semibold underline underline-offset-4" href="/stats">{t('account.myStats')}</Link>}
+    <section aria-label={t('account.playerAccount')} className="space-y-2 text-sm text-paper">
+      <div className="grid">
+        {signedIn && <>
+          <Link className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href="/settings">
+            {t('account.playerSettings')}<span aria-hidden="true">›</span>
+          </Link>
+          <Link className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href="/stats">
+            {t('account.myStats')}<span aria-hidden="true">›</span>
+          </Link>
+        </>}
         <button type="button" onClick={_changeAccount} disabled={busy || loading}
-          className="rounded-lg border border-emerald-700 px-4 py-2 hover:bg-emerald-900 disabled:opacity-60">
+          className={signedIn
+            ? 'mt-1 min-h-11 border-t border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60'
+            : 'min-h-11 rounded-lg border border-sage px-4 py-2 hover:bg-felt-hover disabled:opacity-60'}>
           {signedIn ? t('account.signOut') : t('account.signInWithGoogle')}
         </button>
       </div>
