@@ -4,6 +4,7 @@ import { i18n } from '@/lib/i18n';
 import { getAvatarCreature } from '@/utils/avatar';
 
 import japaneseAsks from '@/locales/ja-avatar-asks.json';
+import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishAsks from '@/locales/es-avatar-asks.json';
 import Translate from '@/components/Translate';
 import { useLayoutEffect, useRef } from 'react';
@@ -41,6 +42,16 @@ function _renderAsk(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, p
   const spanish = i18n.resolvedLanguage === 'es' && bubble.cards.length === 1;
   const cards = _renderCards(bubble.cards, spanish);
   const asker = players?.find(player => player.playerId === bubble.askerId);
+  if (i18n.resolvedLanguage === 'fr' && bubble.cards.length === 1 && bubble.askerId) {
+    const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
+    const { rank, suit } = parseCard(bubble.cards[0]);
+    const label = frenchVoices.card.replace('{rank}', frenchVoices.ranks[rank - 1]).replace('{suit}', frenchVoices.suits[suit]);
+    const [opening, ending] = frenchVoices.cast[creature].ask.split('{card}');
+    const address = bubble.targetName ? bubble.targetName + ', ' + opening[0].toLowerCase() + opening.slice(1) : opening;
+    return <>{address}<span className={`whitespace-nowrap rounded-sm bg-amber-50 px-0.5 font-semibold ${SUIT_COLORS[suit]}`}>
+      {label}
+    </span>{ending}</>;
+  }
   if (spanish) {
     const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
     const [opening, ending] = spanishAsks[creature].split('{card}');
