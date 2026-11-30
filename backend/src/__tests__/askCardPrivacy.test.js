@@ -837,6 +837,36 @@ describe('Ask card privacy — server-side enforcement ', () => {
     }
   });
 
+  it('keeps the old player clock stopped when a socket joins during an ask save', async () => {
+    const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+    let joining;
+    let releaseWrite;
+    const started = new Promise(resolve => {
+      mockSupabase.rpc.mockImplementationOnce(() => new Promise(release => {
+        releaseWrite = release;
+        resolve();
+      }));
+    });
+    try {
+      const committed = waitForMessage(player.ws, msg => msg.type === 'ask_result');
+      player.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: 'bot-2', cardId: ASK_CARD }));
+      await started;
+      joining = await waitForInit(`token=${p2Token}&updates=delta-v1`);
+      expect(joining.initMsg.gameState.currentTurnPlayerId).toBe(p1Id);
+      const timerDuringSave = gameSocketServer._turnTimers.get(ROOM_CODE);
+      releaseWrite({ error: null });
+      expect((await committed).newTurnPlayerId).toBe('bot-2');
+      expect(timerDuringSave).toBeUndefined();
+      expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
+    } finally {
+      releaseWrite?.({ error: null });
+      gameSocketServer._cancelAskHandoff(gs);
+      gameSocketServer.cancelTurnTimer(ROOM_CODE);
+      player.ws.close();
+      joining?.ws.close();
+    }
+  });
+
   it('closes the room for recovery without publishing a move when its save fails', async () => {
     const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
     blockPlayer(ROOM_CODE, 'kicked-seat');

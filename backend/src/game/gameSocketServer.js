@@ -3643,7 +3643,10 @@ function attachGameSocketServer(httpServer) {
       // It closed during the reclaim persist, after taking the seat back.
       holdIfUnclaimed();
       // The reclaim cleared the bot timer, so a turn timer must drive this seat's turn.
-      if (gs.status === 'active' && !_turnTimers.has(gs.roomCode)) scheduleTurnTimerIfNeeded(gs);
+      if (gs.status === 'active' && !_roomActions.has(gs) && !_turnTimers.has(roomCode) &&
+          !_postDeclarationTimers.has(roomCode) && !_botDeclarationTimers.has(roomCode)) {
+        scheduleTurnTimerIfNeeded(gs);
+      }
       return;
     }
 
@@ -3712,7 +3715,7 @@ function attachGameSocketServer(httpServer) {
         }
       }
       // A joining socket must never extend a running clock or start a second action during selection.
-      if (!isSpectator && !selection && !takeover) {
+      if (!isSpectator && !_roomActions.has(gs) && !selection && !takeover) {
         if (!live) scheduleTurnTimerIfNeeded(gs);
         if (!_botTimers.has(roomCode) || isInReclaimQueue(roomCode, playerId)) scheduleBotTurnIfNeeded(gs);
       }

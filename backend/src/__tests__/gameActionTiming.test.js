@@ -71,10 +71,11 @@ test('a reconnect expiry queued during the final save leaves the completed game 
   for (const hand of gs.hands.values()) hand.clear();
   gs.hands.set('p0', new Set(cards));
   _startReconnectWindow(gs, gs.players[1]);
+  await jest.advanceTimersByTimeAsync(RECONNECT_WINDOW_MS - 100);
   const pending = _pauseSave();
   const action = handleDeclare(ROOM, 'p0', 'low_s', Object.fromEntries(cards.map(card => [card, 'p0'])), ws);
   await pending.started;
-  await jest.advanceTimersByTimeAsync(RECONNECT_WINDOW_MS);
+  await jest.advanceTimersByTimeAsync(100);
   expect(gs.players[1].botReplacedAt).toBeDefined();
   rpc.mockResolvedValue({ error: new Error('room already completed') });
   pending.release();
@@ -128,6 +129,7 @@ test.each([
 ])('%s retires the old clock while the new turn is being saved', async (_, transfer) => {
   scheduleTurnTimerIfNeeded(gs);
   const oldDeadline = frames.find(frame => frame.type === 'turn_timer').expiresAt;
+  await jest.advanceTimersByTimeAsync(oldDeadline - Date.now() - 100);
   const pending = _pauseSave();
   const action = transfer();
   await pending.started;
