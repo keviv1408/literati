@@ -1,0 +1,772 @@
+avatar,clip,voice,voice_id,model,language,tts_input,credits,take
+raccoon,ask/11_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes la jota de tréboles por ahí?,7,in game
+crab,ask/12_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece la reina de corazones?,7,in game
+frog,ask/1_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el as de picas?,5,in game
+octopus,preview,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[playfully] Ocho brazos y el abrigo se cae.,17,in game
+penguin,ask/13_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el rey de diamantes?,8,in game
+toucan,deny/denied_lines0,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[cheerfully] ¡Esa no! Siguiente llamada.,16,in game
+beetle,given/given_lines0,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[reluctantly] Toma. Era mi pesa grande.,16,in game
+raccoon,ask/1_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el as de picas por ahí?,6,in game
+raccoon,ask/2_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el dos de picas por ahí?,6,in game
+raccoon,ask/3_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el tres de picas por ahí?,7,in game
+raccoon,ask/4_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el cuatro de picas por ahí?,7,in game
+raccoon,ask/5_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el cinco de picas por ahí?,7,in game
+raccoon,ask/6_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el seis de picas por ahí?,7,in game
+raccoon,ask/7_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el siete de picas por ahí?,7,in game
+raccoon,ask/8_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el ocho de picas por ahí?,7,in game
+raccoon,ask/9_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el nueve de picas por ahí?,7,in game
+raccoon,ask/10_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el diez de picas por ahí?,7,in game
+raccoon,ask/11_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes la jota de picas por ahí?,7,in game
+raccoon,ask/12_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes la reina de picas por ahí?,7,in game
+raccoon,ask/13_s,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el rey de picas por ahí?,6,in game
+raccoon,ask/1_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el as de corazones por ahí?,7,in game
+raccoon,ask/2_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el dos de corazones por ahí?,7,in game
+raccoon,ask/3_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el tres de corazones por ahí?,7,in game
+raccoon,ask/4_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el cuatro de corazones por ahí?,8,in game
+raccoon,ask/5_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el cinco de corazones por ahí?,8,in game
+raccoon,ask/6_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el seis de corazones por ahí?,7,in game
+raccoon,ask/7_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el siete de corazones por ahí?,8,in game
+raccoon,ask/8_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el ocho de corazones por ahí?,7,in game
+raccoon,ask/9_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el nueve de corazones por ahí?,8,in game
+raccoon,ask/10_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el diez de corazones por ahí?,7,in game
+raccoon,ask/11_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes la jota de corazones por ahí?,7,in game
+raccoon,ask/12_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes la reina de corazones por ahí?,8,in game
+raccoon,ask/13_h,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el rey de corazones por ahí?,7,in game
+raccoon,ask/2_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el dos de diamantes por ahí?,7,in game
+raccoon,ask/1_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el as de diamantes por ahí?,7,in game
+raccoon,ask/3_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el tres de diamantes por ahí?,7,in game
+raccoon,ask/4_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el cuatro de diamantes por ahí?,8,in game
+raccoon,ask/5_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el cinco de diamantes por ahí?,8,in game
+raccoon,ask/6_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el seis de diamantes por ahí?,7,in game
+raccoon,ask/7_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el siete de diamantes por ahí?,8,in game
+raccoon,ask/8_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el ocho de diamantes por ahí?,7,in game
+raccoon,ask/9_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el nueve de diamantes por ahí?,8,in game
+raccoon,ask/10_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el diez de diamantes por ahí?,7,in game
+raccoon,ask/11_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes la jota de diamantes por ahí?,7,in game
+raccoon,ask/12_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes la reina de diamantes por ahí?,8,in game
+raccoon,ask/13_d,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el rey de diamantes por ahí?,7,in game
+raccoon,ask/1_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el as de tréboles por ahí?,7,in game
+raccoon,ask/2_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el dos de tréboles por ahí?,7,in game
+raccoon,ask/3_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el tres de tréboles por ahí?,7,in game
+raccoon,ask/5_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el cinco de tréboles por ahí?,7,in game
+raccoon,ask/4_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el cuatro de tréboles por ahí?,8,in game
+raccoon,ask/6_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el seis de tréboles por ahí?,7,in game
+raccoon,ask/8_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el ocho de tréboles por ahí?,7,in game
+raccoon,ask/9_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el nueve de tréboles por ahí?,7,in game
+raccoon,ask/10_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el diez de tréboles por ahí?,7,in game
+raccoon,ask/12_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes la reina de tréboles por ahí?,7,in game
+raccoon,ask/7_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el siete de tréboles por ahí?,7,in game
+raccoon,ask/13_c,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,es,¿Tienes el rey de tréboles por ahí?,7,in game
+raccoon,given/given_lines0,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[reluctantly] Toma. Ya tenía etiqueta.,15,in game
+raccoon,given/given_lines1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[reluctantly] Aquí está. Me gustaba el misterio.,19,in game
+raccoon,given/given_lines2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[reluctantly] Es tuya. Devuélveme el clip.,17,in game
+raccoon,given/given_lines3,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[reluctantly] Te la doy. Otra caja vacía.,16,in game
+raccoon,given/given_lines4,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[reluctantly] Aquí tienes. Le había puesto nombre.,20,in game
+raccoon,deny/denied_lines0,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[cheerfully] ¡Esa no! ¿Buscas un paraguas?,17,in game
+raccoon,deny/denied_lines2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[cheerfully] ¡Esa no llegó al mostrador!,16,in game
+raccoon,deny/denied_lines1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[cheerfully] ¡No está! Hay tres llaves sin puerta.,20,in game
+raccoon,deny/denied_lines3,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[cheerfully] No la tengo. ¡Encontré mi lápiz!,18,superseded
+raccoon,deny/denied_lines4,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[cheerfully] ¡Nada! Hasta perdí la lista.,16,in game
+crab,ask/1_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el as de picas?,5,in game
+crab,ask/2_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el dos de picas?,5,in game
+raccoon,preview,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[playfully] Busco al dueño de este mostrador.,18,in game
+crab,ask/3_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el tres de picas?,6,in game
+crab,ask/4_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el cuatro de picas?,6,in game
+crab,ask/5_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el cinco de picas?,6,in game
+crab,ask/6_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el seis de picas?,6,in game
+crab,ask/8_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el ocho de picas?,6,in game
+crab,ask/7_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el siete de picas?,6,in game
+crab,ask/9_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el nueve de picas?,6,in game
+crab,ask/10_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el diez de picas?,6,in game
+crab,ask/11_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece la jota de picas?,6,in game
+crab,ask/12_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece la reina de picas?,6,in game
+crab,ask/13_s,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el rey de picas?,5,in game
+crab,ask/1_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el as de corazones?,6,in game
+crab,ask/2_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el dos de corazones?,6,in game
+crab,ask/3_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el tres de corazones?,6,in game
+crab,ask/4_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el cuatro de corazones?,7,in game
+crab,ask/5_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el cinco de corazones?,7,in game
+crab,ask/6_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el seis de corazones?,6,in game
+crab,ask/7_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el siete de corazones?,7,in game
+crab,ask/8_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el ocho de corazones?,6,in game
+crab,ask/9_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el nueve de corazones?,7,in game
+crab,ask/10_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el diez de corazones?,6,in game
+crab,ask/11_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece la jota de corazones?,6,in game
+crab,ask/1_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el as de diamantes?,6,in game
+crab,ask/13_h,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el rey de corazones?,6,in game
+crab,ask/3_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el tres de diamantes?,6,in game
+crab,ask/2_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el dos de diamantes?,6,in game
+crab,ask/4_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el cuatro de diamantes?,7,in game
+crab,ask/5_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el cinco de diamantes?,7,in game
+crab,ask/6_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el seis de diamantes?,6,in game
+crab,ask/7_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el siete de diamantes?,7,in game
+crab,ask/8_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el ocho de diamantes?,6,in game
+crab,ask/9_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el nueve de diamantes?,7,in game
+crab,ask/10_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el diez de diamantes?,6,in game
+crab,ask/11_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece la jota de diamantes?,6,in game
+crab,ask/12_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece la reina de diamantes?,7,in game
+crab,ask/13_d,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el rey de diamantes?,6,in game
+crab,ask/1_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el as de tréboles?,6,in game
+crab,ask/2_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el dos de tréboles?,6,in game
+crab,ask/3_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el tres de tréboles?,6,in game
+crab,ask/4_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el cuatro de tréboles?,7,in game
+crab,ask/5_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el cinco de tréboles?,6,in game
+crab,ask/6_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el seis de tréboles?,6,in game
+crab,ask/7_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el siete de tréboles?,6,in game
+crab,ask/8_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el ocho de tréboles?,6,in game
+crab,ask/9_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el nueve de tréboles?,6,in game
+crab,ask/10_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el diez de tréboles?,6,in game
+crab,ask/11_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece la jota de tréboles?,6,in game
+crab,ask/12_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece la reina de tréboles?,6,in game
+crab,ask/13_c,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,es,¿Me ofrece el rey de tréboles?,6,in game
+crab,given/given_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[reluctantly] Es suya. ¿Y mi comisión?,15,superseded
+crab,given/given_lines1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[reluctantly] Aquí tiene. La cubeta se queda.,18,in game
+crab,given/given_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[reluctantly] Se la lleva. Ni un camarón de ganancia.,21,superseded
+crab,given/given_lines3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[reluctantly] Tome. Ya le estaba tomando cariño.,19,superseded
+crab,given/given_lines4,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[reluctantly] Su carta. La sal va de yapa.,17,superseded
+crab,deny/denied_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[cheerfully] ¡Agotada! ¿Quién da más por el hielo?,20,superseded
+crab,deny/denied_lines1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[cheerfully] ¡Esa no! Solo queda la caja.,16,in game
+crab,deny/denied_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[cheerfully] ¡No la tengo! Siguiente lote.,17,in game
+crab,deny/denied_lines3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[cheerfully] ¡Nada de eso en mi muelle!,16,in game
+crab,deny/denied_lines4,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[cheerfully] ¡No hay! ¿Le interesa una boya?,18,in game
+frog,ask/2_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el dos de picas?,5,in game
+frog,ask/3_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el tres de picas?,5,in game
+crab,preview,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,"[playfully] ¡A la una, a las dos! ¿Quién me quitó el martillo?",25,in game
+frog,ask/4_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el cuatro de picas?,6,in game
+frog,ask/5_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el cinco de picas?,5,in game
+frog,ask/6_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el seis de picas?,5,in game
+frog,ask/7_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el siete de picas?,5,in game
+frog,ask/8_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el ocho de picas?,5,in game
+frog,ask/9_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el nueve de picas?,5,in game
+frog,ask/10_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el diez de picas?,5,in game
+frog,ask/11_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás la jota de picas?,5,in game
+frog,ask/13_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el rey de picas?,5,in game
+frog,ask/12_s,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás la reina de picas?,5,in game
+frog,ask/1_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el as de corazones?,6,in game
+frog,ask/2_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el dos de corazones?,6,in game
+frog,ask/3_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el tres de corazones?,6,in game
+frog,ask/4_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el cuatro de corazones?,6,in game
+frog,ask/5_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el cinco de corazones?,6,in game
+frog,ask/6_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el seis de corazones?,6,in game
+frog,ask/7_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el siete de corazones?,6,in game
+frog,ask/8_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el ocho de corazones?,6,in game
+frog,ask/9_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el nueve de corazones?,6,in game
+frog,ask/10_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el diez de corazones?,6,in game
+frog,ask/11_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás la jota de corazones?,6,in game
+frog,ask/12_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás la reina de corazones?,6,in game
+frog,ask/13_h,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el rey de corazones?,6,in game
+frog,ask/1_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el as de diamantes?,6,in game
+frog,ask/2_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el dos de diamantes?,6,in game
+frog,ask/3_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el tres de diamantes?,6,in game
+frog,ask/4_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el cuatro de diamantes?,6,in game
+frog,ask/5_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el cinco de diamantes?,6,in game
+frog,ask/6_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el seis de diamantes?,6,in game
+frog,ask/7_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el siete de diamantes?,6,in game
+frog,ask/8_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el ocho de diamantes?,6,in game
+frog,ask/9_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el nueve de diamantes?,6,in game
+frog,ask/10_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el diez de diamantes?,6,in game
+frog,ask/11_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás la jota de diamantes?,6,in game
+frog,ask/12_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás la reina de diamantes?,6,in game
+frog,ask/13_d,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el rey de diamantes?,6,in game
+frog,ask/1_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el as de tréboles?,5,in game
+frog,ask/2_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el dos de tréboles?,6,in game
+frog,ask/3_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el tres de tréboles?,6,in game
+frog,ask/4_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el cuatro de tréboles?,6,in game
+frog,ask/5_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el cinco de tréboles?,6,in game
+frog,ask/6_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el seis de tréboles?,6,in game
+frog,ask/7_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el siete de tréboles?,6,in game
+frog,ask/8_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el ocho de tréboles?,6,in game
+frog,ask/9_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el nueve de tréboles?,6,in game
+frog,ask/10_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el diez de tréboles?,6,in game
+frog,ask/11_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás la jota de tréboles?,6,in game
+frog,ask/12_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás la reina de tréboles?,6,in game
+frog,ask/13_c,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,es,¿Tendrás el rey de tréboles?,6,in game
+frog,given/given_lines0,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[reluctantly] Toma. Era mi almohada.,14,in game
+frog,given/given_lines1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[reluctantly] Es tuya. Cinco minutos más.,16,in game
+frog,given/given_lines2,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[reluctantly] Ahí va. Se me fue la mosca.,16,in game
+frog,given/given_lines3,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[reluctantly] Te la doy. Qué lejos queda tu mano.,20,in game
+frog,deny/denied_lines0,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[cheerfully] No la tengo. ¡Qué buena siesta!,18,in game
+frog,given/given_lines4,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[reluctantly] Aquí tienes. Ahora me da el sol.,18,in game
+frog,deny/denied_lines2,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[cheerfully] No está. ¡Encontré una mosca!,17,in game
+frog,deny/denied_lines1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[cheerfully] ¡Esa no! Soñé que sí.,14,in game
+frog,deny/denied_lines3,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[cheerfully] ¡No hay! Esta hoja es mi cama.,17,in game
+frog,deny/denied_lines4,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,"[cheerfully] No la tengo. Qué alivio, sigo aquí.",19,in game
+octopus,ask/1_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el as de picas?,5,in game
+octopus,ask/2_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el dos de picas?,5,in game
+frog,preview,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,es,[playfully] Ahorita salto. Ahorita.,14,in game
+octopus,ask/3_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el tres de picas?,5,in game
+octopus,ask/4_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el cuatro de picas?,6,in game
+octopus,ask/5_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el cinco de picas?,5,in game
+octopus,ask/6_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el seis de picas?,5,in game
+octopus,ask/7_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el siete de picas?,5,in game
+octopus,ask/8_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el ocho de picas?,5,in game
+octopus,ask/9_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el nueve de picas?,5,in game
+octopus,ask/10_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el diez de picas?,5,in game
+octopus,ask/11_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja la jota de picas?,5,in game
+octopus,ask/12_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja la reina de picas?,5,in game
+octopus,ask/1_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el as de corazones?,6,in game
+octopus,ask/13_s,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el rey de picas?,5,in game
+octopus,ask/2_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el dos de corazones?,6,in game
+octopus,ask/3_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el tres de corazones?,6,in game
+octopus,ask/4_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el cuatro de corazones?,6,in game
+octopus,ask/5_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el cinco de corazones?,6,in game
+octopus,ask/6_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el seis de corazones?,6,in game
+octopus,ask/7_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el siete de corazones?,6,in game
+octopus,ask/8_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el ocho de corazones?,6,in game
+octopus,ask/9_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el nueve de corazones?,6,in game
+octopus,ask/11_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja la jota de corazones?,6,in game
+octopus,ask/10_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el diez de corazones?,6,in game
+octopus,ask/12_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja la reina de corazones?,6,in game
+octopus,ask/13_h,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el rey de corazones?,6,in game
+octopus,ask/1_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el as de diamantes?,6,in game
+octopus,ask/2_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el dos de diamantes?,6,in game
+octopus,ask/3_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el tres de diamantes?,6,in game
+octopus,ask/4_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el cuatro de diamantes?,6,in game
+octopus,ask/5_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el cinco de diamantes?,6,in game
+octopus,ask/6_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el seis de diamantes?,6,in game
+octopus,ask/7_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el siete de diamantes?,6,in game
+octopus,ask/8_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el ocho de diamantes?,6,in game
+octopus,ask/9_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el nueve de diamantes?,6,in game
+octopus,ask/10_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el diez de diamantes?,6,in game
+octopus,ask/11_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja la jota de diamantes?,6,in game
+octopus,ask/12_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja la reina de diamantes?,6,in game
+octopus,ask/13_d,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el rey de diamantes?,6,in game
+octopus,ask/2_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el dos de tréboles?,6,in game
+octopus,ask/3_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el tres de tréboles?,6,in game
+octopus,ask/4_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el cuatro de tréboles?,6,in game
+octopus,ask/1_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el as de tréboles?,5,in game
+octopus,ask/5_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el cinco de tréboles?,6,in game
+octopus,ask/6_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el seis de tréboles?,6,in game
+octopus,ask/7_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el siete de tréboles?,6,in game
+octopus,ask/8_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el ocho de tréboles?,6,in game
+octopus,ask/9_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el nueve de tréboles?,6,in game
+octopus,ask/10_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el diez de tréboles?,6,in game
+octopus,ask/11_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja la jota de tréboles?,6,in game
+octopus,ask/12_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja la reina de tréboles?,6,in game
+octopus,ask/13_c,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,es,¿Me deja el rey de tréboles?,6,in game
+octopus,given/given_lines1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[reluctantly] Es suya. Le quedó una ventosa marcada.,21,in game
+octopus,given/given_lines0,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[reluctantly] Aquí tiene. Extrañaré ese bolsillo.,20,in game
+octopus,given/given_lines2,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[reluctantly] Tome. La percha se queda conmigo.,19,superseded
+octopus,given/given_lines3,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[reluctantly] Aquí está. Ya le tenía gancho.,18,in game
+octopus,given/given_lines4,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[reluctantly] Se la devuelvo. Me sobra un brazo.,19,in game
+octopus,deny/denied_lines0,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[cheerfully] ¡No está! Revisé los ocho bolsillos.,20,in game
+octopus,deny/denied_lines1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[cheerfully] ¡Esa no! Tengo un guante sin dueño.,19,in game
+octopus,deny/denied_lines2,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[cheerfully] No la tengo. ¡Me sé su número de memoria!,22,in game
+octopus,deny/denied_lines3,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[cheerfully] ¡No hay! ¿Le guardo el sombrero?,18,in game
+octopus,deny/denied_lines4,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[cheerfully] ¡Esa no llegó al guardarropa!,17,in game
+toucan,ask/1_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el as de picas?",6,in game
+toucan,ask/2_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el dos de picas?",7,in game
+toucan,ask/3_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el tres de picas?",7,in game
+toucan,ask/4_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el cuatro de picas?",7,in game
+toucan,ask/5_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el cinco de picas?",7,in game
+toucan,ask/6_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el seis de picas?",7,in game
+toucan,ask/7_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el siete de picas?",7,in game
+toucan,ask/8_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el ocho de picas?",7,in game
+toucan,ask/9_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el nueve de picas?",7,in game
+toucan,ask/10_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el diez de picas?",7,in game
+toucan,ask/11_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes la jota de picas?",7,in game
+toucan,ask/12_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes la reina de picas?",7,in game
+toucan,ask/13_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el rey de picas?",7,in game
+toucan,ask/1_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el as de corazones?",7,in game
+toucan,ask/2_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el dos de corazones?",7,in game
+toucan,ask/3_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el tres de corazones?",8,in game
+toucan,ask/4_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el cuatro de corazones?",8,in game
+toucan,ask/5_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el cinco de corazones?",8,in game
+toucan,ask/6_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el seis de corazones?",8,in game
+toucan,ask/7_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el siete de corazones?",8,in game
+toucan,ask/8_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el ocho de corazones?",8,in game
+toucan,ask/9_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el nueve de corazones?",8,in game
+toucan,ask/10_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el diez de corazones?",8,in game
+toucan,ask/11_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes la jota de corazones?",8,in game
+toucan,ask/12_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes la reina de corazones?",8,in game
+toucan,ask/13_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el rey de corazones?",7,in game
+toucan,ask/1_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el as de diamantes?",7,in game
+toucan,ask/2_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el dos de diamantes?",7,in game
+toucan,ask/3_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el tres de diamantes?",8,in game
+toucan,ask/4_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el cuatro de diamantes?",8,in game
+toucan,ask/5_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el cinco de diamantes?",8,in game
+toucan,ask/6_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el seis de diamantes?",8,in game
+toucan,ask/7_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el siete de diamantes?",8,in game
+toucan,ask/8_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el ocho de diamantes?",8,in game
+toucan,ask/9_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el nueve de diamantes?",8,in game
+toucan,ask/10_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el diez de diamantes?",8,in game
+toucan,ask/11_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes la jota de diamantes?",8,in game
+toucan,ask/12_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes la reina de diamantes?",8,in game
+toucan,ask/13_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el rey de diamantes?",7,in game
+toucan,ask/1_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el as de tréboles?",7,in game
+toucan,ask/2_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el dos de tréboles?",7,in game
+toucan,ask/3_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el tres de tréboles?",7,in game
+toucan,ask/4_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el cuatro de tréboles?",8,in game
+toucan,ask/5_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el cinco de tréboles?",8,in game
+toucan,ask/6_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el seis de tréboles?",7,in game
+toucan,ask/7_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el siete de tréboles?",8,in game
+toucan,ask/8_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el ocho de tréboles?",7,in game
+toucan,ask/9_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el nueve de tréboles?",8,in game
+toucan,ask/10_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el diez de tréboles?",7,in game
+toucan,ask/11_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes la jota de tréboles?",7,in game
+toucan,ask/12_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes la reina de tréboles?",8,in game
+toucan,ask/13_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,es,"Al aire, ¿tienes el rey de tréboles?",7,in game
+toucan,given/given_lines0,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[reluctantly] Es tuya. Bajemos la música.,16,in game
+toucan,given/given_lines1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[reluctantly] Te la paso. Qué corta fue la entrevista.,22,in game
+toucan,given/given_lines2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[reluctantly] Aquí va. Se nos fue la exclusiva.,19,in game
+toucan,given/given_lines3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[reluctantly] Toma. Me quedé sin primicia.,17,superseded
+toucan,given/given_lines4,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[reluctantly] Aquí tienes. Un aplauso chiquito.,19,in game
+toucan,deny/denied_lines1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[cheerfully] ¡No la tengo! Seguimos al aire.,18,in game
+toucan,deny/denied_lines2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[cheerfully] ¡No está! Pero entra tu canción.,18,in game
+toucan,deny/denied_lines3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[cheerfully] ¡Nada por aquí! Qué buena señal.,18,in game
+toucan,deny/denied_lines4,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[cheerfully] ¡No la tengo! Saludos a tu barrio.,19,in game
+toucan,preview,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,"[playfully] ¡Al aire! Mamá, suelta la línea.",18,in game
+elephant,ask/1_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el as de picas?,5,in game
+elephant,ask/2_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el dos de picas?,5,in game
+elephant,ask/3_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el tres de picas?,5,in game
+elephant,ask/4_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el cuatro de picas?,6,in game
+elephant,ask/5_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el cinco de picas?,6,in game
+elephant,ask/6_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el seis de picas?,5,in game
+elephant,ask/7_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el siete de picas?,6,in game
+elephant,ask/8_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el ocho de picas?,5,in game
+elephant,ask/9_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el nueve de picas?,6,in game
+elephant,ask/10_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el diez de picas?,5,in game
+elephant,ask/11_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas la jota de picas?,5,in game
+elephant,ask/12_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas la reina de picas?,6,in game
+elephant,ask/13_s,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el rey de picas?,5,in game
+elephant,ask/1_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el as de corazones?,6,in game
+elephant,ask/2_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el dos de corazones?,6,in game
+elephant,ask/3_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el tres de corazones?,6,in game
+elephant,ask/5_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el cinco de corazones?,6,in game
+elephant,ask/4_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el cuatro de corazones?,7,in game
+elephant,ask/6_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el seis de corazones?,6,in game
+elephant,ask/7_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el siete de corazones?,6,in game
+elephant,ask/8_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el ocho de corazones?,6,in game
+elephant,ask/9_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el nueve de corazones?,6,in game
+elephant,ask/10_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el diez de corazones?,6,in game
+elephant,ask/11_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas la jota de corazones?,6,in game
+elephant,ask/12_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas la reina de corazones?,6,in game
+elephant,ask/13_h,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el rey de corazones?,6,in game
+elephant,ask/1_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el as de diamantes?,6,in game
+elephant,ask/2_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el dos de diamantes?,6,in game
+elephant,ask/3_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el tres de diamantes?,6,in game
+elephant,ask/4_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el cuatro de diamantes?,7,in game
+elephant,ask/5_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el cinco de diamantes?,6,in game
+elephant,ask/6_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el seis de diamantes?,6,in game
+elephant,ask/7_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el siete de diamantes?,6,in game
+elephant,ask/8_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el ocho de diamantes?,6,in game
+elephant,ask/9_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el nueve de diamantes?,6,in game
+elephant,ask/10_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el diez de diamantes?,6,in game
+elephant,ask/11_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas la jota de diamantes?,6,in game
+elephant,ask/12_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas la reina de diamantes?,6,in game
+elephant,ask/13_d,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el rey de diamantes?,6,in game
+elephant,ask/1_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el as de tréboles?,6,in game
+elephant,ask/2_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el dos de tréboles?,6,in game
+elephant,ask/3_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el tres de tréboles?,6,in game
+elephant,ask/4_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el cuatro de tréboles?,6,in game
+elephant,ask/5_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el cinco de tréboles?,6,in game
+elephant,ask/6_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el seis de tréboles?,6,in game
+elephant,ask/7_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el siete de tréboles?,6,in game
+elephant,ask/8_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el ocho de tréboles?,6,in game
+elephant,ask/9_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el nueve de tréboles?,6,in game
+elephant,ask/10_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el diez de tréboles?,6,in game
+elephant,ask/11_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas la jota de tréboles?,6,in game
+elephant,ask/12_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas la reina de tréboles?,6,in game
+elephant,ask/13_c,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,es,¿Me pasas el rey de tréboles?,6,in game
+elephant,given/given_lines0,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[reluctantly] Toma. Ahora quedó un huequito.,18,in game
+elephant,given/given_lines1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[reluctantly] Es tuya. Y yo que las ordené por color.,21,in game
+elephant,given/given_lines2,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[reluctantly] Aquí tienes. Justo iba a contarlas.,20,in game
+elephant,given/given_lines3,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[reluctantly] Llévatela. Ya me sé dónde iba.,18,in game
+elephant,given/given_lines4,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[reluctantly] Te la doy. Cuídale las esquinas.,18,in game
+elephant,deny/denied_lines0,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[cheerfully] No la tengo. ¡Y mira qué orden!,18,in game
+elephant,deny/denied_lines1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[cheerfully] ¡Esa no! ¿Un caramelo?,14,in game
+elephant,deny/denied_lines2,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[cheerfully] No está. ¡Revisé hasta el álbum!,18,in game
+elephant,deny/denied_lines3,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[cheerfully] ¡No la tengo! La memoria sí.,16,in game
+elephant,deny/denied_lines4,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[cheerfully] ¡Esa no! Ya conté dos veces.,16,in game
+kangaroo,ask/1_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el as de picas para recoger?,7,in game
+elephant,preview,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,es,[playfully] Las ordené por fecha de llegada.,18,in game
+kangaroo,ask/2_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el dos de picas para recoger?,7,in game
+kangaroo,ask/3_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el tres de picas para recoger?,8,in game
+kangaroo,ask/4_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el cuatro de picas para recoger?,8,in game
+kangaroo,ask/5_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el cinco de picas para recoger?,8,in game
+kangaroo,ask/6_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el seis de picas para recoger?,8,in game
+kangaroo,ask/7_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el siete de picas para recoger?,8,in game
+kangaroo,ask/9_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el nueve de picas para recoger?,8,in game
+kangaroo,ask/10_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el diez de picas para recoger?,8,in game
+kangaroo,ask/8_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el ocho de picas para recoger?,8,in game
+kangaroo,ask/12_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes la reina de picas para recoger?,8,in game
+kangaroo,ask/13_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el rey de picas para recoger?,7,in game
+kangaroo,ask/11_s,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes la jota de picas para recoger?,8,in game
+kangaroo,ask/1_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el as de corazones para recoger?,8,in game
+kangaroo,ask/2_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el dos de corazones para recoger?,8,in game
+kangaroo,ask/3_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el tres de corazones para recoger?,8,in game
+kangaroo,ask/4_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el cuatro de corazones para recoger?,9,in game
+kangaroo,ask/5_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el cinco de corazones para recoger?,9,in game
+kangaroo,ask/7_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el siete de corazones para recoger?,9,in game
+kangaroo,ask/6_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el seis de corazones para recoger?,8,in game
+kangaroo,ask/9_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el nueve de corazones para recoger?,9,in game
+kangaroo,ask/8_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el ocho de corazones para recoger?,8,in game
+kangaroo,ask/10_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el diez de corazones para recoger?,8,in game
+kangaroo,ask/11_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes la jota de corazones para recoger?,8,in game
+kangaroo,ask/13_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el rey de corazones para recoger?,8,in game
+kangaroo,ask/12_h,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes la reina de corazones para recoger?,9,in game
+kangaroo,ask/1_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el as de diamantes para recoger?,8,in game
+kangaroo,ask/2_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el dos de diamantes para recoger?,8,in game
+kangaroo,ask/3_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el tres de diamantes para recoger?,8,in game
+kangaroo,ask/4_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el cuatro de diamantes para recoger?,9,in game
+kangaroo,ask/5_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el cinco de diamantes para recoger?,9,in game
+kangaroo,ask/6_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el seis de diamantes para recoger?,8,in game
+kangaroo,ask/7_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el siete de diamantes para recoger?,9,in game
+kangaroo,ask/8_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el ocho de diamantes para recoger?,8,in game
+kangaroo,ask/9_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el nueve de diamantes para recoger?,9,in game
+kangaroo,ask/10_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el diez de diamantes para recoger?,8,in game
+kangaroo,ask/11_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes la jota de diamantes para recoger?,8,in game
+kangaroo,ask/12_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes la reina de diamantes para recoger?,9,in game
+kangaroo,ask/13_d,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el rey de diamantes para recoger?,8,in game
+kangaroo,ask/1_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el as de tréboles para recoger?,8,in game
+kangaroo,ask/2_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el dos de tréboles para recoger?,8,in game
+kangaroo,ask/3_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el tres de tréboles para recoger?,8,in game
+kangaroo,ask/4_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el cuatro de tréboles para recoger?,9,in game
+kangaroo,ask/5_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el cinco de tréboles para recoger?,8,in game
+kangaroo,ask/7_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el siete de tréboles para recoger?,8,in game
+kangaroo,ask/6_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el seis de tréboles para recoger?,8,in game
+kangaroo,ask/8_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el ocho de tréboles para recoger?,8,in game
+kangaroo,ask/9_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el nueve de tréboles para recoger?,8,in game
+kangaroo,ask/10_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el diez de tréboles para recoger?,8,in game
+kangaroo,ask/11_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes la jota de tréboles para recoger?,8,in game
+kangaroo,ask/12_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes la reina de tréboles para recoger?,8,in game
+kangaroo,ask/13_c,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,es,¿Tienes el rey de tréboles para recoger?,8,in game
+kangaroo,given/given_lines0,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[reluctantly] Es tuya. Firma con letra chiquita.,19,in game
+kangaroo,given/given_lines1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[reluctantly] Aquí va. Tanto salto para esto.,18,in game
+kangaroo,given/given_lines2,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[reluctantly] Toma. Me sobró una estampilla.,18,in game
+kangaroo,given/given_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[reluctantly] Te la entrego. Ya le había puesto moño.,21,in game
+kangaroo,deny/denied_lines0,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[cheerfully] ¡Esa no viene en la bolsa!,16,in game
+kangaroo,given/given_lines4,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[reluctantly] Aquí tienes. Me vuelvo sin paquete.,20,in game
+kangaroo,deny/denied_lines2,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[cheerfully] ¡No hay! Me mandaron el recibo.,18,in game
+kangaroo,deny/denied_lines1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[cheerfully] ¡No la tengo! Ese es mi almuerzo.,18,in game
+kangaroo,deny/denied_lines4,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[cheerfully] ¡No está! Mi ruta sigue.,15,in game
+kangaroo,deny/denied_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[cheerfully] ¡Esa no! Revisa el remitente.,17,superseded
+penguin,ask/1_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el as de picas?,7,in game
+kangaroo,preview,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[playfully] Entrega urgente. ¿Quién pidió un salto?,20,in game
+penguin,ask/2_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el dos de picas?,7,in game
+penguin,ask/3_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el tres de picas?,7,in game
+penguin,ask/4_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el cuatro de picas?,8,in game
+penguin,ask/5_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el cinco de picas?,8,in game
+penguin,ask/6_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el seis de picas?,7,in game
+penguin,ask/7_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el siete de picas?,8,in game
+penguin,ask/8_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el ocho de picas?,7,in game
+penguin,ask/9_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el nueve de picas?,8,in game
+penguin,ask/10_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el diez de picas?,7,in game
+penguin,ask/11_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar la jota de picas?,7,in game
+penguin,ask/12_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar la reina de picas?,8,in game
+penguin,ask/13_s,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el rey de picas?,7,in game
+penguin,ask/1_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el as de corazones?,8,in game
+penguin,ask/2_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el dos de corazones?,8,in game
+penguin,ask/3_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el tres de corazones?,8,in game
+penguin,ask/4_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el cuatro de corazones?,9,in game
+penguin,ask/5_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el cinco de corazones?,8,in game
+penguin,ask/6_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el seis de corazones?,8,in game
+penguin,ask/7_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el siete de corazones?,8,in game
+penguin,ask/8_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el ocho de corazones?,8,in game
+penguin,ask/9_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el nueve de corazones?,8,in game
+penguin,ask/10_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el diez de corazones?,8,in game
+penguin,ask/11_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar la jota de corazones?,8,in game
+penguin,ask/12_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar la reina de corazones?,8,in game
+penguin,ask/13_h,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el rey de corazones?,8,in game
+penguin,ask/1_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el as de diamantes?,8,in game
+penguin,ask/2_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el dos de diamantes?,8,in game
+penguin,ask/3_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el tres de diamantes?,8,in game
+penguin,ask/4_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el cuatro de diamantes?,9,in game
+penguin,ask/5_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el cinco de diamantes?,8,in game
+penguin,ask/6_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el seis de diamantes?,8,in game
+penguin,ask/7_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el siete de diamantes?,8,in game
+penguin,ask/8_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el ocho de diamantes?,8,in game
+penguin,ask/9_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el nueve de diamantes?,8,in game
+penguin,ask/10_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el diez de diamantes?,8,in game
+penguin,ask/11_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar la jota de diamantes?,8,in game
+penguin,ask/12_d,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar la reina de diamantes?,8,in game
+penguin,ask/1_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el as de tréboles?,8,in game
+penguin,ask/2_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el dos de tréboles?,8,in game
+penguin,ask/3_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el tres de tréboles?,8,in game
+penguin,ask/4_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el cuatro de tréboles?,8,in game
+penguin,ask/5_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el cinco de tréboles?,8,in game
+penguin,ask/6_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el seis de tréboles?,8,in game
+penguin,ask/7_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el siete de tréboles?,8,in game
+penguin,ask/8_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el ocho de tréboles?,8,in game
+penguin,ask/9_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el nueve de tréboles?,8,in game
+penguin,ask/10_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el diez de tréboles?,8,in game
+penguin,ask/11_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar la jota de tréboles?,8,in game
+penguin,ask/12_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar la reina de tréboles?,8,in game
+penguin,ask/13_c,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,es,¿Me permite retirar el rey de tréboles?,8,in game
+penguin,given/given_lines0,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[reluctantly] Aquí tiene. Se enfría enseguida.,18,in game
+penguin,given/given_lines1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[reluctantly] Es suya. Me quedó la bandeja vacía.,20,in game
+penguin,given/given_lines2,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[reluctantly] Tome. Se me resbala la propina.,18,in game
+penguin,given/given_lines3,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[reluctantly] Se la sirvo. Era la última porción.,20,in game
+penguin,given/given_lines4,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[reluctantly] Aquí está. Le puse mi mejor servilleta.,21,in game
+penguin,deny/denied_lines0,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[cheerfully] ¡Se acabó! ¿Le traigo el menú?,17,in game
+penguin,deny/denied_lines1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[cheerfully] ¡Esa no queda! Hielo sí.,15,in game
+penguin,deny/denied_lines2,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[cheerfully] No la tengo. ¡La cocina manda saludos!,20,in game
+penguin,deny/denied_lines3,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[cheerfully] ¡Esa no está en la carta!,15,in game
+penguin,deny/denied_lines4,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,[cheerfully] ¡No hay! El postre sí salió.,16,in game
+penguin,preview,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,es,"[playfully] El traje viene conmigo. La bandeja, no.",20,in game
+spider,ask/1_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el as de picas a mano?,6,in game
+spider,ask/2_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el dos de picas a mano?,6,in game
+spider,ask/3_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el tres de picas a mano?,6,in game
+spider,ask/4_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el cuatro de picas a mano?,7,in game
+spider,ask/5_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el cinco de picas a mano?,7,in game
+spider,ask/6_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el seis de picas a mano?,6,in game
+spider,ask/7_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el siete de picas a mano?,7,in game
+spider,ask/8_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el ocho de picas a mano?,6,in game
+spider,ask/9_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el nueve de picas a mano?,7,superseded
+spider,ask/10_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el diez de picas a mano?,6,in game
+spider,ask/11_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá la jota de picas a mano?,6,in game
+spider,ask/12_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá la reina de picas a mano?,7,in game
+spider,ask/13_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el rey de picas a mano?,6,in game
+spider,ask/1_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el as de corazones a mano?,7,in game
+spider,ask/2_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el dos de corazones a mano?,7,in game
+spider,ask/3_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el tres de corazones a mano?,7,in game
+spider,ask/4_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el cuatro de corazones a mano?,8,in game
+spider,ask/5_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el cinco de corazones a mano?,7,in game
+spider,ask/6_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el seis de corazones a mano?,7,in game
+spider,ask/7_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el siete de corazones a mano?,7,in game
+spider,ask/8_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el ocho de corazones a mano?,7,in game
+spider,ask/9_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el nueve de corazones a mano?,7,in game
+spider,ask/10_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el diez de corazones a mano?,7,in game
+spider,ask/11_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá la jota de corazones a mano?,7,in game
+spider,ask/12_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá la reina de corazones a mano?,7,in game
+spider,ask/13_h,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el rey de corazones a mano?,7,in game
+spider,ask/1_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el as de diamantes a mano?,7,in game
+spider,ask/2_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el dos de diamantes a mano?,7,in game
+spider,ask/3_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el tres de diamantes a mano?,7,in game
+spider,ask/4_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el cuatro de diamantes a mano?,8,in game
+spider,ask/5_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el cinco de diamantes a mano?,7,in game
+spider,ask/6_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el seis de diamantes a mano?,7,in game
+spider,ask/7_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el siete de diamantes a mano?,7,in game
+spider,ask/8_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el ocho de diamantes a mano?,7,in game
+spider,ask/9_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el nueve de diamantes a mano?,7,in game
+spider,ask/10_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el diez de diamantes a mano?,7,in game
+spider,ask/11_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá la jota de diamantes a mano?,7,in game
+spider,ask/12_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá la reina de diamantes a mano?,7,in game
+spider,ask/13_d,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el rey de diamantes a mano?,7,in game
+spider,ask/1_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el as de tréboles a mano?,7,in game
+spider,ask/2_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el dos de tréboles a mano?,7,in game
+spider,ask/3_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el tres de tréboles a mano?,7,in game
+spider,ask/4_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el cuatro de tréboles a mano?,7,in game
+spider,ask/5_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el cinco de tréboles a mano?,7,in game
+spider,ask/6_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el seis de tréboles a mano?,7,in game
+spider,ask/7_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el siete de tréboles a mano?,7,superseded
+spider,ask/8_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el ocho de tréboles a mano?,7,in game
+spider,ask/9_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el nueve de tréboles a mano?,7,in game
+spider,ask/10_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el diez de tréboles a mano?,7,in game
+spider,ask/11_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá la jota de tréboles a mano?,7,in game
+spider,ask/12_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá la reina de tréboles a mano?,7,in game
+spider,ask/13_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,es,¿Tendrá el rey de tréboles a mano?,7,in game
+spider,given/given_lines0,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[reluctantly] Aquí tiene. Me gustaba ese corte.,19,in game
+spider,given/given_lines1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[reluctantly] Es suya. La seda salió de mi bolsillo.,21,in game
+spider,given/given_lines3,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[reluctantly] Se la doy. Me quedé sin patrón.,18,in game
+spider,given/given_lines2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[reluctantly] Tome. Le quité el último alfiler.,19,superseded
+spider,deny/denied_lines0,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[cheerfully] ¡Esa no! Tengo hilo de sobra.,17,in game
+spider,given/given_lines4,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[reluctantly] Aquí está. Cuídeme el bordado.,18,superseded
+spider,deny/denied_lines1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[cheerfully] ¡No está! Le puedo hacer cortinas.,19,in game
+spider,deny/denied_lines2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[cheerfully] ¡No la tengo! Qué bien le queda esa manga.,22,in game
+spider,deny/denied_lines3,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[cheerfully] ¡Esa no vino al taller!,14,in game
+spider,deny/denied_lines4,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[cheerfully] ¡Nada! Hasta le medí los bolsillos.,19,in game
+gecko,ask/1_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el as de picas en la mano?,7,in game
+spider,preview,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[playfully] Ocho mangas. Eso se cobra aparte.,18,in game
+gecko,ask/2_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el dos de picas en la mano?,7,in game
+gecko,ask/3_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el tres de picas en la mano?,7,in game
+gecko,ask/4_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el cuatro de picas en la mano?,8,in game
+gecko,ask/5_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el cinco de picas en la mano?,7,in game
+gecko,ask/6_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el seis de picas en la mano?,7,in game
+gecko,ask/7_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el siete de picas en la mano?,7,in game
+gecko,ask/8_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el ocho de picas en la mano?,7,in game
+gecko,ask/9_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el nueve de picas en la mano?,7,in game
+gecko,ask/10_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el diez de picas en la mano?,7,in game
+gecko,ask/12_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes la reina de picas en la mano?,7,in game
+gecko,ask/11_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes la jota de picas en la mano?,7,in game
+gecko,ask/13_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el rey de picas en la mano?,7,in game
+gecko,ask/1_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el as de corazones en la mano?,8,in game
+gecko,ask/2_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el dos de corazones en la mano?,8,in game
+gecko,ask/3_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el tres de corazones en la mano?,8,in game
+gecko,ask/4_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el cuatro de corazones en la mano?,8,in game
+gecko,ask/5_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el cinco de corazones en la mano?,8,in game
+gecko,ask/6_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el seis de corazones en la mano?,8,in game
+gecko,ask/7_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el siete de corazones en la mano?,8,in game
+gecko,ask/8_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el ocho de corazones en la mano?,8,in game
+gecko,ask/9_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el nueve de corazones en la mano?,8,in game
+gecko,ask/10_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el diez de corazones en la mano?,8,in game
+gecko,ask/11_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes la jota de corazones en la mano?,8,in game
+gecko,ask/12_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes la reina de corazones en la mano?,8,in game
+gecko,ask/13_h,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el rey de corazones en la mano?,8,in game
+gecko,ask/1_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el as de diamantes en la mano?,8,in game
+gecko,ask/2_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el dos de diamantes en la mano?,8,in game
+gecko,ask/3_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el tres de diamantes en la mano?,8,in game
+gecko,ask/4_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el cuatro de diamantes en la mano?,8,in game
+gecko,ask/6_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el seis de diamantes en la mano?,8,in game
+gecko,ask/5_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el cinco de diamantes en la mano?,8,in game
+gecko,ask/7_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el siete de diamantes en la mano?,8,in game
+gecko,ask/8_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el ocho de diamantes en la mano?,8,in game
+gecko,ask/9_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el nueve de diamantes en la mano?,8,in game
+gecko,ask/10_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el diez de diamantes en la mano?,8,in game
+gecko,ask/12_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes la reina de diamantes en la mano?,8,in game
+gecko,ask/11_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes la jota de diamantes en la mano?,8,in game
+gecko,ask/13_d,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el rey de diamantes en la mano?,8,in game
+gecko,ask/1_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el as de tréboles en la mano?,7,in game
+gecko,ask/2_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el dos de tréboles en la mano?,8,in game
+gecko,ask/3_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el tres de tréboles en la mano?,8,in game
+gecko,ask/4_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el cuatro de tréboles en la mano?,8,in game
+gecko,ask/5_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el cinco de tréboles en la mano?,8,in game
+gecko,ask/6_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el seis de tréboles en la mano?,8,in game
+gecko,ask/7_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el siete de tréboles en la mano?,8,in game
+gecko,ask/8_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el ocho de tréboles en la mano?,8,in game
+gecko,ask/9_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el nueve de tréboles en la mano?,8,in game
+gecko,ask/10_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el diez de tréboles en la mano?,8,in game
+gecko,ask/11_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes la jota de tréboles en la mano?,8,in game
+gecko,ask/12_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes la reina de tréboles en la mano?,8,in game
+gecko,ask/13_c,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,es,¿Tienes el rey de tréboles en la mano?,8,in game
+gecko,given/given_lines0,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[reluctantly] Toma. Perdí mi muestra.,15,in game
+gecko,given/given_lines1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[reluctantly] Es tuya. Yo anoto la caída.,16,in game
+gecko,given/given_lines2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[reluctantly] Ahí va. Otra vez ganó la gravedad.,19,in game
+gecko,given/given_lines3,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[reluctantly] Te la doy. Me quedé sin experimento.,20,in game
+gecko,deny/denied_lines0,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[cheerfully] ¡No está! Era mi sombra.,15,in game
+gecko,given/given_lines4,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[reluctantly] Aquí tienes. Mi huella venía incluida.,21,in game
+gecko,deny/denied_lines1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[cheerfully] ¡No la tengo! Falló la hipótesis.,18,in game
+gecko,deny/denied_lines2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[cheerfully] ¡Esa no! El techo está limpio.,17,superseded
+gecko,deny/denied_lines3,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[cheerfully] ¡No hay! Anota ese cero.,15,in game
+gecko,deny/denied_lines4,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[cheerfully] ¡No la tengo! Ya miré al revés.,18,in game
+beetle,ask/1_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el as de picas?,6,in game
+beetle,ask/2_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el dos de picas?,6,in game
+gecko,preview,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[playfully] Mi laboratorio tiene piso. Allá arriba.,20,in game
+beetle,ask/4_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el cuatro de picas?,6,in game
+beetle,ask/3_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el tres de picas?,6,in game
+beetle,ask/5_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el cinco de picas?,6,in game
+beetle,ask/6_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el seis de picas?,6,in game
+beetle,ask/7_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el siete de picas?,6,in game
+beetle,ask/8_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el ocho de picas?,6,in game
+beetle,ask/9_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el nueve de picas?,6,in game
+beetle,ask/10_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el diez de picas?,6,in game
+beetle,ask/11_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas la jota de picas?,6,in game
+beetle,ask/12_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas la reina de picas?,6,in game
+beetle,ask/13_s,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el rey de picas?,6,in game
+beetle,ask/1_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el as de corazones?,6,in game
+beetle,ask/3_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el tres de corazones?,7,in game
+beetle,ask/2_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el dos de corazones?,7,in game
+beetle,ask/4_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el cuatro de corazones?,7,in game
+beetle,ask/5_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el cinco de corazones?,7,in game
+beetle,ask/6_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el seis de corazones?,7,in game
+beetle,ask/7_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el siete de corazones?,7,in game
+beetle,ask/8_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el ocho de corazones?,7,in game
+beetle,ask/9_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el nueve de corazones?,7,in game
+beetle,ask/10_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el diez de corazones?,7,in game
+beetle,ask/11_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas la jota de corazones?,7,in game
+beetle,ask/12_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas la reina de corazones?,7,in game
+beetle,ask/13_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el rey de corazones?,7,in game
+beetle,ask/1_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el as de diamantes?,6,in game
+beetle,ask/2_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el dos de diamantes?,7,in game
+beetle,ask/3_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el tres de diamantes?,7,in game
+beetle,ask/4_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el cuatro de diamantes?,7,in game
+beetle,ask/5_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el cinco de diamantes?,7,in game
+beetle,ask/6_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el seis de diamantes?,7,in game
+beetle,ask/7_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el siete de diamantes?,7,in game
+beetle,ask/8_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el ocho de diamantes?,7,in game
+beetle,ask/9_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el nueve de diamantes?,7,in game
+beetle,ask/10_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el diez de diamantes?,7,in game
+beetle,ask/11_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas la jota de diamantes?,7,in game
+beetle,ask/12_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas la reina de diamantes?,7,in game
+beetle,ask/13_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el rey de diamantes?,7,in game
+beetle,ask/1_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el as de tréboles?,6,in game
+beetle,ask/2_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el dos de tréboles?,6,in game
+beetle,ask/4_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el cuatro de tréboles?,7,in game
+beetle,ask/3_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el tres de tréboles?,7,in game
+beetle,ask/6_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el seis de tréboles?,7,in game
+beetle,ask/5_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el cinco de tréboles?,7,in game
+beetle,ask/7_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el siete de tréboles?,7,in game
+beetle,ask/8_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el ocho de tréboles?,7,in game
+beetle,ask/9_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el nueve de tréboles?,7,in game
+beetle,ask/10_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el diez de tréboles?,7,in game
+beetle,ask/11_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas la jota de tréboles?,7,in game
+beetle,ask/12_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas la reina de tréboles?,7,in game
+beetle,ask/13_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,es,¿Me alcanzas el rey de tréboles?,6,in game
+beetle,given/given_lines1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[reluctantly] Es tuya. Perdí músculo.,15,in game
+beetle,given/given_lines2,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[reluctantly] Aquí va. Me faltaba una repetición.,20,in game
+beetle,given/given_lines3,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[reluctantly] Te la doy. Dobla las rodillas.,18,in game
+beetle,given/given_lines4,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[reluctantly] Llévatela. Hoy entreno con migas.,19,in game
+beetle,deny/denied_lines0,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[cheerfully] ¡Esa no! ¿Te levanto la mesa?,17,in game
+beetle,deny/denied_lines1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[cheerfully] ¡No la tengo! Cero repeticiones.,18,in game
+beetle,deny/denied_lines2,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[cheerfully] ¡No hay! Levanté hasta la caja.,18,in game
+beetle,deny/denied_lines4,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[cheerfully] ¡No la tengo! Pero mira este brazo.,19,in game
+beetle,deny/denied_lines3,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[cheerfully] ¡Esa no! Puro músculo aquí.,16,in game
+butterfly,ask/1_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el as de picas, corazón?",6,in game
+beetle,preview,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,es,[playfully] ¡Récord personal! Dos migas.,16,in game
+butterfly,ask/2_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el dos de picas, corazón?",7,in game
+butterfly,ask/3_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el tres de picas, corazón?",7,in game
+butterfly,ask/4_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el cuatro de picas, corazón?",7,in game
+butterfly,ask/5_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el cinco de picas, corazón?",7,in game
+butterfly,ask/6_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el seis de picas, corazón?",7,in game
+butterfly,ask/7_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el siete de picas, corazón?",7,in game
+butterfly,ask/8_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el ocho de picas, corazón?",7,in game
+butterfly,ask/9_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el nueve de picas, corazón?",7,in game
+butterfly,ask/10_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el diez de picas, corazón?",7,in game
+butterfly,ask/11_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das la jota de picas, corazón?",7,in game
+butterfly,ask/12_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das la reina de picas, corazón?",7,in game
+butterfly,ask/13_s,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el rey de picas, corazón?",7,in game
+butterfly,ask/1_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el as de corazones, corazón?",7,superseded
+butterfly,ask/3_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el tres de corazones, corazón?",8,in game
+butterfly,ask/4_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el cuatro de corazones, corazón?",8,in game
+butterfly,ask/5_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el cinco de corazones, corazón?",8,in game
+butterfly,ask/2_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el dos de corazones, corazón?",7,in game
+butterfly,ask/7_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el siete de corazones, corazón?",8,in game
+butterfly,ask/8_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el ocho de corazones, corazón?",8,in game
+butterfly,ask/9_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el nueve de corazones, corazón?",8,in game
+butterfly,ask/6_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el seis de corazones, corazón?",8,in game
+butterfly,ask/10_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el diez de corazones, corazón?",8,in game
+butterfly,ask/11_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das la jota de corazones, corazón?",8,in game
+butterfly,ask/12_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das la reina de corazones, corazón?",8,in game
+butterfly,ask/13_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el rey de corazones, corazón?",7,in game
+butterfly,ask/1_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el as de diamantes, corazón?",7,in game
+butterfly,ask/2_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el dos de diamantes, corazón?",7,in game
+butterfly,ask/3_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el tres de diamantes, corazón?",8,in game
+butterfly,ask/4_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el cuatro de diamantes, corazón?",8,in game
+butterfly,ask/5_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el cinco de diamantes, corazón?",8,in game
+butterfly,ask/7_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el siete de diamantes, corazón?",8,in game
+butterfly,ask/6_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el seis de diamantes, corazón?",8,in game
+butterfly,ask/9_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el nueve de diamantes, corazón?",8,in game
+butterfly,ask/8_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el ocho de diamantes, corazón?",8,in game
+butterfly,ask/10_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el diez de diamantes, corazón?",8,in game
+butterfly,ask/11_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das la jota de diamantes, corazón?",8,in game
+butterfly,ask/13_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el rey de diamantes, corazón?",7,in game
+butterfly,ask/12_d,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das la reina de diamantes, corazón?",8,in game
+butterfly,ask/1_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el as de tréboles, corazón?",7,in game
+butterfly,ask/2_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el dos de tréboles, corazón?",7,in game
+butterfly,ask/3_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el tres de tréboles, corazón?",7,in game
+butterfly,ask/5_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el cinco de tréboles, corazón?",8,in game
+butterfly,ask/6_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el seis de tréboles, corazón?",7,in game
+butterfly,ask/7_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el siete de tréboles, corazón?",8,in game
+butterfly,ask/8_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el ocho de tréboles, corazón?",7,in game
+butterfly,ask/4_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el cuatro de tréboles, corazón?",8,in game
+butterfly,ask/9_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el nueve de tréboles, corazón?",8,in game
+butterfly,ask/10_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el diez de tréboles, corazón?",7,in game
+butterfly,ask/11_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das la jota de tréboles, corazón?",7,in game
+butterfly,ask/12_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das la reina de tréboles, corazón?",8,in game
+butterfly,ask/13_c,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,es,"¿Me das el rey de tréboles, corazón?",7,in game
+butterfly,given/given_lines1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[reluctantly] Toma. Era mi mejor escena.,16,in game
+butterfly,given/given_lines0,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[reluctantly] Es tuya. La despedida va con música.,20,in game
+butterfly,given/given_lines2,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,"[reluctantly] Aquí va. Aplausos, por favor.",17,in game
+butterfly,given/given_lines3,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[reluctantly] Te la doy. Qué breve fue su papel.,19,in game
+butterfly,deny/denied_lines0,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[cheerfully] ¡Esa no! Hoy descansa el elenco.,18,in game
+butterfly,given/given_lines4,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[reluctantly] Llévatela. Yo me quedo con el drama.,20,in game
+butterfly,deny/denied_lines2,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[cheerfully] ¡No está! Se fue de gira.,15,in game
+butterfly,deny/denied_lines1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[cheerfully] ¡No la tengo! Qué entrada la tuya.,19,in game
+butterfly,deny/denied_lines3,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[cheerfully] ¡Esa no! Le dieron otro papel.,17,in game
+butterfly,deny/denied_lines4,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[cheerfully] ¡No la tengo! Que suba el telón.,18,in game
+butterfly,preview,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,[playfully] ¿Ya puedo salir a saludar otra vez?,19,in game
+raccoon,deny/denied_lines3,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,es,[happy] No está. ¡Apareció mi sello!,14,in game
+crab,given/given_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[wistful] Aquí tiene. ¿Y mi comisión?,15,in game
+crab,given/given_lines3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[wistful] Aquí tiene. Ya le tenía cariño.,16,in game
+crab,given/given_lines2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[wistful] Es para usted. Ni un camarón de ganancia.,20,in game
+crab,deny/denied_lines0,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,[happy] ¡No hay! ¿Quién da más por el hielo?,18,in game
+crab,given/given_lines4,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,es,"[wistful] Aquí tiene. Y de yapa, un poco de sal.",19,in game
+octopus,given/given_lines2,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,es,[wistful] Aquí tiene. La percha se queda conmigo.,20,in game
+toucan,given/given_lines3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,es,[wistful] Te la doy. Me quedé sin primicia.,17,in game
+kangaroo,deny/denied_lines3,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,es,[happy] ¡Esa no! La dirección está bien.,16,in game
+spider,ask/9_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[clearly] ¿Tendrá el nueve de picas a mano?,17,in game
+spider,ask/7_c,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[clearly] ¿Tendrá el siete de tréboles a mano?,18,in game
+spider,given/given_lines2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[wistful] Aquí tiene. Le quité el último alfiler.,20,in game
+spider,given/given_lines4,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,es,[wistful] Aquí está. Qué pena por el bordado.,18,in game
+gecko,deny/denied_lines2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,es,[happy] ¡No la tengo! El techo está limpio.,17,in game
+butterfly,ask/1_h,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,es,"[clearly] ¿Me das el as de corazones, corazón?",18,in game

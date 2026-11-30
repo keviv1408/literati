@@ -5,15 +5,17 @@ import type { Language } from '@/lib/i18n';
 import { parseCard, type GamePlayer } from '@/types/game';
 import { getAvatarCreature } from '@/utils/avatar';
 
-export function hasTableVoice(language: Language): language is 'en' | 'ja' {
-  return language === 'en' || language === 'ja';
+type TableVoiceLanguage = 'en' | 'ja' | 'es';
+
+export function hasTableVoice(language: Language): language is TableVoiceLanguage {
+  return language === 'en' || language === 'ja' || language === 'es';
 }
 
-export function tableVoiceUrl(language: 'en' | 'ja', clip: string) {
+export function tableVoiceUrl(language: TableVoiceLanguage, clip: string) {
   return `/sounds/table/${language}/${clip}.mp3`;
 }
 
-export function voiceFolder(language: 'en' | 'ja', creature: CreatureKind) {
+export function voiceFolder(language: TableVoiceLanguage, creature: CreatureKind) {
   return language === 'en' && creature === 'raccoon' ? 'amuro' : creature;
 }
 
