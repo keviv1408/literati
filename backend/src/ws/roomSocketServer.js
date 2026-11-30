@@ -639,7 +639,7 @@ async function _setMemoryHints(ws, roomCode, userId, isGuest, enabled) {
  * spectator_token: string,
  * }|null>}
  */
-async function fetchRoomMetaFull(roomCode) {
+async function fetchRoomMetaFull(roomCode, rethrow = false) {
   try {
     const supabase = getSupabase();
     const { data: room, error } = await supabase
@@ -648,9 +648,10 @@ async function fetchRoomMetaFull(roomCode) {
       .eq('code', roomCode)
       .maybeSingle();
 
-    if (error || !room) return null;
+    if (error) throw error;
     return room;
-  } catch {
+  } catch (err) {
+    if (rethrow) throw err;
     return null;
   }
 }
@@ -1332,6 +1333,25 @@ async function handleStartGame(ctx) {
 // Matchmaking auto-start
 // ---------------------------------------------------------------------------
 
+function _armMatchmakingTimer(roomCode, clients, playerCount) {
+  if (matchmakingTimers.has(roomCode) || roomClients.get(roomCode) !== clients || !clients.size) return;
+  const timer = setTimeout(() => {
+    if (matchmakingTimers.get(roomCode) !== timer) return;
+    matchmakingTimers.delete(roomCode);
+    if (roomClients.get(roomCode) !== clients || !clients.size || matchmakingTimers.has(roomCode + ':started')) return;
+    matchmakingTimers.set(roomCode + ':started', true);
+    void handleAutoStartMatchmaking(roomCode, clients, playerCount);
+  }, MATCHMAKING_LOBBY_TIMEOUT_MS);
+  timer.unref?.();
+  matchmakingTimers.set(roomCode, timer);
+}
+
+function _retryMatchmaking(roomCode, clients, playerCount) {
+  if (roomClients.get(roomCode) !== clients) return;
+  matchmakingTimers.delete(roomCode + ':started');
+  _armMatchmakingTimer(roomCode, clients, playerCount);
+}
+
 /**
  * Auto-start a matchmaking room without requiring a host action.
  *
@@ -1344,10 +1364,20 @@ async function handleStartGame(ctx) {
  * @param {number} playerCount
  */
 async function handleAutoStartMatchmaking(roomCode, clients, playerCount) {
-  if (_startingRooms.has(roomCode)) return;
+  if (roomClients.get(roomCode) !== clients || !clients.size) return;
+  if (_startingRooms.has(roomCode)) {
+    _retryMatchmaking(roomCode, clients, playerCount);
+    return;
+  }
   _startingRooms.add(roomCode);
   try {
     await _startMatchmaking(roomCode, clients, playerCount);
+  } catch (err) {
+    console.error('[RoomWS] Matchmaking start failed:', roomCode, err);
+    if (roomClients.get(roomCode) === clients) {
+      broadcast(roomCode, { type: 'error', message: 'Could not start the game. Retrying automatically.' });
+      _retryMatchmaking(roomCode, clients, playerCount);
+    }
   } finally {
     _startingRooms.delete(roomCode);
   }
@@ -1357,12 +1387,18 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
   console.log(`[RoomWS] handleAutoStartMatchmaking: starting room ${roomCode} (${clients.size}/${playerCount} players).`);
 
   // ── Fetch full room metadata from Supabase ──────────────────────────────
-  const dbRoom = await fetchRoomMetaFull(roomCode);
+  const dbRoom = await fetchRoomMetaFull(roomCode, true);
+  if (roomClients.get(roomCode) !== clients || !clients.size) return;
   if (!dbRoom) {
     console.error(`[RoomWS] handleAutoStartMatchmaking: room ${roomCode} not found in DB.`);
     return;
   }
 
+  if (dbRoom.is_matchmaking === false) return;
+  if (dbRoom.status === 'starting') {
+    _retryMatchmaking(roomCode, clients, playerCount);
+    return;
+  }
   if (dbRoom.status !== 'waiting') {
     // Room already started or cancelled — nothing to do.
     console.log(`[RoomWS] handleAutoStartMatchmaking: room ${roomCode} is already '${dbRoom.status}' — skipping.`);
@@ -1394,7 +1430,10 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
   let claimed;
   try {
     claimed = await _claimRoomStart(getSupabase(), roomCode, 'waiting', undefined, undefined, true);
-    if (!claimed) return;
+    if (!claimed) {
+      _retryMatchmaking(roomCode, clients, playerCount);
+      return;
+    }
     const gameServer = _getGameServer();
     gameState = await gameServer.startGame({
       generation: claimed.game_start_id,
@@ -1409,10 +1448,7 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
     }, getSupabase());
   } catch (err) {
     if (claimed) await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
-    console.error('[RoomWS] handleAutoStartMatchmaking: createGame failed for room', roomCode, ':', err);
-    // Broadcast an error to all clients so they can retry or navigate home
-    broadcast(roomCode, { type: 'error', message: 'Failed to initialise game. Please try again.' });
-    return;
+    throw err;
   }
 
   // ── Broadcast 'lobby-starting' to all connected clients ─────────────────
@@ -2002,21 +2038,8 @@ function attachRoomSocketServer(httpServer) {
             console.error('[RoomWS] Auto-start error for room', roomCode, ':', err);
           });
         });
-      } else if (!matchmakingTimers.has(roomCode)) {
-        // First player joined — start the 30-second fill timer.
-        console.log(
-          `[RoomWS] Matchmaking room ${roomCode}: starting ${MATCHMAKING_LOBBY_TIMEOUT_MS / 1000}s fill timer.`
-        );
-        const handle = setTimeout(() => {
-          matchmakingTimers.delete(roomCode);
-          if (matchmakingTimers.has(roomCode + ':started')) return;
-          matchmakingTimers.set(roomCode + ':started', true);
-          handleAutoStartMatchmaking(roomCode, clients, playerCount).catch((err) => {
-            console.error('[RoomWS] Auto-start timer error for room', roomCode, ':', err);
-          });
-        }, MATCHMAKING_LOBBY_TIMEOUT_MS);
-        if (handle.unref) handle.unref();
-        matchmakingTimers.set(roomCode, handle);
+      } else {
+        _armMatchmakingTimer(roomCode, clients, playerCount);
       }
     }
 
@@ -2189,6 +2212,9 @@ function _resetRoomState() {
   roomClients.clear();
   roomSpectators.clear();
   roomMeta.clear();
+  for (const [key, timer] of matchmakingTimers) {
+    if (!key.endsWith(':started')) clearTimeout(timer);
+  }
   matchmakingTimers.clear();
   // Cancel and clear any pending host-disconnect timers (module-level and local map).
   _clearAllHostDisconnectTimers();
