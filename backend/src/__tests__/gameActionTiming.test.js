@@ -6,9 +6,16 @@ const { createGameState } = require('../game/gameState');
 const { allHalfSuitIds, buildHalfSuitMap } = require('../game/halfSuits');
 const { clearRematch } = require('../game/rematchStore');
 const {
-  _clearAllReconnectWindows, _startReconnectWindow, cancelBotTimer, cancelTurnTimer,
-  handleDeclare, RECONNECT_WINDOW_MS,
+  _clearAllReconnectWindows, _executeReclaim, _startReconnectWindow, cancelBotTimer, cancelTurnTimer,
+  handleDeclare, RECONNECT_WINDOW_MS, scheduleBotTurnIfNeeded, scheduleTurnTimerIfNeeded,
 } = require('../game/gameSocketServer');
+
+const { decideBotMove, completeBotFromPartial } = require('../game/botLogic');
+
+jest.mock('../game/botLogic', () => ({
+  ...jest.requireActual('../game/botLogic'),
+  decideBotMove: jest.fn(), completeBotFromPartial: jest.fn(),
+}));
 
 const ROOM = 'TIMING';
 let gs;
@@ -29,6 +36,7 @@ function _pauseSave() {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
   rpc = jest.fn().mockResolvedValue({ error: null });
   _setSupabaseClient({ rpc });
   const seats = Array.from({ length: 6 }, (_, i) => ({
@@ -75,4 +83,40 @@ test('a reconnect expiry queued during the final save leaves the completed game 
   expect(getGame(ROOM)?.status).toBe('completed');
   expect(frames.some(frame => frame.type === 'game_over')).toBe(true);
   expect(ws.close).not.toHaveBeenCalled();
+});
+
+test.each(['ask', 'declare'])('a queued bot %s cannot take a reclaimed human turn', async action => {
+  gs.players[0].isBot = true;
+  gs.players[1].isBot = true;
+  for (const hand of gs.hands.values()) hand.clear();
+  const cards = buildHalfSuitMap(gs.variant).get('low_s');
+  gs.hands.set('p0', new Set(action === 'declare' ? cards : ['1_s']));
+  gs.hands.set('p1', new Set(['8_h']));
+  gs.hands.set('p3', new Set(action === 'declare' ? ['8_d'] : ['3_s']));
+  decideBotMove.mockReturnValue(action === 'ask'
+    ? { action, targetId: 'p3', cardId: '3_s' }
+    : { action, halfSuitId: 'low_s', assignment: Object.fromEntries(cards.map(card => [card, 'p0'])) });
+  scheduleBotTurnIfNeeded(gs);
+  const pending = _pauseSave();
+  const earlier = _executeReclaim(gs, 'p1');
+  await pending.started;
+  const reclaim = _executeReclaim(gs, 'p0');
+  await jest.advanceTimersByTimeAsync(gs.botDelayMs);
+  pending.release();
+  await Promise.all([earlier, reclaim]);
+  await jest.advanceTimersByTimeAsync(0);
+  expect(gs.players[0].isBot).toBe(false);
+  expect(gs.moveHistory).toEqual([]);
+  expect(frames.some(frame => frame.type === 'turn_timer' && frame.playerId === 'p0')).toBe(true);
+});
+
+test('a human who exhausts their own clock still receives the automatic move', async () => {
+  gs.hands.set('p0', new Set(['1_s']));
+  gs.hands.set('p1', new Set(['2_s']));
+  completeBotFromPartial.mockReturnValue({ action: 'ask', targetId: 'p1', cardId: '2_s' });
+  scheduleTurnTimerIfNeeded(gs);
+  const deadline = frames.find(frame => frame.type === 'turn_timer').expiresAt;
+  await jest.advanceTimersByTimeAsync(deadline - Date.now());
+  expect(gs.players[0].isBot).toBe(false);
+  expect(frames.find(frame => frame.type === 'ask_result')).toMatchObject({ askerId: 'p0', success: true });
 });

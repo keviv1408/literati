@@ -603,7 +603,7 @@ function scheduleBotTurnIfNeeded(gs, elapsedMs = 0, minimumDelayMs = 0) {
   const botDelayMs = (gs.botDelayMs ?? BOT_TURN_DELAY_MS) - elapsedMs;
   const timer = setTimeout(() => {
     _botTimers.delete(gs.roomCode);
-    executeBotTurn(gs.roomCode, gs.currentTurnPlayerId);
+    executeBotTurn(gs.roomCode, currentPlayer.playerId);
   }, Math.max(minimumDelayMs, botDelayMs));
 
   _botTimers.set(gs.roomCode, timer);
@@ -720,15 +720,17 @@ function _persistSeatChange(gs) {
   return _saveSeats(gs.roomCode, gs);
 }
 
-const _advanceStalledTurn = _serializeAction(async (roomCode, previousTurn, nextPlayerId) => {
+async function _commitStalledTurn(roomCode, previousTurn, nextPlayerId) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active' || gs.currentTurnPlayerId !== previousTurn) return;
   await _commitDraft(gs, { currentTurnPlayerId: nextPlayerId });
   broadcastStateUpdate(gs);
   scheduleBotTurnIfNeeded(gs);
   scheduleTurnTimerIfNeeded(gs);
-});
+}
 
+const _advanceStalledTurn = _serializeAction(_commitStalledTurn);
+const executeBotTurn = _serializeAction(_executeBotTurn);
 const handleAskCard = _serializeAction(_handleAskCard);
 const handleDeclare = _serializeAction(_handleDeclare);
 const handleForcedFailedDeclaration = _serializeAction(_handleForcedFailedDeclaration);
@@ -1243,6 +1245,7 @@ const _reclaimSeat = _serializeAction(async (roomCode, gs, playerId, event, iden
   if (getGame(roomCode) !== gs || gs.status !== 'active') return;
   const player = gs.players.find(p => p.playerId === playerId);
   if (!player?.isBot) return;
+  if (gs.currentTurnPlayerId === playerId) cancelBotTimer(roomCode);
   const restored = { ...player, ...identity, isBot: false };
   delete restored.botReplacedAt;
   const players = gs.players.map(p => p === player ? restored : p);
@@ -1786,7 +1789,7 @@ function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, as
  * @param {string} roomCode
  * @param {string} botId
  */
-async function executeBotTurn(roomCode, botId) {
+async function _executeBotTurn(roomCode, botId) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
   if (gs.askHandoff) return;
@@ -1800,7 +1803,7 @@ async function executeBotTurn(roomCode, botId) {
   const decision = decideBotMove(gs, botId);
 
   if (decision.action === 'ask') {
-    await handleAskCard(
+    await _handleAskCard(
       roomCode,
       botId,
       decision.targetId,
@@ -1811,7 +1814,7 @@ async function executeBotTurn(roomCode, botId) {
       decision.botAskNarration ?? null
     );
   } else if (decision.action === 'declare') {
-    await handleDeclare(roomCode, botId, decision.halfSuitId, decision.assignment, null, true);
+    await _handleDeclare(roomCode, botId, decision.halfSuitId, decision.assignment, null, true);
   }
   // 'pass' — decideBotMove could not find any valid move.
   // This should be extremely rare; the emergency fallbacks in decideBotMove
@@ -1831,7 +1834,7 @@ async function executeBotTurn(roomCode, botId) {
         (p) => p.playerId !== botId && getCardCount(gs2, p.playerId) > 0
       );
       if (next) {
-        await _advanceStalledTurn(roomCode, botId, next.playerId);
+        await _commitStalledTurn(roomCode, botId, next.playerId);
         return;
       }
     }
@@ -3581,7 +3584,6 @@ function attachGameSocketServer(httpServer) {
           isGuest: reconnectEntry.originalIsGuest,
         };
       }
-      if (gs.currentTurnPlayerId === playerId) cancelBotTimer(roomCode);
       await _reclaimSeat(roomCode, gs, playerId, 'player_reconnected', identity);
     }
     // ── Late reconnect after permanent bot assignment ──────────────
