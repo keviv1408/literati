@@ -4,6 +4,7 @@ import { i18n } from '@/lib/i18n';
 import { getAvatarCreature } from '@/utils/avatar';
 
 import japaneseAsks from '@/locales/ja-avatar-asks.json';
+import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import spanishAsks from '@/locales/es-avatar-asks.json';
 import Translate from '@/components/Translate';
 import { useLayoutEffect, useRef } from 'react';
@@ -18,13 +19,16 @@ export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
 const SPANISH_RANKS = ['el as', 'el dos', 'el tres', 'el cuatro', 'el cinco', 'el seis', 'el siete',
   'el ocho', 'el nueve', 'el diez', 'la jota', 'la reina', 'el rey'];
 
-function _renderCards(cards: CardId[], spellOutSpanish = false) {
+const PORTUGUESE_RANKS = ['ás', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito',
+  'nove', 'dez', 'valete', 'dama', 'rei'];
+
+function _renderCards(cards: CardId[], ranks?: readonly string[]) {
   return new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'conjunction' }).formatToParts(cards).map(({ type, value }) => {
     if (type === 'literal') return value;
     const { rank, suit } = parseCard(value);
     return (
       <span key={value} className={`whitespace-nowrap rounded-sm bg-amber-50 px-0.5 font-semibold ${SUIT_COLORS[suit]}`}>
-        {spellOutSpanish ? SPANISH_RANKS[rank - 1] + ' de ' + SUIT_NAMES[suit] : cardLabel(value)}
+        {ranks ? ranks[rank - 1] + ' de ' + SUIT_NAMES[suit] : cardLabel(value)}
       </span>
     );
   });
@@ -38,16 +42,20 @@ const VARIANT_CLASSES: Record<AskSpeechBubbleState['variant'], string> = {
 };
 
 function _renderAsk(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, players?: readonly GamePlayer[]) {
-  const spanish = i18n.resolvedLanguage === 'es' && bubble.cards.length === 1;
-  const cards = _renderCards(bubble.cards, spanish);
+  const language = i18n.resolvedLanguage;
   const asker = players?.find(player => player.playerId === bubble.askerId);
-  if (spanish) {
+  if ((language === 'es' || language === 'pt-BR') && bubble.cards.length === 1) {
+    const { rank } = parseCard(bubble.cards[0]);
+    const cards = _renderCards(bubble.cards, language === 'es' ? SPANISH_RANKS : PORTUGUESE_RANKS);
     const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
-    const [opening, ending] = spanishAsks[creature].split('{card}');
+    const question = language === 'es' ? spanishAsks[creature]
+      : portugueseVoices[creature].ask.replace('{article}', rank === 12 ? 'a' : 'o');
+    const [opening, ending] = question.split('{card}');
     const address = bubble.targetName ? bubble.targetName + ', ' + opening.replace(/[A-Z]/, letter => letter.toLowerCase()) : opening;
     return <>{bubble.leadIn && bubble.leadIn + '. '}{address}{cards}{ending}</>;
   }
-  if (i18n.resolvedLanguage === 'ja' && asker && bubble.cards.length === 1) {
+  const cards = _renderCards(bubble.cards);
+  if (language === 'ja' && asker && bubble.cards.length === 1) {
     const [opening, ending] = japaneseAsks[getAvatarCreature(asker.avatarId, asker.displayName)].split('{card}');
     return <>{bubble.leadIn && bubble.leadIn + '。'}{bubble.targetName && bubble.targetName + '、'}{opening}{cards}{ending}</>;
   }

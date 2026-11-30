@@ -201,7 +201,7 @@ it('plays saved custom URLs directly and does not repeat on roster rerenders', a
   expect(sources).toHaveLength(1);
 });
 
-it.each(['ja', 'es'] as const)('stops English and loads %s audio for the same card on a language change', async language => {
+it.each(['ja', 'es', 'pt-BR'] as const)('stops English and loads %s audio for the same card on a language change', async language => {
   const props = { ..._props('LANG'), ..._ask('LANG', 'one', '6_d'),
     players: [{ avatarId: 'avatar-3', playerId: 'LANG', displayName: 'Maya' } as GamePlayer] };
   const view = render(<TableVoiceControl {...props} />);

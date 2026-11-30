@@ -1,0 +1,230 @@
+{
+  "raccoon": {
+    "role": "achados e perdidos",
+    "ask": "Você achou {article} {card} aí?",
+    "denied": [
+      "Não chegou! Só chegou guarda-chuva.",
+      "Não tenho! Quer uma meia sem par?",
+      "Não tenho! Perdi até a lista.",
+      "Essa não apareceu! A caixa, sim.",
+      "Não tá aqui! E olha que eu revirei tudo."
+    ],
+    "given": [
+      "Toma. Eu já tinha feito a etiqueta.",
+      "Pode levar. A caixa vai ficar tão vazia.",
+      "Achei. Toma, antes que eu perca.",
+      "Aqui está. Cuida bem desse achado.",
+      "É sua. Vou dar baixa no caderninho."
+    ],
+    "preview": "Achei a chave. Cadê a gaveta?"
+  },
+  "crab": {
+    "role": "leiloeiro no cais",
+    "ask": "No seu lote tem {article} {card}?",
+    "denied": [
+      "Não tem! Acabou na primeira batida.",
+      "Essa não! Só sobrou o caixote.",
+      "Não tenho! Quem dá mais por um siri?",
+      "Esgotou! Até o gelo já foi.",
+      "Nem uma! Hoje a banca voou."
+    ],
+    "given": [
+      "É sua. Pode levar.",
+      "Toma. E eu nem dei a primeira batida.",
+      "É sua. O caixote fica.",
+      "Pode levar. Saiu a preço de alga.",
+      "Aqui está. Nem deu tempo de pechinchar."
+    ],
+    "preview": "Dou-lhe uma, dou-lhe duas... cadê o martelo?"
+  },
+  "frog": {
+    "role": "frequentador sonolento da lagoa",
+    "ask": "Tem {article} {card} por aí?",
+    "denied": [
+      "Não tenho! Posso voltar pro cochilo?",
+      "Essa não! Era uma folha.",
+      "Não tá aqui! Procurei até no sonho.",
+      "Não tenho! Só tenho cinco minutinhos.",
+      "Nem sinal! A lagoa tá uma paz."
+    ],
+    "given": [
+      "Toma. Era meu travesseiro.",
+      "Pode levar. Eu viro pro outro lado.",
+      "Aqui está. Me acorda na próxima.",
+      "É sua. Eu tava guardando pra depois.",
+      "Toma. Só não faz onda."
+    ],
+    "preview": "Tô acordado. Só fechei um olho."
+  },
+  "octopus": {
+    "role": "atendente de chapelaria",
+    "ask": "Posso pegar {article} {card}?",
+    "denied": [
+      "Não tenho! Conferi com oito mãos.",
+      "Essa não! Só tem casaco.",
+      "Não ficou aqui! O cabide tá livre.",
+      "Não tenho! Quer deixar o chapéu?",
+      "Nem sinal! Revirei até as mangas."
+    ],
+    "given": [
+      "Aqui está. Eu tinha acabado de guardar.",
+      "Pode levar. Fica o cabide.",
+      "Toma. Custou soltar a ventosa.",
+      "É sua. Só um instante pra soltar.",
+      "Pode pegar. Sobrou lugar no balcão."
+    ],
+    "preview": "Oito braços e ainda tem fila."
+  },
+  "toucan": {
+    "role": "locutor de rádio",
+    "ask": "Alô, tem {article} {card} aí?",
+    "denied": [
+      "Não tenho! Vamos de música.",
+      "Essa não! Manda outro pedido.",
+      "Não tenho! Mas a rádio tá no ar.",
+      "Não tenho! Alô, produção!",
+      "Aqui não tem! Valeu pela audiência."
+    ],
+    "given": [
+      "Vai pra você. Eu gostava dessa.",
+      "Toma. Vou pedir um intervalo.",
+      "É sua. Saiu da programação.",
+      "Pode levar. Vou sentir saudade no ar.",
+      "Aqui está. Com direito a dedicatória."
+    ],
+    "preview": "Até meu papo de bico vai ao ar."
+  },
+  "elephant": {
+    "role": "avô que organiza cartas",
+    "ask": "Você tem {article} {card} aí?",
+    "denied": [
+      "Não tenho! Contei duas vezes.",
+      "Essa não! Mas achei meus óculos.",
+      "Não tá aqui! Tá tudo em ordem.",
+      "Nem uma! E olha que eu lembro.",
+      "Não tenho! Quer uma balinha?"
+    ],
+    "given": [
+      "Toma. Eu tinha acabado de arrumar.",
+      "Pode levar. Vou contar de novo.",
+      "É sua. Agora ficou um vão.",
+      "Aqui está. Não dobra a pontinha.",
+      "Toma. Essa já era de casa."
+    ],
+    "preview": "Separei por naipe. Agora cadê meus óculos?"
+  },
+  "kangaroo": {
+    "role": "entregador",
+    "ask": "Tá com {article} {card}?",
+    "denied": [
+      "Não tenho! Confere o endereço.",
+      "Essa não! Só tem plástico-bolha.",
+      "Não veio! Olhei até no bolsinho.",
+      "Nada aqui! Toca a campainha ao lado.",
+      "Não tenho! A bolsa tá de folga."
+    ],
+    "given": [
+      "Toma. Subi três andares com essa.",
+      "Pode levar. Nem cobrei o frete.",
+      "É sua. Assina aqui no cantinho.",
+      "Entrega feita. Vou sentir esse peso.",
+      "Aqui está. Veio no bolso da frente."
+    ],
+    "preview": "Cheguei! O elevador veio depois."
+  },
+  "penguin": {
+    "role": "garçom",
+    "ask": "Por favor, tem {article} {card}?",
+    "denied": [
+      "Não tem! Mas o gelo é da casa.",
+      "Essa acabou! Quer ver o cardápio?",
+      "Não tenho! Só saiu água com gás.",
+      "Hoje não tem! O chef mandou lembranças.",
+      "Essa não! A bandeja tá livre."
+    ],
+    "given": [
+      "Aqui está. Era a última da casa.",
+      "Pode pegar. Cuidado com a bandeja.",
+      "É sua. Eu já ia servir.",
+      "Toma. Até caprichei no gelo.",
+      "Pode levar. O pratinho fica."
+    ],
+    "preview": "Reserva pra dois. Mesa no gelo ou na neve?"
+  },
+  "spider": {
+    "role": "alfaiate de seda",
+    "ask": "Me passa {article} {card}?",
+    "denied": [
+      "Não tenho! Sobrou foi linha.",
+      "Essa não! Só por encomenda.",
+      "Não tenho! Já revirei a bainha.",
+      "Não ficou aqui! Quer medir a manga?",
+      "Não tenho! Nem em tamanho pequeno."
+    ],
+    "given": [
+      "Toma. Acabei de cortar o fio.",
+      "Pode levar. Eu gostava da estampa.",
+      "É sua. Ficou sob medida.",
+      "Aqui está. Cuidado com a bainha.",
+      "Toma. Vai com um fio de seda."
+    ],
+    "preview": "Eu cobro por manga. Aranha paga mais."
+  },
+  "gecko": {
+    "role": "cientista iniciante no teto",
+    "ask": "Será que você tem {article} {card}?",
+    "denied": [
+      "Não tenho! Era só a sombra.",
+      "Essa não! Hipótese descartada.",
+      "Não tá aqui! Conferi até o teto.",
+      "Não tenho! Vou anotar esse zero.",
+      "Não tenho! Meu teste deu certo."
+    ],
+    "given": [
+      "Toma. Adeus, amostra.",
+      "Pode pegar. Cuidado, vai cair.",
+      "É sua. Vou refazer a conta.",
+      "Aqui está. Era meu grupo de controle.",
+      "Toma. A gravidade ajuda."
+    ],
+    "preview": "Daqui do teto, quem tá de cabeça pra baixo é você."
+  },
+  "beetle": {
+    "role": "levantador de peso minúsculo",
+    "ask": "Me arruma {article} {card}?",
+    "denied": [
+      "Não tenho! Só tenho força.",
+      "Essa não! Levantei até a mesa.",
+      "Nada aqui! Mais uma repetição?",
+      "Não tenho! Mas bati meu recorde.",
+      "Nem uma! Procurei sob o halter."
+    ],
+    "given": [
+      "Toma. Era meu peso de treino.",
+      "Pode levar. Vou treinar com migalha.",
+      "É sua. Segura com as duas mãos.",
+      "Aqui está. Já tava ficando leve.",
+      "Toma. Agora eu levanto a caixa vazia."
+    ],
+    "preview": "Uma migalha de cada lado. Hoje eu bato o recorde."
+  },
+  "butterfly": {
+    "role": "diva de teatro",
+    "ask": "Você me dá {article} {card}?",
+    "denied": [
+      "Não tenho! Mas que entrada linda!",
+      "Essa não! Nem passou no teste.",
+      "Não está aqui! Chamem a suplente.",
+      "Nem sinal! O palco é todo meu.",
+      "Não tenho! Um aplauso pela tentativa."
+    ],
+    "given": [
+      "Toma. Era meu grande papel.",
+      "É sua. Eu aceito flores.",
+      "Pode levar. Fecha a cortina.",
+      "Aqui está. Me deixa a última fala.",
+      "Toma. Vou sofrer no camarim."
+    ],
+    "preview": "Pode aplaudir. Eu só entro no segundo ato."
+  }
+}

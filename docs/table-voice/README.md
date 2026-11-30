@@ -1,6 +1,6 @@
 # Literati table-voice recording scripts
 
-The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Turbo. Each clip is a separate file under `frontend/public/sounds/table/en/amuro`. The original Spanish planning script, Brazilian Portuguese and French use the same recording list with local wording. The released Spanish cast is documented below. Each TXT file contains the exact synthesis input in recording order. The TSV matches every line to a language and a clip ID, such as `ja/ask/12_c` when the language and ID are combined. Its `speech` column contains the intended words and `tts_input` includes the delivery tag. Use an audio-tag-capable model such as Eleven v4 Turbo for the happy denials.
+The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Turbo. Each clip is a separate file under `frontend/public/sounds/table/en/amuro`. The original Spanish, Brazilian Portuguese and French planning scripts use the same recording list with local wording. The released Spanish and Brazilian Portuguese casts are documented below. Each TXT file contains the exact synthesis input in recording order. The TSV matches every line to a language and a clip ID, such as `ja/ask/12_c` when the language and ID are combined. Its `speech` column contains the intended words and `tts_input` includes the delivery tag. Use an audio-tag-capable model such as Eleven v4 Turbo for the happy denials.
 
 ## What to record
 
@@ -20,6 +20,10 @@ Each of the 12 avatars has 52 card questions, five gives, five denials and one l
 ## Spanish games
 
 The [Spanish cast](es-cast.md) has 52 questions, five gives, five denials and one picker line per avatar. The [Spanish recording ledger](es-cast-credits.csv) lists the shipped dialogue and retakes. The original single-voice planning script is in `es.txt`.
+
+## Brazilian Portuguese games
+
+The [Brazilian Portuguese cast](pt-BR-cast.md) uses 756 MP3s under `frontend/public/sounds/table/pt-BR`. The original single-voice planning script is in `pt-BR.txt`. [Play the cast preview](pt-BR-cast-preview.mp3) · [Per-take credits](pt-BR-cast-credits.csv)
 
 ## Following a turn in the logs
 

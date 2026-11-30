@@ -1,0 +1,791 @@
+avatar,clip,take,voice,voice_id,model,input,credits,status
+raccoon,ask/1_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o ás de espadas aí?,6,final
+crab,ask/12_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,Tem a dama de ouros pro leilão?,6,retaken
+frog,given/given_lines0,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[slightly sad] Toma. Era meu travesseiro.,16,final
+toucan,deny/denied_lines0,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[happy] [excited] Não tenho! Vamos de música.,18,final
+kangaroo,ask/2_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o dois de paus?,4,final
+spider,preview,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[playfully] Oito mangas? Vou cobrar por hora.,18,retaken
+crab,ask/12_d,2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem a dama de ouros?,6,final
+spider,preview,2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[playfully] Costurar oito mangas? Vou cobrar por hora.,22,retaken
+spider,preview,3,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[playfully] Eu cobro por manga. Aranha paga mais.,20,final
+raccoon,ask/3_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o três de espadas aí?,6,final
+raccoon,ask/2_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o dois de espadas aí?,6,final
+raccoon,ask/4_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o quatro de espadas aí?,7,final
+raccoon,ask/5_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o cinco de espadas aí?,7,final
+raccoon,ask/6_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o seis de espadas aí?,6,final
+raccoon,ask/7_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o sete de espadas aí?,6,final
+raccoon,ask/8_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o oito de espadas aí?,6,final
+raccoon,ask/9_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o nove de espadas aí?,6,final
+raccoon,ask/10_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o dez de espadas aí?,6,final
+raccoon,ask/11_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o valete de espadas aí?,7,final
+raccoon,ask/12_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou a dama de espadas aí?,6,final
+raccoon,ask/13_s,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o rei de espadas aí?,6,final
+raccoon,ask/1_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o ás de copas aí?,6,final
+raccoon,ask/2_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o dois de copas aí?,6,final
+raccoon,ask/3_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o três de copas aí?,6,final
+raccoon,ask/4_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o quatro de copas aí?,6,final
+raccoon,ask/5_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o cinco de copas aí?,6,final
+raccoon,ask/6_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o seis de copas aí?,6,final
+raccoon,ask/7_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o sete de copas aí?,6,final
+raccoon,ask/8_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o oito de copas aí?,6,final
+raccoon,ask/9_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o nove de copas aí?,6,final
+raccoon,ask/10_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o dez de copas aí?,6,final
+raccoon,ask/11_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o valete de copas aí?,6,final
+raccoon,ask/12_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou a dama de copas aí?,6,final
+raccoon,ask/13_h,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o rei de copas aí?,6,final
+raccoon,ask/1_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o ás de ouros aí?,6,retaken
+raccoon,ask/2_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o dois de ouros aí?,6,final
+raccoon,ask/3_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o três de ouros aí?,6,final
+raccoon,ask/4_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o quatro de ouros aí?,6,final
+raccoon,ask/5_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o cinco de ouros aí?,6,final
+raccoon,ask/6_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o seis de ouros aí?,6,final
+raccoon,ask/7_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o sete de ouros aí?,6,final
+raccoon,ask/8_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o oito de ouros aí?,6,retaken
+raccoon,ask/9_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o nove de ouros aí?,6,final
+raccoon,ask/10_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o dez de ouros aí?,6,final
+raccoon,ask/11_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o valete de ouros aí?,6,final
+raccoon,ask/12_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou a dama de ouros aí?,6,final
+raccoon,ask/13_d,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o rei de ouros aí?,6,final
+raccoon,ask/1_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o ás de paus aí?,5,final
+raccoon,ask/2_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o dois de paus aí?,6,final
+raccoon,ask/3_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o três de paus aí?,6,final
+raccoon,ask/4_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o quatro de paus aí?,6,final
+raccoon,ask/5_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o cinco de paus aí?,6,final
+raccoon,ask/6_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o seis de paus aí?,6,final
+raccoon,ask/7_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o sete de paus aí?,6,final
+raccoon,ask/8_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o oito de paus aí?,6,retaken
+raccoon,ask/9_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o nove de paus aí?,6,final
+raccoon,ask/10_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o dez de paus aí?,6,final
+raccoon,ask/11_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o valete de paus aí?,6,final
+raccoon,ask/12_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou a dama de paus aí?,6,final
+raccoon,ask/13_c,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4_turbo,Você achou o rei de paus aí?,6,final
+raccoon,deny/denied_lines0,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[happy] [excited] Não chegou! Só chegou guarda-chuva.,21,retaken
+raccoon,deny/denied_lines1,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[happy] [excited] Não tenho! Quer uma meia sem par?,20,final
+raccoon,deny/denied_lines2,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[happy] [excited] Nem sinal! Perdi até a lista.,19,retaken
+raccoon,deny/denied_lines3,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,"[happy] [excited] Essa não apareceu! A caixa, sim.",20,final
+raccoon,deny/denied_lines4,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[happy] [excited] Não tá aqui! E olha que eu revirei tudo.,23,final
+raccoon,given/given_lines0,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[slightly sad] Toma. Eu já tinha feito a etiqueta.,20,final
+raccoon,given/given_lines1,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[slightly sad] Pode levar. A caixa vai ficar tão vazia.,22,final
+raccoon,given/given_lines2,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,"[slightly sad] Achei. Toma, antes que eu perca.",19,final
+raccoon,given/given_lines3,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[slightly sad] Aqui está. Cuida bem desse achado.,20,final
+raccoon,given/given_lines4,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[slightly sad] É sua. Vou dar baixa no caderninho.,20,final
+raccoon,preview,1,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[playfully] Achei a chave. Cadê a gaveta?,16,final
+crab,ask/1_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o ás de espadas?,6,final
+crab,ask/2_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o dois de espadas?,7,final
+crab,ask/3_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o três de espadas?,7,final
+crab,ask/4_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o quatro de espadas?,7,final
+crab,ask/5_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o cinco de espadas?,7,final
+crab,ask/6_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o seis de espadas?,7,final
+crab,ask/7_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o sete de espadas?,7,final
+crab,ask/8_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o oito de espadas?,7,final
+crab,ask/9_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o nove de espadas?,7,final
+crab,ask/10_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o dez de espadas?,7,final
+crab,ask/11_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o valete de espadas?,7,final
+crab,ask/12_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem a dama de espadas?,7,final
+crab,ask/13_s,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o rei de espadas?,7,final
+crab,ask/1_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o ás de copas?,6,final
+crab,ask/2_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o dois de copas?,6,final
+crab,ask/3_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o três de copas?,6,final
+crab,ask/4_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o quatro de copas?,7,final
+crab,ask/5_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o cinco de copas?,7,final
+crab,ask/6_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o seis de copas?,6,final
+crab,ask/7_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o sete de copas?,6,final
+crab,ask/8_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o oito de copas?,6,final
+crab,ask/9_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o nove de copas?,6,final
+crab,ask/10_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o dez de copas?,6,final
+crab,ask/11_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o valete de copas?,7,final
+crab,ask/12_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem a dama de copas?,6,final
+crab,ask/13_h,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o rei de copas?,6,final
+crab,ask/1_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o ás de ouros?,6,final
+crab,ask/2_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o dois de ouros?,6,final
+crab,ask/3_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o três de ouros?,6,final
+crab,ask/4_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o quatro de ouros?,7,final
+crab,ask/5_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o cinco de ouros?,7,final
+crab,ask/6_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o seis de ouros?,6,final
+crab,ask/7_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o sete de ouros?,6,final
+crab,ask/8_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o oito de ouros?,6,final
+crab,ask/9_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o nove de ouros?,6,final
+crab,ask/10_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o dez de ouros?,6,final
+crab,ask/11_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o valete de ouros?,7,final
+crab,ask/13_d,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o rei de ouros?,6,final
+crab,ask/1_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o ás de paus?,6,retaken
+crab,ask/2_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o dois de paus?,6,final
+crab,ask/3_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o três de paus?,6,final
+crab,ask/4_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o quatro de paus?,7,final
+crab,ask/5_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o cinco de paus?,6,final
+crab,ask/6_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o seis de paus?,6,final
+crab,ask/7_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o sete de paus?,6,final
+crab,ask/8_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o oito de paus?,6,final
+crab,ask/9_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o nove de paus?,6,final
+crab,ask/10_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o dez de paus?,6,final
+crab,ask/11_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o valete de paus?,7,final
+crab,ask/12_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem a dama de paus?,6,final
+crab,ask/13_c,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4_turbo,No seu lote tem o rei de paus?,6,final
+crab,deny/denied_lines0,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[happy] [excited] Não tem! Acabou na primeira batida.,21,final
+crab,deny/denied_lines1,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[happy] [excited] Essa não! Só sobrou o caixote.,19,final
+crab,deny/denied_lines2,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[happy] [excited] Não tenho! Quem dá mais por um siri?,22,final
+crab,deny/denied_lines3,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[happy] [excited] Esgotou! Até o gelo já foi.,18,final
+crab,deny/denied_lines4,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[happy] [excited] Nem uma! Hoje a banca voou.,18,final
+crab,given/given_lines0,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[slightly sad] Arrematou. Pode levar.,15,retaken
+crab,given/given_lines1,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[slightly sad] Toma. E eu nem dei a primeira batida.,21,final
+crab,given/given_lines2,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[slightly sad] É sua. O caixote fica.,15,final
+crab,given/given_lines3,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[slightly sad] Pode levar. Saiu a preço de alga.,19,final
+crab,given/given_lines4,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[slightly sad] Aqui está. Nem deu tempo de pechinchar.,22,final
+crab,preview,1,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,"[playfully] Dou-lhe uma, dou-lhe duas... cadê o martelo?",22,final
+frog,ask/1_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o ás de espadas por aí?,5,final
+frog,ask/2_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o dois de espadas por aí?,6,final
+frog,ask/3_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o três de espadas por aí?,6,final
+frog,ask/4_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o quatro de espadas por aí?,6,final
+frog,ask/5_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o cinco de espadas por aí?,6,final
+frog,ask/6_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o seis de espadas por aí?,6,final
+frog,ask/7_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o sete de espadas por aí?,6,final
+frog,ask/8_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o oito de espadas por aí?,6,final
+frog,ask/9_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o nove de espadas por aí?,6,final
+frog,ask/10_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o dez de espadas por aí?,6,final
+frog,ask/11_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o valete de espadas por aí?,6,final
+frog,ask/12_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem a dama de espadas por aí?,6,final
+frog,ask/13_s,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o rei de espadas por aí?,6,final
+frog,ask/1_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o ás de copas por aí?,5,final
+frog,ask/2_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o dois de copas por aí?,5,final
+frog,ask/3_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o três de copas por aí?,5,final
+frog,ask/4_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o quatro de copas por aí?,6,final
+frog,ask/5_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o cinco de copas por aí?,6,final
+frog,ask/6_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o seis de copas por aí?,5,final
+frog,ask/7_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o sete de copas por aí?,5,final
+frog,ask/8_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o oito de copas por aí?,5,final
+frog,ask/9_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o nove de copas por aí?,5,final
+frog,ask/10_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o dez de copas por aí?,5,final
+frog,ask/11_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o valete de copas por aí?,6,retaken
+frog,ask/12_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem a dama de copas por aí?,5,final
+frog,ask/13_h,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o rei de copas por aí?,5,final
+frog,ask/1_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o ás de ouros por aí?,5,final
+frog,ask/2_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o dois de ouros por aí?,5,final
+frog,ask/3_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o três de ouros por aí?,5,final
+frog,ask/4_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o quatro de ouros por aí?,6,final
+frog,ask/5_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o cinco de ouros por aí?,6,final
+frog,ask/6_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o seis de ouros por aí?,5,final
+frog,ask/7_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o sete de ouros por aí?,5,final
+frog,ask/8_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o oito de ouros por aí?,5,final
+frog,ask/9_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o nove de ouros por aí?,5,final
+frog,ask/10_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o dez de ouros por aí?,5,final
+frog,ask/11_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o valete de ouros por aí?,6,final
+frog,ask/12_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem a dama de ouros por aí?,5,final
+frog,ask/13_d,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o rei de ouros por aí?,5,final
+frog,ask/1_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o ás de paus por aí?,5,final
+frog,ask/2_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o dois de paus por aí?,5,final
+frog,ask/3_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o três de paus por aí?,5,final
+frog,ask/4_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o quatro de paus por aí?,6,final
+frog,ask/5_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o cinco de paus por aí?,5,final
+frog,ask/6_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o seis de paus por aí?,5,final
+frog,ask/7_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o sete de paus por aí?,5,final
+frog,ask/8_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o oito de paus por aí?,5,final
+frog,ask/9_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o nove de paus por aí?,5,final
+frog,ask/10_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o dez de paus por aí?,5,final
+frog,ask/11_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o valete de paus por aí?,6,final
+frog,ask/12_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem a dama de paus por aí?,5,final
+frog,ask/13_c,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4_turbo,Tem o rei de paus por aí?,5,final
+frog,deny/denied_lines0,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[happy] [excited] Não tenho! Posso voltar pro cochilo?,22,final
+frog,deny/denied_lines1,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[happy] [excited] Essa não! Era uma folha.,17,final
+frog,deny/denied_lines2,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[happy] [excited] Não tá aqui! Procurei até no sonho.,21,final
+frog,deny/denied_lines3,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[happy] [excited] Não tenho! Só tenho cinco minutinhos.,22,final
+frog,deny/denied_lines4,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[happy] [excited] Nem sinal! A lagoa tá uma paz.,19,final
+frog,given/given_lines1,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[slightly sad] Pode levar. Eu viro pro outro lado.,20,final
+frog,given/given_lines2,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[slightly sad] Aqui está. Me acorda na próxima.,19,final
+frog,given/given_lines3,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[slightly sad] É sua. Eu tava guardando pra depois.,20,final
+frog,given/given_lines4,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[slightly sad] Toma. Só não faz onda.,15,final
+frog,preview,1,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[playfully] Tô acordado. Só fechei um olho.,17,final
+octopus,ask/1_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o ás de espadas?,6,final
+octopus,ask/2_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o dois de espadas?,6,final
+octopus,ask/3_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o três de espadas?,6,final
+octopus,ask/4_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o quatro de espadas?,6,final
+octopus,ask/5_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o cinco de espadas?,6,final
+octopus,ask/6_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o seis de espadas?,6,final
+octopus,ask/7_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o sete de espadas?,6,final
+octopus,ask/8_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o oito de espadas?,6,final
+octopus,ask/9_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o nove de espadas?,6,final
+octopus,ask/10_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o dez de espadas?,6,final
+octopus,ask/11_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o valete de espadas?,6,final
+octopus,ask/12_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar a dama de espadas?,6,final
+octopus,ask/13_s,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o rei de espadas?,6,final
+octopus,ask/1_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o ás de copas?,5,final
+octopus,ask/2_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o dois de copas?,6,final
+octopus,ask/3_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o três de copas?,6,final
+octopus,ask/4_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o quatro de copas?,6,final
+octopus,ask/5_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o cinco de copas?,6,final
+octopus,ask/6_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o seis de copas?,6,final
+octopus,ask/7_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o sete de copas?,6,final
+octopus,ask/8_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o oito de copas?,6,final
+octopus,ask/9_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o nove de copas?,6,final
+octopus,ask/10_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o dez de copas?,5,final
+octopus,ask/11_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o valete de copas?,6,final
+octopus,ask/12_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar a dama de copas?,6,final
+octopus,ask/13_h,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o rei de copas?,5,final
+octopus,ask/1_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o ás de ouros?,5,final
+octopus,ask/2_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o dois de ouros?,6,final
+octopus,ask/3_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o três de ouros?,6,final
+octopus,ask/4_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o quatro de ouros?,6,final
+octopus,ask/5_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o cinco de ouros?,6,final
+octopus,ask/6_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o seis de ouros?,6,final
+octopus,ask/7_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o sete de ouros?,6,final
+octopus,ask/8_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o oito de ouros?,6,final
+octopus,ask/9_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o nove de ouros?,6,final
+octopus,ask/10_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o dez de ouros?,5,final
+octopus,ask/11_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o valete de ouros?,6,final
+octopus,ask/12_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar a dama de ouros?,6,final
+octopus,ask/13_d,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o rei de ouros?,5,final
+octopus,ask/1_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o ás de paus?,5,final
+octopus,ask/2_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o dois de paus?,5,final
+octopus,ask/3_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o três de paus?,5,final
+octopus,ask/4_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o quatro de paus?,6,final
+octopus,ask/5_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o cinco de paus?,6,final
+octopus,ask/6_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o seis de paus?,5,final
+octopus,ask/7_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o sete de paus?,5,final
+octopus,ask/8_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o oito de paus?,5,final
+octopus,ask/9_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o nove de paus?,5,final
+octopus,ask/10_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o dez de paus?,5,final
+octopus,ask/11_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o valete de paus?,6,final
+octopus,ask/12_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar a dama de paus?,5,final
+octopus,ask/13_c,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4_turbo,Posso pegar o rei de paus?,5,final
+octopus,deny/denied_lines0,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[happy] [excited] Não tenho! Conferi com oito mãos.,20,final
+octopus,deny/denied_lines1,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[happy] [excited] Essa não! Só tem casaco.,17,final
+octopus,deny/denied_lines2,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[happy] [excited] Não ficou aqui! O cabide tá livre.,21,final
+octopus,deny/denied_lines3,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[happy] [excited] Não tenho! Quer deixar o chapéu?,20,final
+octopus,deny/denied_lines4,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[happy] [excited] Nem sinal! Revirei até as mangas.,20,final
+octopus,given/given_lines0,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[slightly sad] Aqui está. Eu tinha acabado de guardar.,22,final
+octopus,given/given_lines1,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[slightly sad] Pode levar. Fica o cabide.,16,final
+octopus,given/given_lines2,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[slightly sad] Toma. Custou soltar a ventosa.,18,final
+octopus,given/given_lines3,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[slightly sad] É sua. Só um instante pra soltar.,19,final
+octopus,given/given_lines4,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[slightly sad] Pode pegar. Sobrou lugar no balcão.,20,final
+octopus,preview,1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,[playfully] Oito braços e ainda tem fila.,16,final
+toucan,ask/1_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o ás de espadas aí?",6,final
+toucan,ask/2_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o dois de espadas aí?",6,final
+toucan,ask/3_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o três de espadas aí?",6,final
+toucan,ask/4_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o quatro de espadas aí?",6,final
+toucan,ask/5_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o cinco de espadas aí?",6,final
+toucan,ask/6_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o seis de espadas aí?",6,final
+toucan,ask/7_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o sete de espadas aí?",6,final
+toucan,ask/8_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o oito de espadas aí?",6,final
+toucan,ask/9_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o nove de espadas aí?",6,final
+toucan,ask/10_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o dez de espadas aí?",6,final
+toucan,ask/11_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o valete de espadas aí?",6,final
+toucan,ask/12_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem a dama de espadas aí?",6,final
+toucan,ask/13_s,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o rei de espadas aí?",6,final
+toucan,ask/1_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o ás de copas aí?",5,final
+toucan,ask/2_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o dois de copas aí?",6,final
+toucan,ask/3_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o três de copas aí?",6,final
+toucan,ask/4_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o quatro de copas aí?",6,final
+toucan,ask/5_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o cinco de copas aí?",6,final
+toucan,ask/6_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o seis de copas aí?",6,final
+toucan,ask/7_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o sete de copas aí?",6,final
+toucan,ask/8_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o oito de copas aí?",6,final
+toucan,ask/9_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o nove de copas aí?",6,final
+toucan,ask/10_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o dez de copas aí?",5,final
+toucan,ask/11_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o valete de copas aí?",6,final
+toucan,ask/12_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem a dama de copas aí?",6,final
+toucan,ask/13_h,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o rei de copas aí?",5,final
+toucan,ask/1_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o ás de ouros aí?",5,final
+toucan,ask/2_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o dois de ouros aí?",6,final
+toucan,ask/3_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o três de ouros aí?",6,final
+toucan,ask/4_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o quatro de ouros aí?",6,final
+toucan,ask/5_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o cinco de ouros aí?",6,final
+toucan,ask/6_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o seis de ouros aí?",6,final
+toucan,ask/7_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o sete de ouros aí?",6,final
+toucan,ask/8_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o oito de ouros aí?",6,final
+toucan,ask/9_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o nove de ouros aí?",6,final
+toucan,ask/10_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o dez de ouros aí?",5,final
+toucan,ask/11_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o valete de ouros aí?",6,final
+toucan,ask/12_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem a dama de ouros aí?",6,final
+toucan,ask/13_d,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o rei de ouros aí?",5,final
+toucan,ask/1_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o ás de paus aí?",5,retaken
+toucan,ask/2_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o dois de paus aí?",5,retaken
+toucan,ask/3_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o três de paus aí?",5,final
+toucan,ask/4_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o quatro de paus aí?",6,final
+toucan,ask/5_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o cinco de paus aí?",6,retaken
+toucan,ask/6_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o seis de paus aí?",5,final
+toucan,ask/7_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o sete de paus aí?",5,final
+toucan,ask/8_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o oito de paus aí?",5,retaken
+toucan,ask/9_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o nove de paus aí?",5,final
+toucan,ask/10_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o dez de paus aí?",5,final
+toucan,ask/11_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o valete de paus aí?",6,final
+toucan,ask/12_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem a dama de paus aí?",5,retaken
+toucan,ask/13_c,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,"Alô, tem o rei de paus aí?",5,final
+toucan,deny/denied_lines1,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[happy] [excited] Essa não! Manda outro pedido.,19,final
+toucan,deny/denied_lines2,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[happy] [excited] Nem sinal! Mas a rádio tá no ar.,20,retaken
+toucan,deny/denied_lines3,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"[happy] [excited] Não tenho! Alô, produção!",17,final
+toucan,deny/denied_lines4,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[happy] [excited] Aqui não tem! Valeu pela audiência.,21,final
+toucan,given/given_lines0,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[slightly sad] Vai pra você. Eu gostava dessa.,18,final
+toucan,given/given_lines1,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[slightly sad] Toma. Vou pedir um intervalo.,18,final
+toucan,given/given_lines2,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[slightly sad] É sua. Saiu da programação.,17,final
+toucan,given/given_lines3,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[slightly sad] Pode levar. Vou sentir saudade no ar.,21,retaken
+toucan,given/given_lines4,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[slightly sad] Aqui está. Com direito a dedicatória.,21,final
+toucan,preview,1,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[playfully] Até meu papo de bico vai ao ar.,17,final
+elephant,ask/1_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o ás de espadas aí?,6,final
+elephant,ask/2_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o dois de espadas aí?,6,final
+elephant,ask/3_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o três de espadas aí?,6,final
+elephant,ask/4_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o quatro de espadas aí?,6,final
+elephant,ask/5_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o cinco de espadas aí?,6,final
+elephant,ask/6_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o seis de espadas aí?,6,final
+elephant,ask/7_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o sete de espadas aí?,6,final
+elephant,ask/8_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o oito de espadas aí?,6,final
+elephant,ask/9_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o nove de espadas aí?,6,final
+elephant,ask/10_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o dez de espadas aí?,6,final
+elephant,ask/11_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o valete de espadas aí?,6,final
+elephant,ask/12_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem a dama de espadas aí?,6,final
+elephant,ask/13_s,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o rei de espadas aí?,6,final
+elephant,ask/1_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o ás de copas aí?,5,final
+elephant,ask/2_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o dois de copas aí?,6,final
+elephant,ask/3_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o três de copas aí?,6,final
+elephant,ask/4_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o quatro de copas aí?,6,final
+elephant,ask/5_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o cinco de copas aí?,6,final
+elephant,ask/6_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o seis de copas aí?,6,final
+elephant,ask/7_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o sete de copas aí?,6,final
+elephant,ask/8_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o oito de copas aí?,6,final
+elephant,ask/9_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o nove de copas aí?,6,final
+elephant,ask/10_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o dez de copas aí?,5,final
+elephant,ask/11_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o valete de copas aí?,6,final
+elephant,ask/12_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem a dama de copas aí?,6,final
+elephant,ask/13_h,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o rei de copas aí?,5,final
+elephant,ask/1_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o ás de ouros aí?,5,final
+elephant,ask/2_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o dois de ouros aí?,6,final
+elephant,ask/3_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o três de ouros aí?,6,final
+elephant,ask/4_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o quatro de ouros aí?,6,final
+elephant,ask/5_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o cinco de ouros aí?,6,final
+elephant,ask/6_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o seis de ouros aí?,6,final
+elephant,ask/7_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o sete de ouros aí?,6,final
+elephant,ask/8_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o oito de ouros aí?,6,final
+elephant,ask/9_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o nove de ouros aí?,6,final
+elephant,ask/10_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o dez de ouros aí?,5,final
+elephant,ask/11_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o valete de ouros aí?,6,final
+elephant,ask/12_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem a dama de ouros aí?,6,final
+elephant,ask/13_d,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o rei de ouros aí?,5,final
+elephant,ask/1_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o ás de paus aí?,5,final
+elephant,ask/2_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o dois de paus aí?,5,final
+elephant,ask/3_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o três de paus aí?,5,final
+elephant,ask/4_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o quatro de paus aí?,6,final
+elephant,ask/5_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o cinco de paus aí?,6,final
+elephant,ask/6_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o seis de paus aí?,5,final
+elephant,ask/7_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o sete de paus aí?,5,final
+elephant,ask/8_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o oito de paus aí?,5,final
+elephant,ask/9_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o nove de paus aí?,5,final
+elephant,ask/10_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o dez de paus aí?,5,final
+elephant,ask/11_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o valete de paus aí?,6,final
+elephant,ask/12_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem a dama de paus aí?,5,final
+elephant,ask/13_c,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4_turbo,Você tem o rei de paus aí?,5,final
+elephant,deny/denied_lines0,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[happy] [excited] Não tenho! Contei duas vezes.,19,final
+elephant,deny/denied_lines1,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[happy] [excited] Essa não! Mas achei meus óculos.,20,final
+elephant,deny/denied_lines2,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[happy] [excited] Não tá aqui! Tá tudo em ordem.,19,final
+elephant,deny/denied_lines3,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[happy] [excited] Nem uma! E olha que eu lembro.,19,final
+elephant,deny/denied_lines4,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[happy] [excited] Não tenho! Quer uma balinha?,18,final
+elephant,given/given_lines0,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[slightly sad] Toma. Eu tinha acabado de arrumar.,20,final
+elephant,given/given_lines1,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[slightly sad] Pode levar. Vou contar de novo.,18,final
+elephant,given/given_lines2,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[slightly sad] É sua. Agora ficou um vão.,16,final
+elephant,given/given_lines3,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[slightly sad] Aqui está. Não dobra a pontinha.,19,final
+elephant,given/given_lines4,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[slightly sad] Toma. Essa já era de casa.,16,final
+elephant,preview,1,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,[playfully] Separei por naipe. Agora cadê meus óculos?,22,final
+kangaroo,ask/1_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o ás de espadas?,5,final
+kangaroo,ask/2_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o dois de espadas?,5,final
+kangaroo,ask/3_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o três de espadas?,5,final
+kangaroo,ask/4_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o quatro de espadas?,5,final
+kangaroo,ask/5_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o cinco de espadas?,5,final
+kangaroo,ask/6_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o seis de espadas?,5,final
+kangaroo,ask/7_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o sete de espadas?,5,final
+kangaroo,ask/8_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o oito de espadas?,5,final
+kangaroo,ask/9_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o nove de espadas?,5,final
+kangaroo,ask/10_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o dez de espadas?,5,final
+kangaroo,ask/11_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o valete de espadas?,5,final
+kangaroo,ask/12_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com a dama de espadas?,5,final
+kangaroo,ask/13_s,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o rei de espadas?,5,final
+kangaroo,ask/1_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o ás de copas?,4,final
+kangaroo,ask/2_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o dois de copas?,5,final
+kangaroo,ask/3_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o três de copas?,5,final
+kangaroo,ask/4_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o quatro de copas?,5,final
+kangaroo,ask/5_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o cinco de copas?,5,final
+kangaroo,ask/6_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o seis de copas?,5,final
+kangaroo,ask/7_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o sete de copas?,5,final
+kangaroo,ask/8_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o oito de copas?,5,final
+kangaroo,ask/9_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o nove de copas?,5,final
+kangaroo,ask/10_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o dez de copas?,4,final
+kangaroo,ask/11_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o valete de copas?,5,final
+kangaroo,ask/12_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com a dama de copas?,5,final
+kangaroo,ask/13_h,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o rei de copas?,4,final
+kangaroo,ask/1_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o ás de ouros?,4,final
+kangaroo,ask/2_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o dois de ouros?,5,final
+kangaroo,ask/3_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o três de ouros?,5,final
+kangaroo,ask/4_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o quatro de ouros?,5,final
+kangaroo,ask/5_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o cinco de ouros?,5,final
+kangaroo,ask/6_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o seis de ouros?,5,final
+kangaroo,ask/7_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o sete de ouros?,5,final
+kangaroo,ask/8_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o oito de ouros?,5,final
+kangaroo,ask/9_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o nove de ouros?,5,final
+kangaroo,ask/10_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o dez de ouros?,4,final
+kangaroo,ask/11_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o valete de ouros?,5,final
+kangaroo,ask/12_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com a dama de ouros?,5,final
+kangaroo,ask/13_d,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o rei de ouros?,4,final
+kangaroo,ask/1_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o ás de paus?,4,final
+kangaroo,ask/3_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o três de paus?,4,final
+kangaroo,ask/4_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o quatro de paus?,5,final
+kangaroo,ask/5_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o cinco de paus?,5,final
+kangaroo,ask/6_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o seis de paus?,4,final
+kangaroo,ask/7_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o sete de paus?,4,final
+kangaroo,ask/8_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o oito de paus?,4,final
+kangaroo,ask/9_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o nove de paus?,4,final
+kangaroo,ask/10_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o dez de paus?,4,final
+kangaroo,ask/11_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o valete de paus?,5,final
+kangaroo,ask/12_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com a dama de paus?,4,final
+kangaroo,ask/13_c,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4_turbo,Tá com o rei de paus?,4,final
+kangaroo,deny/denied_lines0,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[happy] [excited] Não tenho! Confere o endereço.,19,final
+kangaroo,deny/denied_lines1,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[happy] [excited] Essa não! Só tem plástico-bolha.,20,final
+kangaroo,deny/denied_lines2,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[happy] [excited] Não veio! Olhei até no bolsinho.,20,final
+kangaroo,deny/denied_lines3,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[happy] [excited] Nada aqui! Toca a campainha ao lado.,22,final
+kangaroo,deny/denied_lines4,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[happy] [excited] Não tenho! A bolsa tá de folga.,20,final
+kangaroo,given/given_lines0,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[slightly sad] Toma. Subi três andares com essa.,19,final
+kangaroo,given/given_lines1,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[slightly sad] Pode levar. Nem cobrei o frete.,18,final
+kangaroo,given/given_lines2,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[slightly sad] É sua. Assina aqui no cantinho.,18,final
+kangaroo,given/given_lines3,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[slightly sad] Entrega feita. Vou sentir esse peso.,20,final
+kangaroo,given/given_lines4,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[slightly sad] Aqui está. Veio no bolso da frente.,20,final
+kangaroo,preview,1,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,[playfully] Cheguei! O elevador veio depois.,18,final
+penguin,ask/1_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o ás de espadas?",6,final
+penguin,ask/2_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o dois de espadas?",7,final
+penguin,ask/3_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o três de espadas?",7,final
+penguin,ask/4_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o quatro de espadas?",7,final
+penguin,ask/5_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o cinco de espadas?",7,final
+penguin,ask/6_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o seis de espadas?",7,final
+penguin,ask/7_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o sete de espadas?",7,final
+penguin,ask/8_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o oito de espadas?",7,final
+penguin,ask/9_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o nove de espadas?",7,final
+penguin,ask/10_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o dez de espadas?",6,final
+penguin,ask/11_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o valete de espadas?",7,final
+penguin,ask/12_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem a dama de espadas?",7,final
+penguin,ask/13_s,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o rei de espadas?",6,final
+penguin,ask/1_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o ás de copas?",6,retaken
+penguin,ask/2_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o dois de copas?",6,final
+penguin,ask/3_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o três de copas?",6,final
+penguin,ask/4_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o quatro de copas?",7,final
+penguin,ask/5_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o cinco de copas?",6,final
+penguin,ask/6_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o seis de copas?",6,final
+penguin,ask/7_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o sete de copas?",6,final
+penguin,ask/8_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o oito de copas?",6,final
+penguin,ask/9_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o nove de copas?",6,final
+penguin,ask/10_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o dez de copas?",6,final
+penguin,ask/11_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o valete de copas?",7,final
+penguin,ask/12_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem a dama de copas?",6,final
+penguin,ask/13_h,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o rei de copas?",6,final
+penguin,ask/1_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o ás de ouros?",6,final
+penguin,ask/2_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o dois de ouros?",6,final
+penguin,ask/3_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o três de ouros?",6,final
+penguin,ask/4_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o quatro de ouros?",7,final
+penguin,ask/5_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o cinco de ouros?",6,final
+penguin,ask/6_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o seis de ouros?",6,final
+penguin,ask/7_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o sete de ouros?",6,final
+penguin,ask/8_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o oito de ouros?",6,final
+penguin,ask/9_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o nove de ouros?",6,final
+penguin,ask/10_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o dez de ouros?",6,final
+penguin,ask/11_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o valete de ouros?",7,final
+penguin,ask/12_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem a dama de ouros?",6,final
+penguin,ask/13_d,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o rei de ouros?",6,final
+penguin,ask/1_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o ás de paus?",6,final
+penguin,ask/2_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o dois de paus?",6,final
+penguin,ask/3_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o três de paus?",6,final
+penguin,ask/4_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o quatro de paus?",6,final
+penguin,ask/5_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o cinco de paus?",6,final
+penguin,ask/6_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o seis de paus?",6,final
+penguin,ask/7_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o sete de paus?",6,final
+penguin,ask/8_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o oito de paus?",6,final
+penguin,ask/9_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o nove de paus?",6,final
+penguin,ask/10_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o dez de paus?",6,final
+penguin,ask/11_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o valete de paus?",6,final
+penguin,ask/12_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem a dama de paus?",6,final
+penguin,ask/13_c,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4_turbo,"Por favor, tem o rei de paus?",6,final
+penguin,deny/denied_lines0,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[happy] [excited] Não tem! Mas o gelo é da casa.,19,final
+penguin,deny/denied_lines1,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[happy] [excited] Essa acabou! Quer ver o cardápio?,20,final
+penguin,deny/denied_lines2,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[happy] [excited] Não tenho! Só saiu água com gás.,20,final
+penguin,deny/denied_lines3,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[happy] [excited] Hoje não tem! O chef mandou lembranças.,23,final
+penguin,deny/denied_lines4,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[happy] [excited] Essa não! A bandeja tá livre.,19,final
+penguin,given/given_lines0,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[slightly sad] Aqui está. Era a última da casa.,19,final
+penguin,given/given_lines1,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[slightly sad] Pode pegar. Cuidado com a bandeja.,20,final
+penguin,given/given_lines2,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[slightly sad] É sua. Eu já ia servir.,15,final
+penguin,given/given_lines3,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[slightly sad] Toma. Até caprichei no gelo.,17,final
+penguin,given/given_lines4,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[slightly sad] Pode levar. O pratinho fica.,17,final
+penguin,preview,1,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[playfully] Reserva pra dois. Mesa no gelo ou na neve?,22,retaken
+spider,ask/1_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o ás de espadas?,5,final
+spider,ask/2_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o dois de espadas?,5,final
+spider,ask/3_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o três de espadas?,5,final
+spider,ask/4_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o quatro de espadas?,6,final
+spider,ask/5_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o cinco de espadas?,6,final
+spider,ask/6_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o seis de espadas?,5,final
+spider,ask/7_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o sete de espadas?,5,final
+spider,ask/8_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o oito de espadas?,5,final
+spider,ask/9_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o nove de espadas?,5,final
+spider,ask/10_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o dez de espadas?,5,final
+spider,ask/11_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o valete de espadas?,6,final
+spider,ask/12_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa a dama de espadas?,5,final
+spider,ask/13_s,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o rei de espadas?,5,final
+spider,ask/1_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o ás de copas?,5,final
+spider,ask/2_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o dois de copas?,5,final
+spider,ask/3_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o três de copas?,5,final
+spider,ask/4_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o quatro de copas?,5,final
+spider,ask/5_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o cinco de copas?,5,final
+spider,ask/6_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o seis de copas?,5,final
+spider,ask/7_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o sete de copas?,5,final
+spider,ask/8_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o oito de copas?,5,final
+spider,ask/9_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o nove de copas?,5,final
+spider,ask/10_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o dez de copas?,5,final
+spider,ask/11_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o valete de copas?,5,final
+spider,ask/12_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa a dama de copas?,5,final
+spider,ask/13_h,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o rei de copas?,5,final
+spider,ask/1_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o ás de ouros?,5,final
+spider,ask/2_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o dois de ouros?,5,final
+spider,ask/3_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o três de ouros?,5,final
+spider,ask/4_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o quatro de ouros?,5,final
+spider,ask/5_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o cinco de ouros?,5,final
+spider,ask/6_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o seis de ouros?,5,final
+spider,ask/7_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o sete de ouros?,5,final
+spider,ask/8_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o oito de ouros?,5,final
+spider,ask/9_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o nove de ouros?,5,final
+spider,ask/10_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o dez de ouros?,5,final
+spider,ask/11_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o valete de ouros?,5,final
+spider,ask/12_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa a dama de ouros?,5,final
+spider,ask/13_d,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o rei de ouros?,5,final
+spider,ask/1_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o ás de paus?,4,final
+spider,ask/2_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o dois de paus?,5,final
+spider,ask/3_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o três de paus?,5,final
+spider,ask/4_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o quatro de paus?,5,final
+spider,ask/5_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o cinco de paus?,5,final
+spider,ask/6_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o seis de paus?,5,final
+spider,ask/7_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o sete de paus?,5,final
+spider,ask/8_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o oito de paus?,5,final
+spider,ask/9_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o nove de paus?,5,final
+spider,ask/10_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o dez de paus?,5,final
+spider,ask/11_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o valete de paus?,5,final
+spider,ask/12_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa a dama de paus?,5,final
+spider,ask/13_c,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,Me passa o rei de paus?,5,final
+spider,deny/denied_lines0,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[happy] [excited] Não tenho! Sobrou foi linha.,18,final
+spider,deny/denied_lines1,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[happy] [excited] Essa não! Só por encomenda.,18,final
+spider,deny/denied_lines2,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[happy] [excited] Nem sinal! Já revirei a bainha.,20,retaken
+spider,deny/denied_lines3,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[happy] [excited] Não ficou aqui! Quer medir a manga?,21,final
+spider,deny/denied_lines4,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[happy] [excited] Não tenho! Nem em tamanho pequeno.,21,final
+spider,given/given_lines0,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[slightly sad] Toma. Acabei de cortar o fio.,18,final
+spider,given/given_lines1,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[slightly sad] Pode levar. Eu gostava da estampa.,20,final
+spider,given/given_lines2,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[slightly sad] É sua. Ficou sob medida.,16,final
+spider,given/given_lines3,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[slightly sad] Aqui está. Cuidado com a bainha.,19,final
+spider,given/given_lines4,1,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[slightly sad] Toma. Vai com um fio de seda.,18,final
+gecko,ask/1_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o ás de espadas?,7,final
+gecko,ask/2_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o dois de espadas?,7,final
+gecko,ask/3_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o três de espadas?,7,final
+gecko,ask/4_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o quatro de espadas?,8,final
+gecko,ask/5_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o cinco de espadas?,7,final
+gecko,ask/6_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o seis de espadas?,7,final
+gecko,ask/7_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o sete de espadas?,7,final
+gecko,ask/8_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o oito de espadas?,7,final
+gecko,ask/9_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o nove de espadas?,7,final
+gecko,ask/10_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o dez de espadas?,7,final
+gecko,ask/11_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o valete de espadas?,8,final
+gecko,ask/12_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem a dama de espadas?,7,final
+gecko,ask/13_s,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o rei de espadas?,7,final
+gecko,ask/1_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o ás de copas?,6,final
+gecko,ask/2_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o dois de copas?,7,final
+gecko,ask/3_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o três de copas?,7,final
+gecko,ask/4_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o quatro de copas?,7,final
+gecko,ask/5_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o cinco de copas?,7,final
+gecko,ask/6_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o seis de copas?,7,final
+gecko,ask/7_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o sete de copas?,7,final
+gecko,ask/8_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o oito de copas?,7,final
+gecko,ask/9_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o nove de copas?,7,final
+gecko,ask/10_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o dez de copas?,7,final
+gecko,ask/11_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o valete de copas?,7,final
+gecko,ask/12_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem a dama de copas?,7,final
+gecko,ask/13_h,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o rei de copas?,7,final
+gecko,ask/1_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o ás de ouros?,6,final
+gecko,ask/2_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o dois de ouros?,7,final
+gecko,ask/3_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o três de ouros?,7,final
+gecko,ask/4_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o quatro de ouros?,7,final
+gecko,ask/5_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o cinco de ouros?,7,final
+gecko,ask/6_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o seis de ouros?,7,final
+gecko,ask/7_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o sete de ouros?,7,final
+gecko,ask/8_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o oito de ouros?,7,final
+gecko,ask/9_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o nove de ouros?,7,final
+gecko,ask/10_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o dez de ouros?,7,final
+gecko,ask/11_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o valete de ouros?,7,final
+gecko,ask/12_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem a dama de ouros?,7,final
+gecko,ask/13_d,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o rei de ouros?,7,final
+gecko,ask/1_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o ás de paus?,6,final
+gecko,ask/2_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o dois de paus?,7,final
+gecko,ask/3_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o três de paus?,7,final
+gecko,ask/4_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o quatro de paus?,7,final
+gecko,ask/5_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o cinco de paus?,7,final
+gecko,ask/6_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o seis de paus?,7,final
+gecko,ask/7_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o sete de paus?,7,final
+gecko,ask/8_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o oito de paus?,7,final
+gecko,ask/9_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o nove de paus?,7,final
+gecko,ask/10_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o dez de paus?,6,final
+gecko,ask/11_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o valete de paus?,7,final
+gecko,ask/12_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem a dama de paus?,7,final
+gecko,ask/13_c,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4_turbo,Será que você tem o rei de paus?,6,final
+gecko,deny/denied_lines0,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[happy] [excited] Não tenho! Era só a sombra.,18,final
+gecko,deny/denied_lines1,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[happy] [excited] Essa não! Hipótese descartada.,19,final
+gecko,deny/denied_lines2,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[happy] [excited] Não tá aqui! Conferi até o teto.,20,final
+gecko,deny/denied_lines3,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[happy] [excited] Nem sinal! Vou anotar esse zero.,20,retaken
+gecko,deny/denied_lines4,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[happy] [excited] Não tenho! Meu teste deu certo.,20,final
+gecko,given/given_lines0,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[slightly sad] Toma. Lá se foi minha amostra.,18,retaken
+gecko,given/given_lines1,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,"[slightly sad] Pode pegar. Cuidado, vai cair.",18,final
+gecko,given/given_lines2,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[slightly sad] É sua. Vou refazer a conta.,17,final
+gecko,given/given_lines3,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[slightly sad] Aqui está. Era meu grupo de controle.,21,final
+gecko,given/given_lines4,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[slightly sad] Toma. A gravidade ajuda.,16,final
+gecko,preview,1,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,"[playfully] Daqui do teto, quem tá de cabeça pra baixo é você.",25,final
+beetle,ask/1_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o ás de espadas?,5,final
+beetle,ask/2_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o dois de espadas?,6,final
+beetle,ask/3_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o três de espadas?,6,final
+beetle,ask/4_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o quatro de espadas?,6,final
+beetle,ask/5_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o cinco de espadas?,6,final
+beetle,ask/6_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o seis de espadas?,6,final
+beetle,ask/7_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o sete de espadas?,6,final
+beetle,ask/8_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o oito de espadas?,6,final
+beetle,ask/9_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o nove de espadas?,6,final
+beetle,ask/10_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o dez de espadas?,5,final
+beetle,ask/11_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o valete de espadas?,6,final
+beetle,ask/12_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma a dama de espadas?,6,final
+beetle,ask/13_s,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o rei de espadas?,5,final
+beetle,ask/1_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o ás de copas?,5,final
+beetle,ask/2_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o dois de copas?,5,final
+beetle,ask/3_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o três de copas?,5,final
+beetle,ask/4_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o quatro de copas?,6,final
+beetle,ask/5_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o cinco de copas?,5,final
+beetle,ask/6_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o seis de copas?,5,final
+beetle,ask/7_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o sete de copas?,5,final
+beetle,ask/8_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o oito de copas?,5,final
+beetle,ask/9_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o nove de copas?,5,final
+beetle,ask/10_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o dez de copas?,5,final
+beetle,ask/11_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o valete de copas?,6,final
+beetle,ask/12_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma a dama de copas?,5,final
+beetle,ask/13_h,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o rei de copas?,5,final
+beetle,ask/1_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o ás de ouros?,5,final
+beetle,ask/2_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o dois de ouros?,5,final
+beetle,ask/3_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o três de ouros?,5,final
+beetle,ask/4_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o quatro de ouros?,6,final
+beetle,ask/5_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o cinco de ouros?,5,final
+beetle,ask/6_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o seis de ouros?,5,final
+beetle,ask/7_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o sete de ouros?,5,final
+beetle,ask/8_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o oito de ouros?,5,final
+beetle,ask/9_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o nove de ouros?,5,final
+beetle,ask/10_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o dez de ouros?,5,final
+beetle,ask/11_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o valete de ouros?,6,final
+beetle,ask/12_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma a dama de ouros?,5,final
+beetle,ask/13_d,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o rei de ouros?,5,final
+beetle,ask/1_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o ás de paus?,5,final
+beetle,ask/2_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o dois de paus?,5,final
+beetle,ask/3_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o três de paus?,5,final
+beetle,ask/4_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o quatro de paus?,5,final
+beetle,ask/5_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o cinco de paus?,5,final
+beetle,ask/6_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o seis de paus?,5,final
+beetle,ask/7_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o sete de paus?,5,final
+beetle,ask/8_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o oito de paus?,5,final
+beetle,ask/9_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o nove de paus?,5,final
+beetle,ask/10_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o dez de paus?,5,final
+beetle,ask/11_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o valete de paus?,5,final
+beetle,ask/12_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma a dama de paus?,5,final
+beetle,ask/13_c,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,Me arruma o rei de paus?,5,final
+beetle,deny/denied_lines0,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[happy] [excited] Não tenho! Só tenho força.,18,final
+beetle,deny/denied_lines1,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[happy] [excited] Essa não! Levantei até a mesa.,19,final
+beetle,deny/denied_lines2,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[happy] [excited] Nada aqui! Mais uma repetição?,19,final
+beetle,deny/denied_lines3,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[happy] [excited] Não tenho! Mas bati meu recorde.,20,final
+beetle,deny/denied_lines4,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[happy] [excited] Nem uma! Procurei sob o halter.,20,final
+beetle,given/given_lines0,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[slightly sad] Toma. Era meu peso de treino.,18,final
+beetle,given/given_lines1,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[slightly sad] Pode levar. Vou treinar com migalha.,20,final
+beetle,given/given_lines2,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[slightly sad] É sua. Segura com as duas mãos.,18,final
+beetle,given/given_lines3,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[slightly sad] Aqui está. Já tava ficando leve.,19,final
+beetle,given/given_lines4,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[slightly sad] Toma. Lá se vai minha academia.,18,retaken
+beetle,preview,1,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[playfully] Uma migalha de cada lado. Hoje eu bato o recorde.,24,final
+butterfly,ask/1_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o ás de espadas?,5,final
+butterfly,ask/2_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o dois de espadas?,6,final
+butterfly,ask/3_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o três de espadas?,6,final
+butterfly,ask/4_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o quatro de espadas?,6,final
+butterfly,ask/5_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o cinco de espadas?,6,final
+butterfly,ask/6_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o seis de espadas?,6,final
+butterfly,ask/7_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o sete de espadas?,6,final
+butterfly,ask/8_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o oito de espadas?,6,final
+butterfly,ask/9_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o nove de espadas?,6,final
+butterfly,ask/10_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o dez de espadas?,6,final
+butterfly,ask/11_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o valete de espadas?,6,final
+butterfly,ask/12_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá a dama de espadas?,6,final
+butterfly,ask/13_s,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o rei de espadas?,6,final
+butterfly,ask/1_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o ás de copas?,5,final
+butterfly,ask/2_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o dois de copas?,5,final
+butterfly,ask/3_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o três de copas?,5,final
+butterfly,ask/4_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o quatro de copas?,6,final
+butterfly,ask/5_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o cinco de copas?,6,final
+butterfly,ask/6_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o seis de copas?,5,final
+butterfly,ask/7_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o sete de copas?,5,final
+butterfly,ask/8_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o oito de copas?,5,final
+butterfly,ask/9_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o nove de copas?,5,final
+butterfly,ask/10_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o dez de copas?,5,final
+butterfly,ask/11_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o valete de copas?,6,final
+butterfly,ask/12_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá a dama de copas?,5,final
+butterfly,ask/13_h,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o rei de copas?,5,final
+butterfly,ask/1_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o ás de ouros?,5,final
+butterfly,ask/2_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o dois de ouros?,5,final
+butterfly,ask/3_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o três de ouros?,5,final
+butterfly,ask/4_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o quatro de ouros?,6,final
+butterfly,ask/5_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o cinco de ouros?,6,final
+butterfly,ask/6_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o seis de ouros?,5,final
+butterfly,ask/7_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o sete de ouros?,5,final
+butterfly,ask/8_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o oito de ouros?,5,final
+butterfly,ask/9_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o nove de ouros?,5,final
+butterfly,ask/10_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o dez de ouros?,5,final
+butterfly,ask/11_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o valete de ouros?,6,final
+butterfly,ask/12_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá a dama de ouros?,5,final
+butterfly,ask/13_d,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o rei de ouros?,5,final
+butterfly,ask/1_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o ás de paus?,5,final
+butterfly,ask/2_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o dois de paus?,5,final
+butterfly,ask/3_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o três de paus?,5,final
+butterfly,ask/4_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o quatro de paus?,6,final
+butterfly,ask/5_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o cinco de paus?,5,final
+butterfly,ask/6_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o seis de paus?,5,final
+butterfly,ask/7_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o sete de paus?,5,final
+butterfly,ask/8_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o oito de paus?,5,final
+butterfly,ask/9_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o nove de paus?,5,final
+butterfly,ask/10_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o dez de paus?,5,final
+butterfly,ask/11_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o valete de paus?,6,final
+butterfly,ask/12_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá a dama de paus?,5,final
+butterfly,ask/13_c,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4_turbo,Você me dá o rei de paus?,5,final
+butterfly,deny/denied_lines0,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[happy] [excited] Não tenho! Mas que entrada linda!,20,final
+butterfly,deny/denied_lines1,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[happy] [excited] Essa não! Nem passou no teste.,19,final
+butterfly,deny/denied_lines2,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[happy] [excited] Não está aqui! Chamem a suplente.,20,final
+butterfly,deny/denied_lines3,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[happy] [excited] Nem sinal! O palco é todo meu.,19,final
+butterfly,deny/denied_lines4,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[happy] [excited] Não tenho! Um aplauso pela tentativa.,22,final
+butterfly,given/given_lines0,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[slightly sad] Toma. Era meu grande papel.,17,final
+butterfly,given/given_lines1,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[slightly sad] É sua. Eu aceito flores.,16,final
+butterfly,given/given_lines2,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[slightly sad] Pode levar. Fecha a cortina.,17,final
+butterfly,given/given_lines3,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[slightly sad] Aqui está. Me deixa a última fala.,20,final
+butterfly,given/given_lines4,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[slightly sad] Toma. Vou sofrer no camarim.,17,final
+butterfly,preview,1,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[playfully] Eu entro no segundo ato. Os aplausos podem começar.,25,retaken
+raccoon,ask/1_d,2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Você achou o ás de ouros aí?,11,final
+raccoon,ask/8_d,2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Você achou o oito de ouros aí?,12,retaken
+raccoon,ask/8_c,2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Você achou o oito de paus aí?,12,retaken
+raccoon,deny/denied_lines0,2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[happy] [excited] Não chegou! Só chegou guarda-chuva.,21,final
+raccoon,deny/denied_lines2,2,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[happy] [excited] Nem sinal! Perdi até a lista.,19,retaken
+crab,ask/1_c,2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,No seu lote tem o ás de paus?,12,retaken
+crab,given/given_lines0,2,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[slightly sad] Arrematou. Pode levar.,15,retaken
+frog,ask/11_h,2,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,Tem o valete de copas por aí?,12,final
+toucan,ask/1_c,2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Alô, tem o ás de paus aí?",10,final
+toucan,ask/2_c,2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Alô, tem o dois de paus, aí?",11,retaken
+toucan,ask/5_c,2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Alô, tem o cinco de paus, aí?",12,retaken
+toucan,ask/8_c,2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Alô, tem o oito de paus, aí?",11,retaken
+toucan,ask/12_c,2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Alô, tem a dama de paus, aí?",11,final
+toucan,deny/denied_lines2,2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[happy] [excited] Nem sinal! Mas a rádio tá no ar.,20,retaken
+toucan,given/given_lines3,2,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[slightly sad] Pode levar. Vou sentir saudade no ar.,21,final
+penguin,ask/1_h,2,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,"Por favor, tem o ás de copas?",12,final
+penguin,preview,2,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[playfully] Reserva pra dois. Mesa no gelo ou na neve?,22,final
+raccoon,ask/8_c,3,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Você achou o oito de paus... aí?,13,final
+raccoon,deny/denied_lines2,3,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,[happy] [excited] Não tenho! Perdi até a lista.,19,final
+crab,ask/1_c,3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,No seu lote tem... o ÁS de paus?,13,final
+crab,given/given_lines0,3,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[slightly sad] É sua. Pode levar.,13,final
+toucan,ask/2_c,3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Alô, tem o dois de paus... aí?",12,final
+toucan,ask/5_c,3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Alô, tem o cinco de paus... aí?",12,final
+toucan,ask/8_c,3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"Alô, tem o oito de paus... aí?",12,final
+toucan,deny/denied_lines2,3,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,[happy] [excited] Não tenho! Mas a rádio tá no ar.,20,final
+spider,deny/denied_lines2,2,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[happy] [excited] Não tenho! Já revirei a bainha.,20,final
+gecko,deny/denied_lines3,2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,[happy] [excited] Não tenho! Vou anotar esse zero.,20,final
+gecko,given/given_lines0,2,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,"[slightly sad] Toma. Adeus, amostra.",14,final
+raccoon,ask/8_d,3,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,Você achou o oito de ouros... aí?,13,final
+beetle,given/given_lines4,2,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,[slightly sad] Toma. Agora eu levanto a caixa vazia.,21,final
+butterfly,preview,2,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,[playfully] Pode aplaudir. Eu só entro no segundo ato.,22,final

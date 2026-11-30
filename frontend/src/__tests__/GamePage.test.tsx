@@ -24,6 +24,7 @@ import { i18n } from '@/lib/i18n';
 import { queueOpeningDeal } from '@/lib/openingDeal';
 import type { ReconnectResult } from '@/hooks/useReconnect';
 import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
+import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';
 import japaneseReplies from '@/locales/ja-avatar-replies.json';
 import avatarReplies from '@/locales/en-avatar-replies.json';
@@ -1064,6 +1065,8 @@ describe('queued ask animations', () => {
 
   it.each([
     ['player', 'fr', false],
+    ['player', 'pt-BR', true, true], ['player', 'pt-BR', false],
+    ['spectator', 'pt-BR', true], ['spectator', 'pt-BR', false, true],
     ['player', 'ja', true], ['player', 'ja', false],
     ['spectator', 'ja', true], ['spectator', 'ja', false],
     ['player', 'es', true, true], ['player', 'es', false, true],
@@ -1097,7 +1100,7 @@ describe('queued ask animations', () => {
     });
     await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
     const start = jest.fn();
-    if (language === 'en' || language === 'ja' || language === 'es') {
+    if (language !== 'fr') {
       jest.mocked(getTableAudioContext).mockReturnValue({
         currentTime: 0,
         decodeAudioData: async () => ({ duration: 0.1 }),
@@ -1118,15 +1121,16 @@ describe('queued ask animations', () => {
       }));
       await _advanceTime(20);
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
-      if (language === 'en' || language === 'ja' || language === 'es') {
+      if (language !== 'fr') {
         expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/gecko/ask/5_h.mp3`);
+        if (language === 'pt-BR') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent(/será que você tem o cinco de copas\?/i);
         if (language === 'es') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('¿tienes el cinco de corazones en la mano?');
         expect(start).toHaveBeenCalledTimes(1);
       }
       await _advanceTime(1400);
       await _advanceTime(1);
       expect(screen.getByTestId((success ? 'given' : 'denied') + '-speech-bubble-overlay')).toBeInTheDocument();
-      if (language === 'en' || language === 'ja' || language === 'es') {
+      if (language !== 'fr') {
         const kind = success ? 'given' : 'denied';
         const text = screen.getByTestId(kind + '-speech-bubble-text').textContent!;
         if (custom && language === 'en') {
@@ -1137,7 +1141,7 @@ describe('queued ask animations', () => {
           expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
           expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
         } else {
-          const lines = { en: avatarReplies, ja: japaneseReplies, es: spanishReplies }[language];
+          const lines = { en: avatarReplies, ja: japaneseReplies, es: spanishReplies, 'pt-BR': portugueseVoices }[language];
           const index = lines.elephant[kind].indexOf(text);
           expect(index).toBeGreaterThanOrEqual(0);
           expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`);
@@ -1235,6 +1239,7 @@ describe('queued ask animations', () => {
     ['player', 'en', true], ['player', 'en', false],
     ['spectator', 'en', true], ['spectator', 'en', false],
     ['player', 'ja', false], ['spectator', 'ja', false],
+    ['player', 'pt-BR', false], ['spectator', 'pt-BR', false],
   ] as const)('plays a five-card ask for a %s in %s with final success %s', async (viewer, language, allGiven) => {
     await i18n.changeLanguage(language);
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });

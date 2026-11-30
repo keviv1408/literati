@@ -27,7 +27,7 @@ it.each(AVATAR_VOICES)('uses %s (%s) for every card question', (avatarId, creatu
       const card = `${rank}_${suit}`;
       const clip = `${folder}/ask/${card}`;
       expect(tableSpeechClip({ ...ask, cards: [card] }, 'en', asker)).toBe(clip);
-      for (const language of ['ja', 'es'] as const) {
+      for (const language of ['ja', 'es', 'pt-BR'] as const) {
         const localized = tableSpeechClip({ ...ask, cards: [card] }, language, asker);
         expect(localized).toBe(`${creature}/ask/${card}`);
         expect(existsSync(path.join(process.cwd(), 'public/sounds/table', language, localized + '.mp3'))).toBe(true);

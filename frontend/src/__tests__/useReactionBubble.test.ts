@@ -188,7 +188,7 @@ describe('useReactionBubble', () => {
     act(() => jest.advanceTimersByTime(0));
     expect(result.current).toMatchObject({ variant: 'denied', replyClip: expect.stringMatching(/denied_lines/) });
     try {
-      for (const language of ['fr', 'pt-BR']) {
+      for (const language of ['fr']) {
         await act(async () => { await i18n.changeLanguage(language); });
         expect(result.current?.text).toBe(i18n.t('asks.reactions.otherPlayer', { name: 'Echo' }));
       }
