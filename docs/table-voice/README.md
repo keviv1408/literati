@@ -5,11 +5,11 @@ The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Tur
 ## What to record
 
 - Each language has 52 complete, natural single-card questions. Across the three deck variants, all 13 ranks appear. The rank and suit are part of the same recording.
-- All cards share nine happy denial replies. The English script also has nine success replies under `given/given_lines0.wav` through `given/given_lines8.wav`. Bot lead-ins appear in the bubble only.
+- All cards share nine happy denial replies. The English script also has nine success replies under `given/given_lines0.mp3` through `given/given_lines8.mp3`. Bot lead-ins appear in the bubble only.
 
 ## English games
 
-The game ships 52 card questions for each avatar. The raccoon uses Amuro’s original “Can I have the…” recordings. The other 11 avatars use the quick asks in `frontend/src/locales/en-avatar-asks.json`. The exact text, voice ID and ElevenLabs credits for each take are in `docs/avatar-voice-credits.csv`. On a single-card ask, the asker speaks the card question and the target speaks the give or denial shown in its bubble. The prerecorded audio comes from `frontend/public/sounds/table/en`. The game’s volume and mute controls apply to both.
+The game ships 52 card questions for each avatar. The raccoon uses Amuro’s original “Can I have the…” recordings. The other 11 avatars use the quick asks in `frontend/src/locales/en-avatar-asks.json`. The exact text, voice ID and ElevenLabs credits for each take are in `docs/avatar-voice-credits.csv`. On a single-card ask, the asker speaks the card question and the target speaks the give or denial shown in its bubble. The game loads 64 kbps mono MP3s from `frontend/public/sounds/table/en`. The game’s volume and mute controls apply to both.
 
 For a multi-card request, play the existing success or denial effect for each attempted card. The question and replies appear as text. The original request size determines the audio through the last card. Declarations play their existing success or failure effect.
 

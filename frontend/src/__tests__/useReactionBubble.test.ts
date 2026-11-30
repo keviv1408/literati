@@ -163,7 +163,7 @@ describe('useReactionBubble', () => {
           const text = creature === 'raccoon' ? i18n.t('asks.reactions.' + key) : replies[creature][kind][index % count];
           const clip = `${folder}/${success ? 'given' : 'deny'}/${key}`;
           expect(result.current).toMatchObject({ text, replyClip: clip, variant: kind });
-          expect(existsSync(path.join(process.cwd(), 'public/sounds/table/en', clip + '.wav'))).toBe(true);
+          expect(existsSync(path.join(process.cwd(), 'public/sounds/table/en', clip + '.mp3'))).toBe(true);
         }
       }
     } finally {

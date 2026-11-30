@@ -84,7 +84,7 @@ it('stops scheduled audio and drops a queued reply when the next ask arrives', a
   const first = { ...props, ..._ask(props.roomCode, 'first', '1_s') };
   view.rerender(<TableVoiceControl {...first} />);
   await act(async () => {});
-  expect(_clipLabels()).toEqual(['/sounds/table/en/amuro/ask/1_s.wav']);
+  expect(_clipLabels()).toEqual(['/sounds/table/en/amuro/ask/1_s.mp3']);
   expect(sources[0].start).toHaveBeenCalledWith(0.02);
 
   const reply = { seat, variant: 'given' as const, text: '', replyClip: 'amuro/given/given_lines1' };
@@ -95,10 +95,10 @@ it('stops scheduled audio and drops a queued reply when the next ask arrives', a
 
   view.rerender(<TableVoiceControl {...props} {..._ask(props.roomCode, 'second', '2_c')} />);
   await act(async () => {});
-  expect(_clipLabels().slice(1)).toEqual(['/sounds/table/en/amuro/ask/2_c.wav']);
+  expect(_clipLabels().slice(1)).toEqual(['/sounds/table/en/amuro/ask/2_c.mp3']);
   await act(async () => { previous.forEach(source => source.onended?.()); });
   expect(_clipLabels()).toHaveLength(2);
-  expect(_clipLabels()).not.toContain('/sounds/table/en/amuro/given/given_lines1.wav');
+  expect(_clipLabels()).not.toContain('/sounds/table/en/amuro/given/given_lines1.mp3');
 });
 
 it.each(AVATAR_VOICES.flatMap((voice, index) => [true, false].map(success => ({
@@ -126,7 +126,7 @@ it.each(AVATAR_VOICES.flatMap((voice, index) => [true, false].map(success => ({
   await act(async () => {});
   view.rerender(<Table />);
   await act(async () => {});
-  const question = `/sounds/table/en/${askerVoice[2]}/ask/4_d.wav` + (askerVoice[2] === 'amuro' ? '' : '?v=2');
+  const question = `/sounds/table/en/${askerVoice[2]}/ask/4_d.mp3`;
   expect(_clipLabels()).toEqual([question]);
   const asking = [...sources];
   view.rerender(<Table turn="target" />);
@@ -144,7 +144,7 @@ it.each(AVATAR_VOICES.flatMap((voice, index) => [true, false].map(success => ({
   expect(_clipLabels()).toHaveLength(1);
   await act(async () => { asking.forEach(source => source.onended?.()); });
   await waitFor(() => expect(_clipLabels()).toEqual([
-    question, `/sounds/table/en/${folder}/${success ? 'given' : 'deny'}/${kind}_lines${index}.wav`,
+    question, `/sounds/table/en/${folder}/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`,
   ]));
   view.rerender(<Table reacting turn="next" />);
   await act(async () => {});
@@ -187,7 +187,7 @@ it.each(['mute', 'batch', 'locale', 'declaration', 'unmount'])('stops playback a
   expect(sources[0].stop).toHaveBeenCalledTimes(1);
   await act(async () => { sources[0].onended?.(); });
   expect(sources).toHaveLength(1);
-  expect(_clipLabels()).not.toContain('/sounds/table/en/frog/given/given_lines0.wav');
+  expect(_clipLabels()).not.toContain('/sounds/table/en/frog/given/given_lines0.mp3');
 });
 
 it('plays saved custom URLs directly and does not repeat on roster rerenders', async () => {

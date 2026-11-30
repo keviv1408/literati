@@ -792,9 +792,6 @@
     },
     "connectionRetryWithError": "接続エラー（{{error}}）。ページを再読み込みして接続し直してください。"
   },
-  "tableVoice": {
-    "error": "読み上げを利用できません（{{reason}}）。"
-  },
   "asks": {
     "AskCardModal": {
       "askForACard": "カードを要求",
