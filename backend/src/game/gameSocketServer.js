@@ -3275,25 +3275,33 @@ async function _saveOpeningDeal(options, db) {
       // A lost reply can leave this exact deal committed.
       await persistGameState(gs, db);
     } catch (saveError) {
-      let room;
-      try {
-        const { data, error } = await db.from('rooms').select(`status,${GAME_SNAPSHOT_FIELDS}`)
-          .eq('id', options.roomId).maybeSingle();
-        if (error) throw error;
-        room = data;
-        if (room?.game_generation === options.generation && room.status === 'in_progress') {
-          const saved = restoreGameState(readGameSnapshot(room), options.roomCode, options.roomId);
-          return _registerGame(options, saved);
-        }
-      } catch (readError) {
-        _evictForRecovery(options.roomCode, previous);
-        throw readError;
+      const room = await _readOpeningDeal(options.roomId, db);
+      if (room?.game_generation === options.generation && room.status === 'in_progress') {
+        const saved = restoreGameState(readGameSnapshot(room), options.roomCode, options.roomId);
+        return _registerGame(options, saved);
       }
       if (room?.status === 'in_progress') _evictForRecovery(options.roomCode, previous);
       throw saveError;
     }
   }
   return _registerGame(options, gs);
+}
+
+async function _readOpeningDeal(roomId, db) {
+  let delay = 1000;
+  for (;;) {
+    try {
+      const { data, error } = await db.from('rooms').select(`status,${GAME_SNAPSHOT_FIELDS}`)
+        .eq('id', roomId).maybeSingle();
+      if (error) throw error;
+      return data;
+    } catch (err) {
+      // A lost read cannot tell the lobby whether to announce this deal or release its claim.
+      console.warn('[game-start] Retrying opening checkpoint confirmation:', roomId, err.message);
+      await new Promise(resolve => setTimeout(resolve, delay).unref?.());
+      delay = Math.min(delay * 2, 30_000);
+    }
+  }
 }
 
 function _registerGame(options, gs) {

@@ -228,14 +228,38 @@ describe('publishing a saved deal', () => {
     expect(getGame(options.roomCode)).toBe(gs);
   });
 
-  test('evicts a finished round if the new deal cannot be confirmed', async () => {
-    setGame(options.roomCode, { status: 'completed' });
-    const db = {
-      rpc: async () => { throw new Error('lost reply'); },
-      from: () => db, select: () => db, eq: () => db,
-      maybeSingle: async () => ({ error: new Error('database offline') }),
-    };
-    await expect(startGame(options, db)).rejects.toThrow('database offline');
-    expect(getGame(options.roomCode)).toBeUndefined();
+  test.each([true, false])('holds the claim through a confirmation outage (committed %p)', async committed => {
+    jest.useFakeTimers();
+    try {
+      const previous = { status: 'completed' };
+      setGame(options.roomCode, previous);
+      let write;
+      const db = {
+        rpc: jest.fn(async (_name, request) => {
+          write = request;
+          throw new Error('lost reply');
+        }),
+        from: () => db, select: () => db, eq: () => db,
+        maybeSingle: jest.fn()
+          .mockRejectedValueOnce(new Error('offline'))
+          .mockResolvedValueOnce({ error: new Error('still offline') })
+          .mockImplementation(() => ({ data: committed
+            ? { ..._room([write]), status: 'in_progress' }
+            : { status: 'waiting', game_generation: null } })),
+      };
+      const opening = startGame(options, db);
+      const outcome = committed ? opening : expect(opening).rejects.toThrow('lost reply');
+      await jest.advanceTimersByTimeAsync(2999);
+      expect(db.maybeSingle).toHaveBeenCalledTimes(2);
+      expect(getGame(options.roomCode)).toBe(previous);
+      await jest.advanceTimersByTimeAsync(1);
+      await outcome;
+      expect(db.rpc).toHaveBeenCalledTimes(2);
+      expect(db.maybeSingle).toHaveBeenCalledTimes(3);
+      if (committed) expect(buildPersistedSnapshot(getGame(options.roomCode))).toEqual(write.p_checkpoint);
+      else expect(getGame(options.roomCode)).toBe(previous);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
