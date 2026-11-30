@@ -1,5 +1,6 @@
 'use client';
 import { askQuestionKey, englishAskParts } from '@/lib/tableSpeech';
+import japaneseAsks from '@/locales/ja-avatar-asks.json';
 import { i18n } from '@/lib/i18n';
 import { getAvatarCreature } from '@/utils/avatar';
 
@@ -35,6 +36,10 @@ const VARIANT_CLASSES: Record<AskSpeechBubbleState['variant'], string> = {
 function _renderAsk(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, players?: readonly GamePlayer[]) {
   const cards = _renderCards(bubble.cards);
   const asker = players?.find(player => player.playerId === bubble.askerId);
+  if (i18n.resolvedLanguage === 'ja' && asker && bubble.cards.length === 1) {
+    const [opening, ending] = japaneseAsks[getAvatarCreature(asker.avatarId, asker.displayName)].split('{card}');
+    return <>{bubble.leadIn && bubble.leadIn + '。'}{bubble.targetName && bubble.targetName + '、'}{opening}{cards}{ending}</>;
+  }
   const parts = i18n.resolvedLanguage === 'en' && asker && englishAskParts(bubble, getAvatarCreature(asker.avatarId, asker.displayName));
   if (parts) return <>{parts[0]}{cards}{parts[1]}</>;
   return <Translate i18nKey={askQuestionKey(bubble)} values={{ name: bubble.targetName, leadIn: bubble.leadIn }}

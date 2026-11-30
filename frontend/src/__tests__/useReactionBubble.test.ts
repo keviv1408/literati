@@ -171,7 +171,7 @@ describe('useReactionBubble', () => {
     }
   });
 
-  it('keeps the named opponent quip in the four other languages and uses a recorded denial in English', async () => {
+  it('keeps the named opponent quip in languages without recordings and uses a recorded denial in English', async () => {
     mountSeat('t', {});
     const ask = { ...deniedAsk, cardId: '9_s' };
     const asker: GamePlayer = {
@@ -188,7 +188,7 @@ describe('useReactionBubble', () => {
     act(() => jest.advanceTimersByTime(0));
     expect(result.current).toMatchObject({ variant: 'denied', replyClip: expect.stringMatching(/denied_lines/) });
     try {
-      for (const language of ['es', 'fr', 'ja', 'pt-BR']) {
+      for (const language of ['es', 'fr', 'pt-BR']) {
         await act(async () => { await i18n.changeLanguage(language); });
         expect(result.current?.text).toBe(i18n.t('asks.reactions.otherPlayer', { name: 'Echo' }));
       }

@@ -162,7 +162,7 @@ it.each(['muted', 'volume', 'locked', 'batch', 'locale', 'superseded', 'declarat
   if (safeguard === 'volume') soundManager.volume = 0;
   if (safeguard === 'locked') jest.mocked(getTableAudioContext).mockReturnValue(null);
   if (safeguard === 'batch') props.isBatch = true;
-  if (safeguard === 'locale') jest.mocked(useLanguage).mockReturnValue('ja');
+  if (safeguard === 'locale') jest.mocked(useLanguage).mockReturnValue('fr');
   if (safeguard === 'superseded') props.latestAskId = 'next';
   if (safeguard === 'declaration') props.declarationActive = true;
   render(<TableVoiceControl {...props} />);
@@ -181,7 +181,7 @@ it.each(['mute', 'batch', 'locale', 'declaration', 'unmount'])('stops playback a
   view.rerender(<TableVoiceControl {...next} />);
   if (safeguard === 'unmount') view.unmount();
   else {
-    if (safeguard === 'locale') jest.mocked(useLanguage).mockReturnValue('ja');
+    if (safeguard === 'locale') jest.mocked(useLanguage).mockReturnValue('fr');
     view.rerender(<TableVoiceControl {...next} muted={safeguard === 'mute'} isBatch={safeguard === 'batch'} declarationActive={safeguard === 'declaration'} />);
   }
   expect(sources[0].stop).toHaveBeenCalledTimes(1);
@@ -199,4 +199,17 @@ it('plays saved custom URLs directly and does not repeat on roster rerenders', a
   view.rerender(<TableVoiceControl {...props} bubble={{ ...reply }} players={[]} />);
   await act(async () => {});
   expect(sources).toHaveLength(1);
+});
+
+it('stops the English voice and loads Japanese audio for the same card when the language changes', async () => {
+  const props = { ..._props('LANG'), ..._ask('LANG', 'one', '6_d'),
+    players: [{ avatarId: 'avatar-3', playerId: 'LANG', displayName: 'Maya' } as GamePlayer] };
+  const view = render(<TableVoiceControl {...props} />);
+  await waitFor(() => expect(_clipLabels()).toEqual(['/sounds/table/en/frog/ask/6_d.mp3']));
+  jest.mocked(useLanguage).mockReturnValue('ja');
+  view.rerender(<TableVoiceControl {...props} />);
+  await waitFor(() => expect(_clipLabels()).toEqual([
+    '/sounds/table/en/frog/ask/6_d.mp3', '/sounds/table/ja/frog/ask/6_d.mp3',
+  ]));
+  expect(sources[0].stop).toHaveBeenCalledTimes(1);
 });

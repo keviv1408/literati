@@ -5,6 +5,18 @@ import type { Language } from '@/lib/i18n';
 import { parseCard, type GamePlayer } from '@/types/game';
 import { getAvatarCreature } from '@/utils/avatar';
 
+export function hasTableVoice(language: Language): language is 'en' | 'ja' {
+  return language === 'en' || language === 'ja';
+}
+
+export function tableVoiceUrl(language: 'en' | 'ja', clip: string) {
+  return `/sounds/table/${language}/${clip}.mp3`;
+}
+
+export function voiceFolder(language: 'en' | 'ja', creature: CreatureKind) {
+  return language === 'en' && creature === 'raccoon' ? 'amuro' : creature;
+}
+
 export function askQuestionKey(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>) {
   return 'asks.question.' + (bubble.questionKey ?? 'unnamed') + (bubble.leadIn ? 'WithLeadIn' : '');
 }
@@ -24,12 +36,12 @@ export function tableSpeechClip(
   language: Language,
   asker?: Pick<GamePlayer, 'avatarId' | 'displayName'>,
 ): string | undefined {
-  if (language !== 'en') return undefined;
+  if (!hasTableVoice(language)) return undefined;
   if (bubble.variant === 'ask') {
     if (bubble.cards.length !== 1) return undefined;
     const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
-    return (creature === 'raccoon' ? 'amuro' : creature) + '/ask/' + bubble.cards[0];
+    return voiceFolder(language, creature) + '/ask/' + bubble.cards[0];
   }
   if (bubble.variant === 'declared' || bubble.replyCard) return undefined;
-  return bubble.replyAudioUrl || bubble.replyClip;
+  return (language === 'en' && bubble.replyAudioUrl) || bubble.replyClip;
 }

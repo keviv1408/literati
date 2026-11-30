@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
 import { cardLabel, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
+import japaneseReplies from '@/locales/ja-avatar-replies.json';
 import avatarReplies from '@/locales/en-avatar-replies.json';
 import { AVATAR_IDS, getAvatarCreature, hashString } from '@/utils/avatar';
 
@@ -43,21 +44,21 @@ function _pickLine(lines: readonly string[], key: string): string {
 function _askReply(move: AskResultPayload, players: readonly GamePlayer[], language: Language) {
   const lines = move.success ? GIVEN_LINES : DENIED_LINES;
   const seed = hashString(`${move.askerId}|${move.targetId}|${move.cardId}`);
-  if (language === 'en') {
+  if (language === 'en' || language === 'ja') {
     const target = players.find(player => player.playerId === move.targetId);
     const kind = move.success ? 'given' : 'denied';
-    const custom = !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind].filter(taunt =>
+    const custom = language === 'en' && !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind].filter(taunt =>
       taunt.avatarId === target.avatarId && AVATAR_IDS.includes(taunt.avatarId) && taunt.text && taunt.audioUrl,
     ) : undefined;
     if (custom?.length) {
       const taunt = custom[seed % custom.length];
       return { line: taunt.text, replyAudioUrl: taunt.audioUrl };
     }
-    const creature = target && getAvatarCreature(target.avatarId, target.displayName);
+    const creature = target ? getAvatarCreature(target.avatarId, target.displayName) : 'raccoon';
     const folder = move.success ? 'given' : 'deny';
-    if (creature && creature !== 'raccoon') {
-      const kind = move.success ? 'given' : 'denied';
-      const replies = avatarReplies[creature][kind];
+    const replies = language === 'ja' ? japaneseReplies[creature][kind]
+      : creature !== 'raccoon' ? avatarReplies[creature][kind] : undefined;
+    if (replies) {
       const index = seed % replies.length;
       return { line: replies[index], replyClip: `${creature}/${folder}/${kind}_lines${index}` };
     }

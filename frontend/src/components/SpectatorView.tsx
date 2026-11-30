@@ -55,6 +55,7 @@ import CardHand from '@/components/CardHand';
 import type { GameWsStatus, TurnTimerPayload, DeclarationTimerPayload, PostDeclarationTimerPayload } from '@/hooks/useGameSocket';
 import DeclarationTimerBar from '@/components/DeclarationTimerBar';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
+import { hasTableVoice } from '@/lib/tableSpeech';
 import TableVoiceControl from '@/components/TableVoiceControl';
 import MuteToggle from '@/components/MuteToggle';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
@@ -218,7 +219,7 @@ export default function SpectatorView({
     lastAsk: lastAskResult, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
     savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
-    declaration: lastDeclareResult, players, onReply: language !== 'en' || tableAsk?.isBatch ? onAskReply : undefined,
+    declaration: lastDeclareResult, players, onReply: !hasTableVoice(language) || tableAsk?.isBatch ? onAskReply : undefined,
   });
   const selectedPlayer = selectedPlayerId
     && godModeEnabled
