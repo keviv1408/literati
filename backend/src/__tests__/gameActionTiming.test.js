@@ -81,7 +81,7 @@ test('a reconnect expiry queued during the final save leaves the completed game 
   pending.release();
   await action;
   await jest.advanceTimersByTimeAsync(0);
-  expect(rpc.mock.calls.filter(([name]) => name === 'save_game_update')).toHaveLength(1);
+  expect(rpc.mock.calls.map(([name]) => name)).toEqual(['complete_game_update']);
   expect(getGame(ROOM)?.status).toBe('completed');
   expect(frames.some(frame => frame.type === 'game_over')).toBe(true);
   expect(ws.close).not.toHaveBeenCalled();
