@@ -2238,7 +2238,7 @@ async function _handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) 
     `[game-ws] Accepted choose_next_turn in room ${roomCode}: requester=${requesterId}, chosen=${chosenPlayerId}`
   );
 
-  // Redirect the turn.
+  cancelTurnTimer(roomCode);
   await _commitDraft(gs, { currentTurnPlayerId: chosenPlayerId });
 
   // Broadcast updated game state so all clients immediately see the new turn.
@@ -2257,9 +2257,6 @@ async function _handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) 
     });
   }
 
-  // Cancel the current turn timer (started for requesterId) and start a
-  // fresh timer for chosenPlayerId so they get the full 30 seconds.
-  cancelTurnTimer(roomCode);
   scheduleBotTurnIfNeeded(gs);
   scheduleTurnTimerIfNeeded(gs);
 }
@@ -2330,7 +2327,7 @@ async function _handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
     return;
   }
 
-  // Transfer the active turn.
+  cancelTurnTimer(roomCode);
   await _commitDraft(gs, { currentTurnPlayerId: target.playerId });
 
   // Broadcast the updated game state so all clients see the new active turn.
@@ -2352,9 +2349,6 @@ async function _handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
     cancelPostDeclarationTimer(roomCode);
   }
 
-  // Cancel the old turn timer (started for requesterId) and schedule a fresh
-  // timer for the new active player.
-  cancelTurnTimer(roomCode);
   scheduleBotTurnIfNeeded(gs);
   scheduleTurnTimerIfNeeded(gs);
 }
