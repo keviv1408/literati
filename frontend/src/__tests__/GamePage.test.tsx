@@ -1113,7 +1113,7 @@ describe('queued ask animations', () => {
       await _advanceTime(20);
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
       if (language === 'en') {
-        expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/gecko/ask/5_h.wav?v=2');
+        expect(mockFetch).toHaveBeenCalledWith('/sounds/table/en/gecko/ask/5_h.mp3');
         expect(start).toHaveBeenCalledTimes(1);
       }
       await _advanceTime(1400);
@@ -1132,7 +1132,7 @@ describe('queued ask animations', () => {
         } else {
           const index = avatarReplies.elephant[kind].indexOf(text);
           expect(index).toBeGreaterThanOrEqual(0);
-          expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.wav`);
+          expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`);
         }
         expect(start).toHaveBeenCalledTimes(2);
         expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/table-voice'))).toBe(false);

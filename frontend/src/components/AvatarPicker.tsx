@@ -28,7 +28,7 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
     const audio = preview.current;
     if (!audio || isMuted() || soundManager.volume === 0) return;
     const voice = creature === 'raccoon' ? 'amuro' : creature;
-    audio.src = '/sounds/table/en/' + voice + '/preview.wav';
+    audio.src = '/sounds/table/en/' + voice + '/preview.mp3';
     audio.volume = soundManager.volume;
     void audio.play()?.catch(() => {});
   }

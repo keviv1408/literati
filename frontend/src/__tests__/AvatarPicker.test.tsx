@@ -19,7 +19,7 @@ it('selects each avatar and plays its own recording, including on a repeat tap',
   expect(play).not.toHaveBeenCalled();
   for (const [id, creature, voice] of [...AVATAR_VOICES, AVATAR_VOICES[11]]) {
     fireEvent.click(screen.getByRole('button', { name: CREATURE_NAMES[creature] }));
-    const clip = '/sounds/table/en/' + voice + '/preview.wav';
+    const clip = '/sounds/table/en/' + voice + '/preview.mp3';
     expect(select).toHaveBeenLastCalledWith(id);
     expect(play.mock.contexts.at(-1)).toHaveAttribute('src', clip);
     expect(existsSync(path.join(process.cwd(), 'public', clip))).toBe(true);
