@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isMuted } from '@/lib/audio';
 import { useLanguage } from '@/hooks/useLanguage';
-import { tableVoiceUrl, voiceFolder } from '@/lib/tableSpeech';
+import { hasTableVoice, tableVoiceUrl, voiceFolder } from '@/lib/tableSpeech';
 import { t } from '@/lib/i18n';
 import { soundManager } from '@/lib/soundManager';
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
@@ -30,7 +30,7 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
   function _preview(creature: CreatureKind) {
     const audio = preview.current;
     if (!audio || isMuted() || soundManager.volume === 0) return;
-    const locale = language === 'ja' ? 'ja' : 'en';
+    const locale = hasTableVoice(language) ? language : 'en';
     audio.src = tableVoiceUrl(locale, voiceFolder(locale, creature) + '/preview');
     audio.volume = soundManager.volume;
     void audio.play()?.catch(() => {});

@@ -1,0 +1,14 @@
+{
+  "raccoon": "¿Tienes {card} por ahí?",
+  "crab": "¿Me ofrece {card}?",
+  "frog": "¿Tendrás {card}?",
+  "octopus": "¿Me deja {card}?",
+  "toucan": "Al aire, ¿tienes {card}?",
+  "elephant": "¿Me pasas {card}?",
+  "kangaroo": "¿Tienes {card} para recoger?",
+  "penguin": "¿Me permite retirar {card}?",
+  "spider": "¿Tendrá {card} a mano?",
+  "gecko": "¿Tienes {card} en la mano?",
+  "beetle": "¿Me alcanzas {card}?",
+  "butterfly": "¿Me das {card}, corazón?"
+}

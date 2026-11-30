@@ -27,9 +27,11 @@ it.each(AVATAR_VOICES)('uses %s (%s) for every card question', (avatarId, creatu
       const card = `${rank}_${suit}`;
       const clip = `${folder}/ask/${card}`;
       expect(tableSpeechClip({ ...ask, cards: [card] }, 'en', asker)).toBe(clip);
-      const japanese = tableSpeechClip({ ...ask, cards: [card] }, 'ja', asker);
-      expect(japanese).toBe(`${creature}/ask/${card}`);
-      expect(existsSync(path.join(process.cwd(), 'public/sounds/table/ja', japanese + '.mp3'))).toBe(true);
+      for (const language of ['ja', 'es'] as const) {
+        const localized = tableSpeechClip({ ...ask, cards: [card] }, language, asker);
+        expect(localized).toBe(`${creature}/ask/${card}`);
+        expect(existsSync(path.join(process.cwd(), 'public/sounds/table', language, localized + '.mp3'))).toBe(true);
+      }
       expect(existsSync(path.join(process.cwd(), 'public/sounds/table/en', clip + '.mp3'))).toBe(true);
     }
   }

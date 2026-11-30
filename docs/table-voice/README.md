@@ -1,6 +1,6 @@
 # Literati table-voice recording scripts
 
-The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Turbo. Each clip is a separate file under `frontend/public/sounds/table/en/amuro`. Spanish, Brazilian Portuguese and French use the same recording list with local wording. Each TXT file contains the exact synthesis input in recording order. The TSV matches every line to a language and a clip ID, such as `ja/ask/12_c` when the language and ID are combined. Its `speech` column contains the intended words and `tts_input` includes the delivery tag. Use an audio-tag-capable model such as Eleven v4 Turbo for the happy denials.
+The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Turbo. Each clip is a separate file under `frontend/public/sounds/table/en/amuro`. The original Spanish planning script, Brazilian Portuguese and French use the same recording list with local wording. The released Spanish cast is documented below. Each TXT file contains the exact synthesis input in recording order. The TSV matches every line to a language and a clip ID, such as `ja/ask/12_c` when the language and ID are combined. Its `speech` column contains the intended words and `tts_input` includes the delivery tag. Use an audio-tag-capable model such as Eleven v4 Turbo for the happy denials.
 
 ## What to record
 
@@ -16,6 +16,10 @@ For a multi-card request, play the existing success or denial effect for each at
 ## Japanese games
 
 Each of the 12 avatars has 52 card questions, five gives, five denials and one lobby or profile preview under `frontend/public/sounds/table/ja/<creature>`. The MP3s use 64 kbps constant bitrate, mono, at 24 kHz. The raccoon uses the `raccoon` folder. The Japanese ask and reply catalogs match the recordings. In a single-card question, the bubble can name the target while the voice speaks only the card request.
+
+## Spanish games
+
+The [Spanish cast](es-cast.md) has 52 questions, five gives, five denials and one picker line per avatar. The [Spanish recording ledger](es-cast-credits.csv) lists the shipped dialogue and retakes. The original single-voice planning script is in `es.txt`.
 
 ## Following a turn in the logs
 

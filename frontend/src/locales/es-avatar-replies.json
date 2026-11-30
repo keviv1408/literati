@@ -1,0 +1,194 @@
+{
+  "raccoon": {
+    "given": [
+      "Toma. Ya tenía etiqueta.",
+      "Aquí está. Me gustaba el misterio.",
+      "Es tuya. Devuélveme el clip.",
+      "Te la doy. Otra caja vacía.",
+      "Aquí tienes. Le había puesto nombre."
+    ],
+    "denied": [
+      "¡Esa no! ¿Buscas un paraguas?",
+      "¡No está! Hay tres llaves sin puerta.",
+      "¡Esa no llegó al mostrador!",
+      "No está. ¡Apareció mi sello!",
+      "¡Nada! Hasta perdí la lista."
+    ]
+  },
+  "crab": {
+    "given": [
+      "Aquí tiene. ¿Y mi comisión?",
+      "Aquí tiene. La cubeta se queda.",
+      "Es para usted. Ni un camarón de ganancia.",
+      "Aquí tiene. Ya le tenía cariño.",
+      "Aquí tiene. Y de yapa, un poco de sal."
+    ],
+    "denied": [
+      "¡No hay! ¿Quién da más por el hielo?",
+      "¡Esa no! Solo queda la caja.",
+      "¡No la tengo! Siguiente lote.",
+      "¡Nada de eso en mi muelle!",
+      "¡No hay! ¿Le interesa una boya?"
+    ]
+  },
+  "frog": {
+    "given": [
+      "Toma. Era mi almohada.",
+      "Es tuya. Cinco minutos más.",
+      "Ahí va. Se me fue la mosca.",
+      "Te la doy. Qué lejos queda tu mano.",
+      "Aquí tienes. Ahora me da el sol."
+    ],
+    "denied": [
+      "No la tengo. ¡Qué buena siesta!",
+      "¡Esa no! Soñé que sí.",
+      "No está. ¡Encontré una mosca!",
+      "¡No hay! Esta hoja es mi cama.",
+      "No la tengo. Qué alivio, sigo aquí."
+    ]
+  },
+  "octopus": {
+    "given": [
+      "Aquí tiene. Extrañaré ese bolsillo.",
+      "Es suya. Le quedó una ventosa marcada.",
+      "Aquí tiene. La percha se queda conmigo.",
+      "Aquí está. Ya le tenía gancho.",
+      "Se la devuelvo. Me sobra un brazo."
+    ],
+    "denied": [
+      "¡No está! Revisé los ocho bolsillos.",
+      "¡Esa no! Tengo un guante sin dueño.",
+      "No la tengo. ¡Me sé su número de memoria!",
+      "¡No hay! ¿Le guardo el sombrero?",
+      "¡Esa no llegó al guardarropa!"
+    ]
+  },
+  "toucan": {
+    "given": [
+      "Es tuya. Bajemos la música.",
+      "Te la paso. Qué corta fue la entrevista.",
+      "Aquí va. Se nos fue la exclusiva.",
+      "Te la doy. Me quedé sin primicia.",
+      "Aquí tienes. Un aplauso chiquito."
+    ],
+    "denied": [
+      "¡Esa no! Siguiente llamada.",
+      "¡No la tengo! Seguimos al aire.",
+      "¡No está! Pero entra tu canción.",
+      "¡Nada por aquí! Qué buena señal.",
+      "¡No la tengo! Saludos a tu barrio."
+    ]
+  },
+  "elephant": {
+    "given": [
+      "Toma. Ahora quedó un huequito.",
+      "Es tuya. Y yo que las ordené por color.",
+      "Aquí tienes. Justo iba a contarlas.",
+      "Llévatela. Ya me sé dónde iba.",
+      "Te la doy. Cuídale las esquinas."
+    ],
+    "denied": [
+      "No la tengo. ¡Y mira qué orden!",
+      "¡Esa no! ¿Un caramelo?",
+      "No está. ¡Revisé hasta el álbum!",
+      "¡No la tengo! La memoria sí.",
+      "¡Esa no! Ya conté dos veces."
+    ]
+  },
+  "kangaroo": {
+    "given": [
+      "Es tuya. Firma con letra chiquita.",
+      "Aquí va. Tanto salto para esto.",
+      "Toma. Me sobró una estampilla.",
+      "Te la entrego. Ya le había puesto moño.",
+      "Aquí tienes. Me vuelvo sin paquete."
+    ],
+    "denied": [
+      "¡Esa no viene en la bolsa!",
+      "¡No la tengo! Ese es mi almuerzo.",
+      "¡No hay! Me mandaron el recibo.",
+      "¡Esa no! La dirección está bien.",
+      "¡No está! Mi ruta sigue."
+    ]
+  },
+  "penguin": {
+    "given": [
+      "Aquí tiene. Se enfría enseguida.",
+      "Es suya. Me quedó la bandeja vacía.",
+      "Tome. Se me resbala la propina.",
+      "Se la sirvo. Era la última porción.",
+      "Aquí está. Le puse mi mejor servilleta."
+    ],
+    "denied": [
+      "¡Se acabó! ¿Le traigo el menú?",
+      "¡Esa no queda! Hielo sí.",
+      "No la tengo. ¡La cocina manda saludos!",
+      "¡Esa no está en la carta!",
+      "¡No hay! El postre sí salió."
+    ]
+  },
+  "spider": {
+    "given": [
+      "Aquí tiene. Me gustaba ese corte.",
+      "Es suya. La seda salió de mi bolsillo.",
+      "Aquí tiene. Le quité el último alfiler.",
+      "Se la doy. Me quedé sin patrón.",
+      "Aquí está. Qué pena por el bordado."
+    ],
+    "denied": [
+      "¡Esa no! Tengo hilo de sobra.",
+      "¡No está! Le puedo hacer cortinas.",
+      "¡No la tengo! Qué bien le queda esa manga.",
+      "¡Esa no vino al taller!",
+      "¡Nada! Hasta le medí los bolsillos."
+    ]
+  },
+  "gecko": {
+    "given": [
+      "Toma. Perdí mi muestra.",
+      "Es tuya. Yo anoto la caída.",
+      "Ahí va. Otra vez ganó la gravedad.",
+      "Te la doy. Me quedé sin experimento.",
+      "Aquí tienes. Mi huella venía incluida."
+    ],
+    "denied": [
+      "¡No está! Era mi sombra.",
+      "¡No la tengo! Falló la hipótesis.",
+      "¡No la tengo! El techo está limpio.",
+      "¡No hay! Anota ese cero.",
+      "¡No la tengo! Ya miré al revés."
+    ]
+  },
+  "beetle": {
+    "given": [
+      "Toma. Era mi pesa grande.",
+      "Es tuya. Perdí músculo.",
+      "Aquí va. Me faltaba una repetición.",
+      "Te la doy. Dobla las rodillas.",
+      "Llévatela. Hoy entreno con migas."
+    ],
+    "denied": [
+      "¡Esa no! ¿Te levanto la mesa?",
+      "¡No la tengo! Cero repeticiones.",
+      "¡No hay! Levanté hasta la caja.",
+      "¡Esa no! Puro músculo aquí.",
+      "¡No la tengo! Pero mira este brazo."
+    ]
+  },
+  "butterfly": {
+    "given": [
+      "Es tuya. La despedida va con música.",
+      "Toma. Era mi mejor escena.",
+      "Aquí va. Aplausos, por favor.",
+      "Te la doy. Qué breve fue su papel.",
+      "Llévatela. Yo me quedo con el drama."
+    ],
+    "denied": [
+      "¡Esa no! Hoy descansa el elenco.",
+      "¡No la tengo! Qué entrada la tuya.",
+      "¡No está! Se fue de gira.",
+      "¡Esa no! Le dieron otro papel.",
+      "¡No la tengo! Que suba el telón."
+    ]
+  }
+}
