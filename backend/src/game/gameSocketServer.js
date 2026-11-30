@@ -713,7 +713,7 @@ async function _commitDraft(gs, changes) {
 }
 
 const _saveSeats = _serializeAction(async (roomCode, gs) => {
-  if (getGame(roomCode) === gs) await persistGameState(gs, getSupabaseClient());
+  if (getGame(roomCode) === gs && gs.status === 'active') await persistGameState(gs, getSupabaseClient());
 });
 
 function _persistSeatChange(gs) {
