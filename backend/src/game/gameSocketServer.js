@@ -3286,7 +3286,7 @@ async function _readOpeningDeal(roomId, db) {
   for (;;) {
     try {
       const { data, error } = await db.from('rooms').select(`status,${GAME_SNAPSHOT_FIELDS}`)
-        .eq('id', roomId).maybeSingle();
+        .eq('id', roomId).abortSignal(AbortSignal.timeout(10_000)).maybeSingle();
       if (error) throw error;
       return data;
     } catch (err) {

@@ -193,7 +193,7 @@ describe('publishing a saved deal', () => {
         if (readback) throw new Error('lost write reply');
         return { error: null };
       }),
-      from: () => db, select: () => db, eq: () => db,
+      from: () => db, select: () => db, eq: () => db, abortSignal: () => db,
       maybeSingle: async () => ({ data: { ..._room([saved]), status: 'in_progress' } }),
     };
     const starting = startGame(options, db);
@@ -218,7 +218,7 @@ describe('publishing a saved deal', () => {
         committed = write;
         throw new Error('lost reply');
       }),
-      from: () => db, select: () => db, eq: () => db,
+      from: () => db, select: () => db, eq: () => db, abortSignal: () => db,
       maybeSingle: async () => ({ data: { ..._room([committed]), status: 'in_progress' } }),
     };
     const gs = await startGame(options, db);
@@ -226,6 +226,38 @@ describe('publishing a saved deal', () => {
     expect(db.rpc.mock.calls[0]).toEqual(db.rpc.mock.calls[1]);
     expect(buildPersistedSnapshot(gs)).toEqual(committed.p_checkpoint);
     expect(getGame(options.roomCode)).toBe(gs);
+  });
+
+  test('a timed-out confirmation retries with a fresh deadline and rejects a different generation', async () => {
+    jest.useFakeTimers();
+    const controllers = [];
+    const timeout = jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const controller = new AbortController();
+      controllers.push(controller);
+      return controller.signal;
+    });
+    try {
+      const db = {
+        rpc: async () => { throw new Error('lost reply'); },
+        from: () => db, select: () => db, eq: () => db,
+        abortSignal: signal => ({
+          maybeSingle: () => controllers.length === 1
+            ? new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+            : { data: { status: 'in_progress', game_generation: randomUUID() } },
+        }),
+      };
+      const outcome = expect(startGame(options, db)).rejects.toThrow('lost reply');
+      await jest.advanceTimersByTimeAsync(0);
+      expect(timeout).toHaveBeenCalledWith(10_000);
+      controllers[0].abort();
+      await jest.advanceTimersByTimeAsync(1000);
+      await outcome;
+      expect(controllers).toHaveLength(2);
+      expect(getGame(options.roomCode)).toBeUndefined();
+    } finally {
+      timeout.mockRestore();
+      jest.useRealTimers();
+    }
   });
 
   test.each([true, false])('holds the claim through a confirmation outage (committed %p)', async committed => {
@@ -239,7 +271,7 @@ describe('publishing a saved deal', () => {
           write = request;
           throw new Error('lost reply');
         }),
-        from: () => db, select: () => db, eq: () => db,
+        from: () => db, select: () => db, eq: () => db, abortSignal: () => db,
         maybeSingle: jest.fn()
           .mockRejectedValueOnce(new Error('offline'))
           .mockResolvedValueOnce({ error: new Error('still offline') })
