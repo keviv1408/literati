@@ -37,6 +37,7 @@
  * other players' hands, NO move history, and NO selection-state fields.
  */
 
+const { blockPlayer, isBlocked, clearRoom: clearBlocklist } = require('../rooms/roomBlocklist');
 const { startGameJournal } = require('../game/gameJournal');
 const { getGame, setGame } = require('../game/gameStore');
 const http      = require('http');
@@ -838,6 +839,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
 
   it('closes the room for recovery without publishing a move when its save fails', async () => {
     const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+    blockPlayer(ROOM_CODE, 'kicked-seat');
     mockSupabase.rpc.mockResolvedValueOnce({ error: new Error('save failed') });
     try {
       const closed = new Promise(resolve => player.ws.once('close', resolve));
@@ -847,7 +849,9 @@ describe('Ask card privacy — server-side enforcement ', () => {
       expect(player.messages.some(msg => ['ask_result', 'hand_update', 'game_delta'].includes(msg.type))).toBe(false);
       expect(gs.hands.get(p1Id).has(ASK_CARD)).toBe(false);
       expect(getGame(ROOM_CODE)).toBeUndefined();
+      expect(isBlocked(ROOM_CODE, 'kicked-seat')).toBe(true);
     } finally {
+      clearBlocklist(ROOM_CODE);
       setGame(ROOM_CODE, gs);
       player.ws.close();
     }

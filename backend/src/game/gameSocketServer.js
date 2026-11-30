@@ -914,7 +914,6 @@ function _clearRoomRuntimeState(roomCode) {
   _cancelRoomReconnectTimers(roomCode);
   clearRoomPartialSelections(roomCode);
   clearDisconnectRoom(roomCode);
-  clearBlocklistRoom(roomCode);
   _botControlledDeclarations.delete(roomCode);
 
   const prefix = `${roomCode.toUpperCase()}:`;
@@ -956,6 +955,7 @@ const _abandonGameIfAllBots = _serializeAction(async (roomCode) => {
 
   liveGamesStore.removeGame(roomCode);
   _clearRoomRuntimeState(roomCode);
+  clearBlocklistRoom(roomCode);
   deleteGame(roomCode);
 });
 
