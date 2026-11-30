@@ -156,13 +156,12 @@ it.each(AVATAR_VOICES.flatMap((voice, index) => [true, false].map(success => ({
   expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual(_clipLabels().sort());
 });
 
-it.each(['muted', 'volume', 'locked', 'batch', 'locale', 'superseded', 'declaration'])('suppresses playback for %s', async safeguard => {
+it.each(['muted', 'volume', 'locked', 'batch', 'superseded', 'declaration'])('suppresses playback for %s', async safeguard => {
   const props = { ..._props(safeguard), ..._ask(safeguard, 'test', '4_d') };
   if (safeguard === 'muted') props.muted = true;
   if (safeguard === 'volume') soundManager.volume = 0;
   if (safeguard === 'locked') jest.mocked(getTableAudioContext).mockReturnValue(null);
   if (safeguard === 'batch') props.isBatch = true;
-  if (safeguard === 'locale') jest.mocked(useLanguage).mockReturnValue('fr');
   if (safeguard === 'superseded') props.latestAskId = 'next';
   if (safeguard === 'declaration') props.declarationActive = true;
   render(<TableVoiceControl {...props} />);
@@ -171,7 +170,7 @@ it.each(['muted', 'volume', 'locked', 'batch', 'locale', 'superseded', 'declarat
   expect(fetchMock.mock.calls.filter(([url]) => url.startsWith('/sounds/'))).toHaveLength(0);
 });
 
-it.each(['mute', 'batch', 'locale', 'declaration', 'unmount'])('stops playback and drops queued replies on %s', async safeguard => {
+it.each(['mute', 'batch', 'declaration', 'unmount'])('stops playback and drops queued replies on %s', async safeguard => {
   const props = _props('interrupt-' + safeguard);
   const view = render(<TableVoiceControl {...props} {..._ask(props.roomCode, 'test', '4_d')} />);
   await act(async () => {});
@@ -181,7 +180,6 @@ it.each(['mute', 'batch', 'locale', 'declaration', 'unmount'])('stops playback a
   view.rerender(<TableVoiceControl {...next} />);
   if (safeguard === 'unmount') view.unmount();
   else {
-    if (safeguard === 'locale') jest.mocked(useLanguage).mockReturnValue('fr');
     view.rerender(<TableVoiceControl {...next} muted={safeguard === 'mute'} isBatch={safeguard === 'batch'} declarationActive={safeguard === 'declaration'} />);
   }
   expect(sources[0].stop).toHaveBeenCalledTimes(1);
@@ -201,7 +199,7 @@ it('plays saved custom URLs directly and does not repeat on roster rerenders', a
   expect(sources).toHaveLength(1);
 });
 
-it.each(['ja', 'es', 'pt-BR'] as const)('stops English and loads %s audio for the same card on a language change', async language => {
+it.each(['ja', 'es', 'fr', 'pt-BR'] as const)('stops English and loads %s audio for the same card on a language change', async language => {
   const props = { ..._props('LANG'), ..._ask('LANG', 'one', '6_d'),
     players: [{ avatarId: 'avatar-3', playerId: 'LANG', displayName: 'Maya' } as GamePlayer] };
   const view = render(<TableVoiceControl {...props} />);

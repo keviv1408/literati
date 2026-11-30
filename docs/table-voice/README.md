@@ -1,6 +1,6 @@
 # Literati table-voice recording scripts
 
-The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Turbo. Each clip is a separate file under `frontend/public/sounds/table/en/amuro`. The original Spanish, Brazilian Portuguese and French planning scripts use the same recording list with local wording. The released Spanish and Brazilian Portuguese casts are documented below. Each TXT file contains the exact synthesis input in recording order. The TSV matches every line to a language and a clip ID, such as `ja/ask/12_c` when the language and ID are combined. Its `speech` column contains the intended words and `tts_input` includes the delivery tag. Use an audio-tag-capable model such as Eleven v4 Turbo for the happy denials.
+The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Turbo. Each clip is a separate file under `frontend/public/sounds/table/en/amuro`. The French, Spanish and Brazilian Portuguese TXT files preserve the original planning scripts. The released casts are documented below. Each TXT file contains the exact synthesis input in recording order. The TSV matches every line to a language and a clip ID, such as `ja/ask/12_c` when the language and ID are combined. Its `speech` column contains the intended words and `tts_input` includes the delivery tag. Use an audio-tag-capable model such as Eleven v4 Turbo for the happy denials.
 
 ## What to record
 
@@ -20,6 +20,10 @@ Each of the 12 avatars has 52 card questions, five gives, five denials and one l
 ## Spanish games
 
 The [Spanish cast](es-cast.md) has 52 questions, five gives, five denials and one picker line per avatar. The [Spanish recording ledger](es-cast-credits.csv) lists the shipped dialogue and retakes. The original single-voice planning script is in `es.txt`.
+
+## French games
+
+The [French cast](fr-cast.md) has 52 card questions, five gives, five denials and one preview per avatar. The lobby and profile share the preview. The French dialogue, card names and ask patterns live in `frontend/src/locales/fr-avatar-voices.json`. The MP3s live in `frontend/public/sounds/table/fr/<creature>`. The French recordings use the English cast IDs and ElevenLabs language code `fr`. The per-take ledger includes pronunciation inputs, selected performances and actual credits. [French recording credits](../fr-avatar-voice-credits.csv)
 
 ## Brazilian Portuguese games
 
