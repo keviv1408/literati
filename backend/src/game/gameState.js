@@ -408,6 +408,7 @@ function _restoreNestedMap(entries, castKey = String) {
  */
 function buildPersistedSnapshot(gs) {
   return {
+    ...(gs.rematchWindow && { rematchWindow: gs.rematchWindow }),
     variant:             gs.variant,
     playerCount:         gs.playerCount,
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
@@ -502,6 +503,7 @@ function restoreGameState(snapshot, roomCode, roomId) {
   const gs = {
     roomCode,
     roomId,
+    ...(snapshot.rematchWindow && { rematchWindow: snapshot.rematchWindow }),
     variant:             snapshot.variant,
     memoryHintsEnabled:  snapshot.memoryHintsEnabled ?? true,
     playerCount:         snapshot.playerCount,

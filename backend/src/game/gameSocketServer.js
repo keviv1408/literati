@@ -190,6 +190,7 @@ const {
 } = require('./partialSelectionStore');
 const {
   initRematch,
+  REMATCH_VOTE_TIMEOUT_MS,
   castVote,
   getVoteSummary,
   getRematchGameConfig,
@@ -504,63 +505,6 @@ async function resolveSpectatorToken(roomCode, spectatorToken) {
 }
 
 // ---------------------------------------------------------------------------
-// Stats persistence
-// ---------------------------------------------------------------------------
-
-/**
- * Update user_stats in Supabase for all human (non-guest) players after game end.
- * @param {Object} gs
- */
-async function updateStats(gs) {
-  if (gs.status !== 'completed') return;
-
-  try {
-    const supabase = getSupabaseClient();
-
-    for (const player of gs.players) {
-      // Skip bots and guests — stats only for registered users
-      if (player.isBot || player.isGuest) continue;
-
-      const won = gs.winner === player.teamId;
-      const isWin  = gs.winner !== null && won;
-      const isLoss = gs.winner !== null && !won;
-
-      // Count declaration outcomes (correct, incorrect, and attempted) by this player.
-      // Both regular declarations (applyDeclaration) and forced-failed/timer-expired
-      // declarations (applyForcedFailedDeclaration) record type === 'declaration'
-      // entries in moveHistory, so attempts = correct + incorrect covers all cases.
-      let declarationsCorrect = 0;
-      let declarationsIncorrect = 0;
-      for (const move of gs.moveHistory) {
-        if (move.type === 'declaration' && move.declarerId === player.playerId) {
-          if (move.correct) declarationsCorrect++;
-          else declarationsIncorrect++;
-        }
-      }
-      const declarationsAttempted = declarationsCorrect + declarationsIncorrect;
-
-      try {
-        const { error } = await supabase.rpc('increment_user_stats', {
-          p_user_id:                 player.playerId,
-          p_games_played:            1,
-          p_games_completed:         1,
-          p_wins:                    isWin  ? 1 : 0,
-          p_losses:                  isLoss ? 1 : 0,
-          p_declarations_correct:    declarationsCorrect,
-          p_declarations_incorrect:  declarationsIncorrect,
-          p_declarations_attempted:  declarationsAttempted,
-        });
-        if (error) throw error;
-      } catch (err) {
-        console.error('[game] stats RPC failed for player', player.playerId, ':', err.message);
-      }
-    }
-  } catch (err) {
-    console.error('[game] updateStats error:', err);
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Bot turn scheduling
 // ---------------------------------------------------------------------------
 
@@ -706,6 +650,9 @@ function _moveDraft(gs) {
 }
 
 async function _commitDraft(gs, changes) {
+  if (gs.status === 'active' && changes.status === 'completed') {
+    changes.rematchWindow = { roundId: crypto.randomUUID(), expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS };
+  }
   const draft = Object.assign(Object.create(gs), changes);
   await persistGameState(gs, getSupabaseClient(), draft);
   if (getGame(gs.roomCode) !== gs) throw new Error('Game replaced during save');
@@ -2443,7 +2390,6 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
     liveGamesStore.removeGame(roomCode);
     clearDisconnectRoom(roomCode);
     clearRoomPartialSelections(roomCode);
-    await updateStats(gs);
     _openRematchVote(gs);
     return;
   }
@@ -2573,9 +2519,6 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
     clearDisconnectRoom(roomCode);
     clearRoomPartialSelections(roomCode);
 
-    // Update player stats
-    await updateStats(gs);
-
     _openRematchVote(gs);
     return;
   }
@@ -2689,13 +2632,15 @@ function handleDeclareProgress(roomCode, declarerId, halfSuitId, assignment) {
 // Rematch vote handling
 // ---------------------------------------------------------------------------
 
-// Late stats must not reopen voting while the host reset is pending or the finished room is unavailable.
 const _hostResetStatus = new WeakMap();
+const _closingVote = new WeakSet();
 
 function _openRematchVote(gs) {
-  if (gs.status !== 'completed' || getGame(gs.roomCode) !== gs || _hostResetStatus.has(gs)) return;
+  const window = gs.rematchWindow;
+  if (gs.status !== 'completed' || getGame(gs.roomCode) !== gs || _hostResetStatus.has(gs) || hasRematch(gs.roomCode)) return;
+  if (window && window.expiresAt <= Date.now()) return;
   const summary = initRematch(gs.roomCode, gs.players, _handleRematchTimeout, {
-    roomId: gs.roomId, variant: gs.variant, playerCount: gs.playerCount,
+    roomId: gs.roomId, variant: gs.variant, playerCount: gs.playerCount, ...window,
   });
   broadcastToGame(gs.roomCode, { type: 'rematch_vote_update', ...summary });
 }
@@ -3084,6 +3029,8 @@ function notifyRematchPlayerJoined(roomCode, playerId) {
  * @param {import('ws').WebSocket|null} ws
  */
 async function handleRematchVote(roomCode, playerId, vote, ws) {
+  const gs = getGame(roomCode);
+  if (_closingVote.has(gs)) return;
   if (!hasRematch(roomCode)) {
     if (ws) sendJson(ws, { type: 'error', message: 'No active rematch vote', code: 'NO_REMATCH_VOTE' });
     return;
@@ -3093,6 +3040,23 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
   if (!summary) {
     if (ws) sendJson(ws, { type: 'error', message: 'Could not cast vote', code: 'VOTE_FAILED' });
     return;
+  }
+
+  if (summary.majorityDeclined && gs?.rematchWindow) {
+    _closingVote.add(gs);
+    try {
+      const { error } = await getSupabaseClient().rpc('close_game_rematch', {
+        p_room_id: gs.roomId, p_round_id: summary.roundId,
+      });
+      if (error) throw error;
+      _closingVote.delete(gs);
+      if (getGame(roomCode) !== gs || getVoteSummary(roomCode)?.roundId !== summary.roundId) return;
+      delete gs.rematchWindow;
+    } catch (err) {
+      console.error('[game-ws] Failed to close rematch vote:', err.message);
+      sendJson(ws, { type: 'error', code: 'VOTE_FAILED', message: 'Could not confirm the final vote.' });
+      return;
+    }
   }
 
   // Broadcast updated tally to everyone in the game
@@ -3673,6 +3637,11 @@ function attachGameSocketServer(httpServer) {
       sendSpectatorInit(gs, ws);
     } else {
       sendGameInit(gs, playerId, ws);
+      if (gs.status === 'completed' && !playerInGame.isBot) {
+        const summary = getVoteSummary(roomCode);
+        if (summary) sendJson(ws, { type: 'rematch_vote_update', ...summary });
+        else if (gs.rematchWindow && !_startingRooms.has(roomCode)) _openRematchVote(gs);
+      }
 
       // ── Notify a reclaim-queued player that they are waiting ──────
       // If this player is now in the reclaim queue (just added above, or was
@@ -4033,8 +4002,6 @@ module.exports = {
   POST_DECLARATION_TURN_SELECTION_MS,
   // Countdown timer service: 1-second ticks + threshold events
   timerService,
-  // Stats persistence (exported for unit testing — ):
-  updateStats,
   // Pending rematch settings: clear after new game starts
   clearPendingRematchSettings,
   // Exposed for test inspection only — do NOT mutate from outside this module:

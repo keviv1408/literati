@@ -252,6 +252,18 @@ function createStandin() {
     // auth-js turns a 401 with a JSON body into an error at once; GoTrue's own shape.
     if (line === 'GET /auth/v1/user') return [401, { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' }];
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
+    if (line === 'POST /rest/v1/rpc/close_game_rematch') {
+      const { p_room_id, p_round_id } = _body(raw);
+      const row = rows.find(room => room.id === p_room_id && room.status === 'completed');
+      if (!row?.game_state?.rematchWindow || row.game_state.rematchWindow.roundId !== p_round_id) return [200, false];
+      delete row.game_state.rematchWindow;
+      return [200, true];
+    }
+    if (line === 'POST /rest/v1/rpc/complete_game_update') {
+      const update = _body(raw);
+      if (update.p_status !== 'completed') throw _error(400, 'P0001', 'Expected a completed game');
+      return _saveGameUpdate(update);
+    }
     if (line === 'POST /rest/v1/rpc/save_game_update') return _saveGameUpdate(_body(raw));
     if (url.pathname === '/rest/v1/rooms') return _rooms(req, url, raw);
     throw _unknown('this route');

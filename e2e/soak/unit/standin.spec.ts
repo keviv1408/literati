@@ -257,11 +257,16 @@ test('a journal can retry a move and compact the same history at completion', as
   });
   const final = {
     ...start, p_sequence: 2, p_write_id: randomUUID(), p_status: 'completed',
-    p_checkpoint: { status: 'completed', moveHistory: event.moves },
+    p_checkpoint: { status: 'completed', moveHistory: event.moves, rematchWindow: { roundId: randomUUID() } },
   };
-  expect((await db.rpc('save_game_update', final)).error).toBeNull();
+  expect((await db.rpc('complete_game_update', final)).error).toBeNull();
+  expect((await db.rpc('complete_game_update', final)).error).toBeNull();
   expect((await db.rpc('save_game_update', { ...move, p_sequence: 3 })).error?.code).toBe('P0001');
   expect((await read()).data).toEqual({
     status: 'completed', game_sequence: 2, checkpoint_sequence: 2, game_state: final.p_checkpoint, game_updates: [],
   });
+  const close = { p_room_id: room.data!.id, p_round_id: final.p_checkpoint.rematchWindow.roundId };
+  expect((await db.rpc('close_game_rematch', close)).data).toBe(true);
+  expect((await db.rpc('close_game_rematch', close)).data).toBe(false);
+  expect((await read()).data!.game_state).not.toHaveProperty('rematchWindow');
 });

@@ -398,6 +398,48 @@ describe('connection-handler guards', () => {
     }
   });
 
+  test('a lost final checkpoint reply restores one rematch window and keeps its deadline and live votes on reconnect', async () => {
+    const rematches = require('../game/rematchStore');
+    gs.currentTurnPlayerId = p1Id;
+    gs.scores = { team1: 4, team2: 3 };
+    for (const suit of ['low_c', 'high_c', 'low_d', 'high_d', 'low_h', 'high_h', 'high_s']) {
+      gs.declaredSuits.set(suit, { teamId: 1, declaredBy: p1Id });
+    }
+    await persistGameState(gs, supabaseMock);
+    let finalWrite;
+    supabaseMock.rpc.mockImplementationOnce(async (procedure, write) => {
+      expect(procedure).toBe('complete_game_update');
+      finalWrite = write;
+      throw new Error('lost completion response');
+    });
+    await gameSocketServer.handleForcedFailedDeclaration(ROOM_CODE, p1Id, 'low_s');
+    expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
+    const row = {
+      id: ROOM_ID, status: 'completed', game_state: finalWrite.p_checkpoint,
+      game_generation: finalWrite.p_generation, game_sequence: finalWrite.p_sequence,
+      checkpoint_sequence: finalWrite.p_sequence, game_updates: [],
+    };
+    supabaseMock.chain.maybeSingle.mockResolvedValue({ data: row, error: null });
+    try {
+      const spectator = await connect('spectatorToken=' + 'A'.repeat(32));
+      await waitFor(() => spectator.messages.some(m => m.type === 'spectator_init'));
+      expect(rematches.hasRematch(ROOM_CODE)).toBe(false);
+
+      const first = await connect(`token=${p1Token}`);
+      await waitFor(() => first.messages.some(m => m.type === 'rematch_vote_update'));
+      const window = row.game_state.rematchWindow;
+      expect(first.messages.find(m => m.type === 'rematch_vote_update')).toMatchObject(window);
+      first.ws.send(JSON.stringify({ type: 'rematch_vote', vote: false }));
+      await waitFor(() => rematches.getVoteSummary(ROOM_CODE)?.noCount === 1);
+      const second = await connect(`token=${p2Token}`);
+      await waitFor(() => second.messages.some(m => m.type === 'rematch_vote_update'));
+      expect(second.messages.find(m => m.type === 'rematch_vote_update')).toMatchObject({ ...window, noCount: 1 });
+      expect(supabaseMock.rpc.mock.calls.map(([name]) => name)).toEqual(['save_game_update', 'complete_game_update']);
+    } finally {
+      rematches.clearRematch(ROOM_CODE);
+    }
+  });
+
   test('a failed room read closes with 4500', async () => {
     gameStore.deleteGame(ROOM_CODE);
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});

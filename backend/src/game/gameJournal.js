@@ -137,7 +137,9 @@ async function saveGameSnapshot(gs, db, snapshot) {
   const write = journal.tail.then(async () => {
     // A lost response retries the same write ID before any dependent change.
     while (journal.pending.length && journal.pending[0].p_sequence <= through) {
-      const { error } = await _writeWithDeadline(db.rpc('save_game_update', journal.pending[0]));
+      const update = journal.pending[0];
+      const procedure = update.p_status === 'completed' ? 'complete_game_update' : 'save_game_update';
+      const { error } = await _writeWithDeadline(db.rpc(procedure, update));
       if (error) throw error;
       journal.pending.shift();
     }

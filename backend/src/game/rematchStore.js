@@ -80,14 +80,15 @@ function initRematch(roomCode, players, onTimeout, gameConfig = {}) {
     if (p.isBot) votes.set(p.playerId, true);
   }
 
+  const expiresAt = gameConfig.expiresAt ?? Date.now() + REMATCH_VOTE_TIMEOUT_MS;
   const timer = setTimeout(() => {
     _rematchState.delete(code);
     onTimeout(code);
-  }, REMATCH_VOTE_TIMEOUT_MS);
+  }, Math.max(0, expiresAt - Date.now()));
 
   _rematchState.set(code, {
-    roundId: randomUUID(),
-    expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS,
+    roundId: gameConfig.roundId ?? randomUUID(),
+    expiresAt,
     votes,
     players,
     totalCount,
