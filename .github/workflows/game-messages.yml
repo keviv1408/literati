@@ -1,0 +1,90 @@
+name: Game message replay
+on:
+  pull_request:
+    paths:
+      - 'backend/src/game/**'
+      - 'backend/src/ws/**'
+      - 'frontend/src/hooks/useGameSocket.ts'
+      - 'frontend/src/lib/gameUpdates.ts'
+      - 'frontend/src/__tests__/gameReplayParity.test.ts'
+      - 'e2e/bench/**'
+      - '.github/workflows/game-messages.yml'
+permissions:
+  contents: read
+concurrency:
+  group: game-messages-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - name: Run backend tests
+        run: npm test -- --no-coverage
+        working-directory: backend
+      - name: Replay identical moves on base and head
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          base="$RUNNER_TEMP/game-message-base"
+          results="$RUNNER_TEMP/game-messages"
+          mkdir -p "$base" "$results/summary"
+          git archive "$BASE_SHA" | tar -x -C "$base"
+          ln -s "$GITHUB_WORKSPACE/backend/node_modules" "$base/backend/node_modules"
+          ln -s "$GITHUB_WORKSPACE/frontend/node_modules" "$base/frontend/node_modules"
+          _replay() {
+            node --expose-gc e2e/bench/game-messages.cjs --root "$2" --protocol "$3" --compression "$4" --out "$results/$1.json" > "$results/$1.log" 2>&1 || { cat "$results/$1.log"; return 1; }
+            cp "$results/$1.json" "$results/summary/"
+          }
+          _replay base "$base" delta-v1 off
+          _replay base-legacy "$base" legacy off
+          _replay base-compressed "$base" delta-v1 256
+          _replay head "$GITHUB_WORKSPACE" delta-v2 off
+          _replay head-compressed "$GITHUB_WORKSPACE" delta-v2 configured
+          _replay mixed "$GITHUB_WORKSPACE" delta-v2,delta-v1,legacy configured
+          _replay previous-v1 "$GITHUB_WORKSPACE" delta-v1 configured
+          _replay previous-legacy "$GITHUB_WORKSPACE" legacy configured
+          node - "$results" <<'JS'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const dir = process.argv[2];
+          const read = name => JSON.parse(fs.readFileSync(`${dir}/${name}.json`));
+          const base = read('base'), head = read('head');
+          for (const name of ['base-legacy', 'base-compressed', 'head', 'head-compressed', 'mixed', 'previous-v1', 'previous-legacy']) {
+            assert.equal(read(name).observationsSha256, base.observationsSha256, name);
+          }
+          assert(head.total.messages < base.total.messages);
+          assert(head.total.decodedBytes < base.total.decodedBytes);
+          assert(read('head-compressed').total.wireBytes < head.total.wireBytes);
+          JS
+      - name: Compare actual frontend hook behavior
+        env:
+          GAME_MESSAGE_REPLAY_DIR: ${{ runner.temp }}/game-messages
+        run: npm test -- --runTestsByPath src/__tests__/gameReplayParity.test.ts --no-coverage
+        working-directory: frontend
+      - name: Measure compression in a separate server process
+        shell: bash
+        run: |
+          set -euo pipefail
+          for threshold in off 256; do
+            node --expose-gc e2e/bench/transport-replay.cjs --traffic "$RUNNER_TEMP/game-messages/head-traffic.json" --threshold "$threshold" --rooms 10 --repeats 10 --out "$RUNNER_TEMP/game-messages/summary/transport-$threshold.json"
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: game-message-results
+          path: ${{ runner.temp }}/game-messages/summary
+          retention-days: 7

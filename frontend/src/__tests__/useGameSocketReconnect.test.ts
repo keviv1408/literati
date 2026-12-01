@@ -162,14 +162,14 @@ describe('useGameSocket reconnect', () => {
       { playerId: 'p1', displayName: 'Alice', cardCount: 4, isCurrentTurn: true },
       { playerId: 'p2', displayName: 'Bob', cardCount: 4, isCurrentTurn: false },
     ];
-    expect(new URL(ws.url).searchParams.get('updates')).toBe('delta-v1');
+    expect(new URL(ws.url).searchParams.get('updates')).toBe('delta-v2');
     _confirm(ws, { ...GAME_INIT, players, myHand: ['1_s'], gameState: { status: 'active', currentTurnPlayerId: 'p1' } });
     _message(ws, { type: 'game_delta', state: { askHandoffFrom: 'p1' }, players: [{ playerId: 'p1', cardCount: 5 }] });
     expect(result.current.players[0]).toEqual({ ...players[0], cardCount: 5 });
     expect(result.current.gameState?.askHandoffFrom).toBe('p1');
     _message(ws, { type: 'game_delta', state: { askHandoffFrom: null, currentTurnPlayerId: 'p2' } });
     expect(result.current.gameState).toEqual({ status: 'active', currentTurnPlayerId: 'p2' });
-    expect(result.current.players[1]).toEqual(players[1]);
+    expect(result.current.players[1]).toEqual({ ...players[1], isCurrentTurn: true });
     expect(result.current.myHand).toEqual(['1_s']);
     _serverClose(ws, 1006);
     _advance(1000);
@@ -191,6 +191,43 @@ describe('useGameSocket reconnect', () => {
     _message(ws, SPECTATOR_INIT);
     expect(result.current.spectatorHands).toEqual({});
     expect(result.current.spectatorMoveHistory).toEqual([]);
+  });
+
+  it.each([false, true])('applies combined results with timers, animation and spectator history, spectator=%s', spectator => {
+    jest.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const { result } = spectator ? _renderSpectator() : _renderPlayer();
+    const ws = _latestWs();
+    const players = [
+      { playerId: 'p1', cardCount: 2, isCurrentTurn: true },
+      { playerId: 'p2', cardCount: 2, isCurrentTurn: false },
+    ];
+    _confirm(ws, { ...(spectator ? SPECTATOR_INIT : GAME_INIT), players, gameState: { status: 'active', currentTurnPlayerId: 'p1' } });
+    _message(ws, { type: 'turn_timer', playerId: 'p1', durationMs: 60000, expiresAt: Date.now() + 60000 });
+    const ask = { type: 'ask_result', askerId: 'p1', targetId: 'p2', cardId: '4_s', success: false,
+      newTurnPlayerId: 'p2', lastMove: 'Denied', voiceEventId: 'voice', serverTime: 42,
+      animation: { checkMs: 100, replyMs: 200, motionMs: 300 } };
+    _message(ws, { ...ask, update: { state: { askHandoffFrom: 'p1' } }, ...(spectator && { moveTs: 123 }) });
+    expect(result.current.lastAskResult).toEqual(ask);
+    expect(result.current.nextAskAnimation).toEqual(ask);
+    expect(result.current.turnTimer).toBeNull();
+    expect(result.current.players.map(player => player.isCurrentTurn)).toEqual([false, true]);
+    expect(result.current.gameState).toMatchObject({ currentTurnPlayerId: 'p2', lastMove: 'Denied',
+      lastMoveDetails: { type: 'ask', askerId: 'p1', targetId: 'p2', cardId: '4_s', success: false } });
+    expect(result.current.spectatorMoveHistory).toHaveLength(spectator ? 1 : 0);
+    _message(ws, { type: 'game_delta', state: { askHandoffFrom: null } });
+    expect(result.current.nextAskAnimation).toBeNull();
+    const declaration = { type: 'declaration_result', declarerId: 'p2', halfSuitId: 'low_s', correct: false,
+      winningTeam: 1, newTurnPlayerId: 'p1', lastMove: 'Incorrect', assignment: {} };
+    _message(ws, { ...declaration, update: { state: { scores: { team1: 1, team2: 0 } }, players: [{ playerId: 'p1', cardCount: 1 }] },
+      failure: { actualHolders: {}, wrongAssignmentDiffs: [] }, ...(spectator && { moveTs: 124 }) });
+    expect(result.current.lastDeclareResult).toEqual(declaration);
+    expect(result.current.declarationReveal).toMatchObject({ type: 'declarationFailed', lastMove: 'Incorrect' });
+    expect(result.current.players[0]).toMatchObject({ cardCount: 1, isCurrentTurn: true });
+    expect(result.current.spectatorMoveHistory).toHaveLength(spectator ? 2 : 0);
+    _message(ws, spectator ? SPECTATOR_INIT : GAME_INIT);
+    expect(result.current.lastAskResult).toBeNull();
+    expect(result.current.spectatorMoveHistory).toEqual([]);
+    jest.restoreAllMocks();
   });
 
   it('keeps the game connected on token refresh and uses the new token for the next handshake', () => {

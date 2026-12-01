@@ -152,9 +152,9 @@ describe('heartbeat on a real socket', () => {
     jest.resetModules();
   });
 
-  it('sends a heartbeat when a player connects', async () => {
+  it.each([false, true])('sends a heartbeat and full init with compression=%s', async compression => {
     const messages = await new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?token=${p1Token}`);
+      const ws = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?token=${p1Token}`, { perMessageDeflate: compression });
       openSockets.push(ws);
       const received = [];
       const timer = setTimeout(() => reject(new Error('no game_init')), 5000);
@@ -170,5 +170,7 @@ describe('heartbeat on a real socket', () => {
     });
 
     expect(messages.some((m) => m.type === 'heartbeat')).toBe(true);
+    expect(openSockets.at(-1).extensions).toBe(compression ? 'permessage-deflate' : '');
   });
+
 });

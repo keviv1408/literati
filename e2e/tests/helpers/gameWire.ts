@@ -91,6 +91,14 @@ export function publicStateAt(socket: GameSocket, index = socket.frames.length -
     const { msg } = socket.frames[i];
     if (msg.type === 'game_init') state = msg.gameState;
     if (msg.type === 'game_state') state = msg.state;
+    if (msg.update && (msg.type === 'ask_result' || msg.type === 'declaration_result')) {
+      const lastMoveDetails = msg.type === 'ask_result'
+        ? { type: 'ask', askerId: msg.askerId, targetId: msg.targetId, cardId: msg.cardId, success: msg.success }
+        : { type: 'declaration', declarerId: msg.declarerId, halfSuitId: msg.halfSuitId,
+            correct: msg.correct, winningTeam: msg.winningTeam, timedOut: msg.timedOut === true };
+      state = { ...state, ...msg.update.state, currentTurnPlayerId: msg.newTurnPlayerId, lastMove: msg.lastMove, lastMoveDetails };
+      if (state.askHandoffFrom === null) delete state.askHandoffFrom;
+    }
     if (msg.type === 'game_delta' && msg.state) {
       state = { ...state, ...msg.state };
       if (msg.state.askHandoffFrom === null) delete state.askHandoffFrom;

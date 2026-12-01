@@ -124,7 +124,7 @@
 const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer } = require('ws');
 const {
-  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
+  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate, broadcastMoveResult,
   sendGameInit, sendSpectatorInit, isSpectatorConnection,
 } = require('./gameBroadcast');
 const url = require('url');
@@ -1956,7 +1956,7 @@ async function _handleAskCard(
     targetId, target: gs.players.find(p => p.playerId === targetId)?.displayName, cardId, success, newTurnPlayerId,
     botDelayMs: gs.botDelayMs, batchSize: publicBatchCardIds?.length ?? 1,
   }));
-  broadcastToGame(roomCode, {
+  broadcastMoveResult(gs, {
     type:            'ask_result',
     voiceEventId, serverTime,
     animation,
@@ -1968,10 +1968,7 @@ async function _handleAskCard(
     success,
     newTurnPlayerId,
     lastMove,
-  });
-
-  // Broadcast updated state + personalized hands
-  broadcastStateUpdate(gs, changedHands);
+  }, changedHands);
 }
 
 // ---------------------------------------------------------------------------
@@ -2349,7 +2346,7 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
   const eligibleNextTurnPlayerIds = getEligibleNextTurnPlayers(gs);
 
   // Broadcast declaration result
-  broadcastToGame(roomCode, {
+  broadcastMoveResult(gs, {
     type:                     'declaration_result',
     declarerId,
     halfSuitId,
@@ -2362,10 +2359,7 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
     // IDs of all non-eliminated players with cards remaining,
     // ordered by seatIndex.
     eligibleNextTurnPlayerIds,
-  });
-
-  // Broadcast updated state + personalized hands
-  broadcastStateUpdate(gs, changedHands);
+  }, changedHands);
 
   // ── handle newly eliminated players ───────────────────────────
   _processNewlyEliminatedPlayers(gs, newlyEliminated ?? []);
@@ -2456,38 +2450,15 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
   // eliminated players have been added to gs.eliminatedPlayerIds).
   const eligibleNextTurnPlayerIds = getEligibleNextTurnPlayers(gs);
 
-  // Broadcast declaration result (always sent — correct or incorrect)
-  broadcastToGame(roomCode, {
-    type:                     'declaration_result',
-    declarerId,
-    halfSuitId,
-    correct,
-    winningTeam,
-    newTurnPlayerId,
-    assignment,
-    lastMove,
-    // IDs of all non-eliminated players with cards remaining,
-    // ordered by seatIndex. Includes declarant if they still hold cards.
-    eligibleNextTurnPlayerIds,
-  });
-
-  // On a failed declaration, also broadcast the detailed diff so clients can
-  // highlight exactly which assignments were wrong and who actually held each card.
-  if (!correct) {
-    broadcastToGame(roomCode, {
-      type:                 'declarationFailed',
-      declarerId,
-      halfSuitId,
-      winningTeam,
-      assignment,
-      wrongAssignmentDiffs, // [{ card, claimedPlayerId, actualPlayerId }, ...]
-      actualHolders,        // { [cardId]: actualPlayerId } for all 6 half-suit cards
-      lastMove,
-    });
-  }
-
-  // Broadcast updated state + personalized hands
-  broadcastStateUpdate(gs, changedHands);
+  const result = {
+    type: 'declaration_result', declarerId, halfSuitId, correct, winningTeam,
+    newTurnPlayerId, assignment, lastMove, eligibleNextTurnPlayerIds,
+  };
+  const failure = correct ? null : {
+    type: 'declarationFailed', declarerId, halfSuitId, winningTeam, assignment,
+    wrongAssignmentDiffs, actualHolders, lastMove,
+  };
+  broadcastMoveResult(gs, result, changedHands, failure);
 
   // ── handle newly eliminated players ───────────────────────────
   _processNewlyEliminatedPlayers(gs, newlyEliminated ?? []);
@@ -3358,7 +3329,18 @@ function recoverGame(roomCode, roomId, snapshot) {
  * @returns {WebSocketServer}
  */
 function attachGameSocketServer(httpServer) {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({
+    noServer: true,
+    perMessageDeflate: {
+      threshold: 256,
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+      serverMaxWindowBits: 10,
+      clientMaxWindowBits: 10,
+      zlibDeflateOptions: { level: 3, memLevel: 4 },
+      concurrencyLimit: 4,
+    },
+  });
 
   // Route HTTP upgrade requests for game paths
   httpServer.on('upgrade', (req, socket, head) => {
@@ -3616,8 +3598,8 @@ function attachGameSocketServer(httpServer) {
 
     // Register the connection
     _cancelSeatHold(roomCode, playerId);
-    const compact = parsed.query.updates === 'delta-v1';
-    if (compact) enableCompactUpdates(ws);
+    const compact = ['delta-v1', 'delta-v2'].includes(parsed.query.updates);
+    if (compact) enableCompactUpdates(ws, parsed.query.updates);
     registerConnection(roomCode, playerId, ws);
 
     if (isSpectator) {

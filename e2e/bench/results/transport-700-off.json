@@ -1,0 +1,42 @@
+{
+  "threshold": "off",
+  "rooms": 100,
+  "sockets": 700,
+  "repeats": 2,
+  "messages": 316000,
+  "decodedBytes": 89536600,
+  "wireBytes": 90411000,
+  "negotiated": [
+    ""
+  ],
+  "serverCpuUserMs": 543.693,
+  "serverCpuSystemMs": 1161.05,
+  "wallMs": 2170.6117919999997,
+  "beforeMemory": {
+    "rss": 42094504,
+    "heapTotal": 16400384,
+    "heapUsed": 9157120,
+    "external": 3055861,
+    "arrayBuffers": 211879
+  },
+  "peakMemory": {
+    "rss": 45994232,
+    "heapTotal": 18759680,
+    "heapUsed": 13605048,
+    "external": 5516589,
+    "arrayBuffers": 2704723
+  },
+  "afterMemory": {
+    "rss": 45994232,
+    "heapTotal": 18759680,
+    "heapUsed": 9222048,
+    "external": 5516579,
+    "arrayBuffers": 605496
+  },
+  "burstLatencyP50Ms": 14.129374999999982,
+  "burstLatencyP95Ms": 29.217334000000164,
+  "burstLatencyMaxMs": 40.90370900000016,
+  "serverCpuMsPer1000Messages": 5.394756329113924,
+  "node": "v26.13.0",
+  "platform": "darwin"
+}

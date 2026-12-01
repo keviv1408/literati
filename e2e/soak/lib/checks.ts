@@ -171,7 +171,7 @@ export async function atEnd(table: Table, stack: Stack, result: GameResult, plan
 
 function _frameProblem(msg: Msg, afterInit: boolean): string | null {
   if (_FORBIDDEN.includes(msg.type)) return `${msg.type}${msg.playerId ? ` for ${msg.playerId}` : ''}`;
-  if (Array.isArray(msg.players) && msg.players.some((p: Msg) => p?.isBot === true)) return `${msg.type} with a bot seated`;
+  if ([...(msg.players ?? []), ...(msg.update?.players ?? [])].some((p: Msg) => p?.isBot === true)) return `${msg.type} with a bot seated`;
   if (msg.type === 'post_declaration_turn_selected' && msg.reason === 'timeout') return `${msg.type} with reason timeout`;
   // Before game_init an error is the server's own retryable refusal, followed by a 4500 close.
   if (msg.type === 'error' && afterInit) return `error ${msg.code}: ${msg.message}`;

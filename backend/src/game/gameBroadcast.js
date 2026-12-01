@@ -13,14 +13,16 @@ const {
 } = require('./gameState');
 
 const _compactViews = new WeakMap();
+const _combinedViews = new WeakSet();
 const _lastView = new WeakMap();
 const _spectatorAccess = new WeakMap();
 const _legacyTimerEvents = new Set([
   'timer_start', 'timer_tick', 'timer_threshold', 'bot_declaration_timer_tick', 'reconnect_tick',
 ]);
 
-function enableCompactUpdates(ws) {
+function enableCompactUpdates(ws, version = 'delta-v1') {
   _compactViews.set(ws, null);
+  if (version === 'delta-v2') _combinedViews.add(ws);
 }
 
 function sendFrame(ws, frame) {
@@ -100,15 +102,16 @@ function _publicDelta(previous, next) {
     if (Object.keys(changes).length) players.push({ playerId: player.playerId, ...changes });
   }
   if (!Object.keys(state).length && !players.length) return null;
-  return JSON.stringify({
+  return {
     type: 'game_delta',
     ...(Object.keys(state).length && { state }),
     ...(players.length && { players }),
-  });
+  };
 }
 
-function _spectatorDelta(gs, changedHands, from) {
+function _spectatorDelta(gs, changedHands, from, omitLastMove = false) {
   const moveHistory = serializeSpectatorMoveHistory(gs, from);
+  if (omitLastMove) moveHistory.pop();
   if (!moveHistory.length && !changedHands.size) return null;
   const hands = Object.fromEntries(Array.from(changedHands, id => [id, Array.from(getHand(gs, id))]));
   return JSON.stringify({
@@ -118,7 +121,37 @@ function _spectatorDelta(gs, changedHands, from) {
   });
 }
 
-function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
+function _combinedResult(delta, result, failure) {
+  const { type, state = {}, players = [] } = delta ?? {};
+  const remainingState = { ...state };
+  for (const key of ['currentTurnPlayerId', 'lastMove', 'lastMoveDetails']) delete remainingState[key];
+  const remainingPlayers = players.map(({ isCurrentTurn, ...player }) => player)
+    .filter(player => Object.keys(player).length > 1);
+  return {
+    ...result,
+    update: {
+      ...(Object.keys(remainingState).length && { state: remainingState }),
+      ...(remainingPlayers.length && { players: remainingPlayers }),
+    },
+    ...(failure && { failure: { wrongAssignmentDiffs: failure.wrongAssignmentDiffs, actualHolders: failure.actualHolders } }),
+  };
+}
+
+function broadcastMoveResult(gs, result, changedHands, failure) {
+  let resultFrame, failureFrame;
+  for (const ws of getRoomConnections(gs.roomCode).values()) {
+    if (_combinedViews.has(ws) && _compactViews.get(ws)) continue;
+    resultFrame ??= JSON.stringify(result);
+    sendFrame(ws, resultFrame);
+    if (failure) {
+      failureFrame ??= JSON.stringify(failure);
+      sendFrame(ws, failureFrame);
+    }
+  }
+  broadcastStateUpdate(gs, changedHands, undefined, { result, failure });
+}
+
+function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame, move) {
   const connections = getRoomConnections(gs.roomCode);
   if (!connections.size) return;
   const next = {
@@ -127,6 +160,8 @@ function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
     historyLength: gs.moveHistory?.length ?? 0,
   };
   const publicDeltas = new Map();
+  const publicFrames = new Map();
+  const combinedResults = new Map();
   const spectatorDeltas = new Map();
   let legacyState, legacyPlayers, legacySpectator;
 
@@ -136,12 +171,27 @@ function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
     const previous = _compactViews.get(ws);
     if (previous) {
       if (!publicDeltas.has(previous)) publicDeltas.set(previous, _publicDelta(previous, next));
-      const frame = publicDeltas.get(previous);
-      if (frame) sendFrame(ws, frame);
+      const delta = publicDeltas.get(previous);
+      const combined = move && _combinedViews.has(ws);
+      const appendMove = combined && previous.historyLength < next.historyLength;
+      if (combined) {
+        if (!combinedResults.has(previous)) {
+          const result = _combinedResult(delta, move.result, move.failure);
+          combinedResults.set(previous, {
+            player: JSON.stringify(result),
+            spectator: JSON.stringify(appendMove ? { ...result, moveTs: gs.moveHistory.at(-1).ts } : result),
+          });
+        }
+        sendFrame(ws, combinedResults.get(previous)[spectator ? 'spectator' : 'player']);
+      } else if (delta) {
+        if (!publicFrames.has(previous)) publicFrames.set(previous, JSON.stringify(delta));
+        sendFrame(ws, publicFrames.get(previous));
+      }
       if (spectator) {
         const from = previous.historyLength;
-        if (!spectatorDeltas.has(from)) spectatorDeltas.set(from, _spectatorDelta(gs, changedHands, from));
-        const privateFrame = spectatorDeltas.get(from);
+        const key = `${from}:${Boolean(appendMove)}`;
+        if (!spectatorDeltas.has(key)) spectatorDeltas.set(key, _spectatorDelta(gs, changedHands, from, appendMove));
+        const privateFrame = spectatorDeltas.get(key);
         if (privateFrame) sendFrame(ws, privateFrame);
       }
       _compactViews.set(ws, next);
@@ -171,6 +221,6 @@ function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
 }
 
 module.exports = {
-  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
+  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate, broadcastMoveResult,
   sendGameInit, sendSpectatorInit, isSpectatorConnection,
 };

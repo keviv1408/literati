@@ -635,9 +635,9 @@ class _Game {
       );
       if (result.msg.correct !== true) throw failure(`the server judged ${mover.name}'s ${move.halfSuitId} wrong`, { move: this.moves + 1 });
       // The server saves the state it broadcasts first, then may park the turn on the declarer for the choice.
-      const saved = await this._frame(socket, result.index + 1, 'declared suit in the public state', deadline, (m) =>
-        (m.type === 'game_state' || m.type === 'game_delta') &&
-        m.state?.declaredSuits?.some((suit: Msg) => suit.halfSuitId === move.halfSuitId),
+      const saved = await this._frame(socket, result.index, 'declared suit in the public state', deadline, (m) =>
+        (m.type === 'game_state' || m.type === 'game_delta' || m.type === 'declaration_result') &&
+        (m.state ?? m.update?.state)?.declaredSuits?.some((suit: Msg) => suit.halfSuitId === move.halfSuitId),
       );
       const savedHolder: string = publicStateAt(socket, saved.index).currentTurnPlayerId;
       if (final) {

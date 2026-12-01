@@ -20,6 +20,7 @@ import { playerError } from '@/lib/playerError';
 
 import { useEffect, useEffectEvent, useRef, useState, useCallback } from 'react';
 import { API_URL } from '@/lib/api';
+import { expandGameMessage } from '@/lib/gameUpdates';
 import {
   reportPendingSocketDrop,
   trackEvent,
@@ -73,7 +74,7 @@ function toWsUrl(
   if (token) params.set('token', token);
   if (spectatorToken) params.set('spectatorToken', spectatorToken);
   if (guestRecoveryKey) params.set('guestRecoveryKey', guestRecoveryKey);
-  params.set('updates', 'delta-v1');
+  params.set('updates', 'delta-v2');
   return `${wsBase}/ws/game/${roomCode}?${params.toString()}`;
 }
 
@@ -519,7 +520,7 @@ export function useGameSocket({
       trackSocketRecovered((Date.now() - at) / 1000, drop.detectedBy);
     }
 
-    const onMessage = (msg: Record<string, unknown>) => {
+    const _handleMessage = (msg: Record<string, unknown>) => {
       switch (msg.type) {
         case 'game_init': {
           confirmSocket();
@@ -638,14 +639,14 @@ export function useGameSocket({
             if (state.askHandoffFrom === null) delete next.askHandoffFrom;
             _applyState(next);
           }
-          if (updates) {
-            const byId = new Map(updates.map(update => [update.playerId, update]));
+          if (updates || state?.currentTurnPlayerId !== undefined) {
+            const byId = new Map((updates ?? []).map(update => [update.playerId, update]));
             setPlayers(previous => previous.map(player => {
               const update = byId.get(player.playerId);
-              if (!update) return player;
               const next = { ...player };
               Object.assign(next, update);
-              if (update.customTaunts === null) delete next.customTaunts;
+              if (state?.currentTurnPlayerId !== undefined) next.isCurrentTurn = player.playerId === state.currentTurnPlayerId;
+              if (update?.customTaunts === null) delete next.customTaunts;
               return next;
             }));
           }
@@ -962,6 +963,9 @@ export function useGameSocket({
         default:
           break;
       }
+    };
+    const onMessage = (incoming: Record<string, unknown>) => {
+      for (const message of expandGameMessage(incoming, spectating)) _handleMessage(message);
     };
 
     const socket = createReconnectingSocket({

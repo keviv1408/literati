@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Closed, GameSocket, Msg } from '../../tests/helpers/gameWire';
+import { publicStateAt, type Closed, type GameSocket, type Msg } from '../../tests/helpers/gameWire';
 import { scanDrops, scanFrames } from '../lib/checks';
 import { SoakFailure } from '../lib/fail';
 
@@ -113,4 +113,23 @@ test("a freeze's cut socket and a live one are not drops", () => {
 test('a socket the seat came back on that drops again is a drop', () => {
   const seat = _seat([_socket([_INIT], { cut: true }), _socket([_INIT], { closed: _gone('') })]);
   expect(() => scanDrops(seat, 0)).toThrow(/socket #1/);
+});
+
+test('reads combined move state without relying on a later public delta', () => {
+  const socket = _socket([
+    { type: 'game_init', gameState: { currentTurnPlayerId: 'p0', scores: { team1: 0, team2: 0 } } },
+    { type: 'ask_result', askerId: 'p0', targetId: 'p1', cardId: '4_s', success: false, newTurnPlayerId: 'p1', lastMove: 'Denied', update: { state: { askHandoffFrom: 'p0' } } },
+    { type: 'game_delta', state: { askHandoffFrom: null } },
+    { type: 'declaration_result', declarerId: 'p1', halfSuitId: 'low_s', correct: true, winningTeam: 2,
+      newTurnPlayerId: 'p3', lastMove: 'Declared', update: { state: { scores: { team1: 0, team2: 1 } } } },
+  ]);
+  expect(publicStateAt(socket, 1)).toMatchObject({ currentTurnPlayerId: 'p1', askHandoffFrom: 'p0', lastMove: 'Denied',
+    lastMoveDetails: { type: 'ask', askerId: 'p0', targetId: 'p1', cardId: '4_s', success: false } });
+  expect(publicStateAt(socket, 2)).not.toHaveProperty('askHandoffFrom');
+  expect(publicStateAt(socket)).toMatchObject({ currentTurnPlayerId: 'p3', scores: { team1: 0, team2: 1 }, lastMove: 'Declared',
+    lastMoveDetails: { type: 'declaration', declarerId: 'p1', halfSuitId: 'low_s', correct: true, winningTeam: 2, timedOut: false } });
+});
+
+test('a bot in combined seat changes fails', () => {
+  expect(_scan(_socket([_INIT, { type: 'ask_result', update: { players: [{ playerId: 'p0', isBot: true }] } }]))).toThrow(/bot seated/);
 });

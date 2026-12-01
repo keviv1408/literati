@@ -1,0 +1,1249 @@
+{
+  "source": "PR #111 offline replay, deal seed 20261126, move seed 17; commands reconstructed and verified against its saved 62-move history",
+  "initial": {
+    "variant": "remove_7s",
+    "playerCount": 6,
+    "memoryHintsEnabled": true,
+    "status": "active",
+    "currentTurnPlayerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+    "players": [
+      {
+        "playerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "displayName": "Bench 1",
+        "avatarId": "avatar-1",
+        "teamId": 1,
+        "seatIndex": 0,
+        "isBot": false,
+        "isGuest": true,
+        "guestRecoveryKey": "offline-only-key-00000000000000000000000"
+      },
+      {
+        "playerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "displayName": "Bench 2",
+        "avatarId": "avatar-2",
+        "teamId": 2,
+        "seatIndex": 1,
+        "isBot": false,
+        "isGuest": true,
+        "guestRecoveryKey": "offline-only-key-10000000000000000000000"
+      },
+      {
+        "playerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "displayName": "Bench 3",
+        "avatarId": "avatar-3",
+        "teamId": 1,
+        "seatIndex": 2,
+        "isBot": false,
+        "isGuest": true,
+        "guestRecoveryKey": "offline-only-key-20000000000000000000000"
+      },
+      {
+        "playerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "displayName": "Bench 4",
+        "avatarId": "avatar-4",
+        "teamId": 2,
+        "seatIndex": 3,
+        "isBot": false,
+        "isGuest": true,
+        "guestRecoveryKey": "offline-only-key-30000000000000000000000"
+      },
+      {
+        "playerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "displayName": "Bench 5",
+        "avatarId": "avatar-5",
+        "teamId": 1,
+        "seatIndex": 4,
+        "isBot": false,
+        "isGuest": true,
+        "guestRecoveryKey": "offline-only-key-40000000000000000000000"
+      },
+      {
+        "playerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "displayName": "Bench 6",
+        "avatarId": "avatar-6",
+        "teamId": 2,
+        "seatIndex": 5,
+        "isBot": false,
+        "isGuest": true,
+        "guestRecoveryKey": "offline-only-key-50000000000000000000000"
+      }
+    ],
+    "hands": {
+      "25e1284c-2373-5b39-ad52-7aa32eb8b7e9": [
+        "8_h",
+        "13_s",
+        "4_d",
+        "2_d",
+        "3_d",
+        "4_c",
+        "8_c",
+        "8_s"
+      ],
+      "ef7127e3-1212-5653-8951-2de16154471f": [
+        "6_c",
+        "10_s",
+        "1_d",
+        "5_s",
+        "12_d",
+        "6_s",
+        "3_h",
+        "11_c"
+      ],
+      "442c870c-de0b-5f5e-b628-27f0dc7e6b5d": [
+        "12_s",
+        "5_d",
+        "10_h",
+        "1_c",
+        "6_d",
+        "11_s",
+        "10_c",
+        "8_d"
+      ],
+      "e394fe19-ffbf-5776-b788-86b4f3f8db7b": [
+        "5_c",
+        "12_c",
+        "3_c",
+        "5_h",
+        "12_h",
+        "1_s",
+        "3_s",
+        "2_s"
+      ],
+      "dd6a2060-9b8b-5232-8f9e-396d10c82212": [
+        "13_h",
+        "2_c",
+        "1_h",
+        "4_s",
+        "6_h",
+        "9_h",
+        "4_h",
+        "13_c"
+      ],
+      "a37b60ce-15c9-5271-a42f-e896f4a810ad": [
+        "11_h",
+        "9_d",
+        "2_h",
+        "11_d",
+        "13_d",
+        "9_s",
+        "10_d",
+        "9_c"
+      ]
+    },
+    "declaredSuits": {},
+    "scores": {
+      "team1": 0,
+      "team2": 0
+    },
+    "lastMove": null,
+    "winner": null,
+    "tiebreakerWinner": null,
+    "botDelayMs": 6000,
+    "teamIntentMemory": {},
+    "botKnowledge": {},
+    "botHalfSuitPresence": {},
+    "eliminatedPlayerIds": [],
+    "turnRecipients": {},
+    "moveHistory": []
+  },
+  "moves": [
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "11_h"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "10_s"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "6_c"
+      }
+    },
+    {
+      "seat": 5,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "cardId": "6_h"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "2_c"
+      }
+    },
+    {
+      "seat": 3,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "cardId": "8_h"
+      }
+    },
+    {
+      "seat": 3,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "cardId": "1_h"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "6_c"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "4_d"
+      }
+    },
+    {
+      "seat": 1,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "cardId": "6_d"
+      }
+    },
+    {
+      "seat": 1,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "cardId": "5_d"
+      }
+    },
+    {
+      "seat": 1,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "cardId": "2_d"
+      }
+    },
+    {
+      "seat": 1,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "cardId": "2_s"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "1_d"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "3_c"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "9_s"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "declare_suit",
+        "halfSuitId": "high_s",
+        "assignment": {
+          "8_s": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "9_s": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "10_s": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "11_s": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "12_s": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "13_s": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9"
+        }
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "choose_next_turn",
+        "chosenPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "11_c"
+      }
+    },
+    {
+      "seat": 5,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "cardId": "1_h"
+      }
+    },
+    {
+      "seat": 5,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "cardId": "6_h"
+      }
+    },
+    {
+      "seat": 5,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "cardId": "10_c"
+      }
+    },
+    {
+      "seat": 5,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "cardId": "11_c"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "8_c"
+      }
+    },
+    {
+      "seat": 1,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "cardId": "1_d"
+      }
+    },
+    {
+      "seat": 1,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "cardId": "1_h"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "11_d"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "8_h"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "5_c"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "declare_suit",
+        "halfSuitId": "low_c",
+        "assignment": {
+          "1_c": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "2_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "3_c": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "4_c": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "5_c": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "6_c": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d"
+        }
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "choose_next_turn",
+        "chosenPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "8_c"
+      }
+    },
+    {
+      "seat": 3,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "cardId": "8_h"
+      }
+    },
+    {
+      "seat": 3,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "cardId": "13_h"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "8_h"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "9_d"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "13_d"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "10_d"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "12_d"
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "declare_suit",
+        "halfSuitId": "high_d",
+        "assignment": {
+          "8_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "9_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "10_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "11_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "12_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "13_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d"
+        }
+      }
+    },
+    {
+      "seat": 2,
+      "command": {
+        "type": "choose_next_turn",
+        "chosenPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "9_c"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "2_h"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "1_s"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "6_h"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "3_h"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "12_h"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "declare_suit",
+        "halfSuitId": "high_h",
+        "assignment": {
+          "8_h": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "9_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "10_h": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+          "11_h": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "12_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "13_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+        }
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "choose_next_turn",
+        "chosenPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "2_s"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "5_h"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "3_s"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "6_s"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "10_c"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "11_c"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "5_s"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "declare_suit",
+        "halfSuitId": "low_s",
+        "assignment": {
+          "1_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "2_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "3_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "4_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "5_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "6_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+        }
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "choose_next_turn",
+        "chosenPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+        "cardId": "1_h"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "declare_suit",
+        "halfSuitId": "low_h",
+        "assignment": {
+          "1_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "2_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "3_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "4_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "5_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "6_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+        }
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "choose_next_turn",
+        "chosenPlayerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+        "cardId": "12_c"
+      }
+    },
+    {
+      "seat": 4,
+      "command": {
+        "type": "declare_suit",
+        "halfSuitId": "high_c",
+        "assignment": {
+          "8_c": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "9_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "10_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "11_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "12_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+          "13_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+        }
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "2_d"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "1_d"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "6_d"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "ask_card",
+        "targetPlayerId": "ef7127e3-1212-5653-8951-2de16154471f",
+        "cardId": "5_d"
+      }
+    },
+    {
+      "seat": 0,
+      "command": {
+        "type": "declare_suit",
+        "halfSuitId": "low_d",
+        "assignment": {
+          "1_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "2_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "3_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "4_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "5_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+          "6_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9"
+        }
+      }
+    }
+  ],
+  "expectedHistory": [
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "11_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "10_s",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "6_c",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "targetId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "cardId": "6_h",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "2_c",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "targetId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "cardId": "8_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "targetId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "cardId": "1_h",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "6_c",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "4_d",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "targetId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "cardId": "6_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "targetId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "cardId": "5_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "targetId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "cardId": "2_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "targetId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "cardId": "2_s",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "1_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "3_c",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "9_s",
+      "success": true
+    },
+    {
+      "type": "declaration",
+      "declarerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "halfSuitId": "high_s",
+      "assignment": {
+        "8_s": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "9_s": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "10_s": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "11_s": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "12_s": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "13_s": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9"
+      },
+      "correct": true,
+      "winningTeam": 1
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "11_c",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "targetId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "cardId": "1_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "targetId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "cardId": "6_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "targetId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "cardId": "10_c",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "targetId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "cardId": "11_c",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "8_c",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "targetId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "cardId": "1_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "targetId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "cardId": "1_h",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "11_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "8_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "5_c",
+      "success": true
+    },
+    {
+      "type": "declaration",
+      "declarerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "halfSuitId": "low_c",
+      "assignment": {
+        "1_c": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "2_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "3_c": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "4_c": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "5_c": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "6_c": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d"
+      },
+      "correct": true,
+      "winningTeam": 1
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "8_c",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "targetId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "cardId": "8_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "targetId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "cardId": "13_h",
+      "success": false
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "8_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "9_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "13_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "10_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "12_d",
+      "success": true
+    },
+    {
+      "type": "declaration",
+      "declarerId": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+      "halfSuitId": "high_d",
+      "assignment": {
+        "8_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "9_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "10_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "11_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "12_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "13_d": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d"
+      },
+      "correct": true,
+      "winningTeam": 1
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "9_c",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "2_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "1_s",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "6_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "3_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "12_h",
+      "success": true
+    },
+    {
+      "type": "declaration",
+      "declarerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "halfSuitId": "high_h",
+      "assignment": {
+        "8_h": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "9_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "10_h": "442c870c-de0b-5f5e-b628-27f0dc7e6b5d",
+        "11_h": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "12_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "13_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      },
+      "correct": true,
+      "winningTeam": 1
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "2_s",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "5_h",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "3_s",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "6_s",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "10_c",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "11_c",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "5_s",
+      "success": true
+    },
+    {
+      "type": "declaration",
+      "declarerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "halfSuitId": "low_s",
+      "assignment": {
+        "1_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "2_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "3_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "4_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "5_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "6_s": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      },
+      "correct": true,
+      "winningTeam": 1
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "a37b60ce-15c9-5271-a42f-e896f4a810ad",
+      "cardId": "1_h",
+      "success": true
+    },
+    {
+      "type": "declaration",
+      "declarerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "halfSuitId": "low_h",
+      "assignment": {
+        "1_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "2_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "3_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "4_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "5_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "6_h": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      },
+      "correct": true,
+      "winningTeam": 1
+    },
+    {
+      "type": "ask",
+      "askerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "targetId": "e394fe19-ffbf-5776-b788-86b4f3f8db7b",
+      "cardId": "12_c",
+      "success": true
+    },
+    {
+      "type": "declaration",
+      "declarerId": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+      "halfSuitId": "high_c",
+      "assignment": {
+        "8_c": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "9_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "10_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "11_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "12_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212",
+        "13_c": "dd6a2060-9b8b-5232-8f9e-396d10c82212"
+      },
+      "correct": true,
+      "winningTeam": 1
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "2_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "1_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "6_d",
+      "success": true
+    },
+    {
+      "type": "ask",
+      "askerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "targetId": "ef7127e3-1212-5653-8951-2de16154471f",
+      "cardId": "5_d",
+      "success": true
+    },
+    {
+      "type": "declaration",
+      "declarerId": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+      "halfSuitId": "low_d",
+      "assignment": {
+        "1_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "2_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "3_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "4_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "5_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9",
+        "6_d": "25e1284c-2373-5b39-ad52-7aa32eb8b7e9"
+      },
+      "correct": true,
+      "winningTeam": 1
+    }
+  ],
+  "expectedScores": {
+    "team1": 8,
+    "team2": 0
+  }
+}

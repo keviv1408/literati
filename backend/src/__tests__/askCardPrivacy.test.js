@@ -812,8 +812,8 @@ describe('Ask card privacy — server-side enforcement ', () => {
   // 7. HAND_UPDATE PRIVACY — only changed players receive their new hand
   // ─────────────────────────────────────────────────────────────────────────
 
-  it('publishes the card transfer only after the database accepts the move', async () => {
-    const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+  it.each(['delta-v1', 'delta-v2'])('publishes the card transfer only after the database accepts the move (%s)', async version => {
+    const player = await waitForInit(`token=${p1Token}&updates=${version}`);
     let releaseWrite;
     const started = new Promise(resolve => {
       mockSupabase.rpc.mockImplementationOnce(() => new Promise(release => {
@@ -837,8 +837,8 @@ describe('Ask card privacy — server-side enforcement ', () => {
     }
   });
 
-  it('keeps the old player clock stopped when a socket joins during an ask save', async () => {
-    const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+  it.each(['delta-v1', 'delta-v2'])('keeps the old player clock stopped when a socket joins during an ask save (%s)', async version => {
+    const player = await waitForInit(`token=${p1Token}&updates=${version}`);
     let joining;
     let releaseWrite;
     const started = new Promise(resolve => {
@@ -851,7 +851,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
       const committed = waitForMessage(player.ws, msg => msg.type === 'ask_result');
       player.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: 'bot-2', cardId: ASK_CARD }));
       await started;
-      joining = await waitForInit(`token=${p2Token}&updates=delta-v1`);
+      joining = await waitForInit(`token=${p2Token}&updates=${version}`);
       expect(joining.initMsg.gameState.currentTurnPlayerId).toBe(p1Id);
       const timerDuringSave = gameSocketServer._turnTimers.get(ROOM_CODE);
       releaseWrite({ error: null });
@@ -867,8 +867,8 @@ describe('Ask card privacy — server-side enforcement ', () => {
     }
   });
 
-  it('closes the room for recovery without publishing a move when its save fails', async () => {
-    const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+  it.each(['delta-v1', 'delta-v2'])('closes the room for recovery without publishing a move when its save fails (%s)', async version => {
+    const player = await waitForInit(`token=${p1Token}&updates=${version}`);
     blockPlayer(ROOM_CODE, 'kicked-seat');
     mockSupabase.rpc.mockResolvedValueOnce({ error: new Error('save failed') });
     try {

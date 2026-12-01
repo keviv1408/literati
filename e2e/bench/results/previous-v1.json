@@ -1,0 +1,337 @@
+{
+  "root": "/Users/vivek/.codex/worktrees/game-message-bandwidth/literati",
+  "protocol": "delta-v1",
+  "compression": {
+    "threshold": 256,
+    "serverNoContextTakeover": true,
+    "clientNoContextTakeover": true,
+    "serverMaxWindowBits": 10,
+    "clientMaxWindowBits": 10,
+    "zlibDeflateOptions": {
+      "level": 3,
+      "memLevel": 4
+    },
+    "concurrencyLimit": 4
+  },
+  "node": "v26.13.0",
+  "platform": "darwin",
+  "commands": 68,
+  "gameMoves": 62,
+  "asks": 54,
+  "fixtureSha256": "1d821b97caac06e002d271963328542fe0096deb5e4e5521f8081e3fa8bf3364",
+  "observationsSha256": "95fcc7415348ec2afed089484b65e24174b416736901576fce472aab5c70c95d",
+  "scores": {
+    "team1": 8,
+    "team2": 0
+  },
+  "total": {
+    "messages": 2026,
+    "decodedBytes": 581321,
+    "wireBytes": 376501,
+    "byType": {
+      "heartbeat": {
+        "messages": 9,
+        "decodedBytes": 180,
+        "wireBytes": 198,
+        "compressedMessages": 0
+      },
+      "game_init": {
+        "messages": 7,
+        "decodedBytes": 15421,
+        "wireBytes": 5162,
+        "compressedMessages": 7
+      },
+      "turn_timer": {
+        "messages": 436,
+        "decodedBytes": 50576,
+        "wireBytes": 51448,
+        "compressedMessages": 0
+      },
+      "spectator_init": {
+        "messages": 2,
+        "decodedBytes": 10376,
+        "wireBytes": 2968,
+        "compressedMessages": 2
+      },
+      "ask_result": {
+        "messages": 378,
+        "decodedBytes": 149520,
+        "wireBytes": 105840,
+        "compressedMessages": 378
+      },
+      "game_delta": {
+        "messages": 833,
+        "decodedBytes": 250747,
+        "wireBytes": 143402,
+        "compressedMessages": 434
+      },
+      "hand_update": {
+        "messages": 98,
+        "decodedBytes": 6853,
+        "wireBytes": 7049,
+        "compressedMessages": 0
+      },
+      "spectator_delta": {
+        "messages": 62,
+        "decodedBytes": 25963,
+        "wireBytes": 16457,
+        "compressedMessages": 62
+      },
+      "declaration_result": {
+        "messages": 56,
+        "decodedBytes": 41559,
+        "wireBytes": 18620,
+        "compressedMessages": 56
+      },
+      "post_declaration_timer": {
+        "messages": 42,
+        "decodedBytes": 10395,
+        "wireBytes": 8806,
+        "compressedMessages": 21
+      },
+      "post_declaration_turn_selected": {
+        "messages": 42,
+        "decodedBytes": 7350,
+        "wireBytes": 7518,
+        "compressedMessages": 0
+      },
+      "closing": {
+        "messages": 1,
+        "decodedBytes": 87,
+        "wireBytes": 89,
+        "compressedMessages": 0
+      },
+      "player_eliminated": {
+        "messages": 42,
+        "decodedBytes": 4746,
+        "wireBytes": 4830,
+        "compressedMessages": 0
+      },
+      "choose_turn_recipient_prompt": {
+        "messages": 4,
+        "decodedBytes": 940,
+        "wireBytes": 796,
+        "compressedMessages": 2
+      },
+      "game_over": {
+        "messages": 7,
+        "decodedBytes": 581,
+        "wireBytes": 595,
+        "compressedMessages": 0
+      },
+      "rematch_vote_update": {
+        "messages": 7,
+        "decodedBytes": 6027,
+        "wireBytes": 2723,
+        "compressedMessages": 7
+      }
+    }
+  },
+  "players": {
+    "messages": 1696,
+    "decodedBytes": 470359,
+    "wireBytes": 307836,
+    "byType": {
+      "heartbeat": {
+        "messages": 7,
+        "decodedBytes": 140,
+        "wireBytes": 154,
+        "compressedMessages": 0
+      },
+      "game_init": {
+        "messages": 7,
+        "decodedBytes": 15421,
+        "wireBytes": 5162,
+        "compressedMessages": 7
+      },
+      "turn_timer": {
+        "messages": 373,
+        "decodedBytes": 43268,
+        "wireBytes": 44014,
+        "compressedMessages": 0
+      },
+      "ask_result": {
+        "messages": 324,
+        "decodedBytes": 128160,
+        "wireBytes": 90720,
+        "compressedMessages": 324
+      },
+      "game_delta": {
+        "messages": 714,
+        "decodedBytes": 214926,
+        "wireBytes": 122916,
+        "compressedMessages": 372
+      },
+      "hand_update": {
+        "messages": 98,
+        "decodedBytes": 6853,
+        "wireBytes": 7049,
+        "compressedMessages": 0
+      },
+      "declaration_result": {
+        "messages": 48,
+        "decodedBytes": 35622,
+        "wireBytes": 15960,
+        "compressedMessages": 48
+      },
+      "post_declaration_timer": {
+        "messages": 36,
+        "decodedBytes": 8910,
+        "wireBytes": 7548,
+        "compressedMessages": 18
+      },
+      "post_declaration_turn_selected": {
+        "messages": 36,
+        "decodedBytes": 6300,
+        "wireBytes": 6444,
+        "compressedMessages": 0
+      },
+      "closing": {
+        "messages": 1,
+        "decodedBytes": 87,
+        "wireBytes": 89,
+        "compressedMessages": 0
+      },
+      "player_eliminated": {
+        "messages": 36,
+        "decodedBytes": 4068,
+        "wireBytes": 4140,
+        "compressedMessages": 0
+      },
+      "choose_turn_recipient_prompt": {
+        "messages": 4,
+        "decodedBytes": 940,
+        "wireBytes": 796,
+        "compressedMessages": 2
+      },
+      "game_over": {
+        "messages": 6,
+        "decodedBytes": 498,
+        "wireBytes": 510,
+        "compressedMessages": 0
+      },
+      "rematch_vote_update": {
+        "messages": 6,
+        "decodedBytes": 5166,
+        "wireBytes": 2334,
+        "compressedMessages": 6
+      }
+    }
+  },
+  "spectator": {
+    "messages": 330,
+    "decodedBytes": 110962,
+    "wireBytes": 68665,
+    "byType": {
+      "heartbeat": {
+        "messages": 2,
+        "decodedBytes": 40,
+        "wireBytes": 44,
+        "compressedMessages": 0
+      },
+      "spectator_init": {
+        "messages": 2,
+        "decodedBytes": 10376,
+        "wireBytes": 2968,
+        "compressedMessages": 2
+      },
+      "turn_timer": {
+        "messages": 63,
+        "decodedBytes": 7308,
+        "wireBytes": 7434,
+        "compressedMessages": 0
+      },
+      "ask_result": {
+        "messages": 54,
+        "decodedBytes": 21360,
+        "wireBytes": 15120,
+        "compressedMessages": 54
+      },
+      "game_delta": {
+        "messages": 119,
+        "decodedBytes": 35821,
+        "wireBytes": 20486,
+        "compressedMessages": 62
+      },
+      "spectator_delta": {
+        "messages": 62,
+        "decodedBytes": 25963,
+        "wireBytes": 16457,
+        "compressedMessages": 62
+      },
+      "declaration_result": {
+        "messages": 8,
+        "decodedBytes": 5937,
+        "wireBytes": 2660,
+        "compressedMessages": 8
+      },
+      "post_declaration_timer": {
+        "messages": 6,
+        "decodedBytes": 1485,
+        "wireBytes": 1258,
+        "compressedMessages": 3
+      },
+      "post_declaration_turn_selected": {
+        "messages": 6,
+        "decodedBytes": 1050,
+        "wireBytes": 1074,
+        "compressedMessages": 0
+      },
+      "player_eliminated": {
+        "messages": 6,
+        "decodedBytes": 678,
+        "wireBytes": 690,
+        "compressedMessages": 0
+      },
+      "game_over": {
+        "messages": 1,
+        "decodedBytes": 83,
+        "wireBytes": 85,
+        "compressedMessages": 0
+      },
+      "rematch_vote_update": {
+        "messages": 1,
+        "decodedBytes": 861,
+        "wireBytes": 389,
+        "compressedMessages": 1
+      }
+    }
+  },
+  "runtime": {
+    "wallMs": 2154.63425,
+    "cpuUserMs": 572.072,
+    "cpuSystemMs": 102.015,
+    "beforeMemory": {
+      "rss": 87218248,
+      "heapTotal": 28770304,
+      "heapUsed": 21320336,
+      "external": 13765047,
+      "arrayBuffers": 267151
+    },
+    "peakMemory": {
+      "rss": 156204392,
+      "heapTotal": 88014848,
+      "heapUsed": 62560848,
+      "external": 15876098,
+      "arrayBuffers": 2355875
+    },
+    "afterMemory": {
+      "rss": 156401000,
+      "heapTotal": 87228416,
+      "heapUsed": 38501424,
+      "external": 15876098,
+      "arrayBuffers": 804032
+    },
+    "resultLatencyP50Ms": 3.038458999999989,
+    "resultLatencyP95Ms": 7.4341249999999945
+  },
+  "negotiatedExtensions": [
+    "permessage-deflate",
+    "permessage-deflate",
+    "permessage-deflate",
+    "permessage-deflate",
+    "permessage-deflate",
+    "permessage-deflate",
+    "permessage-deflate"
+  ]
+}
