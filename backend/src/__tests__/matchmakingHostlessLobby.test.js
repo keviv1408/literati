@@ -68,20 +68,23 @@ function buildMockSupabase(roomData = null, updateError = null) {
   select.mockReturnValue(chain);
   eq.mockReturnValue(chain);
   update.mockReturnValue({
-    eq: jest.fn().mockResolvedValue({ data: null, error: updateError }),
+    eq: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    maybeSingle: jest.fn().mockResolvedValue({ data: roomData, error: updateError }),
   });
 
   return {
     from:   jest.fn().mockReturnValue(chain),
+    rpc: jest.fn().mockResolvedValue({ error: null }),
     auth:   { getUser: jest.fn() },
     _chain: chain,
   };
 }
 
-/** Minimal mock game server — createGame returns a trivial game state. */
+/** Minimal mock game server — startGame returns a trivial game state. */
 function buildMockGameServer(overrides = {}) {
   return {
-    createGame: jest.fn().mockReturnValue({
+    startGame: jest.fn().mockReturnValue({
       status: 'active',
       players: [],
       currentTurnPlayerId: null,
@@ -293,6 +296,42 @@ describe('F. handleAutoStartMatchmaking broadcasts lobby-starting', () => {
     }
   });
 
+  it('retries a failed deal without another join and rebuilds seats from current occupants', async () => {
+    _setSupabaseClientFactory(() => buildMockSupabase(makeRoom()));
+    const game = buildMockGameServer();
+    game.startGame.mockRejectedValueOnce(new Error('deal write failed'));
+    _setGameServer(game);
+    const clients = seedMatchmakingRoom(6, 3);
+    matchmakingTimers.set(ROOM_CODE + ':started', true);
+    await handleAutoStartMatchmaking(ROOM_CODE, clients, 6);
+    expect(matchmakingTimers.has(ROOM_CODE + ':started')).toBe(false);
+    expect(matchmakingTimers.has(ROOM_CODE)).toBe(true);
+    const remaining = clients.get('user-2').ws;
+    clients.delete('user-1');
+    await jest.advanceTimersByTimeAsync(MATCHMAKING_LOBBY_TIMEOUT_MS);
+    expect(game.startGame).toHaveBeenCalledTimes(2);
+    expect(msgOfType(remaining, 'lobby-starting').seats.filter(s => !s.isBot).map(s => s.playerId).sort())
+      .toEqual(['user-2', 'user-3']);
+    expect(matchmakingTimers.has(ROOM_CODE)).toBe(false);
+  });
+
+  it('a failed old attempt cannot rearm a lobby that replaced its occupants', async () => {
+    _setSupabaseClientFactory(() => buildMockSupabase(makeRoom()));
+    const game = buildMockGameServer();
+    let rejectSave;
+    game.startGame.mockImplementation(() => new Promise((_, reject) => { rejectSave = reject; }));
+    _setGameServer(game);
+    const oldClients = seedMatchmakingRoom(6, 2);
+    const starting = handleAutoStartMatchmaking(ROOM_CODE, oldClients, 6);
+    await jest.advanceTimersByTimeAsync(0);
+    seedMatchmakingRoom(6, 1);
+    matchmakingTimers.set(ROOM_CODE + ':started', true);
+    rejectSave(new Error('late failure'));
+    await starting;
+    expect(matchmakingTimers.has(ROOM_CODE + ':started')).toBe(true);
+    expect(matchmakingTimers.has(ROOM_CODE)).toBe(false);
+  });
+
   it('includes a seats array in lobby-starting', async () => {
     const room = makeRoom();
     _setSupabaseClientFactory(() => buildMockSupabase(room));
@@ -308,7 +347,7 @@ describe('F. handleAutoStartMatchmaking broadcasts lobby-starting', () => {
     expect(msg.seats.length).toBe(6); // always full count
   });
 
-  it('keeps a guest recovery key out of lobby-starting but passes it to createGame', async () => {
+  it('keeps a guest recovery key out of lobby-starting but passes it to startGame', async () => {
     _setSupabaseClientFactory(() => buildMockSupabase(makeRoom()));
     const gameServer = buildMockGameServer();
     _setGameServer(gameServer);
@@ -327,7 +366,7 @@ describe('F. handleAutoStartMatchmaking broadcasts lobby-starting', () => {
       expect(raw).not.toContain('guestRecoveryKey');
       expect(raw).not.toContain(key);
     }
-    const { seats } = gameServer.createGame.mock.calls[0][0];
+    const { seats } = gameServer.startGame.mock.calls[0][0];
     expect(seats.find((s) => s.playerId === 'user-2').guestRecoveryKey).toBe(key);
   });
 });
@@ -375,7 +414,7 @@ describe('H. handleAutoStartMatchmaking fills empty seats with bots', () => {
 
     let capturedSeats = null;
     const mockGameServer = {
-      createGame: jest.fn().mockImplementation(({ seats }) => {
+      startGame: jest.fn().mockImplementation(({ seats }) => {
         capturedSeats = seats;
         return { status: 'active', players: [], currentTurnPlayerId: null };
       }),

@@ -28,8 +28,8 @@
  * 12. All humans present → no bots added; botsAdded = []
  * 13. lobby-starting payload includes isRematch: true
  * 14. Supabase room status updated to 'in_progress'
- * 15. createGame called with correct roomCode, variant, playerCount, seats
- * 16. createGame failure → broadcast error and skip; pending rematch cleared
+ * 15. startGame called with correct roomCode, variant, playerCount, seats
+ * 16. startGame failure → broadcast error and skip; pending rematch cleared
  * 17. _startingRooms idempotency guard prevents double-start
  * 18. pendingRematch is cleared after a successful start
  *
@@ -173,7 +173,7 @@ function setupGameServerMock(gameStatePlayers = []) {
   });
 
   _setGameServer({
-    createGame:              mockCreateGame,
+    startGame:              mockCreateGame,
     scheduleBotTurnIfNeeded: jest.fn(),
   });
 }
@@ -292,7 +292,7 @@ describe('_executeRematchBotFill', () => {
     logSpy.mockRestore();
   });
 
-  test('10. all humans absent → all 6 seats filled with bots; createGame called', async () => {
+  test('10. all humans absent → all 6 seats filled with bots; startGame called', async () => {
     setPendingRematch('ROOM01', makePending6());
     setupSupabaseMock();
     // roomClients is empty — no humans have reconnected
@@ -354,7 +354,7 @@ describe('_executeRematchBotFill', () => {
 
     // Capture broadcast calls by patching roomClients to include a ws entry
     // (broadcast requires at least one connected client to fire).
-    // Since the test uses a clientsOverride, we just verify createGame args.
+    // Since the test uses a clientsOverride, we just verify startGame args.
     await _executeRematchBotFill('ROOM01', clients);
     expect(mockCreateGame).toHaveBeenCalledTimes(1);
     const { seats } = mockCreateGame.mock.calls[0][0];
@@ -415,17 +415,18 @@ describe('_executeRematchBotFill', () => {
     expect(mockCreateGame).not.toHaveBeenCalled();
   });
 
-  test('14. Supabase room status updated to in_progress', async () => {
+  test('14. uses the matching claim when saving the deal', async () => {
     const pending = makePending6();
     setPendingRematch('ROOM01', pending);
     const supabaseMock = setupSupabaseMock();
     const clients = new Map();
     await _executeRematchBotFill('ROOM01', clients);
-    // verify update('in_progress') was called
-    expect(supabaseMock.update).toHaveBeenCalledWith({ status: 'in_progress' });
+    const claim = supabaseMock.update.mock.calls[0][0];
+    expect(claim.status).toBe('starting');
+    expect(mockCreateGame.mock.calls[0][0].generation).toBe(claim.game_start_id);
   });
 
-  test('15. createGame called with correct roomCode, variant, playerCount', async () => {
+  test('15. startGame called with correct roomCode, variant, playerCount', async () => {
     const pending = makePending6();
     setPendingRematch('ROOM01', pending);
     setupSupabaseMock();
@@ -437,7 +438,8 @@ describe('_executeRematchBotFill', () => {
         variant:     'remove_7s',
         playerCount: 6,
         roomId:      DEFAULT_DB_ROOM.id,
-      })
+      }),
+      expect.anything(),
     );
   });
 
@@ -460,12 +462,12 @@ describe('_executeRematchBotFill', () => {
     expect(_startingRooms.has('ROOM01')).toBe(false);
   });
 
-  test('16. createGame failure → broadcasts error; pendingRematch cleared', async () => {
+  test('16. startGame failure → broadcasts error; pendingRematch cleared', async () => {
     registerFakeClient('ROOM01', 'h1', 1);
     const pending = makePending6();
     setPendingRematch('ROOM01', pending);
     setupSupabaseMock();
-    _setGameServer({ createGame: jest.fn().mockImplementation(() => { throw new Error('boom'); }) });
+    _setGameServer({ startGame: jest.fn().mockImplementation(() => { throw new Error('boom'); }) });
 
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const sentMessages = [];
@@ -564,7 +566,7 @@ describe('timer fires after REMATCH_BOT_FILL_TIMEOUT_MS', () => {
     // Timer handle is removed once it fires.
     expect(_rematchBotFillTimers.has('ROOM01')).toBe(false);
 
-    // createGame should have been called (all humans absent → bot fill).
+    // startGame should have been called (all humans absent → bot fill).
     expect(mockCreateGame).toHaveBeenCalledTimes(1);
   });
 });

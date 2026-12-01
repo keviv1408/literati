@@ -15,6 +15,8 @@
  * be sent (there is nobody to receive the turn).
  */
 
+jest.mock('../db/supabase', () => ({ getSupabaseClient: () => ({ rpc: async () => ({ error: null }) }) }));
+
 const {
   validateAsk,
   validateDeclaration,
@@ -32,7 +34,7 @@ const {
 
 const {
   _processNewlyEliminatedPlayers,
-  handleChooseTurnRecipient,
+  handleDeclare,
 } = require('../game/gameSocketServer');
 
 const { _clearAll, setGame, registerConnection } = require('../game/gameStore');
@@ -377,11 +379,13 @@ describe('_processNewlyEliminatedPlayers — last survivor is the sole recipient
     expect(recipientIds).not.toContain('p4'); // wrong team
   });
 
-  test('bot eliminated with only one eligible teammate: auto-picks the last survivor', () => {
-    const { gs } = buildWithConnections(true); // p2 is a bot
-    gs.eliminatedPlayerIds.add('p2');
-
-    _processNewlyEliminatedPlayers(gs, ['p2']);
+  test('declaring a bot’s last cards assigns its turn to its only surviving teammate', async () => {
+    const { gs } = buildWithConnections(true);
+    const cards = ['8_c', '9_c', '10_c', '11_c', '12_c', '13_c'];
+    gs.hands.set('p2', new Set(cards));
+    gs.currentTurnPlayerId = 'p2';
+    const assignment = Object.fromEntries(cards.map(card => [card, 'p2']));
+    await handleDeclare('SURV01', 'p2', 'high_c', assignment, null, true);
 
     expect(gs.turnRecipients.has('p2')).toBe(true);
     expect(gs.turnRecipients.get('p2')).toBe('p1'); // last survivor

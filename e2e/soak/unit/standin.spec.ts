@@ -232,3 +232,41 @@ test('an unknown route is remembered', async () => {
   expect(unknown).toHaveLength(1);
   expect(unknown[0]).toContain('user_stats');
 });
+
+test('a journal can retry a move and compact the same history at completion', async () => {
+  const generation = randomUUID();
+  const room = await db.from('rooms').insert(_room('REPLAY', {
+    status: 'starting', game_start_id: generation,
+  })).select('id').single();
+  expect(room.error).toBeNull();
+  const start = {
+    p_room_id: room.data!.id, p_generation: generation, p_write_id: randomUUID(), p_sequence: 0,
+    p_status: 'in_progress', p_checkpoint: { status: 'active' }, p_event: null,
+  };
+  const event = { changes: [], moves: [{ type: 'ask', success: true }] };
+  const move = { ...start, p_sequence: 1, p_write_id: randomUUID(), p_checkpoint: null, p_event: event };
+  const read = () => db.from('rooms')
+    .select('status,game_sequence,game_state,checkpoint_sequence,game_updates(sequence,event)').eq('code', 'REPLAY').single();
+
+  expect((await db.rpc('save_game_update', start)).error).toBeNull();
+  expect((await db.rpc('save_game_update', move)).error).toBeNull();
+  expect((await db.rpc('save_game_update', move)).error).toBeNull();
+  expect((await read()).data).toEqual({
+    status: 'in_progress', game_sequence: 1, checkpoint_sequence: 0,
+    game_state: start.p_checkpoint, game_updates: [{ sequence: 1, event }],
+  });
+  const final = {
+    ...start, p_sequence: 2, p_write_id: randomUUID(), p_status: 'completed',
+    p_checkpoint: { status: 'completed', moveHistory: event.moves, rematchWindow: { roundId: randomUUID() } },
+  };
+  expect((await db.rpc('complete_game_update', final)).error).toBeNull();
+  expect((await db.rpc('complete_game_update', final)).error).toBeNull();
+  expect((await db.rpc('save_game_update', { ...move, p_sequence: 3 })).error?.code).toBe('P0001');
+  expect((await read()).data).toEqual({
+    status: 'completed', game_sequence: 2, checkpoint_sequence: 2, game_state: final.p_checkpoint, game_updates: [],
+  });
+  const close = { p_room_id: room.data!.id, p_round_id: final.p_checkpoint.rematchWindow.roundId };
+  expect((await db.rpc('close_game_rematch', close)).data).toBe(true);
+  expect((await db.rpc('close_game_rematch', close)).data).toBe(false);
+  expect((await read()).data!.game_state).not.toHaveProperty('rematchWindow');
+});

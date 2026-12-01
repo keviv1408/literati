@@ -68,7 +68,6 @@ const { blockPlayer, isBlocked, clearRoom: clearBlocklistRoom } = require('../ro
 const rateLimiter = require('./rateLimiter');
 const { closeWithNotice } = require('./closeWs');
 const { buildGameSeats, toPublicSeat } = require('../game/gameInitService');
-const { persistGameState } = require('../game/gameState');
 const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
 const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
@@ -640,7 +639,7 @@ async function _setMemoryHints(ws, roomCode, userId, isGuest, enabled) {
  * spectator_token: string,
  * }|null>}
  */
-async function fetchRoomMetaFull(roomCode) {
+async function fetchRoomMetaFull(roomCode, rethrow = false) {
   try {
     const supabase = getSupabase();
     const { data: room, error } = await supabase
@@ -649,9 +648,10 @@ async function fetchRoomMetaFull(roomCode) {
       .eq('code', roomCode)
       .maybeSingle();
 
-    if (error || !room) return null;
+    if (error) throw error;
     return room;
-  } catch {
+  } catch (err) {
+    if (rethrow) throw err;
     return null;
   }
 }
@@ -1276,19 +1276,20 @@ async function handleStartGame(ctx) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
-      gameState = gameServer.createGame({
+      gameState = await gameServer.startGame({
         roomCode,
         roomId,
         variant,
         playerCount,
+        generation: claimed.game_start_id,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         spectatorUrl: dbRoom?.spectator_token
           ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
           : undefined,
         seats: await loadGameTaunts(allSeats, getSupabase()),
-      });
+      }, getSupabase());
     } catch (err) {
-      await _releaseFailedStart(getSupabase(), roomCode);
+      await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
       console.error('[RoomWS] handleStartGame: createGame failed for room', roomCode, ':', err);
       ws.send(JSON.stringify({ type: 'error', message: 'Failed to initialise game. Please try again.' }));
       return;
@@ -1304,21 +1305,7 @@ async function handleStartGame(ctx) {
       botsAdded: bots.map((b) => b.playerId),
     });
 
-    // ── Persist game state asynchronously ──────────────────────────────────────
-    // Runs after the broadcast so clients start navigating immediately.
-    // persistGameState sets the final room status to 'in_progress' in Supabase
-    // and stores the game_state JSON snapshot for crash recovery.
     if (gameState) {
-      process.nextTick(async () => {
-        try {
-          const supabase = getSupabase();
-          await persistGameState(gameState, supabase);
-          console.log(`[RoomWS] Game state persisted for room ${roomCode}`);
-        } catch (err) {
-          console.error('[RoomWS] handleStartGame: persistGameState failed for room', roomCode, ':', err);
-        }
-      });
-
       // ── Schedule first bot turn if opening player is a bot ──────────────────
       // The delay gives clients 3 s to connect to /ws/game/<CODE> before the
       // bot fires — matching the timing used in wsServer._handleGameStart.
@@ -1346,6 +1333,25 @@ async function handleStartGame(ctx) {
 // Matchmaking auto-start
 // ---------------------------------------------------------------------------
 
+function _armMatchmakingTimer(roomCode, clients, playerCount) {
+  if (matchmakingTimers.has(roomCode) || roomClients.get(roomCode) !== clients || !clients.size) return;
+  const timer = setTimeout(() => {
+    if (matchmakingTimers.get(roomCode) !== timer) return;
+    matchmakingTimers.delete(roomCode);
+    if (roomClients.get(roomCode) !== clients || !clients.size || matchmakingTimers.has(roomCode + ':started')) return;
+    matchmakingTimers.set(roomCode + ':started', true);
+    void handleAutoStartMatchmaking(roomCode, clients, playerCount);
+  }, MATCHMAKING_LOBBY_TIMEOUT_MS);
+  timer.unref?.();
+  matchmakingTimers.set(roomCode, timer);
+}
+
+function _retryMatchmaking(roomCode, clients, playerCount) {
+  if (roomClients.get(roomCode) !== clients) return;
+  matchmakingTimers.delete(roomCode + ':started');
+  _armMatchmakingTimer(roomCode, clients, playerCount);
+}
+
 /**
  * Auto-start a matchmaking room without requiring a host action.
  *
@@ -1358,10 +1364,20 @@ async function handleStartGame(ctx) {
  * @param {number} playerCount
  */
 async function handleAutoStartMatchmaking(roomCode, clients, playerCount) {
-  if (_startingRooms.has(roomCode)) return;
+  if (roomClients.get(roomCode) !== clients || !clients.size) return;
+  if (_startingRooms.has(roomCode)) {
+    _retryMatchmaking(roomCode, clients, playerCount);
+    return;
+  }
   _startingRooms.add(roomCode);
   try {
     await _startMatchmaking(roomCode, clients, playerCount);
+  } catch (err) {
+    console.error('[RoomWS] Matchmaking start failed:', roomCode, err);
+    if (roomClients.get(roomCode) === clients) {
+      broadcast(roomCode, { type: 'error', message: 'Could not start the game. Retrying automatically.' });
+      _retryMatchmaking(roomCode, clients, playerCount);
+    }
   } finally {
     _startingRooms.delete(roomCode);
   }
@@ -1371,13 +1387,19 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
   console.log(`[RoomWS] handleAutoStartMatchmaking: starting room ${roomCode} (${clients.size}/${playerCount} players).`);
 
   // ── Fetch full room metadata from Supabase ──────────────────────────────
-  const dbRoom = await fetchRoomMetaFull(roomCode);
+  const dbRoom = await fetchRoomMetaFull(roomCode, true);
+  if (roomClients.get(roomCode) !== clients || !clients.size) return;
   if (!dbRoom) {
     console.error(`[RoomWS] handleAutoStartMatchmaking: room ${roomCode} not found in DB.`);
     return;
   }
 
-  if (dbRoom.status !== 'waiting' && dbRoom.status !== 'starting') {
+  if (dbRoom.is_matchmaking === false) return;
+  if (dbRoom.status === 'starting') {
+    _retryMatchmaking(roomCode, clients, playerCount);
+    return;
+  }
+  if (dbRoom.status !== 'waiting') {
     // Room already started or cancelled — nothing to do.
     console.log(`[RoomWS] handleAutoStartMatchmaking: room ${roomCode} is already '${dbRoom.status}' — skipping.`);
     return;
@@ -1404,10 +1426,17 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
   }
 
   // ── Create in-memory game state ──────────────────────────────────────────
-  let gameState = null;
+  let gameState;
+  let claimed;
   try {
+    claimed = await _claimRoomStart(getSupabase(), roomCode, 'waiting', undefined, undefined, true);
+    if (!claimed) {
+      _retryMatchmaking(roomCode, clients, playerCount);
+      return;
+    }
     const gameServer = _getGameServer();
-    gameState = gameServer.createGame({
+    gameState = await gameServer.startGame({
+      generation: claimed.game_start_id,
       roomCode,
       roomId,
       variant,
@@ -1416,22 +1445,10 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
         ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
         : undefined,
       seats: await loadGameTaunts(allSeats, getSupabase()),
-    });
+    }, getSupabase());
   } catch (err) {
-    console.error('[RoomWS] handleAutoStartMatchmaking: createGame failed for room', roomCode, ':', err);
-    // Broadcast an error to all clients so they can retry or navigate home
-    broadcast(roomCode, { type: 'error', message: 'Failed to initialise game. Please try again.' });
-    return;
-  }
-
-  // ── Update Supabase room status to 'starting' ────────────────────────────
-  try {
-    const supabase = getSupabase();
-    await supabase.from('rooms').update({ status: 'starting' }).eq('code', roomCode);
-  } catch (err) {
-    console.error('[RoomWS] handleAutoStartMatchmaking: Supabase status update failed for room', roomCode, ':', err);
-    broadcast(roomCode, { type: 'error', message: 'Failed to start game. Please try again.' });
-    return;
+    if (claimed) await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
+    throw err;
   }
 
   // ── Broadcast 'lobby-starting' to all connected clients ─────────────────
@@ -1450,18 +1467,7 @@ async function _startMatchmaking(roomCode, clients, playerCount) {
     currentPlayers: allSeats.length,
   });
 
-  // ── Persist game state asynchronously ───────────────────────────────────
   if (gameState) {
-    process.nextTick(async () => {
-      try {
-        const supabase = getSupabase();
-        await persistGameState(gameState, supabase);
-        console.log(`[RoomWS] Matchmaking game state persisted for room ${roomCode}`);
-      } catch (err) {
-        console.error('[RoomWS] handleAutoStartMatchmaking: persistGameState failed for room', roomCode, ':', err);
-      }
-    });
-
     // Schedule first bot turn if the opening player is a bot.
     const firstPlayer = gameState.players.find(
       (p) => p.playerId === gameState.currentTurnPlayerId,
@@ -1682,33 +1688,23 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
-      gameState = gameServer.createGame({
+      gameState = await gameServer.startGame({
         roomCode:    code,
         roomId,
         variant,
         playerCount,
+        generation: claimed.game_start_id,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         spectatorUrl: dbRoom.spectator_token
           ? `/game/${code}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
           : undefined,
         seats: allSeats,
-      });
+      }, getSupabase());
     } catch (err) {
-      await _releaseFailedStart(getSupabase(), code);
+      await _releaseFailedStart(getSupabase(), code, claimed.game_start_id);
       console.error('[RoomWS] _executeRematchBotFill: createGame failed for room', code, ':', err);
       broadcast(code, { type: 'error', message: 'Failed to start rematch. Please try again.' });
       return;
-    }
-
-    // ── Update Supabase room status to 'in_progress' ──────────────────────────
-    try {
-      const supabase = getSupabase();
-      await supabase.from('rooms').update({ status: 'in_progress' }).eq('code', code);
-    } catch (err) {
-      console.error(
-        '[RoomWS] _executeRematchBotFill: Supabase status update failed for room', code, ':', err
-      );
-      // Non-fatal — continue so the in-memory game starts even if the DB update fails.
     }
 
     // ── Broadcast lobby-starting to all connected clients ─────────────────────
@@ -1725,18 +1721,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
       `${allSeats.length} seats (${botSeats.length} bot(s)), variant=${variant}`
     );
 
-    // ── Persist game state asynchronously ─────────────────────────────────────
     if (gameState) {
-      process.nextTick(async () => {
-        try {
-          const supabase = getSupabase();
-          await persistGameState(gameState, supabase);
-          console.log(`[RoomWS] Rematch game state persisted for room ${code}`);
-        } catch (err) {
-          console.error('[RoomWS] _executeRematchBotFill: persistGameState failed for room', code, ':', err);
-        }
-      });
-
       // ── Schedule first bot turn if opening player is a bot ────────────────
       const firstPlayer = gameState.players.find(
         (p) => p.playerId === gameState.currentTurnPlayerId
@@ -2053,21 +2038,8 @@ function attachRoomSocketServer(httpServer) {
             console.error('[RoomWS] Auto-start error for room', roomCode, ':', err);
           });
         });
-      } else if (!matchmakingTimers.has(roomCode)) {
-        // First player joined — start the 30-second fill timer.
-        console.log(
-          `[RoomWS] Matchmaking room ${roomCode}: starting ${MATCHMAKING_LOBBY_TIMEOUT_MS / 1000}s fill timer.`
-        );
-        const handle = setTimeout(() => {
-          matchmakingTimers.delete(roomCode);
-          if (matchmakingTimers.has(roomCode + ':started')) return;
-          matchmakingTimers.set(roomCode + ':started', true);
-          handleAutoStartMatchmaking(roomCode, clients, playerCount).catch((err) => {
-            console.error('[RoomWS] Auto-start timer error for room', roomCode, ':', err);
-          });
-        }, MATCHMAKING_LOBBY_TIMEOUT_MS);
-        if (handle.unref) handle.unref();
-        matchmakingTimers.set(roomCode, handle);
+      } else {
+        _armMatchmakingTimer(roomCode, clients, playerCount);
       }
     }
 
@@ -2240,6 +2212,9 @@ function _resetRoomState() {
   roomClients.clear();
   roomSpectators.clear();
   roomMeta.clear();
+  for (const [key, timer] of matchmakingTimers) {
+    if (!key.endsWith(':started')) clearTimeout(timer);
+  }
   matchmakingTimers.clear();
   // Cancel and clear any pending host-disconnect timers (module-level and local map).
   _clearAllHostDisconnectTimers();

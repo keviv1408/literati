@@ -1,5 +1,8 @@
 'use strict';
 
+const { startGameJournal } = require('../game/gameJournal');
+
+
 /**
  * Unit tests for AC 24: Declaration timer expiry with incomplete assignments
  * counts as a failed declaration.
@@ -49,8 +52,8 @@ jest.mock('../db/supabase', () => ({
       select:  () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       update:  () => ({ eq: () => Promise.resolve({ error: null }) }),
       upsert:  () => Promise.resolve({ error: null }),
-      rpc:     () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
@@ -100,7 +103,7 @@ function buildGame({ handOverrides = {}, currentTurnPlayerId = 'p1', declaredSui
     hands.set(pid, new Set(handOverrides[pid] ?? defaultHand));
   }
 
-  return {
+  const gs = {
     roomCode:            'DECLTO',
     roomId:              'room-uuid',
     variant:             'remove_7s',
@@ -124,6 +127,8 @@ function buildGame({ handOverrides = {}, currentTurnPlayerId = 'p1', declaredSui
     botKnowledge:     new Map(),
     moveHistory:      [],
   };
+  startGameJournal(gs, gs.roomId);
+  return gs;
 }
 
 // ---------------------------------------------------------------------------

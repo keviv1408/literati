@@ -83,7 +83,7 @@ function buildMockSupabase(roomData = null, updateError = null) {
 /** Minimal mock game server that satisfies handleStartGame's needs. */
 function buildMockGameServer() {
   return {
-    createGame:              jest.fn().mockReturnValue({ status: 'active', players: [], currentTurnPlayerId: null }),
+    startGame:              jest.fn().mockReturnValue({ status: 'active', players: [], currentTurnPlayerId: null }),
     scheduleBotTurnIfNeeded: jest.fn(),
   };
 }
@@ -420,7 +420,7 @@ describe('D. Broadcast', () => {
     });
     expect(msgOfType(hostWs, 'lobby-starting')).toBeNull();
     expect(msgOfType(p1Ws,   'lobby-starting')).toBeNull();
-    expect(gameServer.createGame).not.toHaveBeenCalled();
+    expect(gameServer.startGame).not.toHaveBeenCalled();
     expect(_startingRooms.has(ROOM_CODE)).toBe(false);
   });
 
@@ -445,7 +445,7 @@ describe('D. Broadcast', () => {
     expect(msgOfType(hostWs, 'error')).toBeNull();
     expect(msgOfType(hostWs, 'lobby-starting')).not.toBeNull();
     expect(msgOfType(p1Ws,   'lobby-starting')).not.toBeNull();
-    expect(gameServer.createGame).toHaveBeenCalledTimes(1);
+    expect(gameServer.startGame).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a non-host without reading the room or taking the start lock', async () => {
@@ -496,7 +496,7 @@ describe('D. Broadcast', () => {
     expect(msgOfType(p1Ws, 'error').code).toBe('HOST_ONLY');
     expect(msgOfType(hostWs, 'error')).toBeNull();
     expect(msgOfType(hostWs, 'lobby-starting')).not.toBeNull();
-    expect(gameServer.createGame).toHaveBeenCalledTimes(1);
+    expect(gameServer.startGame).toHaveBeenCalledTimes(1);
   });
 
   it('lobby-starting payload includes roomCode', async () => {
@@ -515,7 +515,7 @@ describe('D. Broadcast', () => {
     expect(msg.roomCode).toBe(ROOM_CODE);
   });
 
-  it('keeps a guest recovery key out of lobby-starting but passes it to createGame', async () => {
+  it('keeps a guest recovery key out of lobby-starting but passes it to startGame', async () => {
     const supabase = buildMockSupabase(makeWaitingRoom());
     _setSupabaseClientFactory(() => supabase);
     const gameServer = buildMockGameServer();
@@ -540,7 +540,7 @@ describe('D. Broadcast', () => {
       expect(raw).not.toContain('guestRecoveryKey');
       expect(raw).not.toContain(key);
     }
-    const { seats } = gameServer.createGame.mock.calls[0][0];
+    const { seats } = gameServer.startGame.mock.calls[0][0];
     expect(seats.find((s) => s.playerId === PLAYER1_ID).guestRecoveryKey).toBe(key);
   });
 
@@ -564,7 +564,7 @@ describe('E. Supabase status update', () => {
     await handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
 
     expect(supabase.from).toHaveBeenCalledWith('rooms');
-    expect(supabase.update).toHaveBeenCalledWith({ status: 'starting' });
+    expect(supabase.update).toHaveBeenCalledWith({ status: 'starting', game_start_id: expect.any(String) });
   });
 
   it('rejects game start when the database write fails', async () => {

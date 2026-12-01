@@ -8,7 +8,7 @@
  * - Room validation: room must exist and be in 'waiting' status
  * - Seat building: T1 → even indices, T2 → odd indices
  * - Bot filling: empty seats get bot players
- * - Game creation: gameSocketServer.createGame() is called with correct args
+ * - Game creation: gameSocketServer.startGame() is called with correct args
  * - Supabase update: room status transitions to 'starting'
  * - Broadcast: 'lobby-starting' sent to ALL connected clients (players + spectators)
  * - buildOccupiedSeats: unit tests for the seat-building helper
@@ -87,7 +87,7 @@ function buildMockSupabase({ room = null, updateError = null } = {}) {
 }
 
 /**
- * Build a mock game socket server with a createGame spy.
+ * Build a mock game socket server with a startGame spy.
  * @param {Object} [gameStateOverride]
  */
 function buildMockGameServer(gameStateOverride = {}) {
@@ -101,7 +101,7 @@ function buildMockGameServer(gameStateOverride = {}) {
     ...gameStateOverride,
   };
   return {
-    createGame: jest.fn().mockReturnValue(gameState),
+    startGame: jest.fn().mockReturnValue(gameState),
     scheduleBotTurnIfNeeded: jest.fn(),
     _gameState: gameState,
   };
@@ -316,7 +316,7 @@ describe('handleStartGame — room validation', () => {
 // ===========================================================================
 
 describe('handleStartGame — game creation and broadcast', () => {
-  it('calls gameServer.createGame with correct roomCode, roomId, variant, and playerCount', async () => {
+  it('calls gameServer.startGame with correct roomCode, roomId, variant, and playerCount', async () => {
     const hostWs   = createMockWs();
     const playerWs = createMockWs();
     const clients  = buildClientsMap(hostWs, playerWs);
@@ -331,15 +331,15 @@ describe('handleStartGame — game creation and broadcast', () => {
 
     await handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
 
-    expect(mockGame.createGame).toHaveBeenCalledTimes(1);
-    const args = mockGame.createGame.mock.calls[0][0];
+    expect(mockGame.startGame).toHaveBeenCalledTimes(1);
+    const args = mockGame.startGame.mock.calls[0][0];
     expect(args.roomCode).toBe(ROOM_CODE);
     expect(args.roomId).toBe(waitingRoom.id);
     expect(args.variant).toBe(waitingRoom.card_removal_variant);
     expect(args.playerCount).toBe(waitingRoom.player_count);
   });
 
-  it('passes the correct seat array to createGame (human + bots fill all seats)', async () => {
+  it('passes the correct seat array to startGame (human + bots fill all seats)', async () => {
     const hostWs   = createMockWs();
     const playerWs = createMockWs();
     const clients  = buildClientsMap(hostWs, playerWs);  // 1 T1, 1 T2 → 4 bot seats
@@ -353,7 +353,7 @@ describe('handleStartGame — game creation and broadcast', () => {
 
     await handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
 
-    const { seats } = mockGame.createGame.mock.calls[0][0];
+    const { seats } = mockGame.startGame.mock.calls[0][0];
     // 6-player room must have exactly 6 seats
     expect(seats).toHaveLength(6);
     // All seat indices 0-5 must be present
@@ -376,7 +376,7 @@ describe('handleStartGame — game creation and broadcast', () => {
 
     await handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
 
-    expect(mockDb._updateFn).toHaveBeenCalledWith({ status: 'starting' });
+    expect(mockDb._updateFn).toHaveBeenCalledWith({ status: 'starting', game_start_id: expect.any(String) });
   });
 
   it('broadcasts "lobby-starting" to ALL connected clients including spectators', async () => {
@@ -452,14 +452,14 @@ describe('handleStartGame — game creation and broadcast', () => {
     expect(msg.seats).toHaveLength(6);
   });
 
-  it('returns an error (no broadcast) when createGame throws', async () => {
+  it('returns an error (no broadcast) when startGame throws', async () => {
     const hostWs  = createMockWs();
     const clients = new Map([
       [HOST_ID, { ws: hostWs, userId: HOST_ID, displayName: 'Host', isGuest: false, isHost: true, teamId: 1 }],
     ]);
 
     const mockDb   = buildMockSupabase({ room: waitingRoom });
-    const mockGame = { createGame: jest.fn().mockImplementation(() => { throw new Error('deck error'); }) };
+    const mockGame = { startGame: jest.fn().mockImplementation(() => { throw new Error('deck error'); }) };
     _setSupabaseClientFactory(() => mockDb);
     _setGameServer(mockGame);
 
@@ -471,7 +471,7 @@ describe('handleStartGame — game creation and broadcast', () => {
     const errMsg   = msgs.find((m) => m.type === 'error');
     const startMsg = msgs.find((m) => m.type === 'lobby-starting');
 
-    expect(mockDb._updateFn).toHaveBeenCalledWith({ status: 'waiting' });
+    expect(mockDb._updateFn).toHaveBeenCalledWith({ status: 'waiting', game_start_id: null });
     expect(errMsg).toBeDefined();
     expect(startMsg).toBeUndefined();
   });
@@ -526,12 +526,12 @@ describe('handleStartGame — 8-player room', () => {
 
     await handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
 
-    const { seats, playerCount } = mockGame.createGame.mock.calls[0][0];
+    const { seats, playerCount } = mockGame.startGame.mock.calls[0][0];
     expect(playerCount).toBe(8);
     expect(seats).toHaveLength(8);
   });
 
-  it('passes the correct variant to createGame', async () => {
+  it('passes the correct variant to startGame', async () => {
     const hostWs  = createMockWs();
     const clients = new Map([
       [HOST_ID, { ws: hostWs, userId: HOST_ID, displayName: 'Host', isGuest: false, isHost: true, teamId: 1 }],
@@ -546,7 +546,7 @@ describe('handleStartGame — 8-player room', () => {
 
     await handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
 
-    expect(mockGame.createGame.mock.calls[0][0].variant).toBe('remove_2s');
+    expect(mockGame.startGame.mock.calls[0][0].variant).toBe('remove_2s');
   });
 });
 

@@ -26,6 +26,7 @@
  * 14. Does nothing when target seat does not exist
  */
 
+const { startGameJournal } = require('../game/gameJournal');
 const http      = require('http');
 const express   = require('express');
 const WebSocket = require('ws');
@@ -161,7 +162,6 @@ describe('turn-pass logic (pass_turn socket message)', () => {
   // ── beforeAll ──────────────────────────────────────────────────────────────
 
   beforeAll((done) => {
-    jest.resetModules();
 
     mockSupabase = buildSupabaseMock();
     const { _setSupabaseClient } = require('../db/supabase');
@@ -253,6 +253,7 @@ describe('turn-pass logic (pass_turn socket message)', () => {
     gs.winner              = null;
     gs.tiebreakerWinner    = null;
     gs.moveHistory         = [];
+    startGameJournal(gs, gs.roomId);
     gs.declaredSuits       = new Map();
     if (gs.eliminatedPlayerIds) gs.eliminatedPlayerIds.clear();
 
@@ -484,30 +485,30 @@ describe('turn-pass logic (pass_turn socket message)', () => {
   // ── Unit tests: handlePassTurn exported function ────────────────────────────
 
   describe('handlePassTurn — exported function (unit tests)', () => {
-    it('11. Updates currentTurnPlayerId to the player at the given seat index', () => {
+    it('11. Updates currentTurnPlayerId to the player at the given seat index', async () => {
       gs.currentTurnPlayerId = p1Id;
-      gameSocketServer.handlePassTurn(ROOM_CODE, p1Id, 2, null);
+      await gameSocketServer.handlePassTurn(ROOM_CODE, p1Id, 2, null);
       expect(gs.currentTurnPlayerId).toBe(p2Id);
       // Restore for next test.
       gs.currentTurnPlayerId = p1Id;
     });
 
-    it('12. Does nothing when game is not active', () => {
+    it('12. Does nothing when game is not active', async () => {
       gs.status = 'completed';
-      gameSocketServer.handlePassTurn(ROOM_CODE, p1Id, 2, null);
+      await gameSocketServer.handlePassTurn(ROOM_CODE, p1Id, 2, null);
       // No throw; status unchanged (reset in beforeEach anyway).
       gs.status = 'active';
     });
 
-    it('13. Does nothing when requester is not the current turn player', () => {
+    it('13. Does nothing when requester is not the current turn player', async () => {
       gs.currentTurnPlayerId = p1Id;
-      gameSocketServer.handlePassTurn(ROOM_CODE, p2Id, 0, null);
+      await gameSocketServer.handlePassTurn(ROOM_CODE, p2Id, 0, null);
       expect(gs.currentTurnPlayerId).toBe(p1Id);
     });
 
-    it('14. Does nothing when target seat does not exist', () => {
+    it('14. Does nothing when target seat does not exist', async () => {
       gs.currentTurnPlayerId = p1Id;
-      gameSocketServer.handlePassTurn(ROOM_CODE, p1Id, 77, null);
+      await gameSocketServer.handlePassTurn(ROOM_CODE, p1Id, 77, null);
       expect(gs.currentTurnPlayerId).toBe(p1Id);
     });
   });

@@ -57,6 +57,7 @@ const {
   _clearAllTimers,
   isLobbyTimerActive,
   getLobbyTimerExpiry,
+  LOBBY_FILL_TIMEOUT_MS,
 } = require('../matchmaking/lobbyTimer');
 const {
   handleJoinRoom,
@@ -103,17 +104,20 @@ function buildMockSupabase(roomData = null, updateError = null) {
   const insert      = jest.fn();
   const inFn        = jest.fn();
 
-  const chain = { select, eq, maybeSingle, single, in: inFn, insert, update };
+  const chain = { select, eq, maybeSingle, single, in: inFn, insert, update, abortSignal: jest.fn().mockReturnThis() };
   select.mockReturnValue(chain);
   eq.mockReturnValue(chain);
   inFn.mockReturnValue(chain);
   insert.mockReturnValue(chain);
   update.mockReturnValue({
-    eq: jest.fn().mockResolvedValue({ data: null, error: updateError }),
+    eq: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    maybeSingle: jest.fn().mockResolvedValue({ data: roomData, error: updateError }),
   });
 
   return {
     from:  jest.fn().mockReturnValue(chain),
+    rpc: jest.fn().mockResolvedValue({ error: null }),
     auth:  { getUser: jest.fn() },
     _chain: chain,
     update,
@@ -422,6 +426,48 @@ describe('C. Timer expiry — bots fill open seats', () => {
 // ---------------------------------------------------------------------------
 
 describe('D. _handleGameStart', () => {
+  it('leaves seats open after a failed save and starts automatically with the latest human seats', async () => {
+    jest.useFakeTimers();
+    try {
+      const db = buildMockSupabase(makeWaitingRoom6());
+      db.rpc.mockRejectedValueOnce(new Error('save failed')).mockRejectedValueOnce(new Error('still offline'));
+      _setSupabaseClient(db);
+      const join = { type: 'join-room', roomCode: ROOM_CODE };
+      const first = createMockWs();
+      await handleJoinRoom(first, 'first', hostUser, join);
+      await _handleGameStart(ROOM_CODE, 6);
+      expect(msgOfType(first, 'lobby-starting')).toBeNull();
+      expect(getLobbySnapshot(ROOM_CODE).seats.map(s => s.playerId)).toEqual([HOST_ID]);
+      expect(isLobbyTimerActive(ROOM_CODE)).toBe(true);
+      const late = createMockWs();
+      await handleJoinRoom(late, 'late', p1User, join);
+      await jest.advanceTimersByTimeAsync(LOBBY_FILL_TIMEOUT_MS);
+      const started = msgOfType(first, 'lobby-starting');
+      expect(started.seats.filter(s => !s.isBot).map(s => s.playerId)).toEqual([HOST_ID, PLAYER1_ID]);
+      expect(started.botsAdded).toHaveLength(4);
+      expect(msgOfType(late, 'lobby-starting')).toEqual(started);
+      expect(isLobbyTimerActive(ROOM_CODE)).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('an expired timer cannot start a replacement lobby with the same code', async () => {
+    jest.useFakeTimers();
+    try {
+      const db = buildMockSupabase(makeWaitingRoom6());
+      _setSupabaseClient(db);
+      await handleJoinRoom(createMockWs(), 'old', hostUser, { type: 'join-room', roomCode: ROOM_CODE });
+      clearLobbyStore();
+      const fresh = getOrCreateLobby(ROOM_CODE, HOST_ID);
+      fresh.players.set(PLAYER1_ID, { playerId: PLAYER1_ID, ws: createMockWs() });
+      await jest.advanceTimersByTimeAsync(LOBBY_FILL_TIMEOUT_MS);
+      expect(db.rpc).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('updates Supabase room status to "starting"', async () => {
     const supabase = buildMockSupabase(makeWaitingRoom6());
     _setSupabaseClient(supabase);
@@ -447,7 +493,7 @@ describe('D. _handleGameStart', () => {
 
     // Verify Supabase update was called with status='starting'
     expect(supabase.from).toHaveBeenCalledWith('rooms');
-    expect(supabase.update).toHaveBeenCalledWith({ status: 'starting' });
+    expect(supabase.update).toHaveBeenCalledWith({ status: 'starting', game_start_id: expect.any(String) });
   });
 
   it('adds the correct number of bots to lobbyManager seats', async () => {

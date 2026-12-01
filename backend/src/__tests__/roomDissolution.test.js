@@ -49,8 +49,8 @@ jest.mock('../db/supabase', () => ({
         single:   async () => ({ data: null, error: null }),
       }),
       update: () => ({ eq: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(), maybeSingle: mockClaim }),
-      rpc:    () => Promise.resolve({ error: null }),
     }),
+    rpc: () => Promise.resolve({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));

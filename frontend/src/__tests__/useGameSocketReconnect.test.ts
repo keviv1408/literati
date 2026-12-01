@@ -155,6 +155,44 @@ function _callOrder(...fns: unknown[]): number[] {
 }
 
 describe('useGameSocket reconnect', () => {
+  it('merges consecutive state and seat changes and a reconnect replaces them', () => {
+    const { result } = _renderPlayer();
+    const ws = _latestWs();
+    const players = [
+      { playerId: 'p1', displayName: 'Alice', cardCount: 4, isCurrentTurn: true },
+      { playerId: 'p2', displayName: 'Bob', cardCount: 4, isCurrentTurn: false },
+    ];
+    expect(new URL(ws.url).searchParams.get('updates')).toBe('delta-v1');
+    _confirm(ws, { ...GAME_INIT, players, myHand: ['1_s'], gameState: { status: 'active', currentTurnPlayerId: 'p1' } });
+    _message(ws, { type: 'game_delta', state: { askHandoffFrom: 'p1' }, players: [{ playerId: 'p1', cardCount: 5 }] });
+    expect(result.current.players[0]).toEqual({ ...players[0], cardCount: 5 });
+    expect(result.current.gameState?.askHandoffFrom).toBe('p1');
+    _message(ws, { type: 'game_delta', state: { askHandoffFrom: null, currentTurnPlayerId: 'p2' } });
+    expect(result.current.gameState).toEqual({ status: 'active', currentTurnPlayerId: 'p2' });
+    expect(result.current.players[1]).toEqual(players[1]);
+    expect(result.current.myHand).toEqual(['1_s']);
+    _serverClose(ws, 1006);
+    _advance(1000);
+    _confirm(_latestWs(), { ...GAME_INIT, players, myHand: ['4_h'] });
+    expect(result.current.players).toEqual(players);
+    expect(result.current.gameState).toEqual(GAME_INIT.gameState);
+    expect(result.current.myHand).toEqual(['4_h']);
+  });
+
+  it('applies changed spectator hands and appends moves until a fresh full init', () => {
+    const { result } = _renderSpectator();
+    const ws = _latestWs();
+    const first = { type: 'ask', ts: 1, message: 'First' };
+    const second = { type: 'ask', ts: 2, message: 'Second' };
+    _confirm(ws, { ...SPECTATOR_INIT, hands: { p1: ['1_s'], p2: ['5_h'] }, moveHistory: [first] });
+    _message(ws, { type: 'spectator_delta', hands: { p1: [] }, moveHistory: [second] });
+    expect(result.current.spectatorHands).toEqual({ p1: [], p2: ['5_h'] });
+    expect(result.current.spectatorMoveHistory).toEqual([first, second]);
+    _message(ws, SPECTATOR_INIT);
+    expect(result.current.spectatorHands).toEqual({});
+    expect(result.current.spectatorMoveHistory).toEqual([]);
+  });
+
   it('keeps the game connected on token refresh and uses the new token for the next handshake', () => {
     const { rerender } = renderHook(
       ({ bearerToken }) => useGameSocket({ roomCode: 'ABCDEF', sessionId: 'player', bearerToken }),

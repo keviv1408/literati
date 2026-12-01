@@ -1,5 +1,7 @@
 'use strict';
 
+const { getGame } = require('../game/gameStore');
+const { GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameJournal');
 const liveGamesStore = require('./liveGamesStore');
 
 function buildSpectatorUrl(roomCode, spectatorToken) {
@@ -20,7 +22,7 @@ function buildSpectatorUrl(roomCode, spectatorToken) {
 async function syncInProgressRoomsToLiveGamesStore(supabase) {
   const { data: rooms, error } = await supabase
     .from('rooms')
-    .select('code, player_count, card_removal_variant, status, created_at, updated_at, game_state, spectator_token')
+    .select('code, player_count, card_removal_variant, status, created_at, updated_at, spectator_token')
     .eq('status', 'in_progress');
 
   if (error) {
@@ -29,6 +31,15 @@ async function syncInProgressRoomsToLiveGamesStore(supabase) {
 
   const activeRooms = Array.isArray(rooms) ? rooms : [];
   const activeRoomCodes = new Set(activeRooms.map((room) => room.code.toUpperCase()));
+
+  const snapshots = new Map();
+  const coldCodes = activeRooms.filter(room => room.spectator_token && !getGame(room.code)).map(room => room.code);
+  if (coldCodes.length) {
+    const saved = await supabase.from('rooms').select(`code,${GAME_SNAPSHOT_FIELDS}`)
+      .eq('status', 'in_progress').in('code', coldCodes);
+    if (saved.error) throw saved.error;
+    for (const row of saved.data) snapshots.set(row.code, readGameSnapshot(row));
+  }
 
   // Evict stale in-progress entries that no longer exist in the DB snapshot.
   // This covers cases where the in-memory store missed a completion/removal
@@ -40,7 +51,8 @@ async function syncInProgressRoomsToLiveGamesStore(supabase) {
   }
 
   for (const room of activeRooms) {
-    const snapshot = room.game_state ?? {};
+    const snapshot = getGame(room.code) ?? snapshots.get(room.code);
+    if (!snapshot) continue;
     const players = Array.isArray(snapshot.players) ? snapshot.players : [];
     const scores = snapshot.scores ?? { team1: 0, team2: 0 };
     const createdAt = Date.parse(room.created_at ?? '') || Date.now();

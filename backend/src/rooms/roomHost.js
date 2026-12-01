@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { getGame } = require('../game/gameStore');
 const _startingRooms = new Set();
 const _pendingReleases = new Map();
@@ -29,18 +30,19 @@ async function _cancelWaitingRoom(db, code, hostColumn, hostId) {
   return Boolean(data);
 }
 
-async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId) {
+async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId, isMatchmaking = false) {
+  const generation = randomUUID();
   try {
-    let query = db.from('rooms').update({ status: 'starting' }).eq('code', code).eq('status', previousStatus);
-    if (previousStatus === 'waiting') query = query.eq('is_matchmaking', false);
+    let query = db.from('rooms').update({ status: 'starting', game_start_id: generation }).eq('code', code).eq('status', previousStatus);
+    if (previousStatus === 'waiting') query = query.eq('is_matchmaking', isMatchmaking);
     if (hostColumn) query = query.eq(hostColumn, hostId);
     const { data, error } = await query.select('code, memory_hints_enabled').maybeSingle();
     if (error) throw error;
     if (data) _forgetRelease(code);
-    return data;
+    return data && { ...data, game_start_id: generation };
   } catch (err) {
     // A lost response can leave our write committed; the room lock keeps other deals out during recovery.
-    if (getGame(code)?.status !== 'active') await _releaseFailedStart(db, code, previousStatus, hostColumn, hostId);
+    if (getGame(code)?.status !== 'active') await _releaseFailedStart(db, code, generation, previousStatus);
     throw err;
   }
 }
@@ -50,11 +52,9 @@ function _forgetRelease(code) {
   _pendingReleases.delete(code);
 }
 
-async function _restoreStartingRoom({ db, code, previousStatus, hostColumn, hostId }) {
-  let query = db.from('rooms').update({ status: previousStatus })
-    .eq('code', code).eq('status', 'starting');
-  if (previousStatus === 'waiting') query = query.eq('is_matchmaking', false);
-  if (hostColumn) query = query.eq(hostColumn, hostId);
+async function _restoreStartingRoom({ db, code, generation, previousStatus }) {
+  const query = db.from('rooms').update({ status: previousStatus, game_start_id: null })
+    .eq('code', code).eq('status', 'starting').eq('game_start_id', generation);
   const { error } = await query;
   if (error) throw error;
 }
@@ -84,8 +84,8 @@ function _scheduleRelease(release, delay) {
   release.timer.unref?.();
 }
 
-async function _releaseFailedStart(db, code, previousStatus = 'waiting', hostColumn, hostId) {
-  const release = { db, code, previousStatus, hostColumn, hostId };
+async function _releaseFailedStart(db, code, generation, previousStatus = 'waiting') {
+  const release = { db, code, generation, previousStatus };
   try {
     await _restoreStartingRoom(release);
     _forgetRelease(code);

@@ -37,6 +37,9 @@
  * other players' hands, NO move history, and NO selection-state fields.
  */
 
+const { blockPlayer, isBlocked, clearRoom: clearBlocklist } = require('../rooms/roomBlocklist');
+const { startGameJournal } = require('../game/gameJournal');
+const { getGame, setGame } = require('../game/gameStore');
 const http      = require('http');
 const express   = require('express');
 const WebSocket = require('ws');
@@ -112,7 +115,6 @@ describe('Ask card privacy — server-side enforcement ', () => {
 
   // ── beforeAll: set up server, sessions, and game ─────────────────────────
   beforeAll((done) => {
-    jest.resetModules();
 
     mockSupabase = buildSupabaseMock();
     const { _setSupabaseClient } = require('../db/supabase');
@@ -193,6 +195,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
     gs.winner              = null;
     gs.tiebreakerWinner    = null;
     gs.moveHistory         = [];
+    startGameJournal(gs, gs.roomId);
     gs.declaredSuits       = new Map();
 
     // Cancel any lingering human-turn timer to avoid stray broadcasts.
@@ -229,6 +232,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
     return new Promise((resolve, reject) => {
       const wsUrl = `ws://localhost:${port}/ws/game/${ROOM_CODE}?${queryString}`;
       const ws    = new WebSocket(wsUrl);
+      const messages = [];
       let settled = false;
 
       const timer = setTimeout(() => {
@@ -242,10 +246,11 @@ describe('Ask card privacy — server-side enforcement ', () => {
       ws.on('message', (raw) => {
         let msg;
         try { msg = JSON.parse(raw.toString()); } catch { return; }
+        messages.push(msg);
         if (msg.type === initType && !settled) {
           settled = true;
           clearTimeout(timer);
-          resolve({ ws, initMsg: msg });
+          resolve({ ws, initMsg: msg, messages });
         }
       });
 
@@ -806,6 +811,124 @@ describe('Ask card privacy — server-side enforcement ', () => {
   // ─────────────────────────────────────────────────────────────────────────
   // 7. HAND_UPDATE PRIVACY — only changed players receive their new hand
   // ─────────────────────────────────────────────────────────────────────────
+
+  it('publishes the card transfer only after the database accepts the move', async () => {
+    const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+    let releaseWrite;
+    const started = new Promise(resolve => {
+      mockSupabase.rpc.mockImplementationOnce(() => new Promise(release => {
+        releaseWrite = release;
+        resolve();
+      }));
+    });
+    try {
+      player.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: p2Id, cardId: ASK_CARD }));
+      await started;
+      expect(gs.hands.get(p1Id).has(ASK_CARD)).toBe(false);
+      expect(player.messages.some(msg => msg.type === 'ask_result')).toBe(false);
+      const applied = waitForMessage(player.ws, msg => msg.type === 'hand_update');
+      releaseWrite({ error: null });
+      expect((await applied).hand).toContain(ASK_CARD);
+      expect(gs.hands.get(p1Id).has(ASK_CARD)).toBe(true);
+    } finally {
+      releaseWrite?.({ error: null });
+      gameSocketServer.cancelTurnTimer(ROOM_CODE);
+      player.ws.close();
+    }
+  });
+
+  it('keeps the old player clock stopped when a socket joins during an ask save', async () => {
+    const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+    let joining;
+    let releaseWrite;
+    const started = new Promise(resolve => {
+      mockSupabase.rpc.mockImplementationOnce(() => new Promise(release => {
+        releaseWrite = release;
+        resolve();
+      }));
+    });
+    try {
+      const committed = waitForMessage(player.ws, msg => msg.type === 'ask_result');
+      player.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: 'bot-2', cardId: ASK_CARD }));
+      await started;
+      joining = await waitForInit(`token=${p2Token}&updates=delta-v1`);
+      expect(joining.initMsg.gameState.currentTurnPlayerId).toBe(p1Id);
+      const timerDuringSave = gameSocketServer._turnTimers.get(ROOM_CODE);
+      releaseWrite({ error: null });
+      expect((await committed).newTurnPlayerId).toBe('bot-2');
+      expect(timerDuringSave).toBeUndefined();
+      expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
+    } finally {
+      releaseWrite?.({ error: null });
+      gameSocketServer._cancelAskHandoff(gs);
+      gameSocketServer.cancelTurnTimer(ROOM_CODE);
+      player.ws.close();
+      joining?.ws.close();
+    }
+  });
+
+  it('closes the room for recovery without publishing a move when its save fails', async () => {
+    const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+    blockPlayer(ROOM_CODE, 'kicked-seat');
+    mockSupabase.rpc.mockResolvedValueOnce({ error: new Error('save failed') });
+    try {
+      const closed = new Promise(resolve => player.ws.once('close', resolve));
+      player.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: p2Id, cardId: ASK_CARD }));
+      expect(await closed).toBe(1011);
+      expect(player.messages.find(msg => msg.type === 'error').code).toBe('SAVE_FAILED');
+      expect(player.messages.some(msg => ['ask_result', 'hand_update', 'game_delta'].includes(msg.type))).toBe(false);
+      expect(gs.hands.get(p1Id).has(ASK_CARD)).toBe(false);
+      expect(getGame(ROOM_CODE)).toBeUndefined();
+      expect(isBlocked(ROOM_CODE, 'kicked-seat')).toBe(true);
+    } finally {
+      clearBlocklist(ROOM_CODE);
+      setGame(ROOM_CODE, gs);
+      player.ws.close();
+    }
+  });
+
+  it('negotiates compact updates per socket and keeps spectator cards and history private', async () => {
+    const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+    const legacy = await waitForInit(`token=${p2Token}`);
+    const spectator = await waitForInit(`spectatorToken=${SPECTATOR_HEX}&updates=delta-v1`, 'spectator_init');
+    try {
+      await waitForMessage(legacy.ws, msg => msg.type === 'timer_tick');
+      const deadline = player.messages.find(msg => msg.type === 'turn_timer').expiresAt;
+      expect(spectator.messages.find(msg => msg.type === 'turn_timer').expiresAt).toBe(deadline);
+      for (const client of [player, spectator]) {
+        expect(client.messages.some(msg => ['timer_start', 'timer_tick'].includes(msg.type))).toBe(false);
+      }
+
+      const applied = Promise.all([
+        waitForMessage(player.ws, msg => msg.type === 'hand_update'),
+        waitForMessage(legacy.ws, msg => msg.type === 'game_players'),
+        waitForMessage(spectator.ws, msg => msg.type === 'spectator_delta'),
+      ]);
+      player.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: p2Id, cardId: ASK_CARD }));
+      const [hand, roster, privateUpdate] = await applied;
+      expect(hand.hand).toEqual([...player.initMsg.myHand, ASK_CARD]);
+      expect(roster.players).toHaveLength(6);
+      expect(legacy.messages.some(msg => msg.type === 'game_delta')).toBe(false);
+      const delta = player.messages.find(msg => msg.type === 'game_delta');
+      expect(delta.players).toEqual([{ playerId: p1Id, cardCount: 4 }, { playerId: p2Id, cardCount: 2 }]);
+      expect(delta.state.askHandoffFrom).toBe(p1Id);
+      expect(delta.state.scores).toBeUndefined();
+      expect(player.messages.some(msg => ['spectator_delta', 'spectator_hands', 'game_state', 'game_players'].includes(msg.type))).toBe(false);
+      expect(privateUpdate.hands).toEqual({ [p1Id]: hand.hand, [p2Id]: ['5_s', '6_s'] });
+      expect(privateUpdate.moveHistory.map(entry => entry.move.cardId)).toEqual([ASK_CARD]);
+
+      const reconnect = await waitForInit(`spectatorToken=${SPECTATOR_HEX}&updates=delta-v1`, 'spectator_init');
+      try {
+        expect(reconnect.initMsg.hands).toEqual({ ...spectator.initMsg.hands, ...privateUpdate.hands });
+        expect(reconnect.initMsg.moveHistory).toEqual(privateUpdate.moveHistory);
+      } finally {
+        reconnect.ws.close();
+      }
+    } finally {
+      gameSocketServer.cancelTurnTimer(ROOM_CODE);
+      for (const client of [player, legacy, spectator]) client.ws.close();
+    }
+  });
 
   it('hand_update is sent only to players whose hand changed (not to uninvolved players)', async () => {
     const { ws: ws1 }    = await waitForInit(`token=${p1Token}`, 'game_init');

@@ -1,5 +1,10 @@
 'use strict';
 
+const { startGameJournal } = require('../game/gameJournal');
+
+jest.mock('../db/supabase', () => ({ getSupabaseClient: () => ({ rpc: async () => ({ error: null }) }) }));
+
+
 /**
  * Tests for handleChooseNextTurn
  *
@@ -81,6 +86,7 @@ function buildGame({ currentTurnPlayerId = 'p1', roomCode = 'ROOM28B' } = {}) {
     turnRecipients:      new Map(),
   };
 
+  startGameJournal(gs, gs.roomId);
   setGame(roomCode, gs);
   return gs;
 }
@@ -118,11 +124,11 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 1. Happy path ─────────────────────────────────────────────────────────
 
-  it('test 1: turns to eligible same-team teammate successfully', () => {
+  it('test 1: turns to eligible same-team teammate successfully', async () => {
     const gs = buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
+    await handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
 
     const updated = getGame(ROOM);
     expect(updated.currentTurnPlayerId).toBe('p2');
@@ -132,11 +138,11 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 2. Not your turn ──────────────────────────────────────────────────────
 
-  it('test 2: NOT_YOUR_TURN when requesterId ≠ currentTurnPlayerId', () => {
+  it('test 2: NOT_YOUR_TURN when requesterId ≠ currentTurnPlayerId', async () => {
     buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p2', 'p3', ws); // p2 does not have the turn
+    await handleChooseNextTurn(ROOM, 'p2', 'p3', ws); // p2 does not have the turn
 
     const gs = getGame(ROOM);
     // Turn should not change
@@ -148,11 +154,11 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 3. Target player not found ────────────────────────────────────────────
 
-  it('test 3: PLAYER_NOT_FOUND when chosenPlayerId not in players', () => {
+  it('test 3: PLAYER_NOT_FOUND when chosenPlayerId not in players', async () => {
     buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p1', 'ghost', ws);
+    await handleChooseNextTurn(ROOM, 'p1', 'ghost', ws);
 
     const gs = getGame(ROOM);
     expect(gs.currentTurnPlayerId).toBe('p1'); // unchanged
@@ -161,11 +167,11 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 4. Opposing team ──────────────────────────────────────────────────────
 
-  it('test 4: WRONG_TEAM when chosen player is on the other team', () => {
+  it('test 4: WRONG_TEAM when chosen player is on the other team', async () => {
     buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM }); // p1 is team1
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p1', 'p4', ws); // p4 is team2
+    await handleChooseNextTurn(ROOM, 'p1', 'p4', ws); // p4 is team2
 
     const gs = getGame(ROOM);
     expect(gs.currentTurnPlayerId).toBe('p1'); // unchanged
@@ -174,12 +180,12 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 5. Empty hand ─────────────────────────────────────────────────────────
 
-  it('test 5: TARGET_EMPTY_HAND when chosen player has 0 cards', () => {
+  it('test 5: TARGET_EMPTY_HAND when chosen player has 0 cards', async () => {
     const gs = buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
     gs.hands.set('p2', new Set()); // empty p2's hand
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
+    await handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
 
     expect(gs.currentTurnPlayerId).toBe('p1'); // unchanged
     expect(ws._messages[0].code).toBe('TARGET_EMPTY_HAND');
@@ -187,12 +193,12 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 6. Eliminated player ──────────────────────────────────────────────────
 
-  it('test 6: TARGET_EMPTY_HAND when chosen player is in eliminatedPlayerIds (even with cards)', () => {
+  it('test 6: TARGET_EMPTY_HAND when chosen player is in eliminatedPlayerIds (even with cards)', async () => {
     const gs = buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
     gs.eliminatedPlayerIds.add('p2'); // mark p2 as eliminated (defensive)
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
+    await handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
 
     expect(gs.currentTurnPlayerId).toBe('p1'); // unchanged
     expect(ws._messages[0].code).toBe('TARGET_EMPTY_HAND');
@@ -200,11 +206,11 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 7. Redirect to self ───────────────────────────────────────────────────
 
-  it('test 7: declarant redirects turn to themselves → valid no-op', () => {
+  it('test 7: declarant redirects turn to themselves → valid no-op', async () => {
     buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p1', 'p1', ws);
+    await handleChooseNextTurn(ROOM, 'p1', 'p1', ws);
 
     const gs = getGame(ROOM);
     expect(gs.currentTurnPlayerId).toBe('p1'); // still p1
@@ -213,22 +219,22 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 8. Game not found ─────────────────────────────────────────────────────
 
-  it('test 8: silently returns when roomCode is unknown', () => {
+  it('test 8: silently returns when roomCode is unknown', async () => {
     const ws = mockWs();
 
     // No game set for UNKNOWN room
-    expect(() => handleChooseNextTurn('UNKNOWN', 'p1', 'p2', ws)).not.toThrow();
+    await handleChooseNextTurn('UNKNOWN', 'p1', 'p2', ws);
     expect(ws._messages).toHaveLength(0);
   });
 
   // ── 9. Completed game ─────────────────────────────────────────────────────
 
-  it('test 9: silently returns when game status is completed', () => {
+  it('test 9: silently returns when game status is completed', async () => {
     const gs = buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
     gs.status = 'completed';
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
+    await handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
 
     // Turn should not change (game is over)
     expect(gs.currentTurnPlayerId).toBe('p1');
@@ -237,28 +243,28 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 10. Null ws (bot-initiated redirect) ──────────────────────────────────
 
-  it('test 10: ws=null does not throw when validation passes', () => {
+  it('test 10: ws=null does not throw when validation passes', async () => {
     buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
 
-    expect(() => handleChooseNextTurn(ROOM, 'p1', 'p2', null)).not.toThrow();
+    await handleChooseNextTurn(ROOM, 'p1', 'p2', null);
 
     const gs = getGame(ROOM);
     expect(gs.currentTurnPlayerId).toBe('p2');
   });
 
-  it('test 11: ws=null does not throw on NOT_YOUR_TURN validation failure', () => {
+  it('test 11: ws=null does not throw on NOT_YOUR_TURN validation failure', async () => {
     buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
 
-    expect(() => handleChooseNextTurn(ROOM, 'p3', 'p2', null)).not.toThrow();
+    await handleChooseNextTurn(ROOM, 'p3', 'p2', null);
   });
 
   // ── 12. Team 2 declarant redirects within team 2 ─────────────────────────
 
-  it('test 12: team-2 declarant can redirect to a team-2 teammate', () => {
+  it('test 12: team-2 declarant can redirect to a team-2 teammate', async () => {
     const gs = buildGame({ currentTurnPlayerId: 'p4', roomCode: ROOM }); // p4 is team2
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p4', 'p5', ws); // p5 is also team2
+    await handleChooseNextTurn(ROOM, 'p4', 'p5', ws); // p5 is also team2
 
     expect(gs.currentTurnPlayerId).toBe('p5');
     expect(ws._messages).toHaveLength(0); // no error
@@ -266,11 +272,11 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 13. Cross-team redirect rejected ─────────────────────────────────────
 
-  it('test 13: team-2 declarant cannot redirect to team-1 player', () => {
+  it('test 13: team-2 declarant cannot redirect to team-1 player', async () => {
     const gs = buildGame({ currentTurnPlayerId: 'p4', roomCode: ROOM }); // p4 is team2
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p4', 'p1', ws); // p1 is team1
+    await handleChooseNextTurn(ROOM, 'p4', 'p1', ws); // p1 is team1
 
     expect(gs.currentTurnPlayerId).toBe('p4'); // unchanged
     expect(ws._messages[0].code).toBe('WRONG_TEAM');
@@ -278,7 +284,7 @@ describe('handleChooseNextTurn — ', () => {
 
   // ── 14. All same-team players eliminated except one ───────────────────────
 
-  it('test 14: redirect to last-standing teammate succeeds', () => {
+  it('test 14: redirect to last-standing teammate succeeds', async () => {
     const gs = buildGame({ currentTurnPlayerId: 'p1', roomCode: ROOM });
     // Eliminate p1 and p3 (team1); only p2 remains
     gs.eliminatedPlayerIds.add('p1');
@@ -288,7 +294,7 @@ describe('handleChooseNextTurn — ', () => {
     gs.eliminatedPlayerIds.delete('p1');
     const ws = mockWs();
 
-    handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
+    await handleChooseNextTurn(ROOM, 'p1', 'p2', ws);
 
     expect(gs.currentTurnPlayerId).toBe('p2');
     expect(ws._messages).toHaveLength(0);
