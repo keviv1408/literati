@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -28,7 +28,14 @@ async function signIn(context: BrowserContext, anonKey: string, email: string, p
   return data.session!.access_token;
 }
 
-async function finalHand(db: Pool, guest: string, member: string, loss: boolean, avatar = 'avatar-1') {
+async function finalHand(
+  db: Pool,
+  guest: string,
+  member: string,
+  loss: boolean,
+  avatar = 'avatar-1',
+  variant = 'remove_7s',
+) {
   const id = randomUUID(),
     generation = randomUUID(),
     code = id.slice(0, 6).toUpperCase();
@@ -47,7 +54,7 @@ async function finalHand(db: Pool, guest: string, member: string, loss: boolean,
     roomCode: code,
     generation,
     playerCount: 6,
-    variant: 'remove_7s',
+    variant,
     seats,
   });
   const sets: Map<string, string[]> = buildHalfSuitMap(gs.variant);
@@ -63,8 +70,8 @@ async function finalHand(db: Pool, guest: string, member: string, loss: boolean,
     gs.scores['team' + teamId]++;
   }
   await db.query(
-    "insert into rooms(id,code,invite_code,spectator_token,player_count,card_removal_variant,status,game_start_id) values($1,$2,$3,$4,6,'remove_7s','starting',$5)",
-    [id, code, code, watch, generation],
+    "insert into rooms(id,code,invite_code,spectator_token,player_count,card_removal_variant,status,game_start_id) values($1,$2,$3,$4,6,$6,'starting',$5)",
+    [id, code, code, watch, generation, variant],
   );
   await db.query("select save_game_update($1,$2,0,$3,null,$4,'in_progress')", [
     id,
@@ -387,5 +394,55 @@ test('combines two account games with three guest games and deals the equipped i
     ).toEqual([]);
   } finally {
     await Promise.all([host.close(), guest.close(), spectator.close(), db.end()]);
+  }
+});
+
+test('renders Sly grabbing the seven for both players', async () => {
+  const envFile = path.resolve(__dirname, '../../backend/.env');
+  test.skip(!existsSync(envFile), 'Requires local Supabase');
+  const env = parse(readFileSync(envFile));
+  test.skip(env.SUPABASE_URL !== localAuth, 'Requires local Supabase');
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
+  const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
+  const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
+  const clients = [];
+  try {
+    for (let index = 0; index < 2; index++) {
+      const password = randomUUID() + 'a1!',
+        email = randomUUID() + '@example.test';
+      const owner = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      const id = owner.data.user!.id;
+      if (index === 0) {
+        await db.query('update user_stats set games_completed=5 where user_id=$1', [id]);
+        await db.query(
+          "update user_profiles set avatar_id='avatar-13',deck_id='last-train-home' where id=$1",
+          [id],
+        );
+      }
+      const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
+      await signIn(context, env.SUPABASE_ANON_KEY, email, password);
+      const page = await context.newPage(),
+        wire = await routeGameSocket(page);
+      clients.push({ id, page, wire, context });
+    }
+    const [a, b] = clients;
+    const hand = await finalHand(db, a.id, b.id, false, 'avatar-13', 'remove_2s');
+    const [sock] = await Promise.all(clients.map((c) => enter(c.page, c.wire, hand.code)));
+    expect(hand.cards[5]).toBe('7_s');
+    await expect(b.page.getByLabel('7 of Spades', { exact: true }).first()).toBeVisible();
+    for (const c of clients) await expect(c.page.locator('[data-creature="sly"]').first()).toBeVisible();
+    const animations = clients.map((c) =>
+      c.page.locator('[data-retrieving="sly"]').first().waitFor({ state: 'attached', timeout: 18000 }),
+    );
+    sock.server!.send(JSON.stringify({ type: 'ask_card', targetPlayerId: b.id, cardId: '7_s' }));
+    await Promise.all(animations);
+    await expect(a.page.locator('[style*="7_of_spades"]').first()).toBeVisible();
+  } finally {
+    await Promise.all(clients.map((c) => c.context.close()));
+    await db.end();
+    await browser.close();
   }
 });
