@@ -32,6 +32,7 @@ function _getPool() {
       ca: url.hostname.endsWith('.pooler.supabase.com')
         ? readFileSync(path.join(__dirname, '../db/prod-ca-2021.crt'), 'utf8') : undefined,
     },
+    min: 1,
     max: 4,
     connectionTimeoutMillis: GAME_SAVE_TIMEOUT_MS,
     idleTimeoutMillis: 60_000,
