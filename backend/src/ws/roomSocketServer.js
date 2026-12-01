@@ -59,6 +59,7 @@
  * 4010 — Kicked by host
  */
 
+const { ownsSly } = require('../services/rewards');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
 const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer } = require('ws');
@@ -823,11 +824,12 @@ function handleChangeTeam(ctx, message) {
  * Updates the in-memory entry (so the game seats inherit it), persists it on
  * the guest session (so a refresh keeps it), and broadcasts room_players.
  */
-function handleSetAvatar(ctx, message) {
+async function handleSetAvatar(ctx, message) {
   const { ws, userId, roomCode, clients } = ctx;
   const { avatarId } = message;
 
-  if (!VALID_AVATAR_IDS.includes(avatarId)) {
+  const entitled = avatarId === 'avatar-13' && clients.get(userId)?.isGuest === false && await ownsSly(getSupabase(), userId);
+  if (!entitled && !VALID_AVATAR_IDS.includes(avatarId)) {
     ws.send(
       JSON.stringify({
         type: 'error',

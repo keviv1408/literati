@@ -87,3 +87,11 @@ describe('handleSetAvatar', () => {
     expect(ws1.send).not.toHaveBeenCalled();
   });
 });
+
+it('lets an entitled registered seat select Sly', async () => {
+  const ws = createMockWs();
+  const clients = seed([{ws, userId: 'owner', isGuest: false, avatarId: 'avatar-1'}]);
+  _setSupabaseClientFactory(() => ({rpc: async () => ({data: {owned: ['avatar-13']}})}));
+  await handleSetAvatar({ws, userId: 'owner', clients, roomCode: ROOM}, {avatarId: 'avatar-13'});
+  expect(clients.get('owner').avatarId).toBe('avatar-13');
+});
