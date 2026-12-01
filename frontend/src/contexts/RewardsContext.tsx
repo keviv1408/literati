@@ -60,6 +60,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
+    let failures = 0;
     async function load() {
       const pending = pendingReceipts();
       if (!token) {
@@ -103,7 +104,11 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
           }
         }
       } catch {
-        if (active) timer = setTimeout(refresh, 5000);
+        if (active && (pendingReceipts().length || failures < 3)) {
+          const delay = Math.min(5000 * 2 ** failures, 60000);
+          failures++;
+          timer = setTimeout(load, delay);
+        }
       }
     }
     void load();
