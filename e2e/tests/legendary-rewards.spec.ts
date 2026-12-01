@@ -433,14 +433,20 @@ test('renders Sly grabbing the seven for both players', async () => {
     const hand = await finalHand(db, a.id, b.id, false, 'avatar-13', 'remove_2s');
     const [sock] = await Promise.all(clients.map((c) => enter(c.page, c.wire, hand.code)));
     expect(hand.cards[5]).toBe('7_s');
-    await expect(b.page.getByLabel('7 of Spades', { exact: true }).first()).toBeVisible();
+    const hotelSeven = b.page.getByLabel('7 of Spades', { exact: true }).first();
+    await expect(hotelSeven).toBeVisible();
+    const centerPips = 'svg path[transform^="scale"]';
+    await expect(hotelSeven.locator(centerPips)).toHaveCount(7);
     for (const c of clients) await expect(c.page.locator('[data-creature="sly"]').first()).toBeVisible();
     const animations = clients.map((c) =>
       c.page.locator('[data-retrieving="sly"]').first().waitFor({ state: 'attached', timeout: 18000 }),
     );
     sock.server!.send(JSON.stringify({ type: 'ask_card', targetPlayerId: b.id, cardId: '7_s' }));
     await Promise.all(animations);
-    await expect(a.page.locator('[style*="7_of_spades"]').first()).toBeVisible();
+    const trainSeven = a.page.locator('[style*="7_of_spades"]').first();
+    await expect(trainSeven).toBeVisible();
+    await expect(trainSeven.locator(centerPips)).toHaveCount(0);
+    await expect(trainSeven.locator('svg text')).toHaveCount(2);
   } finally {
     await Promise.all(clients.map((c) => c.context.close()));
     await db.end();

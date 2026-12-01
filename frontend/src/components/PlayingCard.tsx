@@ -70,7 +70,8 @@ export default function PlayingCard({
   }
 
   const { rank, suit } = parseCard(cardId);
-  const rankStr  = cardRankLabel(rank);
+  const rankStr = cardRankLabel(rank);
+  const face = cardBackground(rank, suit, deckId ?? viewerDeck);
   return (
     <div
       className={baseClasses}
@@ -86,8 +87,8 @@ export default function PlayingCard({
         }
       }}
     >
-      <div className="absolute inset-0 pointer-events-none" style={cardBackground(rank, suit, deckId ?? viewerDeck)}>
-        <CardMarkings rank={rankStr} suit={suit} />
+      <div className="absolute inset-0 pointer-events-none" style={face}>
+        <CardMarkings rank={rankStr} suit={suit} showSevenPips={!face} />
       </div>
     </div>
   );
