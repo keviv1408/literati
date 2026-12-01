@@ -3142,7 +3142,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
         variant:     rematchVariant,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         playerCount: rematchPlayerCount,
-        seats: await rematchPreferences(supabase,seats),
+        seats: await rematchPreferences(supabase, seats, summary.roundId),
       }, supabase);
 
       console.log(

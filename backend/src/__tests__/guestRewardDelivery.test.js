@@ -26,13 +26,22 @@ it.each([
     { playerId: 'changing', avatarId: previous },
     { playerId: 'owner', avatarId: occupied },
   ];
-  const db = {
-    from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { avatar_id: occupied } }) }) }),
-    }),
-  };
-  const result = await rematchPreferences(db, seats);
+  const db = _profilesForRound([{ id: 'changing', avatar_id: occupied }]);
+  const result = await rematchPreferences(db, seats, 'round');
   expect(result[1].avatarId).toBe(occupied);
   expect(result[0].avatarId).not.toBe(occupied);
   if (previous === 'avatar-13') expect(result[0].avatarId).not.toBe(previous);
+});
+
+function _profilesForRound(data) {
+  return { from: () => ({ select: () => ({ eq: (key, round) => ({
+    in: async () => ({ data: key === 'avatar_equip_round' && round === 'round' ? data : [] }),
+  }) }) }) };
+}
+
+it('retains the room choice unless the owner equips an avatar for this rematch', async () => {
+  const seats = [{ playerId: 'owner', avatarId: 'avatar-2' }];
+  const db = _profilesForRound([{ id: 'owner', avatar_id: 'avatar-13' }]);
+  expect(await rematchPreferences(db, seats, 'earlier-round')).toEqual(seats);
+  expect(await rematchPreferences(db, seats, 'round')).toEqual([{ ...seats[0], avatarId: 'avatar-13' }]);
 });

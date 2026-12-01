@@ -45,7 +45,7 @@ jest.mock('../db/supabase', () => ({
   getSupabaseClient: () => ({
     from: () => ({
       select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+        eq: () => ({ in: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) }),
         single:   async () => ({ data: null, error: null }),
       }),
       update: () => ({ eq: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(), maybeSingle: mockClaim }),

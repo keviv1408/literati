@@ -66,7 +66,12 @@ router.patch('/equipment', async (req, res, next) => {
   const { deckId, avatarId } = req.body || {};
   const changes = {};
   if (typeof deckId === 'string') changes.deck_id = deckId;
-  if (typeof avatarId === 'string') changes.avatar_id = avatarId;
+  if (typeof avatarId === 'string') {
+    const { rematchRoundId } = req.body;
+    if (rematchRoundId != null && (typeof rematchRoundId !== 'string' || !uuid.test(rematchRoundId))) return res.sendStatus(400);
+    changes.avatar_id = avatarId;
+    changes.avatar_equip_round = rematchRoundId ?? null;
+  }
   if (!Object.keys(changes).length) return res.sendStatus(400);
   try {
     const db = getSupabaseClient();

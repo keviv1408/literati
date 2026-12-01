@@ -35,6 +35,7 @@ async function finalHand(
   loss: boolean,
   avatar = 'avatar-1',
   variant = 'remove_7s',
+  firstIsGuest = avatar !== 'avatar-13',
 ) {
   const id = randomUUID(),
     generation = randomUUID(),
@@ -46,7 +47,7 @@ async function finalHand(
     teamId: (i % 2) + 1,
     displayName: ['Guest', 'Member', 'Bot One', 'Bot Two', 'Bot Three', 'Bot Four'][i],
     avatarId: i === 0 ? avatar : 'avatar-' + (i + 1),
-    isGuest: i === 0 && avatar !== 'avatar-13',
+    isGuest: i === 0 && firstIsGuest,
     isBot: i >= 2,
   }));
   const gs = createGameState({
@@ -444,5 +445,47 @@ test('renders Sly grabbing the seven for both players', async () => {
     await Promise.all(clients.map((c) => c.context.close()));
     await db.end();
     await browser.close();
+  }
+});
+
+test('keeps the room avatar until the owner explicitly equips Sly on results', async ({ browser }) => {
+  const file = path.resolve(__dirname, '../../backend/.env');
+  test.skip(!existsSync(file), 'Requires local Supabase');
+  const env = parse(readFileSync(file));
+  test.skip(env.SUPABASE_URL !== localAuth, 'Requires local Supabase');
+  const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
+  const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
+  const clients = [];
+  try {
+    for (let i = 0; i < 2; i++) {
+      const email = randomUUID() + '@example.test', password = randomUUID() + 'X1!';
+      const owner = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (owner.error) throw owner.error;
+      const context = await browser.newContext({ baseURL: origin });
+      await signIn(context, env.SUPABASE_ANON_KEY, email, password);
+      const page = await context.newPage();
+      clients.push({ id: owner.data.user.id, page, wire: await routeGameSocket(page), context });
+    }
+    const [owner, opponent] = clients;
+    await db.query('update user_stats set games_completed=5 where user_id=$1', [owner.id]);
+    for (const equipOnResults of [false, true]) {
+      await db.query('update user_profiles set avatar_id=$2 where id=$1', [owner.id, equipOnResults ? 'avatar-1' : 'avatar-13']);
+      const hand = await finalHand(db, owner.id, opponent.id, false, 'avatar-8', 'remove_7s', false);
+      const [sock] = await Promise.all(clients.map(c => enter(c.page, c.wire, hand.code)));
+      sock.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s', assignment: Object.fromEntries(hand.cards.map(c => [c, owner.id])) }));
+      await expect.poll(() => !!findFrame(sock, 'rematch_vote_update')).toBe(true);
+      if (equipOnResults) {
+        const saved = owner.page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().endsWith('/rewards/equipment'));
+        await owner.page.getByRole('button', { name: 'Equip Sly', exact: true }).click();
+        expect((await saved).ok()).toBe(true);
+      }
+      sock.server!.send(JSON.stringify({ type: 'rematch_vote', vote: true }));
+      await expect.poll(() => sock.frames.filter(f => f.msg.type === 'game_init').length).toBe(2);
+      const rematch = sock.frames.findLast(f => f.msg.type === 'game_init')!.msg;
+      expect(rematch.players.find((p: { playerId: string }) => p.playerId === owner.id).avatarId).toBe(equipOnResults ? 'avatar-13' : 'avatar-8');
+    }
+  } finally {
+    await Promise.all(clients.map(c => c.context.close()));
+    await db.end();
   }
 });

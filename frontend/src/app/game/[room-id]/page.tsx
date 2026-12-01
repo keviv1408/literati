@@ -891,7 +891,7 @@ export default function GamePage({ params }: PageProps) {
 
     const resultActions = (
       <div className="flex w-full max-w-sm flex-col items-center gap-2">
-        {myPlayerId && !spectatorToken && <RewardResults receiptStored={receiptStored} token={reconnectBearerToken} guest={!!isGuest}/>}
+        {myPlayerId && !spectatorToken && <RewardResults rematchRoundId={rematchVote?.roundId} receiptStored={receiptStored} token={reconnectBearerToken} guest={!!isGuest}/>}
         {roomDissolved ? (
           <div
             className="flex flex-col items-center gap-3 px-4 py-4 rounded-2xl border border-slate-700/60 bg-slate-800/70 backdrop-blur-sm w-full max-w-sm text-center"

@@ -19,7 +19,7 @@ const Rewards = createContext<{
   progress: RewardProgress | null;
   total: number;
   refresh: () => void;
-  equip: (changes: { avatarId?: string; deckId?: string }) => Promise<void>;
+  equip: (changes: { avatarId?: string; deckId?: string; rematchRoundId?: string }) => Promise<void>;
 }>({
   catalog: [],
   progress: null,
@@ -118,7 +118,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
       window.removeEventListener('reward-progress', refresh);
     };
   }, [token, attempt, refresh]);
-  async function equip(changes: { avatarId?: string; deckId?: string }) {
+  async function equip(changes: { avatarId?: string; deckId?: string; rematchRoundId?: string }) {
     if (!token) return;
     setProgress(await rewardRequest<RewardProgress>('equipment', token, 'PATCH', changes));
     if (changes.avatarId) profile?.retry();

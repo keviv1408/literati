@@ -49,22 +49,15 @@ async function validateGameAvatars(db, seats) {
   });
 }
 
-async function rematchPreferences(db, seats) {
-  const preferences = await Promise.all(
-    seats.map(async (seat) => {
-      if (seat.isGuest || seat.isBot) return seat;
-      try {
-        const { data } = await db
-          .from('user_profiles')
-          .select('avatar_id')
-          .eq('id', seat.playerId)
-          .maybeSingle();
-        if (data?.avatar_id === 'avatar-13' || (data?.avatar_id && seat.avatarId === 'avatar-13'))
-          return { ...seat, avatarId: data.avatar_id };
-      } catch {}
-      return seat;
-    }),
-  );
+async function rematchPreferences(db, seats, roundId) {
+  const owners = seats.filter(seat => !seat.isBot && !seat.isGuest).map(seat => seat.playerId);
+  if (!owners.length || !roundId) return seats;
+  const { data, error } = await db.from('user_profiles').select('id,avatar_id')
+    .eq('avatar_equip_round', roundId).in('id', owners);
+  if (error || !data?.length) return seats;
+  const choices = new Map(data.map(row => [row.id, row.avatar_id]));
+  const preferences = seats.map(seat => choices.has(seat.playerId)
+    ? { ...seat, avatarId: choices.get(seat.playerId) } : seat);
   const reserved = preferences.filter((preferred, index) => preferred.avatarId === seats[index].avatarId);
   return preferences.map((preferred, index) => {
     const current = seats[index];

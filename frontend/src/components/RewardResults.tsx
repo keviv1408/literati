@@ -9,7 +9,7 @@ import AccountControls from './AccountControls';
 import PlayingCard from './PlayingCard';
 import RewardCollection from './RewardCollection';
 
-export default function RewardResults({ token, guest, receiptStored }: { receiptStored?: boolean; token: string | null; guest: boolean }) {
+export default function RewardResults({ token, guest, receiptStored, rematchRoundId }: { rematchRoundId?: string; receiptStored?: boolean; token: string | null; guest: boolean }) {
   const { total, progress, refresh, equip } = useRewards();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -68,14 +68,14 @@ export default function RewardResults({ token, guest, receiptStored }: { receipt
             key={id}
             onClick={() => {
               setFailed(false);
-              void equip(id === 'avatar-13' ? { avatarId: id } : { deckId: id }).catch(() => setFailed(true));
+              void equip(id === 'avatar-13' ? { avatarId: id, rematchRoundId } : { deckId: id }).catch(() => setFailed(true));
             }}
           >
             {t(id === 'avatar-13' ? 'rewards.equipSly' : 'rewards.equipDeck')}
           </button>
         ))}
       {failed && <p role="alert">{t('account.saveFailed')}</p>}
-      {(progress || guest) && <RewardCollection />}
+      {(progress || guest) && <RewardCollection rematchRoundId={rematchRoundId} />}
     </section>
   );
 }

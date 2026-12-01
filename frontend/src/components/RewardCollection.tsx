@@ -13,7 +13,9 @@ export default function RewardCollection({
   onAvatar,
   taken = [],
   roomAvatar,
+  rematchRoundId,
 }: {
+  rematchRoundId?: string;
   roomAvatar?: string | null;
   onAvatar?: (id: string) => void;
   taken?: (string | null | undefined)[];
@@ -27,7 +29,7 @@ export default function RewardCollection({
     setBusy(true);
     setFailed(false);
     try {
-      await equip(avatar ? { avatarId: id } : { deckId: id });
+      await equip(avatar ? { avatarId: id, rematchRoundId } : { deckId: id });
       if (avatar) onAvatar?.(id);
     } catch {
       setFailed(true);
