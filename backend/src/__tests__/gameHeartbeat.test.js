@@ -172,5 +172,17 @@ describe('heartbeat on a real socket', () => {
     expect(messages.some((m) => m.type === 'heartbeat')).toBe(true);
     expect(openSockets.at(-1).extensions).toBe(compression ? 'permessage-deflate' : '');
   });
+  it.each([false, true])('rejects oversized game commands before decoding, compression=%s', async compression => {
+    const ws = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?token=${p1Token}`, { perMessageDeflate: compression });
+    openSockets.push(ws);
+    await new Promise((resolve, reject) => {
+      ws.on('error', reject);
+      ws.on('message', raw => { if (JSON.parse(raw).type === 'game_init') resolve(); });
+    });
+    const closed = new Promise(resolve => ws.once('close', resolve));
+    ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: 'bot-1', cardId: 'x'.repeat(17 * 1024) }));
+    expect(await closed).toBe(1009);
+    expect(gameStore.getGame(ROOM_CODE).moveHistory).toEqual([]);
+  });
 
 });
