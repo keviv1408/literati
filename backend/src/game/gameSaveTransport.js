@@ -43,16 +43,14 @@ function _getPool() {
   return pool;
 }
 
-async function _savePooledGameUpdate(procedure, update) {
-  const started = performance.now();
-  let acquired;
+async function _savePooledGameUpdate(procedure, update, timing) {
   let client;
   let failed = true;
   try {
     client = await _getPool().connect();
-    acquired = performance.now();
+    timing.acquired = performance.now();
     client.on('error', _logConnectionError);
-    const remaining = Math.floor(GAME_SAVE_TIMEOUT_MS - (acquired - started));
+    const remaining = Math.floor(GAME_SAVE_TIMEOUT_MS - (timing.acquired - timing.started));
     if (remaining < 1) throw new Error('Game save timed out waiting for Postgres');
     await client.query({
       text: `select public.${procedure}($1::uuid, $2::uuid, $3::integer, $4::uuid, $5::jsonb, $6::jsonb, $7::public.room_status)`,
@@ -66,14 +64,6 @@ async function _savePooledGameUpdate(procedure, update) {
       client.removeListener('error', _logConnectionError);
       // A lost acknowledgement can leave the statement running on this connection.
       client.release(failed);
-    }
-    const ended = performance.now();
-    if (failed || ended - started >= 1000) {
-      console.info('[game-save] Postgres timing', JSON.stringify({
-        roomId: update.p_room_id, sequence: update.p_sequence, failed,
-        poolWaitMs: Math.round((acquired ?? ended) - started),
-        queryAndCommitMs: acquired === undefined ? null : Math.round(ended - acquired),
-      }));
     }
   }
 }
@@ -98,9 +88,30 @@ async function _writeWithDeadline(request) {
 
 async function saveGameUpdate(db, update) {
   const procedure = update.p_status === 'completed' ? 'complete_game_update' : 'save_game_update';
-  if (process.env.GAME_SAVE_DATABASE_URL) return _savePooledGameUpdate(procedure, update);
-  const { error } = await _writeWithDeadline(db.rpc(procedure, update));
-  if (error) throw error;
+  const transport = process.env.GAME_SAVE_DATABASE_URL ? 'pool' : 'https';
+  const timing = { started: performance.now(), acquired: null };
+  let failed = true;
+  try {
+    if (transport === 'pool') {
+      await _savePooledGameUpdate(procedure, update, timing);
+    } else {
+      const { error } = await _writeWithDeadline(db.rpc(procedure, update));
+      if (error) throw error;
+    }
+    failed = false;
+  } finally {
+    const ended = performance.now();
+    const elapsed = ended - timing.started;
+    if (process.env.GAME_SAVE_BENCHMARK_HOST_IDS || failed || (transport === 'pool' && elapsed >= 1000)) {
+      console.info('[game-save] timing', JSON.stringify({
+        at: new Date().toISOString(), transport, procedure,
+        roomId: update.p_room_id, sequence: update.p_sequence, writeId: update.p_write_id,
+        failed, totalMs: Math.round(elapsed),
+        poolWaitMs: transport === 'pool' ? Math.round((timing.acquired ?? ended) - timing.started) : null,
+        queryAndCommitMs: timing.acquired === null ? null : Math.round(ended - timing.acquired),
+      }));
+    }
+  }
 }
 
 async function closeGameSavePool() {

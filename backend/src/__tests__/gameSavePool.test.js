@@ -15,6 +15,8 @@ const db = { rpc: jest.fn() };
 
 beforeAll(() => {
   Pool.mockImplementation(() => pool);
+  pool.connect.mockResolvedValue(connection);
+  connection.query.mockResolvedValue({});
   process.env.GAME_SAVE_DATABASE_URL = 'postgresql://literati_game_writer.test:test@aws-1-ap-northeast-2.pooler.supabase.com/postgres';
 });
 
@@ -42,7 +44,6 @@ test.each([
 test('a retry uses the original write ID before the next move and terminal checkpoint', async () => {
   const game = { roomId: randomUUID() };
   startGameJournal(game, randomUUID());
-  pool.connect.mockResolvedValue(connection);
   connection.query.mockRejectedValueOnce(new Error('lost acknowledgement')).mockResolvedValue({});
   const active = { status: 'active', moveHistory: [] };
   await expect(saveGameSnapshot(game, db, active)).rejects.toThrow('lost acknowledgement');
@@ -68,4 +69,36 @@ test('a retry uses the original write ID before the next move and terminal check
     '80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA',
   );
   expect(db.rpc).not.toHaveBeenCalled();
+});
+
+test('benchmark timings cover fast saves and errors on both transports', async () => {
+  const log = jest.spyOn(console, 'info').mockImplementation(() => {});
+  const url = process.env.GAME_SAVE_DATABASE_URL;
+  const originalHosts = process.env.GAME_SAVE_BENCHMARK_HOST_IDS;
+  process.env.GAME_SAVE_BENCHMARK_HOST_IDS = randomUUID();
+  const update = { p_room_id: randomUUID(), p_sequence: 2, p_write_id: randomUUID() };
+  try {
+    await saveGameUpdate(db, update);
+    connection.query.mockRejectedValueOnce(new Error('query failed'));
+    await expect(saveGameUpdate(db, update)).rejects.toThrow('query failed');
+    delete process.env.GAME_SAVE_DATABASE_URL;
+    db.rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: new Error('HTTP failed') });
+    await saveGameUpdate(db, update);
+    await expect(saveGameUpdate(db, update)).rejects.toThrow('HTTP failed');
+    const events = log.mock.calls.map(([, event]) => JSON.parse(event));
+    expect(events.map(e => [e.transport, e.failed])).toEqual([
+      ['pool', false], ['pool', true], ['https', false], ['https', true],
+    ]);
+    for (const event of events) {
+      expect(event).toMatchObject({ roomId: update.p_room_id, sequence: 2,
+        writeId: update.p_write_id, totalMs: expect.any(Number), at: expect.any(String) });
+    }
+    expect(events[0].poolWaitMs).toEqual(expect.any(Number));
+    expect(events[2].queryAndCommitMs).toBeNull();
+  } finally {
+    process.env.GAME_SAVE_DATABASE_URL = url;
+    if (originalHosts === undefined) delete process.env.GAME_SAVE_BENCHMARK_HOST_IDS;
+    else process.env.GAME_SAVE_BENCHMARK_HOST_IDS = originalHosts;
+    log.mockRestore();
+  }
 });
