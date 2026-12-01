@@ -42,11 +42,16 @@ it('rejects missing configuration without an external call', async () => {
   expect(global.fetch).not.toHaveBeenCalled();
 });
 it('rejects unsupported avatars before spending credits', async () => {
-  await expect(generateTaunt('Nope', 'avatar-13')).rejects.toMatchObject({ statusCode: 400 });
+  await expect(generateTaunt('Nope', 'avatar-14')).rejects.toMatchObject({ statusCode: 400 });
   expect(global.fetch).not.toHaveBeenCalled();
 });
 it.each(['http', 'timeout'])('normalizes %s failure without leaking details', async (failure) => {
   if (failure === 'http') global.fetch.mockResolvedValue({ ok: false, status: 401 });
   else global.fetch.mockRejectedValue(new Error('secret details'));
   await expect(generateTaunt('Nope', 'avatar-1')).rejects.toMatchObject({ statusCode: 502 });
+});
+
+it('records an owner-authored Sly taunt with her approved voice', async () => {
+  await generateTaunt('Yes, dear.', 'avatar-13');
+  expect(global.fetch.mock.calls[0][0]).toContain('/3Drdg7QWqr45nZmYpXRP?');
 });

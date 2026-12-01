@@ -17,3 +17,12 @@ it('selects the matching illustration across suit boundaries and the missing sev
     expect(cardBackground(7, suit)).toBeUndefined();
   }
 });
+
+it('renders every train seven and uses the atlas for all other faces', () => {
+  for (const suit of ['h','d','c','s'] as const) {
+    for (let rank = 1; rank <= 13; rank++) {
+      const art = cardBackground(rank as CardRank, suit, 'last-train-home');
+      expect(art?.backgroundSize).toBe(rank === 7 ? '100% 100%' : '800% 600%');
+    }
+  }
+});

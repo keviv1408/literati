@@ -134,6 +134,8 @@ const { getGuestSession } = require('../sessions/guestSessionStore');
 const rateLimiter = require('../ws/rateLimiter');
 const { getAskTiming } = require('./askTiming');
 const { closeWithNotice } = require('../ws/closeWs');
+const { gameGeneration } = require('./gameJournal');
+const { validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
 const { getSupabaseClient } = require('../db/supabase');
 const liveGamesStore = require('../liveGames/liveGamesStore');
 const { _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
@@ -2317,6 +2319,13 @@ async function _handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
  * @param {string} declarerId
  * @param {string} halfSuitId
  */
+function _deliverRewards(gs, connections = getRoomConnections(gs.roomCode)) {
+  const players = new Map([...connections].filter(([id,ws]) => !isSpectatorConnection(gs,id,ws)));
+  if (!players.size) return;
+  void deliverGuestReceipts(getSupabaseClient(), gameGeneration(gs), players, sendJson)
+    .catch(() => console.warn('[rewards] Guest receipt delivery deferred to results recovery'));
+}
+
 async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active' || gs.currentTurnPlayerId !== declarerId || gs.declaredSuits.has(halfSuitId)) return;
@@ -2381,6 +2390,7 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
       `[game-ws] Game over: room=${roomCode}, winner=team${gs.winner || 'none'}, ` +
       `score=${gs.scores.team1}-${gs.scores.team2}, moves=${gs.moveHistory.length}`
     );
+    _deliverRewards(gs);
     broadcastToGame(roomCode, {
       type:             'game_over',
       winner:           gs.winner,
@@ -2503,6 +2513,7 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
       `[game-ws] Game over: room=${roomCode}, winner=team${gs.winner || 'none'}, ` +
       `score=${gs.scores.team1}-${gs.scores.team2}, moves=${gs.moveHistory.length}`
     );
+    _deliverRewards(gs);
     broadcastToGame(roomCode, {
       type:             'game_over',
       winner:           gs.winner,
@@ -3131,7 +3142,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
         variant:     rematchVariant,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         playerCount: rematchPlayerCount,
-        seats,
+        seats: await rematchPreferences(supabase, seats, summary.roundId),
       }, supabase);
 
       console.log(
@@ -3224,7 +3235,8 @@ async function startGame(options, db) {
 }
 
 async function _saveOpeningDeal(options, db) {
-  const gs = createGameState(options);
+  const seats = options.seats.some(seat=>seat.avatarId==='avatar-13') ? await validateGameAvatars(db, options.seats) : options.seats;
+  const gs = createGameState({...options,seats});
   const previous = getGame(options.roomCode);
   try {
     await persistGameState(gs, db);
@@ -3638,6 +3650,7 @@ function attachGameSocketServer(httpServer) {
     } else {
       sendGameInit(gs, playerId, ws);
       if (gs.status === 'completed' && !playerInGame.isBot) {
+        if (playerInGame.isGuest) _deliverRewards(gs,new Map([[playerId,ws]]));
         const summary = getVoteSummary(roomCode);
         if (summary) sendJson(ws, { type: 'rematch_vote_update', ...summary });
         else if (gs.rematchWindow && !_startingRooms.has(roomCode)) _openRematchVote(gs);

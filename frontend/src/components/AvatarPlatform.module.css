@@ -6,6 +6,22 @@
   user-select: none;
 }
 .platform > img, .figurine { grid-area: 1 / 1; }
+.greeting {
+  display: inline-block;
+  vertical-align: middle;
+  width: 4rem;
+  aspect-ratio: 1;
+  background: url('/creatures/platform/sly-greeting.webp') left / 2100% 100% no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .greeting { animation: deny 1.2s steps(20,end) both; }
+  .entrance { width: 5rem; animation-duration: 2.3s; }
+  .platform[data-creature='sly']:not([data-retrieving]):not([data-denial-role]) > img {
+    animation: breathe 3.8s ease-in-out infinite;
+    transform-origin: 50% 80%;
+  }
+  @keyframes breathe { 50% { transform: scale(1.015,0.98); } }
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(max(2.75rem, 15%), 1fr));

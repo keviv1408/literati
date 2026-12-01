@@ -108,3 +108,23 @@ it('plays the recording chosen with the visible reply', () => {
   const replyClip = 'octopus/deny/denied_lines4';
   expect(tableSpeechClip({ variant: 'denied', seat, text: '', replyClip }, 'en')).toBe(replyClip);
 });
+
+it('uses the original Sly recording for legacy events and stays silent outside English', () => {
+  const speaker = {avatarId:'avatar-13', displayName:'Sly'};
+  const bubble = {...ask, cards:['1_s']};
+  expect(tableSpeechClip(bubble, 'en', speaker)).toBe('sly/ask/1/1_s');
+  for (const language of ['fr','ja','pt-BR','es'] as const) expect(tableSpeechClip(bubble, language, speaker)).toBeUndefined();
+});
+
+it('selects all five Sly scripts from the shared move ID', () => {
+  const clips = new Set<string>();
+  for (const voiceEventId of ['a','b','c','d','e']) {
+    const bubble = {...ask,voiceEventId,cards:['1_s']};
+    const speaker = {avatarId:'avatar-13',displayName:'Owner'};
+    const clip = tableSpeechClip(bubble,'en',speaker)!;
+    expect(tableSpeechClip(bubble,'en',speaker)).toBe(clip);
+    expect(existsSync(path.join(process.cwd(),'public/sounds/table/en',clip+'.mp3'))).toBe(true);
+    clips.add(clip);
+  }
+  expect(clips.size).toBe(5);
+});

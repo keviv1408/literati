@@ -14,6 +14,7 @@ const BOT_CREATURES = new Map<string, CreatureKind>([
 ]);
 
 export function getAvatarCreature(avatarId: string | null | undefined, displayName: string): CreatureKind {
+  if (avatarId === 'avatar-13') return 'sly';
   if (avatarId && Object.hasOwn(CREATURES_BY_ID, avatarId)) return CREATURES_BY_ID[avatarId];
   const name = (displayName ?? '').trim().toLowerCase().split(/\s+/)[0];
   return BOT_CREATURES.get(name) ?? CREATURES_BY_ID[AVATAR_IDS[hashString(name) % AVATAR_IDS.length]];

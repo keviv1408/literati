@@ -1,4 +1,25 @@
 {
+  "rewards": {
+    "unlocked": "Récompenses débloquées : {{names}}",
+    "signButton": "Se connecter et enregistrer",
+    "equipSly": "Équiper Sly",
+    "equipDeck": "Équiper le jeu",
+    "collection": "Collection",
+    "avatars": "Avatars",
+    "decks": "Jeux de cartes",
+    "equipped": "Équipé",
+    "taken": "Déjà pris",
+    "equip": "Équiper",
+    "preview": "Aperçu de {{name}}",
+    "games": "{{count}} parties sur {{goal}}",
+    "first": "{{count}} parties sur 3 pour votre premier jeu de cartes",
+    "oneMore": "Encore une partie pour débloquer Sly.",
+    "signEquip": "Connectez-vous pour équiper votre récompense.",
+    "signSave": "Connectez-vous pour enregistrer cette partie.",
+    "browser": "Votre progression reste dans ce navigateur jusqu’à votre connexion.",
+    "saved": "{{count}} parties enregistrées",
+    "close": "Fermer"
+  },
   "shared": {
     "player": "Joueur",
     "loading": "Chargement…",
@@ -89,6 +110,7 @@
   "errors": {
     "generic": "Une erreur est survenue. Réessaie.",
     "codes": {
+      "SAVE_FAILED": "Reconnexion pour vérifier la sauvegarde.",
       "GAME_NOT_ACTIVE": "La partie n’est pas en cours",
       "NOT_YOUR_TURN": "Ce n’est pas ton tour",
       "PLAYER_NOT_FOUND": "Joueur introuvable",

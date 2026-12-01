@@ -1,6 +1,7 @@
 import { t } from '@/lib/i18n';
 
 export const CREATURE_NAMES = {
+  sly: 'Sly',
   get raccoon() { return t('creatures.raccoon'); },
   get penguin() { return t('creatures.penguin'); },
   get frog() { return t('creatures.frog'); },

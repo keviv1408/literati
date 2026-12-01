@@ -1,13 +1,20 @@
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import type { CreatureKind } from '@/components/creatures/kind';
+import slyWords from '@/locales/en-sly.json';
 import avatarAsks from '@/locales/en-avatar-asks.json';
 import askVariants from '@/locales/en-avatar-ask-variants.json';
 import recordedVariants from './en-ask-recordings.json';
 import type { Language } from '@/lib/i18n';
 import { parseCard, type GamePlayer } from '@/types/game';
-import { getAvatarCreature } from '@/utils/avatar';
+import { getAvatarCreature, hashString } from '@/utils/avatar';
 
 type TableVoiceLanguage = 'en' | 'ja' | 'es' | 'fr' | 'pt-BR';
+
+export function slyAskPattern(eventId?:string) { return eventId ? hashString(eventId) % 5 + 1 : 1; }
+export function slyCaption(clip:string) { return (slyWords as Record<string,string>)[clip]; }
+export function slyAskClip(bubble:Extract<AskSpeechBubbleState,{variant:'ask'}>) {
+  return 'sly/ask/'+slyAskPattern(bubble.voiceEventId)+'/'+bubble.cards[0];
+}
 
 export function hasTableVoice(language: Language): language is TableVoiceLanguage {
   return language === 'en' || language === 'ja' || language === 'es' || language === 'fr' || language === 'pt-BR';
@@ -34,7 +41,7 @@ function _englishAskVariant(bubble: Extract<AskSpeechBubbleState, { variant: 'as
 
 export function englishAskParts(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, creature: CreatureKind) {
   const { cards, targetName, leadIn } = bubble;
-  if (cards.length !== 1) return;
+  if (creature === 'sly' || cards.length !== 1) return;
   const variant = _englishAskVariant(bubble, creature);
   const quickAsk = creature === 'raccoon' ? undefined : avatarAsks[creature];
   const template = variant ? askVariants[creature][variant - 1] : quickAsk;
@@ -55,6 +62,7 @@ export function tableSpeechClip(
   if (bubble.variant === 'ask') {
     if (bubble.cards.length !== 1) return undefined;
     const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
+    if (creature === 'sly') return language === 'en' ? slyAskClip(bubble) : undefined;
     const variant = language === 'en' && asker ? _englishAskVariant(bubble, creature) : 0;
     const folder = variant ? 'ask-' + variant : 'ask';
     return voiceFolder(language, creature) + '/' + folder + '/' + bubble.cards[0];

@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
 import { cardLabel, DEFAULT_BOT_DELAY_MS, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
-import { hasTableVoice } from '@/lib/tableSpeech';
+import { hasTableVoice, slyCaption } from '@/lib/tableSpeech';
 import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';
@@ -51,7 +51,7 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[], langu
     const target = players.find(player => player.playerId === move.targetId);
     const kind = move.success ? 'given' : 'denied';
     const custom = language === 'en' && !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind].filter(taunt =>
-      taunt.avatarId === target.avatarId && AVATAR_IDS.includes(taunt.avatarId) && taunt.text && taunt.audioUrl,
+      taunt.avatarId === target.avatarId && (AVATAR_IDS.includes(taunt.avatarId) || taunt.avatarId==='avatar-13') && taunt.text && taunt.audioUrl,
     ) : undefined;
     if (custom?.length) {
       const taunt = custom[seed % custom.length];
@@ -59,6 +59,12 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[], langu
     }
     const creature = target ? getAvatarCreature(target.avatarId, target.displayName) : 'raccoon';
     const folder = move.success ? 'given' : 'deny';
+    if (creature === 'sly') {
+      const index = (move.voiceEventId ? hashString(move.voiceEventId) : seed) % 10;
+      if (language !== 'en') return { line:t(lines[index % lines.length]) };
+      const replyClip = `sly/${folder}/${kind}_lines${index}`;
+      return {line:slyCaption(replyClip),replyClip};
+    }
     const replies = language === 'en'
       ? (creature !== 'raccoon' ? avatarReplies[creature][kind] : undefined)
       : { ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast, 'pt-BR': portugueseVoices }[language][creature][kind];

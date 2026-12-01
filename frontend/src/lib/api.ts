@@ -597,3 +597,14 @@ export function saveMyTaunt(token: string, outcome: TauntOutcome, slot: 0 | 1,
   body: { text: string; avatarId: string }): Promise<{ slot: TauntSlot }> {
   return apiFetch(`/api/taunts/me/${outcome}/${slot}`, { method: 'PUT', token, body: JSON.stringify(body) });
 }
+
+export interface RewardProgress {
+  total: number;
+  catalog: {id:string; kind:'deck'|'avatar'; games:number}[];
+  equipped: {avatarId:string; deckId:string};
+  owned: string[];
+  unseen: string[];
+}
+export function rewardRequest<T>(path:string, token:string, method='GET', body?:unknown) {
+  return apiFetch<T>('/api/rewards/' + path, {token, method, body: body === undefined ? undefined : JSON.stringify(body)});
+}

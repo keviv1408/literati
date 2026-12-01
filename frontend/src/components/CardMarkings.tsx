@@ -10,7 +10,7 @@ const pips: Record<CardSuit, string> = {
 // The alternate rules can deal sevens, which have no hotel illustration.
 const sevenPips = [[67,70], [133,70], [100,110], [67,150], [133,150], [67,230], [133,230]];
 
-export default function CardMarkings({ rank, suit }: { rank: string; suit: CardSuit }) {
+export default function CardMarkings({ rank, suit, showSevenPips = true }: { rank: string; suit: CardSuit; showSevenPips?: boolean }) {
   const ink = suit === 'h' || suit === 'd' ? '#b51d17' : '#20211d';
   const corner = (
     <g>
@@ -26,7 +26,7 @@ export default function CardMarkings({ rank, suit }: { rank: string; suit: CardS
       <title>{`${rank} ${SUIT_SYMBOLS[suit]}`}</title>
       {corner}
       <g transform="translate(200 300) rotate(180)">{corner}</g>
-      {rank === '7' && sevenPips.map(([x, y]) => (
+      {showSevenPips && rank === '7' && sevenPips.map(([x, y]) => (
         <g key={x + '-' + y} transform={`translate(${x} ${y}) rotate(${y > 150 ? 180 : 0})`}>
           <path d={pips[suit]} transform="scale(.37) translate(-50 -50)" />
         </g>

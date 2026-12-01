@@ -1,4 +1,25 @@
 {
+  "rewards": {
+    "unlocked": "Unlocked {{names}}",
+    "signButton": "Sign in and save progress",
+    "equipSly": "Equip Sly",
+    "equipDeck": "Equip deck",
+    "collection": "Collection",
+    "avatars": "Avatars",
+    "decks": "Decks",
+    "equipped": "Equipped",
+    "taken": "Taken",
+    "equip": "Equip",
+    "preview": "Preview {{name}}",
+    "games": "{{count}} of {{goal}} games",
+    "first": "{{count}} of 3 games toward your first deck",
+    "oneMore": "One more game to unlock Sly.",
+    "signEquip": "Sign in to equip",
+    "signSave": "Sign in to count this game toward your unlocks.",
+    "browser": "Guest progress stays in this browser until you sign in.",
+    "saved": "{{count}} games saved",
+    "close": "Close"
+  },
   "shared": {
     "language": "Language",
     "english": "English",
@@ -88,6 +109,7 @@
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "codes": {
+      "SAVE_FAILED": "Reconnecting to verify the saved game.",
       "GAME_NOT_ACTIVE": "Game is not active",
       "NOT_YOUR_TURN": "It is not your turn",
       "PLAYER_NOT_FOUND": "Player not found",

@@ -4,7 +4,8 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import MoveSummaryContent from '@/components/MoveSummaryContent';
 import Link from 'next/link';
-import { useCallback, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useState } from 'react';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import Avatar from '@/components/Avatar';
 import CircularGameTable from '@/components/CircularGameTable';
@@ -45,15 +46,21 @@ function AnimalSelect({ label, player, avatar, disabled, onChange }: {
       <span className={styles.portrait} aria-hidden="true"><Avatar avatarId={avatar} displayName={player} size="sm" /></span>
       <span className={styles.pickerLabel}>{t('preview.playerLabel', { label, player })}</span>
       <select aria-label={label} value={avatar} disabled={disabled} onChange={event => onChange(event.target.value)}>
-        {AVATAR_IDS.map(id => <option key={id} value={id}>{CREATURE_NAMES[getAvatarCreature(id, '')]}</option>)}
+        {[...AVATAR_IDS, 'avatar-13'].map(id => <option key={id} value={id}>{CREATURE_NAMES[getAvatarCreature(id, '')]}</option>)}
       </select>
     </label>
   );
 }
 
 export default function AvatarPreviewPage() {
+  return <Suspense fallback={null}><AvatarPreview /></Suspense>;
+}
+
+function AvatarPreview() {
   useLanguage();
-  const [asker, setAsker] = useState('avatar-3');
+  const requestedAvatar = useSearchParams().get('avatar');
+  const [selectedAvatar, setAsker] = useState<string | null>(null);
+  const asker = selectedAvatar ?? (requestedAvatar && [...AVATAR_IDS, 'avatar-13'].includes(requestedAvatar) ? requestedAvatar : 'avatar-3');
   const [opponent, setOpponent] = useState('avatar-6');
   const [round, setRound] = useState<{ frames: Frame[]; index: number }>({ frames: [], index: 0 });
   const active = round.frames[round.index]?.result ?? null;
@@ -88,6 +95,7 @@ export default function AvatarPreviewPage() {
     for (const card of cards) {
       const step: Step = { kind: 'ask', asker: 'maya', target: 'ana', card, text: '' };
       const result = askPayloadFor(step, before)!;
+      result.voiceEventId = crypto.randomUUID();
       if (cards.length > 1) result.batchCardIds = cards;
       before = applyStep(before, step, PLAYERS);
       frames.push({ result, table: before });

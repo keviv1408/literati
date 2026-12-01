@@ -1,4 +1,25 @@
 {
+  "rewards": {
+    "unlocked": "Has desbloqueado {{names}}",
+    "signButton": "Iniciar sesión y guardar",
+    "equipSly": "Equipar a Sly",
+    "equipDeck": "Equipar baraja",
+    "collection": "Colección",
+    "avatars": "Avatares",
+    "decks": "Barajas",
+    "equipped": "Equipado",
+    "taken": "Ocupado",
+    "equip": "Equipar",
+    "preview": "Ver {{name}}",
+    "games": "{{count}} de {{goal}} partidas",
+    "first": "{{count}} de 3 partidas para tu primera baraja",
+    "oneMore": "Una partida más para desbloquear a Sly.",
+    "signEquip": "Inicia sesión para equipar tu recompensa.",
+    "signSave": "Inicia sesión para guardar esta partida.",
+    "browser": "Tu progreso se guarda en este navegador hasta que inicies sesión.",
+    "saved": "{{count}} partidas guardadas",
+    "close": "Cerrar"
+  },
   "shared": {
     "language": "Idioma",
     "english": "Inglés",
@@ -89,6 +110,7 @@
   "errors": {
     "generic": "Algo salió mal. Vuelve a intentarlo.",
     "codes": {
+      "SAVE_FAILED": "Reconectando para comprobar la partida guardada.",
       "GAME_NOT_ACTIVE": "La partida no está en curso",
       "NOT_YOUR_TURN": "No es tu turno",
       "PLAYER_NOT_FOUND": "No se encontró al jugador",

@@ -87,3 +87,25 @@ describe('handleSetAvatar', () => {
     expect(ws1.send).not.toHaveBeenCalled();
   });
 });
+
+it('lets an entitled registered seat select Sly', async () => {
+  const ws = createMockWs();
+  const clients = seed([{ws, userId: 'owner', isGuest: false, avatarId: 'avatar-1'}]);
+  _setSupabaseClientFactory(() => ({rpc: async () => ({data: {owned: ['avatar-13']}})}));
+  await handleSetAvatar({ws, userId: 'owner', clients, roomCode: ROOM}, {avatarId: 'avatar-13'});
+  expect(clients.get('owner').avatarId).toBe('avatar-13');
+});
+
+it('keeps a later starter selection when a pending Sly ownership lookup finishes', async () => {
+  const ws = createMockWs();
+  const clients = seed([{ ws, userId: 'owner', isGuest: false, avatarId: 'avatar-1' }]);
+  let finishLookup;
+  _setSupabaseClientFactory(() => ({ rpc: () => new Promise(resolve => { finishLookup = resolve; }) }));
+  const ctx = { ws, userId: 'owner', clients, roomCode: ROOM };
+  const selectingSly = handleSetAvatar(ctx, { avatarId: 'avatar-13' });
+  await handleSetAvatar(ctx, { avatarId: 'avatar-3' });
+  finishLookup({ data: { owned: ['avatar-13'] } });
+  await selectingSly;
+  expect(clients.get('owner').avatarId).toBe('avatar-3');
+  expect(ws.send).toHaveBeenCalledTimes(1);
+});

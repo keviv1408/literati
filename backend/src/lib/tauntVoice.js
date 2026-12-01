@@ -3,6 +3,7 @@
 const { WaveFile } = require('wavefile');
 
 const VOICES = {
+  'avatar-13': '3Drdg7QWqr45nZmYpXRP',
   'avatar-1': '9wuWjGIR6FYAWDzxx9um',
   'avatar-2': 'N2lVS1w4EtoT3dr4eOWO',
   'avatar-3': 'ZwLTvq6uCfb4W00YFl7F',
