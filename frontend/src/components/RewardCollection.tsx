@@ -1,37 +1,69 @@
 'use client';
-import { useEffect, useState } from 'react';
+
+import { useEffect, useId, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
-import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
 import { useLanguage } from '@/hooks/useLanguage';
-import { rewardName } from '@/lib/rewardNames';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
-import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
-import { CREATURE_NAMES } from './creatures/kind';
-import styles from './AvatarPlatform.module.css';
+import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
+import { rewardName } from '@/lib/rewardNames';
+import { AVATAR_IDS, getLegendaryCreature } from '@/utils/avatar';
 import AccountControls from './AccountControls';
-import Avatar from './Avatar';
-import AgentHueIntroduction from './AgentHueIntroduction';
-import PlayingCard from './PlayingCard';
+import RewardArt, { LockIcon } from './RewardArt';
+import styles from './RewardCollection.module.css';
 
-export default function RewardCollection({
-  onAvatar,
-  taken = [],
-  roomAvatar,
-  rematchRoundId,
-}: {
+type Props = {
   rematchRoundId?: string;
   roomAvatar?: string | null;
   onAvatar?: (id: string) => void;
   taken?: (string | null | undefined)[];
-}) {
+};
+
+export default function RewardCollection(props: Props) {
   useLanguage();
+  const [open, setOpen] = useState(false);
+  const { confirmed } = useRewards();
+  return (
+    <details className={styles.collection} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>{t('rewards.collection')}</summary>
+      {confirmed > 0 && <p role="status">{t('rewards.saved', { count: confirmed })}</p>}
+      {open && <Picker {...props} />}
+    </details>
+  );
+}
+
+function Picker({ onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
   const { catalog, progress, total, equip } = useRewards();
+  const [kind, setKind] = useState<'avatar' | 'deck'>('avatar');
   const [preview, setPreview] = useState('');
+  const [play, setPlay] = useState(0);
+  const stateId = useId();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => () => stopLegendaryVoice('preview'), []);
-  async function select(id: string, avatar: boolean) {
+
+  const avatar = kind === 'avatar';
+  const equipped = avatar ? progress?.equipped.avatarId : progress?.equipped.deckId;
+  const ids = [...catalog.filter(row => row.kind === kind).map(row => row.id),
+    ...(avatar ? AVATAR_IDS : ['impossible-hotel'])];
+  const id = preview || equipped || ids[0];
+  const name = rewardName(id);
+  const legendary = getLegendaryCreature(id);
+  const required = catalog.find(row => row.id === id)?.games ?? 0;
+  const owned = !!progress && (!required || progress.owned.includes(id));
+  const wearing = equipped === id && (!avatar || !onAvatar || roomAvatar === id);
+  const unavailable = avatar && taken.includes(id);
+
+  function _preview(choice: string) {
+    stopLegendaryVoice('preview');
+    setFailed(false);
+    setPreview(choice);
+    setPlay(value => value + 1);
+    const creature = getLegendaryCreature(choice);
+    if (creature) playLegendaryVoice(creature, 'preview');
+  }
+
+  async function _equip() {
     setBusy(true);
     setFailed(false);
     try {
@@ -43,94 +75,54 @@ export default function RewardCollection({
       setBusy(false);
     }
   }
-  return (
-    <details onToggle={(event) => {
-      if (!event.currentTarget.open) {
-        stopLegendaryVoice('preview');
-        setPreview('');
-      }
-    }} className="w-full rounded-lg border border-sage/40 p-3 text-start">
-      <summary className="cursor-pointer font-semibold">{t('rewards.collection')}</summary>
-      {(['avatar', 'deck'] as const).map((kind) => {
-        const avatar = kind === 'avatar';
-        const released = catalog.filter((row) => row.kind === kind).map((row) => row.id);
-        const ids = [...released, ...(avatar ? AVATAR_IDS : ['impossible-hotel'])];
-        const equipped = avatar ? progress?.equipped.avatarId : progress?.equipped.deckId;
+
+  return <>
+    <div className={styles.switcher} role="group" aria-label={t('rewards.collection')}>
+      {(['avatar', 'deck'] as const).map(type => (
+        <button type="button" key={type} aria-pressed={kind === type} onClick={() => {
+          if (kind === type) return;
+          stopLegendaryVoice('preview');
+          setKind(type);
+          setPreview('');
+          setFailed(false);
+        }}>{t(type === 'avatar' ? 'rewards.avatars' : 'rewards.decks')}</button>
+      ))}
+    </div>
+    <section className={styles.spotlight} aria-label={t('rewards.preview', { name })}>
+      <div className={styles.portrait} key={id + play}>
+        <RewardArt id={id} kind={kind} mode="preview" />
+      </div>
+      <div className={styles.caption}>
+        <h3>{name}</h3>
+        {legendary && <p>{t(`rewards.${legendary}.preview`)}</p>}
+        {wearing ? <span className={styles.wearing}><span aria-hidden="true">✓ </span><span>{t('rewards.equipped')}</span></span>
+          : owned ? <button type="button" className={styles.equip} disabled={busy || unavailable}
+              onClick={() => void _equip()}>{t(unavailable ? 'rewards.taken' : 'rewards.equip')}</button>
+          : required > 0 && <span className={styles.progress}>
+              {t('rewards.games', { count: Math.min(total, required), goal: required })}
+            </span>}
+        {onAvatar && !progress && required > 0 && total >= required && !isAndroidBuild() &&
+          <AccountControls signInOnly signInLabel={t('rewards.signEquip')} />}
+        {failed && <p role="alert">{t('account.saveFailed')}</p>}
+      </div>
+    </section>
+    <div className={styles.grid} role="group" aria-label={t(avatar ? 'rewards.avatars' : 'rewards.decks')}>
+      {ids.map(choice => {
+        const locked = catalog.some(row => row.id === choice) && !progress?.owned.includes(choice);
+        const label = rewardName(choice);
+        const active = choice === equipped && (!avatar || !onAvatar || roomAvatar === choice);
         return (
-          <section key={kind} className="mt-3">
-            <h3 className="font-semibold">{t(avatar ? 'rewards.avatars' : 'rewards.decks')}</h3>
-            {ids
-              .sort((a, b) => Number(b === equipped) - Number(a === equipped))
-              .map((id) => {
-                const legendary = getLegendaryCreature(id);
-                const name = avatar && !legendary ? CREATURE_NAMES[getAvatarCreature(id, '')] : rewardName(id);
-                const required = catalog.find((row) => row.id === id)?.games ?? 0;
-                const owned = !!progress && (!required || progress.owned.includes(id));
-                return (
-                  <div key={id} className="border-b border-sage/25 py-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {preview === id && legendary && legendary !== 'agent-hue' ? (
-                        <span data-creature={legendary} className={styles.greeting} aria-hidden="true" />
-                      ) : (
-                        avatar && <Avatar avatarId={id} displayName={name} size="sm" />
-                      )}
-                      <button
-                        type="button"
-                        className="min-h-10 underline"
-                        aria-label={t('rewards.preview', { name })}
-                        onClick={() => {
-                          stopLegendaryVoice('preview');
-                          setPreview(preview === id ? '' : id);
-                          if (legendary && legendary !== 'agent-hue' && preview !== id) playLegendaryVoice(legendary, 'preview');
-                        }}
-                      >
-                        {name}
-                      </button>
-                      {equipped === id && (!avatar || !onAvatar || roomAvatar === id) ? (
-                        <span>{t('rewards.equipped')}</span>
-                      ) : owned ? (
-                        <button
-                          type="button"
-                          disabled={busy || taken.includes(id)}
-                          onClick={() => void select(id, avatar)}
-                        >
-                          {t(taken.includes(id) ? 'rewards.taken' : 'rewards.equip')}
-                        </button>
-                      ) : (
-                        required > 0 && (
-                          <span>
-                            {t('rewards.games', { count: Math.min(total, required), goal: required })}
-                          </span>
-                        )
-                      )}
-                    </div>
-                    {preview === id && onAvatar && !progress && required > 0 && total >= required && !isAndroidBuild() && (
-                      <AccountControls signInOnly signInLabel={t('rewards.signEquip')} />
-                    )}
-                    {preview === id && legendary && (legendary === 'agent-hue'
-                      ? <AgentHueIntroduction mode="preview" />
-                      : <p>{t(`rewards.${legendary}.preview`)}</p>)}
-                    {preview === id &&
-                      (avatar ? (
-                        <iframe
-                          className="h-[30rem] w-full border-0"
-                          title={name}
-                          src={id === 'avatar-16' ? '/avatar-preview/sir-stretchalot' : '/avatar-preview?avatar=' + encodeURIComponent(id)}
-                        />
-                      ) : (
-                        <div className="flex gap-1 py-2">
-                          {['1_s', '7_d', '12_h'].map((card) => (
-                            <PlayingCard key={card} cardId={card} deckId={id} />
-                          ))}
-                        </div>
-                      ))}
-                  </div>
-                );
-              })}
-          </section>
+          <button type="button" key={choice} aria-pressed={id === choice}
+            aria-describedby={active || locked ? stateId + choice : undefined}
+            aria-label={t('rewards.preview', { name: label })} onClick={() => _preview(choice)}>
+            <div className={styles.thumb}><RewardArt id={choice} kind={kind} /></div>
+            <span>{label}</span>
+            {active
+              ? <small id={stateId + choice}><span aria-hidden="true">✓</span><span className="sr-only">{t('rewards.equipped')}</span></small>
+              : locked && <small id={stateId + choice}><LockIcon /><span className="sr-only">{t('rewards.locked')}</span></small>}
+          </button>
         );
       })}
-      {failed && <p role="alert">{t('account.saveFailed')}</p>}
-    </details>
-  );
+    </div>
+  </>;
 }

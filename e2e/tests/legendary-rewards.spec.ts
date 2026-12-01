@@ -14,6 +14,12 @@ const origin = 'http://localhost:3011';
 const api = 'http://localhost:3012/api';
 const localAuth = 'http://127.0.0.1:54321';
 
+async function _previewReward(page: Page, name: string, kind: 'Avatars' | 'Decks') {
+  await page.getByRole('button', { name: kind, exact: true }).click();
+  await page.getByRole('button', { name: 'Preview ' + name, exact: true }).click();
+  return page.getByRole('region', { name: 'Preview ' + name, exact: true });
+}
+
 async function signIn(context: BrowserContext, anonKey: string, email: string, password: string) {
   const cookies = new Map<string, string>();
   const client = createServerClient(localAuth, anonKey, {
@@ -297,7 +303,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
     await page.goto('/settings');
     await page.getByText('Collection', { exact: true }).click();
     for (const name of ['Sly', 'Monsoon Matchbox', 'Last Train Home']) {
-      const item = page.getByRole('button', { name: 'Preview ' + name, exact: true }).locator('..');
+      const item = await _previewReward(page, name, name === 'Sly' ? 'Avatars' : 'Decks');
       await item.getByRole('button', { name: 'Equip', exact: true }).click();
       await expect(item.getByText('Equipped', { exact: true })).toBeVisible();
     }
@@ -315,7 +321,10 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
       const device = await fresh.newPage();
       await device.goto('/settings');
       await device.getByText('Collection', { exact: true }).click();
-      await expect(device.getByText('Equipped', { exact: true })).toHaveCount(2);
+      for (const [name, kind] of [['Sly', 'Avatars'], ['Last Train Home', 'Decks']] as const) {
+        const item = await _previewReward(device, name, kind);
+        await expect(item.getByText('Equipped', { exact: true })).toBeVisible();
+      }
     } finally {
       await fresh.close();
     }
@@ -381,6 +390,7 @@ test('combines two account games with three guest games and deals the equipped i
       other = await routeGameSocket(opponent),
       watching = await routeGameSocket(watcher);
     await page.goto('/');
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: /Play now!/ }).click();
     const creating = page.waitForResponse(
       (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/rooms',
@@ -393,17 +403,14 @@ test('combines two account games with three guest games and deals the equipped i
     await opponent.getByTestId('join-room-btn').click();
     await expect(page.getByTestId('lobby-player-count')).toHaveText(/^2\/6/);
     await opponent.getByText('Collection', { exact: true }).click();
-    const preview = opponent.getByRole('button', { name: 'Preview Monsoon Matchbox' });
-    await preview.click();
-    await expect(preview.locator('../..').getByText('0 of 10 games')).toBeVisible();
-    await expect(preview.locator('../..').locator('[style*="monsoon-matchbox-sevens"]')).toBeVisible();
+    const preview = await _previewReward(opponent, 'Monsoon Matchbox', 'Decks');
+    await expect(preview.getByText('0 of 10 games')).toBeVisible();
+    await expect(preview.locator('[style*="monsoon-matchbox-sevens"]')).toBeVisible();
     for (const [id, name, games] of [
       ['museum-of-small-disasters', 'Museum of Small Disasters', 25],
       ['one-square-of-garden', 'One Square of Garden', 50],
     ] as const) {
-      const button = opponent.getByRole('button', { name: 'Preview ' + name });
-      await button.click();
-      const item = button.locator('../..');
+      const item = await _previewReward(opponent, name, 'Decks');
       await expect(item.getByText(`0 of ${games} games`)).toBeVisible();
       await expect(item.locator(`[style*="${id}-sevens"]`)).toBeVisible();
       await expect(item.getByRole('button', { name: 'Equip', exact: true })).toHaveCount(0);
@@ -550,16 +557,14 @@ test('unlocks Monsoon at ten and renders the same seven in each player’s equip
       clients.push({ id, context, page, wire: await routeGameSocket(page) });
       await page.goto('/settings');
       await page.getByText('Collection', { exact: true }).click();
-      const preview = page.getByRole('button', { name: 'Preview Monsoon Matchbox' });
-      await preview.click();
-      const item = preview.locator('../..');
+      const item = await _previewReward(page, 'Monsoon Matchbox', 'Decks');
       await expect(item.locator('[style*="monsoon-matchbox-sevens"]')).toBeVisible();
       if (games === 8) {
         await expect(item.getByText('8 of 10 games')).toBeVisible();
         await expect(item.getByRole('button', { name: 'Equip', exact: true })).toHaveCount(0);
       } else {
         await expect(item.getByRole('button', { name: 'Equip', exact: true })).toBeVisible();
-        const train = page.getByRole('button', { name: 'Preview Last Train Home' }).locator('..');
+        const train = await _previewReward(page, 'Last Train Home', 'Decks');
         await train.getByRole('button', { name: 'Equip', exact: true }).click();
         await expect(train.getByText('Equipped', { exact: true })).toBeVisible();
       }
@@ -734,7 +739,10 @@ for (const cast of [
         last.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
           assignment: Object.fromEntries(finish.cards.map(card => [card, owner.id])) }));
         for (const client of clients) {
-          await expect(client.page.getByText(words[client.voice + '/unlock'], { exact: true })).toBeVisible({ timeout: 15000 });
+          await expect(client.page.getByText('Collection', { exact: true })).toBeVisible({ timeout: 15000 });
+          await expect(client.page.getByRole('dialog')).toHaveCount(0);
+          await client.page.goto('/');
+          await expect(client.page.getByRole('dialog').getByRole('button', { name: 'Unwrap the deck' })).toBeVisible();
         }
       }
       for (const client of clients) {
@@ -777,13 +785,12 @@ for (const [name, rewardId, milestone, introCreature] of [
       const ownerPage = await member.newPage(), ownerWire = await routeGameSocket(ownerPage);
       await ownerPage.goto('/settings');
       const messages = JSON.parse(readFileSync(path.resolve(__dirname, `../../frontend/src/locales/en-${introCreature}.json`), 'utf8'));
-      const intro = messages[introCreature + '/unlock'];
-      await expect(ownerPage.getByText(intro, { exact: true })).toBeVisible();
+      const kind = rewardId.startsWith('avatar-') ? 'Avatars' : 'Decks';
+      await expect(ownerPage.getByRole('dialog')).toHaveCount(0);
       await ownerPage.getByText('Collection', { exact: true }).click();
-      const ownerItem = ownerPage.getByRole('button', { name: 'Preview ' + name }).locator('..');
-      if (!rewardId.startsWith('avatar-')) {
-        await ownerItem.getByRole('button', { name: 'Preview ' + name }).click();
-        const sample = ownerItem.locator('..');
+      const ownerItem = await _previewReward(ownerPage, name, kind);
+      if (kind === 'Decks') {
+        const sample = ownerItem;
         await expect(sample.locator(`[style*="${rewardId}-48"]`)).toHaveCount(2);
         await expect(sample.getByLabel('7 of Diamonds', { exact: true }).locator(`[style*="${rewardId}-sevens"]`)).toBeVisible();
         const previewPath = testInfo.outputPath(rewardId + '.png');
@@ -794,8 +801,23 @@ for (const [name, rewardId, milestone, introCreature] of [
       await expect(ownerItem.getByText('Equipped', { exact: true })).toBeVisible();
       await ownerPage.reload();
       await ownerPage.getByText('Collection', { exact: true }).click();
+      await _previewReward(ownerPage, name, kind);
       await expect(ownerItem.getByText('Equipped', { exact: true })).toBeVisible();
-      await expect(ownerPage.getByText(intro, { exact: true })).toHaveCount(0);
+      await ownerPage.goto('/');
+      const gift = ownerPage.getByRole('dialog');
+      for (;;) {
+        const open = gift.getByRole('button', { name: /^(Unwrap the deck|Meet your avatar)$/ });
+        await open.click();
+        const last = await gift.getByRole('heading', { name, exact: true }).isVisible();
+        if (last && kind === 'Avatars')
+          await expect(gift.getByText(messages[introCreature + '/unlock'], { exact: true })).toBeVisible();
+        await gift.getByRole('button', { name: last ? 'Reward trail' : 'Open next gift' }).click();
+        if (last) break;
+      }
+      await expect(gift.getByRole('heading', { name: 'Reward trail' })).toBeVisible();
+      await ownerPage.reload();
+      await expect(ownerPage.getByRole('button', { name: 'Reward trail' })).toBeVisible();
+      await expect(gift).toHaveCount(0);
 
       const key = randomUUID();
       const login = await request.post(api + '/auth/guest', { data: { displayName: 'Guest', recoveryKey: key } });
@@ -814,14 +836,12 @@ for (const [name, rewardId, milestone, introCreature] of [
         const text = count < milestone ? `One more game to unlock ${name}.` : name;
         await expect(guestPage.locator('strong').filter({ hasText: new RegExp('^' + text + '$') })).toBeVisible({ timeout: 15000 });
         await guestPage.getByText('Collection', { exact: true }).click();
-        const preview = guestPage.getByRole('button', { name: 'Preview ' + name });
-        await preview.click();
-        const item = preview.locator('../..');
+        const item = await _previewReward(guestPage, name, kind);
         await expect(item.getByText(`${count} of ${milestone} games`)).toBeVisible();
         if (rewardId.startsWith('avatar-')) {
           await expect(item.getByText(messages[introCreature + '/preview'], { exact: true })).toBeVisible();
-          const previewRoute = rewardId === 'avatar-16' ? '/avatar-preview/sir-stretchalot' : '/avatar-preview?avatar=' + rewardId;
-          await expect(item.locator('iframe')).toHaveAttribute('src', previewRoute);
+          await expect(item.locator('iframe')).toHaveCount(0);
+          await expect(item.locator('[data-creature="' + introCreature + '"]')).toBeVisible();
         } else {
           await expect(item.locator(`[style*="${rewardId}-sevens"]`)).toBeVisible();
         }
@@ -830,9 +850,9 @@ for (const [name, rewardId, milestone, introCreature] of [
       }
       await signIn(guest, env.SUPABASE_ANON_KEY, claimant.email, password);
       await guestPage.goto('/settings');
-      await expect(guestPage.getByRole('status').filter({ hasText: milestone + ' games saved' }).first()).toBeVisible();
       await guestPage.getByText('Collection', { exact: true }).click();
-      const earned = guestPage.getByRole('button', { name: 'Preview ' + name }).locator('..');
+      await expect(guestPage.getByRole('status').filter({ hasText: milestone + ' games saved' }).first()).toBeVisible();
+      const earned = await _previewReward(guestPage, name, kind);
       await earned.getByRole('button', { name: 'Equip', exact: true }).click();
       await expect(earned.getByText('Equipped', { exact: true })).toBeVisible();
     } finally {

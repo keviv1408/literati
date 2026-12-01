@@ -12,14 +12,14 @@ import PlayingCard from './PlayingCard';
 import RewardCollection from './RewardCollection';
 
 export default function RewardResults({ token, guest, receiptStored, rematchRoundId }: { rematchRoundId?: string; receiptStored?: boolean; token: string | null; guest: boolean }) {
-  const { catalog, total, progress, setResultsVisible, equip } = useRewards();
+  const { catalog, total, progress, refresh, equip } = useRewards();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (!token) return;
     if (!guest) {
-      setResultsVisible(true);
-      return () => setResultsVisible(false);
+      refresh();
+      return;
     }
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -39,7 +39,7 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
       live = false;
       clearTimeout(timer);
     };
-  }, [guest, token, setResultsVisible]);
+  }, [guest, token, refresh]);
   const milestone = catalog.find((item) => item.games === total);
   const next = catalog.find((item) => item.games > total);
   const featured = milestone ?? next ?? catalog.at(-1);
