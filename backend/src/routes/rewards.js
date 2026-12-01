@@ -88,6 +88,22 @@ router.patch('/equipment', async (req, res, next) => {
     next(error);
   }
 });
+router.post('/seen/:id', async (req, res, next) => {
+  try {
+    const db = getSupabaseClient();
+    const { id } = req.params;
+    const progress = await getRewardProgress(db, req.user.id);
+    if (!progress.owned.includes(id)) return res.sendStatus(403);
+    const { error } = await db.from('reward_reveals').upsert(
+      { account_id: req.user.id, reward_id: id },
+      { onConflict: 'account_id,reward_id', ignoreDuplicates: true },
+    );
+    if (error) throw error;
+    res.json({ ids: [id] });
+  } catch (error) {
+    next(error);
+  }
+});
 router.post('/seen', async (req, res, next) => {
   try {
     const { data, error } = await getSupabaseClient().rpc('consume_reward_reveals', { owner: req.user.id });

@@ -1,3 +1,6 @@
+import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
+import { CREATURE_NAMES } from '@/components/creatures/kind';
+
 const names: Record<string, string> = {
   'avatar-13': 'Sly',
   'avatar-14': 'Mango',
@@ -11,5 +14,6 @@ const names: Record<string, string> = {
 };
 
 export function rewardName(id: string) {
+  if (AVATAR_IDS.includes(id)) return CREATURE_NAMES[getAvatarCreature(id, '')];
   return names[id] ?? id;
 }

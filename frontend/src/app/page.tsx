@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useGuestSession } from '@/hooks/useGuestSession';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useAccount } from '@/contexts/AccountContext';
+import HomeRewards from '@/components/home/HomeRewards';
 import ProfilePanel from '@/components/home/ProfilePanel';
 import { useGuest } from '@/contexts/GuestContext';
 import { recentPlayerRoomCodes } from '@/lib/roomMembership';
@@ -174,6 +175,7 @@ export default function Home() {
           <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><use href="/icons/high-diamond.svg#diamond" /></svg>
           {t('home.literati')}
         </a>
+        <HomeRewards />
         <ProfilePanel
           guestName={mounted && !accountLoading && !account && hasName ? guestSession?.displayName : undefined}
           changeDisabled={checking || Boolean(current?.failed)}

@@ -1,5 +1,6 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { RewardsProvider, useRewards } from '@/contexts/RewardsContext';
+import HomeRewards from '@/components/home/HomeRewards';
 import TranslationProvider from '@/components/TranslationProvider';
 import { i18n } from '@/lib/i18n';
 import * as legendaryVoice from '@/lib/legendaryVoice';
@@ -76,31 +77,39 @@ it('bounds guest catalog retries with receipts pending and restores rewards on r
   expect(localStorage.getItem(receiptKeyPrefix + 'guest')).toBe('1');
 });
 
-it('waits for the profile language before the introduction and translates an open notice', async () => {
+it('keeps gifts unseen outside home and plays a translated introduction on request', async () => {
   void i18n.changeLanguage('en');
   mockProfile = { profile: null, failed: false };
   localStorage.setItem(receiptKeyPrefix + 'first', '1');
-  localStorage.setItem(receiptKeyPrefix + 'second', '1');
   const play = jest.spyOn(legendaryVoice, 'playLegendaryVoice');
   const audio = jest.spyOn(window, 'Audio');
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
   request.mockResolvedValueOnce({
-    confirmed: 2, settled: ['first', 'second'], progress: {
-      total: 15, unseen: ['avatar-14'], catalog: [{ games: 15, id: 'avatar-14', kind: 'avatar' }],
+    confirmed: 1, settled: ['first'], progress: {
+      total: 15, unseen: ['avatar-14'], owned: ['avatar-14'], catalog: [{ games: 15, id: 'avatar-14', kind: 'avatar' }],
     },
-  }).mockResolvedValueOnce({ ids: ['avatar-14'] });
-  const tree = () => <TranslationProvider><RewardsProvider>table</RewardsProvider></TranslationProvider>;
-  const { rerender, unmount } = render(tree());
+  });
+  function tree(home: boolean) {
+    return <TranslationProvider><RewardsProvider>{home ? <HomeRewards /> : 'table'}</RewardsProvider></TranslationProvider>;
+  }
+  const { rerender } = render(tree(false));
   await advance(100);
   expect(request).not.toHaveBeenCalled();
-  expect(play).not.toHaveBeenCalled();
   mockProfile = { profile: { default_language: 'ja' }, failed: false };
-  rerender(tree());
+  rerender(tree(false));
   await advance(0);
-  expect(screen.getByRole('status')).toHaveTextContent('2戦を保存しました · Mangoを獲得しました');
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  rerender(tree(true));
+  fireEvent.click(screen.getByRole('button', { name: '仲間に会う' }));
+  expect(screen.getByRole('heading', { name: 'Mango' })).toBeVisible();
   expect(play).toHaveBeenCalledTimes(1);
   expect(audio).not.toHaveBeenCalled();
   await act(async () => { await i18n.changeLanguage('en'); });
-  expect(screen.getByRole('status')).toHaveTextContent('2 games saved · Unlocked Mango');
+  expect(screen.getByRole('dialog')).toHaveTextContent('you earned yourself a partner');
   expect(play).toHaveBeenCalledTimes(1);
-  unmount();
+  request.mockResolvedValueOnce({ ids: ['avatar-14'] });
+  await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reward trail' })); });
+  expect(request).toHaveBeenLastCalledWith('seen/avatar-14', 'token', 'POST');
 });
