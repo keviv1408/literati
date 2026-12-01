@@ -639,18 +639,21 @@ for (const cast of [
         }
         const page = await context.newPage();
         const scheduled: { clip: string; phase: string; cardId: string; voiceEventId: string }[] = [];
+        const finished = new Set<string>();
         page.on('console', message => {
           if (!message.text().startsWith('[table-voice] ')) return;
           const event = JSON.parse(message.text().slice('[table-voice] '.length));
           if (event.event === 'scheduled') scheduled.push(event);
+          if (event.event === 'ended' && !event.interrupted) finished.add(event.voiceEventId + ':' + event.clip);
         });
-        clients.push({ ...player, context, page, id, wire: await routeGameSocket(page), scheduled });
+        clients.push({ ...player, context, page, id, wire: await routeGameSocket(page), scheduled, finished });
       }
       const [owner, other] = clients;
       const hand = await finalHand(db, owner.id, other.id, false, cast[0].id, 'remove_2s', false, true, cast[1].id);
       const sockets = await Promise.all(clients.map(c => enter(c.page, c.wire, hand.code)));
       for (const { page } of clients) {
         for (const player of cast) await expect(page.locator(`.speech-avatar[data-creature="${player.voice}"]`).first()).toBeVisible();
+        await expect(page.locator('aside').filter({ hasText: 'Unlocked' })).toHaveCount(0);
         await page.keyboard.press('Shift');
       }
       const [firstCard, missingCard] = [hand.cards[2], hand.cards[5]];
@@ -717,7 +720,21 @@ for (const cast of [
         });
         const [clips] = await Promise.all([Promise.all(captions), Promise.all(grips), hiddenBack]);
         expect(clips[0]).toEqual(clips[1]);
+        for (const client of clients) {
+          await expect.poll(() => clips[0].every(clip => client.finished.has(result.voiceEventId + ':' + clip)), { timeout: 15000 }).toBe(true);
+        }
         await expect.poll(() => !publicStateAt(socket).askHandoffFrom, { timeout: 15000 }).toBe(true);
+      }
+      if (cast[0].id === 'avatar-15') {
+        const progress = await db.query('select reward_progress($1) as rewards', [owner.id]);
+        expect(progress.rows[0].rewards.unseen).toContain('avatar-15');
+        const finish = await finalHand(db, owner.id, other.id, false, cast[0].id, 'remove_2s', false, false, cast[1].id);
+        const [last] = await Promise.all(clients.map(c => enter(c.page, c.wire, finish.code)));
+        last.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
+          assignment: Object.fromEntries(finish.cards.map(card => [card, owner.id])) }));
+        for (const client of clients) {
+          await expect(client.page.getByText(words[client.voice + '/unlock'], { exact: true })).toBeVisible({ timeout: 15000 });
+        }
       }
       for (const client of clients) {
         await testInfo.attach(client.voice + '-playback', { body: JSON.stringify(client.scheduled, null, 2), contentType: 'application/json' });

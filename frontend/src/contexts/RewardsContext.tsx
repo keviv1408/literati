@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useSelectedLayoutSegment } from 'next/navigation';
 import AgentHueIntroduction from '@/components/AgentHueIntroduction';
 import styles from '@/components/AvatarPlatform.module.css';
 import { useAccount, useAccountProfile } from './AccountContext';
@@ -15,13 +16,13 @@ const Rewards = createContext<{
   catalog: RewardProgress['catalog'];
   progress: RewardProgress | null;
   total: number;
-  refresh: () => void;
+  setResultsVisible: (visible: boolean) => void;
   equip: (changes: { avatarId?: string; deckId?: string; rematchRoundId?: string }) => Promise<void>;
 }>({
   catalog: [],
   progress: null,
   total: 0,
-  refresh: () => {},
+  setResultsVisible: () => {},
   equip: async () => {},
 });
 export const useRewards = () => useContext(Rewards);
@@ -36,6 +37,8 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
 function RewardsState({ children, token }: { children: ReactNode; token?: string }) {
   useLanguage();
   const profile = useAccountProfile();
+  const [resultsVisible, setResultsVisible] = useState(false);
+  const canReveal = useSelectedLayoutSegment() !== 'game' || resultsVisible;
   const waitingForProfile = !!profile && !profile.profile && !profile.failed;
   useEffect(() => () => stopLegendaryVoice('unlock'), []);
   const [progress, setProgress] = useState<RewardProgress | null>(null);
@@ -43,9 +46,14 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
   const [count, setCount] = useState(0);
   const [entrance, setEntrance] = useState<ReturnType<typeof getLegendaryCreature>>();
   const [notice, setNotice] = useState<{ confirmed: number; ids: string[] } | null>(null);
+  if (!canReveal && notice) {
+    setNotice(null);
+    setEntrance(undefined);
+  }
   const [attempt, setAttempt] = useState(0);
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   useEffect(() => {
+    if (!canReveal) stopLegendaryVoice('unlock');
     if (token && waitingForProfile) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -71,7 +79,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
           settleReceipts(claim.settled);
           next = claim.progress;
           confirmed = claim.confirmed;
-          if (confirmed) {
+          if (confirmed && canReveal) {
             setEntrance(undefined);
             setNotice({ confirmed, ids: [] });
           }
@@ -79,7 +87,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
         } else next = await rewardRequest<RewardProgress>('me', token);
         if (!active) return;
         setProgress(next);
-        if (next.unseen.length) {
+        if (next.unseen.length && canReveal) {
           const { ids } = await rewardRequest<{ ids: string[] }>('seen', token, 'POST');
           if (!active || !ids.length) return;
           setNotice({ confirmed, ids });
@@ -110,7 +118,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('reward-progress', refresh);
     };
-  }, [token, attempt, refresh, waitingForProfile]);
+  }, [token, attempt, refresh, waitingForProfile, canReveal]);
   async function equip(changes: { avatarId?: string; deckId?: string; rematchRoundId?: string }) {
     if (!token) return;
     setProgress(await rewardRequest<RewardProgress>('equipment', token, 'PATCH', changes));
@@ -123,7 +131,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
         progress,
         total: progress?.total ?? count,
         equip,
-        refresh,
+        setResultsVisible,
       }}
     >
       {notice && (
