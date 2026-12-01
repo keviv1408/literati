@@ -191,6 +191,7 @@ export function useAskResultAnimations(
     askSpeechBubble = {
       seat, variant: 'ask', text: '', cards, targetName,
       askerId: active.tableAsk.isBatch ? undefined : active.result.askerId,
+      askPatternSeed: !active.tableAsk.isBatch && active.result.voiceEventId ? _stableHash(active.result.voiceEventId) : undefined,
       leadInKey, leadIn: leadInKey ? t(leadInKey) : '',
       questionKey: targetName ? 'named' : 'unnamed',
     };
