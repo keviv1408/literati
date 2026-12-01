@@ -868,7 +868,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
                   <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
                     {t('lobby.yourAvatar')}
                   </span>
-                  <RewardCollection onAvatar={setAvatar} taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)}/>
+                  <RewardCollection roomAvatar={myWsPlayer.avatarId} onAvatar={setAvatar} taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)}/>
                   <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={setAvatar}
                     taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)} />
                 </div>

@@ -17,6 +17,10 @@ revoke all on public.reward_reveals from public, anon, authenticated;
 grant select,insert on public.reward_reveals to service_role;
 alter table public.user_profiles add column deck_id text not null default 'impossible-hotel';
 
+revoke select on public.user_profiles from public, anon, authenticated;
+grant select (id, display_name, avatar_id, created_at, updated_at, default_language)
+  on public.user_profiles to anon, authenticated;
+
 create function public.reward_total(owner uuid) returns bigint
 language sql stable set search_path='' as $$
   select coalesce((select games_completed from public.user_stats where user_id=owner),0)

@@ -145,6 +145,7 @@ export type PartialSelectionPayload =
   | { flow: 'declare'; halfSuitId: string; assignment?: Record<string, string> };
 
 export interface UseGameSocketReturn {
+  receiptStored?: boolean;
   wsStatus: GameWsStatus;
   myPlayerId: string | null;
   myHand: CardId[];
@@ -402,6 +403,7 @@ export function useGameSocket({
   onRematchStarting,
   onGameInit,
 }: UseGameSocketOptions): UseGameSocketReturn {
+  const [receiptStored, setReceiptStored] = useState(false);
   const [wsStatus, setWsStatus]         = useState<GameWsStatus>('idle');
   const [myPlayerId, setMyPlayerId]      = useState<string | null>(null);
   const [myHand, setMyHand]              = useState<CardId[]>([]);
@@ -523,6 +525,7 @@ export function useGameSocket({
     const onMessage = (msg: Record<string, unknown>) => {
       switch (msg.type) {
         case 'game_init': {
+          setReceiptStored(false);
           confirmSocket();
           setLastDeclareResult(null);
           const payload = msg as unknown as {
@@ -814,7 +817,10 @@ export function useGameSocket({
         }
 
         case 'reward_receipt':
-          if (typeof msg.receipt === 'string') recordReceipt(msg.receipt);
+          if (typeof msg.receipt === 'string') {
+            recordReceipt(msg.receipt);
+            setReceiptStored(true);
+          }
           break;
 
         case 'game_over': {
@@ -1131,6 +1137,7 @@ export function useGameSocket({
   const retryNow = useCallback(() => socketRef.current?.retryNow(), []);
 
   return {
+    receiptStored,
     wsStatus,
     myPlayerId,
     myHand,

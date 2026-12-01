@@ -32,7 +32,7 @@ async function finalHand(db: Pool, guest: string, member: string, loss: boolean,
   const id = randomUUID(),
     generation = randomUUID(),
     code = id.slice(0, 6).toUpperCase();
-  const watch = randomUUID().replaceAll('-', '');
+  const watch = randomUUID().replaceAll('-', '').toUpperCase();
   const seats = Array.from({ length: 6 }, (_, i) => ({
     playerId: i === 0 ? guest : i === 1 ? member : randomUUID(),
     seatIndex: i,
@@ -106,7 +106,7 @@ async function playRematch(first: GameSocket, second: GameSocket) {
             socket.frames.findLastIndex((frame) => frame.msg.type === 'game_init'),
           );
           const selection = since.findLast((frame) => frame.msg.type === 'post_declaration_timer');
-          const handoff = since.findLast((frame) => frame.msg.type === 'turn_selection_result');
+          const handoff = since.findLast((frame) => frame.msg.type === 'post_declaration_turn_selected');
           if (
             selection &&
             selection.msg.declarerId === init.myPlayerId &&
@@ -183,9 +183,18 @@ test('saves five guest finishes and equips both items across two browsers', asyn
       wire = await routeGameSocket(page);
     const opponent = await second.newPage(),
       other = await routeGameSocket(opponent);
+    const spectator = await browser.newPage({ baseURL: origin });
+    const spectatorWire = await routeGameSocket(spectator);
     for (let n = 1; n <= 4; n++) {
-      const { code, cards } = await finalHand(db, session.sessionId, member.id, n === 1);
+      const { code, cards, watch } = await finalHand(db, session.sessionId, member.id, n === 1);
       const [socket, observer] = await Promise.all([enter(page, wire, code), enter(opponent, other, code)]);
+      if (n === 1) {
+        await page.route('**/api/rewards/guest', (route) => route.fulfill({ status: 401, body: '{}' }));
+        await spectator.goto('/game/' + code + '?spectatorToken=' + watch);
+        await expect
+          .poll(() => spectatorWire.sockets.some((socket) => findFrame(socket, 'spectator_init')))
+          .toBe(true);
+      }
       socket.server!.send(
         JSON.stringify({
           type: 'declare_suit',
@@ -195,6 +204,21 @@ test('saves five guest finishes and equips both items across two browsers', asyn
       );
       await expect.poll(() => !!findFrame(socket, 'reward_receipt')).toBe(true);
       expect(findFrame(observer, 'reward_receipt')).toBeUndefined();
+      if (n === 1) {
+        const watching = spectatorWire.sockets.at(-1)!;
+        await expect.poll(() => !!findFrame(watching, 'game_over')).toBe(true);
+        expect(findFrame(watching, 'reward_receipt')).toBeUndefined();
+        expect(
+          await spectator.evaluate(() =>
+            Object.keys(localStorage).some((key) => key.startsWith('literati.reward.receipt.')),
+          ),
+        ).toBe(false);
+        await expect(page.getByText('Sign in and save progress', { exact: true }).first()).toBeVisible({
+          timeout: 10000,
+        });
+        await page.unroute('**/api/rewards/guest');
+        await spectator.close();
+      }
       await expect
         .poll(() =>
           page.evaluate(
@@ -242,7 +266,9 @@ test('saves five guest finishes and equips both items across two browsers', asyn
     });
     const token = await signIn(first, env.SUPABASE_ANON_KEY, owner.email, password);
     await page.goto('/');
-    await expect(page.getByRole('status').filter({ hasText: '5 games saved' }).first()).toBeVisible({ timeout: 20000 });
+    await expect(page.getByRole('status').filter({ hasText: '5 games saved' }).first()).toBeVisible({
+      timeout: 20000,
+    });
     await page.goto('/settings');
     await page.getByText('Collection', { exact: true }).click();
     for (const name of ['Sly', 'Last Train Home']) {
@@ -284,5 +310,82 @@ test('saves five guest finishes and equips both items across two browsers', asyn
     await first.close();
     await second.close();
     await db.end();
+  }
+});
+
+test('combines two account games with three guest games and deals the equipped items from the lobby', async ({
+  browser,
+  request,
+}) => {
+  const envFile = path.resolve(__dirname, '../../backend/.env');
+  test.skip(!existsSync(envFile), 'Requires local Supabase');
+  const env = parse(readFileSync(envFile));
+  test.skip(env.SUPABASE_URL !== localAuth, 'Requires local Supabase');
+  const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
+  const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
+  const email = randomUUID() + '@example.test',
+    password = randomUUID() + 'X1!';
+  const owner = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (owner.error) throw owner.error;
+  const host = await browser.newContext({ baseURL: origin });
+  const guest = await browser.newContext({ baseURL: origin });
+  const spectator = await browser.newContext({ baseURL: origin });
+  try {
+    const token = await signIn(host, env.SUPABASE_ANON_KEY, email, password);
+    const headers = { Authorization: 'Bearer ' + token };
+    await db.query('update user_stats set games_completed=2 where user_id=$1', [owner.data.user.id]);
+    expect((await (await request.get(api + '/rewards/me', { headers })).json()).owned).toEqual([]);
+    const rows = await db.query(
+      'insert into reward_finishes(match_generation,seat_player_id,receipt) select gen_random_uuid(),$1,gen_random_uuid() from generate_series(1,3) returning receipt',
+      [randomUUID()],
+    );
+    const claim = await request.post(api + '/rewards/claim', {
+      headers,
+      data: { receipts: rows.rows.map((row) => row.receipt) },
+    });
+    expect(await claim.json()).toMatchObject({ added: 3, progress: { total: 5 } });
+    const equipment = await request.patch(api + '/rewards/equipment', {
+      headers,
+      data: { avatarId: 'avatar-13', deckId: 'last-train-home' },
+    });
+    expect(equipment.ok()).toBeTruthy();
+    const page = await host.newPage(),
+      opponent = await guest.newPage(),
+      watcher = await spectator.newPage();
+    const wire = await routeGameSocket(page),
+      other = await routeGameSocket(opponent),
+      watching = await routeGameSocket(watcher);
+    await page.goto('/');
+    await page.getByRole('button', { name: /Play now!/ }).click();
+    const creating = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/rooms',
+    );
+    await page.getByRole('button', { name: 'Create Room', exact: true }).click();
+    const { room } = await (await creating).json();
+    await expect(page.getByTestId('lobby-player-count')).toHaveText(/^1\/6/);
+    await opponent.goto(page.url());
+    await opponent.getByTestId('join-name-input').fill('Second player');
+    await opponent.getByTestId('join-room-btn').click();
+    await expect(page.getByTestId('lobby-player-count')).toHaveText(/^2\/6/);
+    await page.getByTestId('start-game-btn').click();
+    for (const connection of [wire, other])
+      await expect
+        .poll(() => connection.sockets.some((socket) => findFrame(socket, 'game_init')), { timeout: 30000 })
+        .toBe(true);
+    for (const player of [page, opponent])
+      await expect(player.locator('.speech-avatar[data-creature="sly"]').first()).toBeVisible();
+    await expect(page.locator('[style*="last-train-home-48"]').first()).toBeVisible();
+    await expect(opponent.locator('[style*="hotel-deck"]').first()).toBeVisible();
+    await watcher.goto('/game/' + room.code + '?spectatorToken=' + room.spectator_token);
+    await expect
+      .poll(() => watching.sockets.some((socket) => findFrame(socket, 'spectator_init')))
+      .toBe(true);
+    expect(
+      await watcher.evaluate(() =>
+        Object.keys(localStorage).filter((key) => key.startsWith('literati.reward.receipt.')),
+      ),
+    ).toEqual([]);
+  } finally {
+    await Promise.all([host.close(), guest.close(), spectator.close(), db.end()]);
   }
 });

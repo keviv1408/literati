@@ -9,7 +9,7 @@ import AccountControls from './AccountControls';
 import PlayingCard from './PlayingCard';
 import RewardCollection from './RewardCollection';
 
-export default function RewardResults({ token, guest }: { token: string | null; guest: boolean }) {
+export default function RewardResults({ token, guest, receiptStored }: { receiptStored?: boolean; token: string | null; guest: boolean }) {
   const { total, progress, refresh, equip } = useRewards();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -50,7 +50,7 @@ export default function RewardResults({ token, guest }: { token: string | null; 
               : 'Last Train Home + Sly'}
       </strong>
       {total >= 3 && <PlayingCard cardId="12_h" deckId="last-train-home" size="sm" />}
-      {guest && ready && !isAndroidBuild() && (
+      {guest && (ready || receiptStored) && !isAndroidBuild() && (
         <>
           <p>{t('rewards.signSave')}</p>
           <AccountControls

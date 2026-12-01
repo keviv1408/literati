@@ -25,4 +25,9 @@ begin
   assert (select count(*)=2 from public.consume_reward_reveals(owner));
   assert (select count(*)=0 from public.consume_reward_reveals(owner));
 end $$;
+do $$ begin
+  assert not has_column_privilege('authenticated', 'public.user_profiles', 'deck_id', 'select');
+  assert not has_column_privilege('anon', 'public.user_profiles', 'deck_id', 'select');
+  assert has_column_privilege('authenticated', 'public.user_profiles', 'avatar_id', 'select');
+end $$;
 rollback;

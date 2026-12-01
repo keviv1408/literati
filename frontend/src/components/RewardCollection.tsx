@@ -12,7 +12,9 @@ import PlayingCard from './PlayingCard';
 export default function RewardCollection({
   onAvatar,
   taken = [],
+  roomAvatar,
 }: {
+  roomAvatar?: string | null;
   onAvatar?: (id: string) => void;
   taken?: (string | null | undefined)[];
 }) {
@@ -75,7 +77,7 @@ export default function RewardCollection({
                       >
                         {name}
                       </button>
-                      {equipped === id ? (
+                      {equipped === id && (!avatar || !onAvatar || roomAvatar === id) ? (
                         <span>{t('rewards.equipped')}</span>
                       ) : owned ? (
                         <button

@@ -50,7 +50,7 @@ async function validateGameAvatars(db, seats) {
 }
 
 async function rematchPreferences(db, seats) {
-  return Promise.all(
+  const preferences = await Promise.all(
     seats.map(async (seat) => {
       if (seat.isGuest || seat.isBot) return seat;
       try {
@@ -65,6 +65,17 @@ async function rematchPreferences(db, seats) {
       return seat;
     }),
   );
+  const reserved = preferences.filter((preferred, index) => preferred.avatarId === seats[index].avatarId);
+  return preferences.map((preferred, index) => {
+    const current = seats[index];
+    if (current.avatarId === preferred.avatarId) return current;
+    const occupied = reserved.some((seat) => seat.avatarId === preferred.avatarId);
+    const fallback = current.avatarId === 'avatar-13' ? null : current.avatarId;
+    const avatarId = chooseLobbyAvatar(occupied ? fallback : preferred.avatarId, reserved);
+    const seat = { ...current, avatarId };
+    reserved.push(seat);
+    return seat;
+  });
 }
 
 module.exports = {
