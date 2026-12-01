@@ -50,6 +50,24 @@ test('a guest refresh paints only the selected language while scripts load late'
   await _expectOnlyLabel(page, es.home.joinByCode);
 });
 
+async function _setUpAccount(page: Page, origin: string, device: string, profile: string | null, profileReady?: Promise<void>) {
+  const session = {
+    access_token: 'test-access-token', refresh_token: 'test-refresh-token',
+    expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'test-player', user_metadata: {} },
+  };
+  await page.context().addCookies([{
+    name: `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token.0`,
+    value: `base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`, url: origin,
+  }]);
+  await page.addInitScript(language => localStorage.setItem('literati_language', language), device);
+  await page.route(`${supabaseUrl}/**`, async route => {
+    if (new URL(route.request().url()).pathname !== '/rest/v1/user_profiles') return route.fulfill({ json: {} });
+    await profileReady;
+    if (profile === 'unavailable') return route.fulfill({ status: 503, body: '' });
+    await route.fulfill({ json: { display_name: 'Player', avatar_id: null, default_language: profile } });
+  });
+}
+
 const accountCases = [
   { device: 'es', profile: 'en', expected: en.home.joinByCode },
   { device: 'en', profile: 'ja', expected: ja.home.joinByCode },
@@ -58,24 +76,10 @@ const accountCases = [
 ];
 
 for (const { device, profile, expected } of accountCases) {
-  test(`refresh with ${device} on the device and ${profile ?? 'no language'} on the account`, async ({ page, context, baseURL }) => {
-    const session = {
-      access_token: 'test-access-token', refresh_token: 'test-refresh-token',
-      expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'test-player', user_metadata: {} },
-    };
-    await context.addCookies([{
-      name: `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token.0`,
-      value: `base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`, url: baseURL!,
-    }]);
-    await page.addInitScript(language => localStorage.setItem('literati_language', language), device);
+  test(`refresh with ${device} on the device and ${profile ?? 'no language'} on the account`, async ({ page, baseURL }) => {
     await _trackVisibleLabels(page);
     const response = Promise.withResolvers<void>();
-    await page.route(`${supabaseUrl}/**`, async route => {
-      if (new URL(route.request().url()).pathname !== '/rest/v1/user_profiles') return route.fulfill({ json: {} });
-      await response.promise;
-      if (profile === 'unavailable') return route.fulfill({ status: 503, body: '' });
-      await route.fulfill({ json: { display_name: 'Player', avatar_id: null, default_language: profile } });
-    });
+    await _setUpAccount(page, baseURL!, device, profile, response.promise);
     const requested = page.waitForRequest('**/rest/v1/user_profiles?**');
     try {
       await page.goto('/');
@@ -105,3 +109,26 @@ test('a failed app script leaves the static homepage readable', async ({ page })
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: en.home.joinByCode })).toBeVisible();
 });
+
+for (const { device, profile, catalog } of [
+  { device: 'es', profile: 'en', catalog: en },
+  { device: 'en', profile: 'ja', catalog: ja },
+  { device: 'es', profile: null, catalog: es },
+]) {
+  test(`the crash screen uses the table language with ${device} on the device and ${profile ?? 'no language'} on the account`, async ({ page, baseURL }) => {
+    await _setUpAccount(page, baseURL!, device, profile);
+    await page.goto('/avatar-preview?avatar=avatar-13');
+    const ask = page.getByRole('button', { name: catalog.preview.success });
+    await expect(ask).toBeVisible();
+    await page.evaluate(() => {
+      // The speech bubble creates an observer in its layout effect on the first ask.
+      window.ResizeObserver = class extends ResizeObserver {
+        observe() { throw new Error('Test speech bubble failure'); }
+      };
+    });
+    await ask.click();
+    await expect(page.getByText(catalog.app.applicationError, { exact: false })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', profile ?? device);
+    expect(await page.evaluate(() => localStorage.getItem('literati_language'))).toBe(device);
+  });
+}
