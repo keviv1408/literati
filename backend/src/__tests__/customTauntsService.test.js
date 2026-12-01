@@ -182,11 +182,11 @@ it('aborts an unavailable snapshot read after three seconds and starts with stoc
   }
 });
 
-it('checks Sly ownership before reserving and generating', async () => {
+it.each(['avatar-13', 'avatar-14'])('checks %s ownership before reserving and generating', async avatarId => {
   db.rpc.mockResolvedValueOnce({data:{owned:[]}});
-  await expect(saveTaunt({...input,avatarId:'avatar-13'},db)).rejects.toMatchObject({statusCode:403});
+  await expect(saveTaunt({ ...input, avatarId }, db)).rejects.toMatchObject({statusCode:403});
   expect(generateTaunt).not.toHaveBeenCalled();
-  db.rpc.mockResolvedValueOnce({data:{owned:['avatar-13']}});
-  await saveTaunt({...input,avatarId:'avatar-13'},db);
-  expect(generateTaunt).toHaveBeenCalledWith('New line','avatar-13');
+  db.rpc.mockResolvedValueOnce({ data: { owned: [avatarId] } });
+  await saveTaunt({ ...input, avatarId }, db);
+  expect(generateTaunt).toHaveBeenCalledWith('New line', avatarId);
 });

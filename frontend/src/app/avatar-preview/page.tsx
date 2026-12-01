@@ -6,7 +6,7 @@ import MoveSummaryContent from '@/components/MoveSummaryContent';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useState } from 'react';
-import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
+import TableVoiceControl from '@/components/TableVoiceControl';
 import Avatar from '@/components/Avatar';
 import CircularGameTable from '@/components/CircularGameTable';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
@@ -25,6 +25,8 @@ import { askPayloadFor, toGamePlayers } from '@/lib/tutorial/table';
 import type { AskResultPayload, CardId } from '@/types/game';
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
 import styles from './page.module.css';
+
+const PREVIEW_AVATARS = [...AVATAR_IDS, 'avatar-13', 'avatar-14'];
 
 const DEAL: TableState = {
   ...PRACTICE_DEAL,
@@ -46,7 +48,7 @@ function AnimalSelect({ label, player, avatar, disabled, onChange }: {
       <span className={styles.portrait} aria-hidden="true"><Avatar avatarId={avatar} displayName={player} size="sm" /></span>
       <span className={styles.pickerLabel}>{t('preview.playerLabel', { label, player })}</span>
       <select aria-label={label} value={avatar} disabled={disabled} onChange={event => onChange(event.target.value)}>
-        {[...AVATAR_IDS, 'avatar-13'].map(id => <option key={id} value={id}>{CREATURE_NAMES[getAvatarCreature(id, '')]}</option>)}
+        {PREVIEW_AVATARS.map(id => <option key={id} value={id}>{CREATURE_NAMES[getAvatarCreature(id, '')]}</option>)}
       </select>
     </label>
   );
@@ -60,7 +62,7 @@ function AvatarPreview() {
   useLanguage();
   const requestedAvatar = useSearchParams().get('avatar');
   const [selectedAvatar, setAsker] = useState<string | null>(null);
-  const asker = selectedAvatar ?? (requestedAvatar && [...AVATAR_IDS, 'avatar-13'].includes(requestedAvatar) ? requestedAvatar : 'avatar-3');
+  const asker = selectedAvatar ?? (requestedAvatar && PREVIEW_AVATARS.includes(requestedAvatar) ? requestedAvatar : 'avatar-3');
   const [opponent, setOpponent] = useState('avatar-6');
   const [round, setRound] = useState<{ frames: Frame[]; index: number }>({ frames: [], index: 0 });
   const active = round.frames[round.index]?.result ?? null;
@@ -82,7 +84,7 @@ function AvatarPreview() {
 
   const speechBubble = useReactionBubble(reactionAsk, null, players) ?? askSpeechBubble;
 
-  const { preload, playAskSuccess, playAskFail } = useAudio();
+  const { muted, preload, playAskSuccess, playAskFail } = useAudio();
   const message = useLastMoveRibbon({
     lastAsk: frame?.result ?? null, pendingAsk: active, reply: reactionAsk, players,
     onReply: success => success ? playAskSuccess() : playAskFail(),
@@ -97,6 +99,9 @@ function AvatarPreview() {
       const result = askPayloadFor(step, before)!;
       result.voiceEventId = crypto.randomUUID();
       if (cards.length > 1) result.batchCardIds = cards;
+      else if (result.success && getAvatarCreature(asker, '') === 'mango') {
+        result.animation = { checkMs: 2000, replyMs: 1000, motionMs: 3200 };
+      }
       before = applyStep(before, step, PLAYERS);
       frames.push({ result, table: before });
       if (!result.success) break;
@@ -139,7 +144,9 @@ function AvatarPreview() {
             {message ? <MoveSummaryContent message={message} players={players} /> : (busy ? '' : t('preview.chooseAsk'))}
           </p>
         </footer>
-        {speechBubble && <AskSpeechBubbleOverlay players={players} bubble={speechBubble} />}
+        <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode="preview"
+          players={players} move={frame?.result ?? null} latestAskId={frame?.result.voiceEventId}
+          currentTurnId={table.turn} declarationActive={false} getDisplayName={_name} />
       </main>
     </VoiceProvider>
   );

@@ -5,7 +5,7 @@ import AskSpeechBubbleOverlay, { type AskSpeechBubbleState } from '@/components/
 import type { AskResultPayload, GamePlayer } from '@/types/game';
 import { getReplyReadMs } from '@/hooks/useReactionBubble';
 import { useLanguage } from '@/hooks/useLanguage';
-import { getTableAudioContext, unlockGameAudio } from '@/lib/audio';
+import { AUDIO_SETTINGS_CHANGED, getTableAudioContext, unlockGameAudio } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
 import { hasTableVoice, tableSpeechClip, tableVoiceUrl } from '@/lib/tableVoice';
 
@@ -30,7 +30,7 @@ function _trace(event: string, details: object) {
 export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch = false, roomCode, players, move, latestAskId, currentTurnId, declarationActive, getDisplayName }: Props) {
   const language = useLanguage();
   const buffers = useRef(new Map<string, Promise<AudioBuffer>>());
-  const sources = useRef(new Set<AudioBufferSourceNode>());
+  const sources = useRef(new Map<AudioBufferSourceNode, GainNode>());
   const playback = useRef<AbortController | null>(null);
   const clearCaptionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const queue = useRef(Promise.resolve());
@@ -81,12 +81,17 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
       controller.abort();
       clearTimeout(clearCaptionTimer.current);
       setSpoken(null);
-      for (const node of playing) node.stop();
+      for (const node of playing.keys()) node.stop();
       queue.current = Promise.resolve();
     };
+    const updateVolume = () => {
+      for (const gain of playing.values()) gain.gain.value = soundManager.volume;
+    };
+    window.addEventListener(AUDIO_SETTINGS_CHANGED, updateVolume);
     const onVisibilityChange = () => { if (document.hidden) stop(); };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      window.removeEventListener(AUDIO_SETTINGS_CHANGED, updateVolume);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       stop();
     };
@@ -128,7 +133,7 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
         const node = audio.createBufferSource();
         node.buffer = buffer;
         node.connect(gain);
-        sources.current.add(node);
+        sources.current.set(node, gain);
         const readUntil = performance.now() + (phase === 'ask' ? 0 : replyReadMs);
         try {
           await new Promise<void>(resolve => {

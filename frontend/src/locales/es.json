@@ -2,10 +2,17 @@
   "rewards": {
     "unlocked": "Has desbloqueado {{names}}",
     "signButton": "Iniciar sesión y guardar",
-    "equipSly": "Equipar a Sly",
-    "equipNamedDeck": "Equipar {{name}}",
-    "towardDeck": "{{count}} de 10 partidas para desbloquear {{name}}",
-    "oneMoreDeck": "Una partida más para desbloquear {{name}}.",
+    "equipNamed": "Equipar {{name}}",
+    "towardReward": "{{count}} de {{goal}} partidas para desbloquear {{name}}",
+    "oneMoreReward": "Una partida más para desbloquear {{name}}.",
+    "sly": {
+      "preview": "Hola, tesoros. Cuidado con la cola.",
+      "unlock": "Pssst. Soy Sly. Te has ganado un sitio entre mis anillos."
+    },
+    "mango": {
+      "preview": "Repárteme cartas. La cola viene conmigo.",
+      "unlock": "¡Eh, te has ganado un compañero! Me llamo Mango. La cola no cobra aparte."
+    },
     "collection": "Colección",
     "avatars": "Avatares",
     "decks": "Barajas",

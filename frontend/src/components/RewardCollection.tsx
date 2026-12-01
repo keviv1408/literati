@@ -1,12 +1,15 @@
 'use client';
-import { useState } from 'react';
-import { useRewards, playSlyVoice } from '@/contexts/RewardsContext';
+import { useEffect, useState } from 'react';
+import { useRewards } from '@/contexts/RewardsContext';
+import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
 import { useLanguage } from '@/hooks/useLanguage';
 import { rewardName } from '@/lib/rewardNames';
+import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
-import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
+import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
 import { CREATURE_NAMES } from './creatures/kind';
 import styles from './AvatarPlatform.module.css';
+import AccountControls from './AccountControls';
 import Avatar from './Avatar';
 import PlayingCard from './PlayingCard';
 
@@ -26,6 +29,7 @@ export default function RewardCollection({
   const [preview, setPreview] = useState('');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  useEffect(() => () => stopLegendaryVoice('preview'), []);
   async function select(id: string, avatar: boolean) {
     setBusy(true);
     setFailed(false);
@@ -39,11 +43,17 @@ export default function RewardCollection({
     }
   }
   return (
-    <details className="w-full rounded-lg border border-sage/40 p-3 text-start">
+    <details onToggle={(event) => {
+      if (!event.currentTarget.open) {
+        stopLegendaryVoice('preview');
+        setPreview('');
+      }
+    }} className="w-full rounded-lg border border-sage/40 p-3 text-start">
       <summary className="cursor-pointer font-semibold">{t('rewards.collection')}</summary>
       {(['avatar', 'deck'] as const).map((kind) => {
         const avatar = kind === 'avatar';
-        const ids = avatar ? ['avatar-13', ...AVATAR_IDS] : [...catalog.filter((row) => row.kind === 'deck').map((row) => row.id), 'impossible-hotel'];
+        const released = catalog.filter((row) => row.kind === kind).map((row) => row.id);
+        const ids = [...released, ...(avatar ? AVATAR_IDS : ['impossible-hotel'])];
         const equipped = avatar ? progress?.equipped.avatarId : progress?.equipped.deckId;
         return (
           <section key={kind} className="mt-3">
@@ -51,15 +61,15 @@ export default function RewardCollection({
             {ids
               .sort((a, b) => Number(b === equipped) - Number(a === equipped))
               .map((id) => {
-                const name =
-                  avatar && id !== 'avatar-13' ? CREATURE_NAMES[getAvatarCreature(id, '')] : rewardName(id);
+                const legendary = getLegendaryCreature(id);
+                const name = avatar && !legendary ? CREATURE_NAMES[getAvatarCreature(id, '')] : rewardName(id);
                 const required = catalog.find((row) => row.id === id)?.games ?? 0;
                 const owned = !!progress && (!required || progress.owned.includes(id));
                 return (
                   <div key={id} className="border-b border-sage/25 py-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      {preview === id && id === 'avatar-13' ? (
-                        <span className={styles.greeting} aria-hidden="true" />
+                      {preview === id && legendary ? (
+                        <span data-creature={legendary} className={styles.greeting} aria-hidden="true" />
                       ) : (
                         avatar && <Avatar avatarId={id} displayName={name} size="sm" />
                       )}
@@ -68,8 +78,9 @@ export default function RewardCollection({
                         className="min-h-10 underline"
                         aria-label={t('rewards.preview', { name })}
                         onClick={() => {
+                          stopLegendaryVoice('preview');
                           setPreview(preview === id ? '' : id);
-                          if (id === 'avatar-13') playSlyVoice('preview');
+                          if (legendary && preview !== id) playLegendaryVoice(legendary, 'preview');
                         }}
                       >
                         {name}
@@ -92,6 +103,10 @@ export default function RewardCollection({
                         )
                       )}
                     </div>
+                    {preview === id && onAvatar && !progress && required > 0 && total >= required && !isAndroidBuild() && (
+                      <AccountControls signInOnly signInLabel={t('rewards.signEquip')} />
+                    )}
+                    {preview === id && legendary && <p>{t(`rewards.${legendary}.preview`)}</p>}
                     {preview === id &&
                       (avatar ? (
                         <iframe

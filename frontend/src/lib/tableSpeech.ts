@@ -3,7 +3,7 @@ import type { CreatureKind } from '@/components/creatures/kind';
 import avatarAsks from '@/locales/en-avatar-asks.json';
 import askVariants from '@/locales/en-avatar-ask-variants.json';
 import { parseCard } from '@/types/game';
-import { englishAskVariant } from './tableVoice';
+import { englishAskVariant, hasLegendaryVoice } from './tableVoice';
 
 // Open tabs from the previous release can still import voice helpers from this module.
 export { hasTableVoice, slyAskClip, slyCaption, tableSpeechClip, tableVoiceUrl, voiceFolder } from './tableVoice';
@@ -14,7 +14,7 @@ export function askQuestionKey(bubble: Extract<AskSpeechBubbleState, { variant: 
 
 export function englishAskParts(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, creature: CreatureKind) {
   const { cards, targetName, leadIn } = bubble;
-  if (creature === 'sly' || cards.length !== 1) return;
+  if (hasLegendaryVoice(creature) || cards.length !== 1) return;
   const variant = englishAskVariant(bubble, creature);
   const quickAsk = creature === 'raccoon' ? undefined : avatarAsks[creature];
   const template = variant ? askVariants[creature][variant - 1] : quickAsk;

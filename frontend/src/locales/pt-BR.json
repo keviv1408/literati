@@ -2,10 +2,17 @@
   "rewards": {
     "unlocked": "Você desbloqueou {{names}}",
     "signButton": "Entrar e salvar",
-    "equipSly": "Equipar Sly",
-    "equipNamedDeck": "Equipar {{name}}",
-    "towardDeck": "{{count}} de 10 partidas para desbloquear {{name}}",
-    "oneMoreDeck": "Mais uma partida para desbloquear {{name}}.",
+    "equipNamed": "Equipar {{name}}",
+    "towardReward": "{{count}} de {{goal}} partidas para desbloquear {{name}}",
+    "oneMoreReward": "Mais uma partida para desbloquear {{name}}.",
+    "sly": {
+      "preview": "Olá, queridos. Cuidado com a cauda.",
+      "unlock": "Pssst. Sou a Sly. Você ganhou um lugar entre os meus anéis."
+    },
+    "mango": {
+      "preview": "Me dá cartas também. A cauda joga comigo.",
+      "unlock": "Ei, você ganhou um parceiro! O nome é Mango. A cauda não cobra cachê à parte."
+    },
     "collection": "Coleção",
     "avatars": "Avatares",
     "decks": "Baralhos",

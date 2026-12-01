@@ -28,6 +28,7 @@ import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';
 import japaneseReplies from '@/locales/ja-avatar-replies.json';
+import mangoCaptions from '@/locales/en-mango.json';
 import avatarReplies from '@/locales/en-avatar-replies.json';
 
 // ---------------------------------------------------------------------------
@@ -1082,7 +1083,9 @@ describe('queued ask animations', () => {
     ['spectator', 'en', true], ['spectator', 'en', false],
     ['player', 'en', true, true], ['player', 'en', false, true],
     ['spectator', 'en', true, true], ['spectator', 'en', false, true],
-  ] as const)('routes a single-card reply for a %s in %s (success=%s, custom=%s)', async (viewer, language, success, custom = false) => {
+    ['player', 'en', true, false, 'mango'], ['spectator', 'en', false, false, 'mango'],
+    ['player', 'en', false, true, 'mango'], ['spectator', 'ja', true, false, 'mango'],
+  ] as const)('routes a single-card reply for a %s in %s (success=%s, custom=%s, target=%s)', async (viewer, language, success, custom = false, target = 'elephant') => {
     await i18n.changeLanguage(language);
     if (viewer === 'spectator') mockSpectatorToken = (success ? 'A' : 'B').repeat(32);
     else mockReconnect = {
@@ -1092,12 +1095,13 @@ describe('queued ask animations', () => {
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     const { unmount } = render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
+    const targetAvatar = target === 'mango' ? 'avatar-14' : 'avatar-6';
     const init = makeGameInit('me', [
       makePlayer('me', 'Me', 1, 0, { avatarId: 'avatar-10' }),
-      { ...makePlayer('p2', 'Alice', 2, 1, { avatarId: 'avatar-6', isBot: !custom }),
+      { ...makePlayer('p2', 'Alice', 2, 1, { avatarId: targetAvatar, isBot: !custom }),
         ...(custom && { isGuest: false, customTaunts: {
-          given: [{ text: 'Enjoy the gift!', avatarId: 'avatar-6', audioUrl: 'https://media.test/given.wav' }],
-          denied: [{ text: 'Ask the elephant later!', avatarId: 'avatar-6', audioUrl: 'https://media.test/denied.wav' }],
+          given: [{ text: 'Enjoy the gift!', avatarId: targetAvatar, audioUrl: 'https://media.test/given.wav' }],
+          denied: [{ text: 'Ask the elephant later!', avatarId: targetAvatar, audioUrl: 'https://media.test/denied.wav' }],
         } }),
       },
     ]);
@@ -1145,13 +1149,20 @@ describe('queued ask animations', () => {
         await _advanceTime(1);
         expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
         expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
+      } else if (target === 'mango' && language === 'en') {
+        const folder = success ? 'given' : 'deny';
+        const entry = Object.entries(mangoCaptions).find(([key, caption]) => key.startsWith(`mango/${folder}/`) && caption === text);
+        expect(entry).toBeDefined();
+        expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/${entry![0]}.mp3`);
+      } else if (target === 'mango') {
+        expect(Array.from({ length: 9 }, (_, index) => i18n.t(`asks.reactions.${kind}_lines${index}`))).toContain(text);
       } else {
         const lines = { en: avatarReplies, ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast, 'pt-BR': portugueseVoices }[language];
         const index = lines.elephant[kind].indexOf(text);
         expect(index).toBeGreaterThanOrEqual(0);
         expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`);
       }
-      expect(start).toHaveBeenCalledTimes(2);
+      expect(start).toHaveBeenCalledTimes(target === 'mango' && language !== 'en' ? 1 : 2);
       expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/table-voice'))).toBe(false);
       expect(playAskSuccess).not.toHaveBeenCalled();
       expect(playAskFail).not.toHaveBeenCalled();

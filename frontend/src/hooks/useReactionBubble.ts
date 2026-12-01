@@ -6,13 +6,13 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
 import { cardLabel, DEFAULT_BOT_DELAY_MS, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
-import { hasTableVoice, slyCaption } from '@/lib/tableVoice';
+import { hasLegendaryVoice, hasTableVoice, legendaryCaption } from '@/lib/tableVoice';
 import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';
 import japaneseReplies from '@/locales/ja-avatar-replies.json';
 import avatarReplies from '@/locales/en-avatar-replies.json';
-import { AVATAR_IDS, getAvatarCreature, hashString } from '@/utils/avatar';
+import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature, hashString } from '@/utils/avatar';
 
 const DECLARATION_BUBBLE_MS = 1200;
 const GIVEN_LINES = [
@@ -51,7 +51,7 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[], langu
     const target = players.find(player => player.playerId === move.targetId);
     const kind = move.success ? 'given' : 'denied';
     const custom = language === 'en' && !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind].filter(taunt =>
-      taunt.avatarId === target.avatarId && (AVATAR_IDS.includes(taunt.avatarId) || taunt.avatarId==='avatar-13') && taunt.text && taunt.audioUrl,
+      taunt.avatarId === target.avatarId && (AVATAR_IDS.includes(taunt.avatarId) || getLegendaryCreature(taunt.avatarId)) && taunt.text && taunt.audioUrl,
     ) : undefined;
     if (custom?.length) {
       const taunt = custom[seed % custom.length];
@@ -59,11 +59,11 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[], langu
     }
     const creature = target ? getAvatarCreature(target.avatarId, target.displayName) : 'raccoon';
     const folder = move.success ? 'given' : 'deny';
-    if (creature === 'sly') {
+    if (hasLegendaryVoice(creature)) {
       const index = (move.voiceEventId ? hashString(move.voiceEventId) : seed) % 10;
-      if (language !== 'en') return { line:t(lines[index % lines.length]) };
-      const replyClip = `sly/${folder}/${kind}_lines${index}`;
-      return {line:slyCaption(replyClip),replyClip};
+      if (language !== 'en' || (move.batchCardIds?.length ?? 0) >= 2) return { line: t(lines[index % lines.length]) };
+      const replyClip = `${creature}/${folder}/${kind}_lines${index}`;
+      return { line: legendaryCaption(replyClip), replyClip };
     }
     const replies = language === 'en'
       ? (creature !== 'raccoon' ? avatarReplies[creature][kind] : undefined)

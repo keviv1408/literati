@@ -2,16 +2,17 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import type { GamePlayer } from '@/types/game';
+import mangoCaptions from '@/locales/en-mango.json';
 import replies from '@/locales/en-avatar-replies.json';
 import TableVoiceControl from '@/components/TableVoiceControl';
-import { getTableAudioContext } from '@/lib/audio';
+import { AUDIO_SETTINGS_CHANGED, getTableAudioContext } from '@/lib/audio';
 import { useLanguage } from '@/hooks/useLanguage';
 import { soundManager } from '@/lib/soundManager';
 import { i18n } from '@/lib/i18n';
 import { AVATAR_VOICES } from '../../test/avatarVoices';
 
 jest.mock('@/hooks/useLanguage', () => ({ useLanguage: jest.fn(() => 'en') }));
-jest.mock('@/lib/audio', () => ({ getTableAudioContext: jest.fn(), unlockGameAudio: jest.fn() }));
+jest.mock('@/lib/audio', () => ({ AUDIO_SETTINGS_CHANGED: 'audio-settings-changed', getTableAudioContext: jest.fn(), unlockGameAudio: jest.fn() }));
 jest.mock('@/lib/soundManager', () => ({ soundManager: { volume: 1 } }));
 
 type Props = ComponentProps<typeof TableVoiceControl>;
@@ -253,4 +254,76 @@ it.each(['ja', 'es', 'fr', 'pt-BR'] as const)('stops English and loads %s audio 
     '/sounds/table/en/frog/ask/6_d.mp3', `/sounds/table/${language}/frog/ask/6_d.mp3`,
   ]));
   expect(sources[0].stop).toHaveBeenCalledTimes(1);
+});
+
+it('shows the Mango workbook caption for each ask pattern, including while muted', async () => {
+  const table = document.createElement('div');
+  table.className = 'game-table-space';
+  table.append(seat);
+  document.body.append(table);
+  const player: GamePlayer = {
+    playerId: 'me', displayName: 'Me', avatarId: 'avatar-14', seatIndex: 0, teamId: 1,
+    cardCount: 4, isBot: false, isGuest: false, isCurrentTurn: true,
+  };
+  const props = { ..._props('MANGO'), players: [player] };
+  const view = render(<TableVoiceControl {...props} />);
+  try {
+    for (const voiceEventId of ['a', 'b', 'c', 'd', 'e']) {
+      const move = { ..._ask('me', voiceEventId, '7_s').move!, voiceEventId };
+      const bubble = { variant: 'ask' as const, cards: ['7_s'], askerId: 'me', voiceEventId, seat, text: '' };
+      view.rerender(<TableVoiceControl {...props} bubble={bubble} move={move} />);
+      await act(async () => {});
+      const url = _clipLabels().at(-1)!;
+      const clip = url.slice('/sounds/table/en/'.length, -4);
+      const caption = (mangoCaptions as Record<string, string>)[clip];
+      expect(caption).toBeTruthy();
+      expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent(caption);
+      view.rerender(<TableVoiceControl {...props} bubble={bubble} move={move} muted />);
+      expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent(caption);
+    }
+    expect(new Set(_clipLabels()).size).toBe(5);
+  } finally {
+    view.unmount();
+    table.remove();
+  }
+});
+
+it('keeps only the latest Mango ask when repeated asks share a recording that is still loading', async () => {
+  const props = _props('repeat');
+  const player: GamePlayer = {
+    playerId: 'me', displayName: 'Me', avatarId: 'avatar-14', seatIndex: 0, teamId: 1,
+    cardCount: 4, isBot: false, isGuest: false, isCurrentTurn: true,
+  };
+  let finishLoading!: () => void;
+  fetchMock.mockImplementationOnce((url: string) => new Promise(resolve => {
+    finishLoading = () => resolve({ ok: true, arrayBuffer: () => Uint8Array.from(Buffer.from(url)).buffer });
+  }));
+  function ask(voiceEventId: string) {
+    const move = _ask('me', voiceEventId, '7_s').move!;
+    const bubble = { variant: 'ask' as const, cards: ['7_s'], askerId: 'me', voiceEventId, seat, text: '' };
+    return <TableVoiceControl {...props} players={[player]} bubble={bubble} move={move} latestAskId={voiceEventId} />;
+  }
+  const view = render(ask('a'));
+  view.rerender(ask('f'));
+  await act(async () => { finishLoading(); });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(_clipLabels()).toHaveLength(1);
+  await act(async () => { sources[0].onended?.(); });
+  view.rerender(ask('k'));
+  await act(async () => {});
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(_clipLabels()).toEqual([fetchMock.mock.calls[0][0], fetchMock.mock.calls[0][0]]);
+});
+
+it('updates a playing voice when the volume changes mid-line', async () => {
+  const audio = getTableAudioContext()!;
+  const gain = audio.createGain();
+  jest.spyOn(audio, 'createGain').mockReturnValue(gain);
+  render(<TableVoiceControl {..._props('volume-change')} {..._ask('volume-change', 'one', '1_s')} />);
+  await act(async () => {});
+  expect(gain.gain.value).toBe(1);
+  soundManager.volume = 0;
+  window.dispatchEvent(new Event(AUDIO_SETTINGS_CHANGED));
+  expect(gain.gain.value).toBe(0);
+  expect(sources).toHaveLength(1);
 });

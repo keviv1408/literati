@@ -188,6 +188,21 @@ body:has([role="dialog"]) {
 .animate-card-flight-table[data-retrieving] .card-flight-face { animation: none; }
 .animate-card-flight-table[data-retrieving]::before { content: none; }
 
+.game-table-space:has(.speech-avatar[data-creature='mango'][data-retrieving]) [data-placement='above'] { translate: 0 -0.6rem; }
+.game-table-space:has(.speech-avatar[data-creature='mango'][data-retrieving]) [data-placement='below'] { translate: 0 0.6rem; }
+
+.animate-card-flight-table[data-retrieving='mango'] { transform-style: preserve-3d; }
+.animate-card-flight-table[data-retrieving='mango'] .card-flight-face,
+.animate-card-flight-table[data-retrieving='mango']::after { backface-visibility: hidden; }
+.animate-card-flight-table[data-retrieving='mango']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8% / 5.33%;
+  background: #223858 var(--flight-back) center / cover;
+  transform: rotateX(180deg);
+}
+
 .animate-card-flight-table {
   animation: transfer-to-seat 2s cubic-bezier(.38, 0, .26, 1) both;
 }

@@ -5,6 +5,7 @@ import {
 import { createCreature } from './models';
 import type { CreatureKind } from './kind';
 import type { Reaction } from './geometry';
+import { mangoMotion } from './mango';
 import { slyMotion } from './sly';
 import { createPickupMotion } from './pickup';
 import { createRetrievalLimb } from './retrievalLimb';
@@ -55,6 +56,7 @@ function _createMotion(args: RetrievalArgs, actor: ReturnType<typeof _createActo
   const frog = kind === 'frog';
   const start = new Vector2(home.x, -home.y);
   const end = new Vector2(source.x, -source.y);
+  if (kind === 'mango') return mangoMotion(root, start, end, home.size, card, width, height, actor.effects);
   if (kind === 'sly') return slyMotion(root,actor.creature.pose,start,end,home.size,card);
   if (kind !== 'frog' && kind !== 'octopus' && kind !== 'butterfly') {
     return createPickupMotion(kind, start, end, home.size, root, actor.creature.pose, actor.effects, card);

@@ -13,8 +13,14 @@ const BOT_CREATURES = new Map<string, CreatureKind>([
   ['pebble', 'elephant'], ['echo', 'toucan'], ['jinx', 'raccoon'], ['vega', 'spider'],
 ]);
 
+export function getLegendaryCreature(id: string | null | undefined) {
+  if (id === 'avatar-13') return 'sly';
+  if (id === 'avatar-14') return 'mango';
+}
+
 export function getAvatarCreature(avatarId: string | null | undefined, displayName: string): CreatureKind {
-  if (avatarId === 'avatar-13') return 'sly';
+  const legendary = getLegendaryCreature(avatarId);
+  if (legendary) return legendary;
   if (avatarId && Object.hasOwn(CREATURES_BY_ID, avatarId)) return CREATURES_BY_ID[avatarId];
   const name = (displayName ?? '').trim().toLowerCase().split(/\s+/)[0];
   return BOT_CREATURES.get(name) ?? CREATURES_BY_ID[AVATAR_IDS[hashString(name) % AVATAR_IDS.length]];

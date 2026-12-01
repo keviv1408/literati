@@ -116,6 +116,20 @@ async function _render() {
             if (frame === 0) save(kind);
           }
           save(kind + '-denied', sheet);
+          if (kind === 'mango') {
+            const { mangoPortraitPose } = await import('/mango');
+            for (const action of ['greeting', 'entrance']) {
+              ctx.clearRect(0, 0, sheet.width, sheet.height);
+              for (let frame = 0; frame < frames; frame++) {
+                const phase = frame / (frames - 1);
+                model.pose(0, phase);
+                mangoPortraitPose(model.root, phase, action === 'entrance');
+                renderer.render(scene, camera);
+                ctx.drawImage(renderer.domElement, frame * tile, 0);
+              }
+              save(kind + '-' + action, sheet);
+            }
+          }
           if (kind === 'sly') {
             ctx.clearRect(0,0,sheet.width,sheet.height);
             for (let frame=0;frame<frames;frame++) {

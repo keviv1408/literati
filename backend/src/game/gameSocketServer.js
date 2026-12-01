@@ -135,7 +135,7 @@ const rateLimiter = require('../ws/rateLimiter');
 const { getAskTiming } = require('./askTiming');
 const { closeWithNotice } = require('../ws/closeWs');
 const { gameGeneration } = require('./gameJournal');
-const { validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
+const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
 const { getSupabaseClient } = require('../db/supabase');
 const liveGamesStore = require('../liveGames/liveGamesStore');
 const { _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
@@ -3235,7 +3235,7 @@ async function startGame(options, db) {
 }
 
 async function _saveOpeningDeal(options, db) {
-  const seats = options.seats.some(seat=>seat.avatarId==='avatar-13') ? await validateGameAvatars(db, options.seats) : options.seats;
+  const seats = options.seats.some(seat => isRewardAvatar(seat.avatarId)) ? await validateGameAvatars(db, options.seats) : options.seats;
   const gs = createGameState({...options,seats});
   const previous = getGame(options.roomCode);
   try {
