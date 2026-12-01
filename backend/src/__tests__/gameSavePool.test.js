@@ -1,0 +1,68 @@
+'use strict';
+
+const { EventEmitter } = require('node:events');
+const { randomUUID } = require('node:crypto');
+const { Pool } = require('pg');
+const { saveGameSnapshot, startGameJournal } = require('../game/gameJournal');
+const { closeGameSavePool, saveGameUpdate } = require('../game/gameSaveTransport');
+
+jest.mock('pg', () => ({ Pool: jest.fn() }));
+
+const previousUrl = process.env.GAME_SAVE_DATABASE_URL;
+const connection = Object.assign(new EventEmitter(), { query: jest.fn(), release: jest.fn() });
+const pool = Object.assign(new EventEmitter(), { connect: jest.fn(), end: jest.fn() });
+const db = { rpc: jest.fn() };
+
+beforeAll(() => {
+  Pool.mockImplementation(() => pool);
+  process.env.GAME_SAVE_DATABASE_URL = 'postgresql://literati_game_writer.test:test@localhost/postgres';
+});
+
+afterAll(async () => {
+  await closeGameSavePool();
+  if (previousUrl === undefined) delete process.env.GAME_SAVE_DATABASE_URL;
+  else process.env.GAME_SAVE_DATABASE_URL = previousUrl;
+});
+
+test.each([
+  'postgresql://postgres:test@localhost/postgres',
+  'postgresql://literati_game_writer.test:test@localhost/postgres?sslmode=disable',
+])('rejects an unsafe connection URL before opening a socket', async url => {
+  const safeUrl = process.env.GAME_SAVE_DATABASE_URL;
+  try {
+    process.env.GAME_SAVE_DATABASE_URL = url;
+    await expect(saveGameUpdate(db, {})).rejects.toThrow('Expected a game writer');
+    expect(Pool).not.toHaveBeenCalled();
+    expect(db.rpc).not.toHaveBeenCalled();
+  } finally {
+    process.env.GAME_SAVE_DATABASE_URL = safeUrl;
+  }
+});
+
+test('a retry uses the original write ID before the next move and terminal checkpoint', async () => {
+  const game = { roomId: randomUUID() };
+  startGameJournal(game, randomUUID());
+  pool.connect.mockResolvedValue(connection);
+  connection.query.mockRejectedValueOnce(new Error('lost acknowledgement')).mockResolvedValue({});
+  const active = { status: 'active', moveHistory: [] };
+  await expect(saveGameSnapshot(game, db, active)).rejects.toThrow('lost acknowledgement');
+  expect(connection.release).toHaveBeenLastCalledWith(true);
+
+  const move = { type: 'ask' };
+  await saveGameSnapshot(game, db, { ...active, moveHistory: [move] });
+  await saveGameSnapshot(game, db, { status: 'completed', moveHistory: [move] });
+  const queries = connection.query.mock.calls.map(([query]) => query);
+  expect(queries[0].values).toEqual(queries[1].values);
+  expect(queries.map(query => query.values[2])).toEqual([0, 0, 1, 2]);
+  expect(queries[2].text).toContain('public.save_game_update(');
+  expect(queries[2].values[4].moves).toEqual([move]);
+  expect(queries[3].text).toContain('public.complete_game_update(');
+  expect(queries[3].values[5].moveHistory).toEqual([move]);
+  expect(connection.release).toHaveBeenLastCalledWith(false);
+  expect(connection.listenerCount('error')).toBe(0);
+  expect(Pool).toHaveBeenCalledTimes(1);
+  expect(Pool).toHaveBeenCalledWith(expect.objectContaining({
+    max: 4, ssl: { rejectUnauthorized: true }, connectionTimeoutMillis: 10_000,
+  }));
+  expect(db.rpc).not.toHaveBeenCalled();
+});

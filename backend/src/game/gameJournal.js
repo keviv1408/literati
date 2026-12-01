@@ -2,10 +2,10 @@
 
 const { randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
+const { saveGameUpdate } = require('./gameSaveTransport');
 
 const GAME_SNAPSHOT_FIELDS = 'game_state,game_generation,game_sequence,checkpoint_sequence,game_updates(sequence,event)';
 const CHECKPOINT_INTERVAL = 32;
-const GAME_SAVE_TIMEOUT_MS = 10_000;
 const _journals = new WeakMap();
 
 function _copyJson(value) {
@@ -111,24 +111,6 @@ function _captureWrite(journal, gs, snapshot) {
   journal.legacy = false;
 }
 
-async function _writeWithDeadline(request) {
-  const controller = new AbortController();
-  request.abortSignal?.(controller.signal);
-  let timer;
-  const deadline = new Promise((_, reject) => {
-    timer = setTimeout(() => {
-      const error = new Error('Game save timed out');
-      controller.abort(error);
-      reject(error);
-    }, GAME_SAVE_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([request, deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function saveGameSnapshot(gs, db, snapshot) {
   const journal = _journals.get(gs);
   if (!journal) throw new Error('Game was neither created nor restored');
@@ -138,9 +120,7 @@ async function saveGameSnapshot(gs, db, snapshot) {
     // A lost response retries the same write ID before any dependent change.
     while (journal.pending.length && journal.pending[0].p_sequence <= through) {
       const update = journal.pending[0];
-      const procedure = update.p_status === 'completed' ? 'complete_game_update' : 'save_game_update';
-      const { error } = await _writeWithDeadline(db.rpc(procedure, update));
-      if (error) throw error;
+      await saveGameUpdate(db, update);
       journal.pending.shift();
     }
   });

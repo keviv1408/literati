@@ -22,6 +22,7 @@ const { createWsServer } = require('./ws/wsServer');
 const { attachRoomSocketServer } = require('./ws/roomSocketServer');
 const { attachGameSocketServer } = require('./game/gameSocketServer');
 const { attachLiveGamesSocketServer } = require('./ws/liveGamesSocketServer');
+const { closeGameSavePool } = require('./game/gameSaveTransport');
 const { markStaleGamesAbandoned } = require('./game/gameState');
 const { syncInProgressRoomsToLiveGamesStore } = require('./liveGames/syncLiveGamesStore');
 const { getSupabaseClient } = require('./db/supabase');
@@ -222,7 +223,8 @@ if (require.main === module) {
     stopCleanupTimer();
     stopQueueCleanupTimer();
     clearInterval(sweepTimer);
-    httpServer.close(() => {
+    httpServer.close(async () => {
+      await closeGameSavePool();
       console.log('Server closed.');
       process.exit(0);
     });
