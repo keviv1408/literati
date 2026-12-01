@@ -1,7 +1,7 @@
 'use strict';
 
 const { EventEmitter } = require('node:events');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, X509Certificate } = require('node:crypto');
 const { Pool } = require('pg');
 const { saveGameSnapshot, startGameJournal } = require('../game/gameJournal');
 const { closeGameSavePool, saveGameUpdate } = require('../game/gameSaveTransport');
@@ -15,7 +15,7 @@ const db = { rpc: jest.fn() };
 
 beforeAll(() => {
   Pool.mockImplementation(() => pool);
-  process.env.GAME_SAVE_DATABASE_URL = 'postgresql://literati_game_writer.test:test@localhost/postgres';
+  process.env.GAME_SAVE_DATABASE_URL = 'postgresql://literati_game_writer.test:test@aws-1-ap-northeast-2.pooler.supabase.com/postgres';
 });
 
 afterAll(async () => {
@@ -62,7 +62,10 @@ test('a retry uses the original write ID before the next move and terminal check
   expect(connection.listenerCount('error')).toBe(0);
   expect(Pool).toHaveBeenCalledTimes(1);
   expect(Pool).toHaveBeenCalledWith(expect.objectContaining({
-    max: 4, ssl: { rejectUnauthorized: true }, connectionTimeoutMillis: 10_000,
+    max: 4, ssl: { rejectUnauthorized: true, ca: expect.any(String) }, connectionTimeoutMillis: 10_000,
   }));
+  expect(new X509Certificate(Pool.mock.calls[0][0].ssl.ca).fingerprint256).toBe(
+    '80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA',
+  );
   expect(db.rpc).not.toHaveBeenCalled();
 });

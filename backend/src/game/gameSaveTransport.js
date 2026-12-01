@@ -1,5 +1,7 @@
 'use strict';
 
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const { Pool } = require('pg');
 const { performance } = require('node:perf_hooks');
 
@@ -25,7 +27,11 @@ function _getPool() {
   }
   pool = new Pool({
     connectionString: url.href,
-    ssl: { rejectUnauthorized: true },
+    ssl: {
+      rejectUnauthorized: true,
+      ca: url.hostname.endsWith('.pooler.supabase.com')
+        ? readFileSync(path.join(__dirname, '../db/prod-ca-2021.crt'), 'utf8') : undefined,
+    },
     max: 4,
     connectionTimeoutMillis: GAME_SAVE_TIMEOUT_MS,
     idleTimeoutMillis: 60_000,
