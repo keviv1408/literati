@@ -60,6 +60,7 @@ import Avatar from '@/components/Avatar';
 import type { Room, Team } from '@/types/room';
 import DraggableLobbyTeamColumns from '@/components/DraggableLobbyTeamColumns';
 import { LobbyStartControl, showStartPanel } from '@/components/LobbyStartControl';
+import RewardCollection from '@/components/RewardCollection';
 import AvatarPicker from '@/components/AvatarPicker';
 import LobbyHeading from '@/components/LobbyHeading';
 import LobbyInviteButton from '@/components/LobbyInviteButton';
@@ -867,6 +868,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
                   <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
                     {t('lobby.yourAvatar')}
                   </span>
+                  <RewardCollection onAvatar={setAvatar} taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)}/>
                   <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={setAvatar}
                     taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)} />
                 </div>

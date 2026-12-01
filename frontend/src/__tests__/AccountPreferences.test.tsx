@@ -56,7 +56,7 @@ it('saves the signed-in profile and restores its defaults with a different devic
   const first = render(<AccountProvider><TranslationProvider><Settings /></TranslationProvider></AccountProvider>);
   const name = await screen.findByDisplayValue('Original');
   fireEvent.change(name, { target: { value: '  Ada  ' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Frog' }));
+  expect(screen.getByText('Collection')).toBeInTheDocument();
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'fr' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
@@ -65,14 +65,14 @@ it('saves the signed-in profile and restores its defaults with a different devic
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
   await waitFor(() => expect(i18n.resolvedLanguage).toBe('fr'));
   expect(screen.getByText('Ada')).toBeVisible();
-  expect(row).toEqual({ display_name: 'Ada', avatar_id: 'avatar-3', default_language: 'fr' });
+  expect(row).toEqual({ display_name: 'Ada', avatar_id: 'avatar-1', default_language: 'fr' });
   first.unmount();
   selectLanguage('ja');
   const fresh = render(<AccountProvider><TranslationProvider><Settings /></TranslationProvider></AccountProvider>);
   expect(await screen.findByDisplayValue('Ada')).toBeVisible();
   await waitFor(() => expect(i18n.resolvedLanguage).toBe('fr'));
   expect(screen.getByRole('combobox')).toHaveValue('fr');
-  expect(screen.getByRole('button', { name: 'Grenouille' })).toHaveAttribute('aria-pressed', 'true');
+  expect(update.mock.calls.every(([changes]) => !('avatar_id' in changes))).toBe(true);
   fresh.unmount();
   expect(i18n.resolvedLanguage).toBe('ja');
   selectLanguage('en');

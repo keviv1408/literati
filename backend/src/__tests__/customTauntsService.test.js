@@ -181,3 +181,12 @@ it('aborts an unavailable snapshot read after three seconds and starts with stoc
     timeout.mockRestore();
   }
 });
+
+it('checks Sly ownership before reserving and generating', async () => {
+  db.rpc.mockResolvedValueOnce({data:{owned:[]}});
+  await expect(saveTaunt({...input,avatarId:'avatar-13'},db)).rejects.toMatchObject({statusCode:403});
+  expect(generateTaunt).not.toHaveBeenCalled();
+  db.rpc.mockResolvedValueOnce({data:{owned:['avatar-13']}});
+  await saveTaunt({...input,avatarId:'avatar-13'},db);
+  expect(generateTaunt).toHaveBeenCalledWith('New line','avatar-13');
+});

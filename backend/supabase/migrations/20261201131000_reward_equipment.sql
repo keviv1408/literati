@@ -2,6 +2,8 @@ create table public.reward_catalog (
   id text primary key, kind text not null, games integer not null unique
 );
 insert into public.reward_catalog values ('last-train-home','deck',3), ('avatar-13','avatar',5);
+alter table public.reward_catalog enable row level security;
+create policy catalog_read on public.reward_catalog for select using (true);
 revoke all on public.reward_catalog from public, anon, authenticated;
 grant select on public.reward_catalog to service_role, anon, authenticated;
 

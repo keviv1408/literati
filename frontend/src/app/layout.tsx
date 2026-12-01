@@ -1,3 +1,4 @@
+import { RewardsProvider } from '@/contexts/RewardsContext';
 import { LANGUAGES, LANGUAGE_STORAGE_KEY, t } from '@/lib/i18n';
 import { supabaseUrl } from '@/lib/supabase/config';
 import TranslationProvider from '@/components/TranslationProvider';
@@ -79,7 +80,7 @@ export default function RootLayout({
         <AccountProvider>
           <TranslationProvider>
             <GuestProvider>
-              {children}
+              <RewardsProvider>{children}</RewardsProvider>
               <GuestNameModal />
               <ServiceWorkerRegistrar />
             </GuestProvider>

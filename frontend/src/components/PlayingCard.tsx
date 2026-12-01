@@ -10,12 +10,14 @@ import { t } from '@/lib/i18n';
  */
 
 import { parseCard, cardRankLabel, SUIT_NAMES } from '@/types/game';
+import { useRewards } from '@/contexts/RewardsContext';
 import { backUrl, cardBackground } from '@/lib/cardDeck';
 import CardMarkings from './CardMarkings';
 import type { CardId } from '@/types/game';
 
 interface PlayingCardProps {
   cardId: CardId;
+  deckId?: string;
   faceDown?: boolean;
   selected?: boolean;
   disabled?: boolean;
@@ -28,6 +30,7 @@ interface PlayingCardProps {
 
 export default function PlayingCard({
   cardId,
+  deckId,
   faceDown = false,
   selected = false,
   disabled = false,
@@ -35,6 +38,7 @@ export default function PlayingCard({
   className = '',
   size = 'md',
 }: PlayingCardProps) {
+  const viewerDeck = useRewards().progress?.equipped.deckId;
   const SIZE_CLASSES = {
     sm: 'w-9 h-14',
     md: 'w-12 h-18',
@@ -82,7 +86,7 @@ export default function PlayingCard({
         }
       }}
     >
-      <div className="absolute inset-0 pointer-events-none" style={cardBackground(rank, suit)}>
+      <div className="absolute inset-0 pointer-events-none" style={cardBackground(rank, suit, deckId ?? viewerDeck)}>
         <CardMarkings rank={rankStr} suit={suit} />
       </div>
     </div>

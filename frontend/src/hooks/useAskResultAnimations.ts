@@ -189,7 +189,7 @@ export function useAskResultAnimations(
     const { seat, cards } = active.question;
     const leadInKey = cards.length === 1 ? _botAskLeadInKey(active.result) : '';
     askSpeechBubble = {
-      seat, variant: 'ask', text: '', cards, targetName,
+      seat, variant: 'ask', text: '', cards, targetName, voiceEventId: active.result.voiceEventId,
       askerId: active.tableAsk.isBatch ? undefined : active.result.askerId,
       leadInKey, leadIn: leadInKey ? t(leadInKey) : '',
       questionKey: targetName ? 'named' : 'unnamed',

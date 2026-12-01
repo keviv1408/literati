@@ -35,10 +35,11 @@ async function _render() {
     });
     await page.goto('http://portraits.test/');
     const platforms = process.argv.includes('--platforms');
-    const portraits = await page.evaluate(async platforms => {
+    const only = process.argv.find(arg => arg.startsWith('--only='))?.slice(7);
+    const portraits = await page.evaluate(async ({platforms,only}) => {
       const T = await import('three');
       const { createCreature } = await import('/models');
-      const { CREATURE_NAMES } = await import('/kind');
+      const kinds = only ? [only] : Object.keys((await import('/kind')).CREATURE_NAMES);
       const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(192, 192, false);
       const scene = new T.Scene();
@@ -87,11 +88,11 @@ async function _render() {
         shadow.position.y = 0.04;
         base.add(shadow);
         renderer.render(scene, camera);
-        save('base');
+        if (!only) save('base');
         scene.remove(base);
       }
 
-      for (const kind of Object.keys(CREATURE_NAMES)) {
+      for (const kind of kinds) {
         const model = createCreature(kind);
         scene.add(model.root);
         if (platforms) {
@@ -115,6 +116,16 @@ async function _render() {
             if (frame === 0) save(kind);
           }
           save(kind + '-denied', sheet);
+          if (kind === 'sly') {
+            ctx.clearRect(0,0,sheet.width,sheet.height);
+            for (let frame=0;frame<frames;frame++) {
+              const phase=frame/(frames-1);
+              model.pose(Math.sin(Math.PI*phase),phase,'asker');
+              renderer.render(scene,camera);
+              ctx.drawImage(renderer.domElement,frame*tile,0);
+            }
+            save('sly-greeting',sheet);
+          }
         } else {
           renderer.render(scene, camera);
           result.push({ name: kind, data: renderer.domElement.toDataURL('image/webp', 0.96).split(',')[1] });
@@ -124,7 +135,7 @@ async function _render() {
       }
       renderer.dispose();
       return result;
-    }, platforms);
+    }, {platforms,only});
     const output = path.join(frontend, 'public/creatures', platforms ? 'platform' : '');
     await fs.mkdir(output, { recursive: true });
     for (const { name, data } of portraits) {

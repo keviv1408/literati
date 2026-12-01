@@ -39,7 +39,7 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string | 
   return <section className="space-y-4 pt-2" aria-label={t('taunts.title')}>
     <p className="text-sm text-paper/70">{t('taunts.description')}</p>
     <p className="text-sm text-paper/70">{t('taunts.avatarHelp')}</p>
-    {!avatarId || !AVATAR_IDS.includes(avatarId) ? <p role="status">{t('taunts.chooseAvatar')}</p> : null}
+    {!avatarId || !(avatarId === 'avatar-13' || AVATAR_IDS.includes(avatarId)) ? <p role="status">{t('taunts.chooseAvatar')}</p> : null}
     {failed ? <button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{t('taunts.retry')}</button>
       : !slots ? <p role="status">{t('shared.loading')}</p>
         : slots.map(slot => <SlotEditor key={`${slot.outcome}-${slot.slot}`} initial={slot} token={token} avatarId={avatarId} preview={preview} />)}
@@ -72,7 +72,7 @@ function SlotEditor({ initial, token, avatarId, preview }: {
   const trimmed = text.trim();
   const count = Array.from(trimmed).length;
   const invalid = count > 30 || /[\p{Cc}]/u.test(text);
-  const validAvatar = !!avatarId && AVATAR_IDS.includes(avatarId);
+  const validAvatar = !!avatarId && (avatarId === 'avatar-13' || AVATAR_IDS.includes(avatarId));
   const needsRecording = !!trimmed && (trimmed !== saved.text || avatarId !== saved.avatarId || !saved.audioUrl);
   const resetTime = Date.parse(saved.resetAt);
   const resetPassed = now >= resetTime;

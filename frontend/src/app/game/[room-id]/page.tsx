@@ -56,6 +56,7 @@ import DeclarationCardReveal from '@/components/DeclarationCardReveal';
 import CircularGameTable from '@/components/CircularGameTable';
 import RematchVotePanel from '@/components/RematchVotePanel';
 import ReconnectBar from '@/components/ReconnectBar';
+import RewardResults from '@/components/RewardResults';
 import GameOverScreen from '@/components/GameOverScreen';
 import SpectatorView from '@/components/SpectatorView';
 import { takeOpeningDeal } from '@/lib/openingDeal';
@@ -889,6 +890,7 @@ export default function GamePage({ params }: PageProps) {
 
     const resultActions = (
       <div className="flex w-full max-w-sm flex-col items-center gap-2">
+        {myPlayerId && !spectatorToken && <RewardResults token={reconnectBearerToken} guest={!!isGuest}/>}
         {roomDissolved ? (
           <div
             className="flex flex-col items-center gap-3 px-4 py-4 rounded-2xl border border-slate-700/60 bg-slate-800/70 backdrop-blur-sm w-full max-w-sm text-center"

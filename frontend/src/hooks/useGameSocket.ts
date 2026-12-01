@@ -19,6 +19,7 @@ import { playerError } from '@/lib/playerError';
  */
 
 import { useEffect, useEffectEvent, useRef, useState, useCallback } from 'react';
+import { recordReceipt } from '@/lib/rewardReceipts';
 import { API_URL } from '@/lib/api';
 import {
   reportPendingSocketDrop,
@@ -811,6 +812,10 @@ export function useGameSocket({
           );
           break;
         }
+
+        case 'reward_receipt':
+          if (typeof msg.receipt === 'string') recordReceipt(msg.receipt);
+          break;
 
         case 'game_over': {
           _resetAskPlayback();

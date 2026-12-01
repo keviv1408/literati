@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
-export default function AccountControls({ signInOnly = false, onSignInFailure }: { signInOnly?: boolean; onSignInFailure?: () => void }) {
+export default function AccountControls({ signInOnly = false, signInLabel, onSignInFailure }: { signInOnly?: boolean; signInLabel?: string; onSignInFailure?: () => void }) {
   const { session, loading } = useAccount();
   const signedIn = !!session && !signInOnly;
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ export default function AccountControls({ signInOnly = false, onSignInFailure }:
           className={signedIn
             ? 'mt-1 min-h-11 border-t border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60'
             : 'min-h-11 rounded-lg border border-sage px-4 py-2 hover:bg-felt-hover disabled:opacity-60'}>
-          {signedIn ? t('account.signOut') : t('account.signInWithGoogle')}
+          {signedIn ? t('account.signOut') : signInLabel ?? t('account.signInWithGoogle')}
         </button>
       </div>
       {messageKey && <p role="alert">{t(messageKey)}</p>}

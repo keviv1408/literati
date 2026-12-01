@@ -48,7 +48,7 @@ it.each([
   ['given/2', { text: '', avatarId: 'avatar-1' }],
   ['won/0', { text: '', avatarId: 'avatar-1' }],
   ['given/0', { text: 12, avatarId: 'avatar-1' }],
-  ['given/0', { text: 'x', avatarId: 'avatar-13' }],
+  ['given/0', { text: 'x', avatarId: 'avatar-14' }],
   ['given/0', { text: 'x', avatarId: ['avatar-1'] }],
   ['given/0', { text: 'x'.repeat(31), avatarId: 'avatar-1' }],
   ['given/0', { text: 'bad\nline', avatarId: 'avatar-1' }],

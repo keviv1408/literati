@@ -128,4 +128,6 @@ async function saveGameSnapshot(gs, db, snapshot) {
   return write;
 }
 
-module.exports = { GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot };
+function gameGeneration(gs) { return _journals.get(gs)?.generation; }
+
+module.exports = { gameGeneration, GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot };

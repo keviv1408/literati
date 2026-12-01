@@ -1,4 +1,25 @@
 {
+  "rewards": {
+    "unlocked": "{{names}}を獲得しました",
+    "signButton": "ログインして保存",
+    "equipSly": "スライを装備",
+    "equipDeck": "デッキを装備",
+    "collection": "コレクション",
+    "avatars": "アバター",
+    "decks": "デッキ",
+    "equipped": "装備中",
+    "taken": "使用中",
+    "equip": "装備する",
+    "preview": "{{name}}を試す",
+    "games": "{{goal}}戦中{{count}}戦",
+    "first": "最初のデッキまで {{count}} / 3戦",
+    "oneMore": "あと1戦でスライが仲間になります。",
+    "signEquip": "ログインして装備する",
+    "signSave": "ログインすると、この対戦を獲得条件に加算できます。",
+    "browser": "ログインするまで、ゲストの進行状況はこのブラウザに保存されます。",
+    "saved": "{{count}}戦を保存しました",
+    "close": "閉じる"
+  },
   "shared": {
     "language": "言語",
     "english": "English",
@@ -88,6 +109,7 @@
   "errors": {
     "generic": "エラーが発生しました。もう一度お試しください。",
     "codes": {
+      "SAVE_FAILED": "対戦の保存を確認するため再接続しています。",
       "GAME_NOT_ACTIVE": "対局中ではありません。",
       "NOT_YOUR_TURN": "あなたの手番ではありません。",
       "PLAYER_NOT_FOUND": "プレイヤーが見つかりません。",

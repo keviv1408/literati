@@ -6,50 +6,90 @@ const { getRewardProgress } = require('../services/rewards');
 const router = express.Router();
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+router.get('/catalog', async (_req, res, next) => {
+  try {
+    const { data, error } = await getSupabaseClient()
+      .from('reward_catalog')
+      .select('id,kind,games')
+      .order('games');
+    if (error) throw error;
+    res.json(data);
+  } catch (error) {
+    next(error);
+  }
+});
 router.get('/guest', requireAuth, async (req, res, next) => {
   if (!req.user.isGuest) return res.sendStatus(403);
   try {
-    const { data, error } = await getSupabaseClient().from('reward_finishes')
-      .select('receipt,match_generation').eq('seat_player_id', req.user.sessionId)
-      .is('credited_account', null).not('receipt', 'is', null);
+    const { data, error } = await getSupabaseClient()
+      .from('reward_finishes')
+      .select('receipt,match_generation')
+      .eq('seat_player_id', req.user.sessionId)
+      .is('redeemed_by', null)
+      .not('receipt', 'is', null);
     if (error) throw error;
     res.set('Cache-Control', 'no-store').json(data);
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 });
 router.use(requireRegisteredUser);
-router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+router.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 router.get('/me', async (req, res, next) => {
-  try { res.json(await getRewardProgress(getSupabaseClient(), req.user.id)); } catch (error) { next(error); }
+  try {
+    res.json(await getRewardProgress(getSupabaseClient(), req.user.id));
+  } catch (error) {
+    next(error);
+  }
 });
 router.post('/claim', async (req, res, next) => {
   const receipts = req.body?.receipts;
-  if (!Array.isArray(receipts) || receipts.length > 200 || !receipts.every(id => typeof id === 'string' && uuid.test(id))) return res.sendStatus(400);
+  if (
+    !Array.isArray(receipts) ||
+    receipts.length > 200 ||
+    !receipts.every((id) => typeof id === 'string' && uuid.test(id))
+  )
+    return res.sendStatus(400);
   try {
     const db = getSupabaseClient();
-    const { data, error } = await db.rpc('claim_reward_finishes', {account_id: req.user.id, receipts});
+    const { data, error } = await db.rpc('claim_reward_finishes', { account_id: req.user.id, receipts });
     if (error) throw error;
-    res.json({...data[0], progress: await getRewardProgress(db, req.user.id)});
-  } catch (error) { next(error); }
+    res.json({ ...data[0], progress: await getRewardProgress(db, req.user.id) });
+  } catch (error) {
+    next(error);
+  }
 });
 router.patch('/equipment', async (req, res, next) => {
-  const {deckId, avatarId} = req.body || {};
+  const { deckId, avatarId } = req.body || {};
   const changes = {};
   if (typeof deckId === 'string') changes.deck_id = deckId;
   if (typeof avatarId === 'string') changes.avatar_id = avatarId;
   if (!Object.keys(changes).length) return res.sendStatus(400);
   try {
     const db = getSupabaseClient();
-    const { error } = await db.from('user_profiles').update(changes).eq('id', req.user.id).select('id').single();
+    const { error } = await db
+      .from('user_profiles')
+      .update(changes)
+      .eq('id', req.user.id)
+      .select('id')
+      .single();
     if (error?.code === '23514') return res.sendStatus(403);
     if (error) throw error;
     res.json(await getRewardProgress(db, req.user.id));
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 });
 router.post('/seen', async (req, res, next) => {
   try {
-    const {data, error} = await getSupabaseClient().rpc('consume_reward_reveals', {owner: req.user.id});
+    const { data, error } = await getSupabaseClient().rpc('consume_reward_reveals', { owner: req.user.id });
     if (error) throw error;
-    res.json({ids: data});
-  } catch (error) { next(error); }
+    res.json({ ids: data });
+  } catch (error) {
+    next(error);
+  }
 });
 module.exports = router;

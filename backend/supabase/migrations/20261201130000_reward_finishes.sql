@@ -3,6 +3,7 @@ create table public.reward_finishes (
   seat_player_id uuid not null,
   receipt uuid unique,
   credited_account uuid,
+  redeemed_by uuid,
   primary key (match_generation, seat_player_id),
   unique (credited_account, match_generation)
 );
@@ -64,7 +65,7 @@ end;
 $$;
 
 create function public.claim_reward_finishes(account_id uuid, receipts uuid[])
-returns table(settled uuid[], added integer)
+returns table(settled uuid[], added integer, confirmed integer)
 language plpgsql security invoker set search_path = ''
 as $$
 declare
@@ -73,15 +74,22 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(account_id::text, 0));
   settled := array[]::uuid[];
   added := 0;
+  confirmed := 0;
   for finish in select f.* from public.reward_finishes f
     where f.receipt = any(receipts) order by f.receipt for update
   loop
     settled := array_append(settled, finish.receipt);
-    if finish.credited_account is null and not exists (
+    if finish.redeemed_by is not null then
+      if finish.credited_account = account_id then confirmed := confirmed + 1; end if;
+      continue;
+    end if;
+    update public.reward_finishes set redeemed_by = account_id where receipt = finish.receipt;
+    if not exists (
       select from public.reward_finishes where credited_account = account_id and match_generation = finish.match_generation
     ) then
       update public.reward_finishes set credited_account = account_id where receipt = finish.receipt;
       added := added + 1;
+      confirmed := confirmed + 1;
     end if;
   end loop;
   return next;
