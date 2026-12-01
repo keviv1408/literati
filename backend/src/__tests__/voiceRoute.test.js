@@ -8,9 +8,12 @@ const mockGetGame = jest.fn();
 const mockJoinRoom = jest.fn();
 
 jest.mock('../middleware/auth', () => ({
-  requireAuth: (req, res, next) => {
+  requireRegisteredUser: (req, res, next) => {
     if (!mockUser) {
       return res.status(401).json({ error: 'Unauthorized' });
+    }
+    if (mockUser.isGuest) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
     req.user = mockUser;
     return next();
@@ -123,7 +126,7 @@ describe('voice route', () => {
     });
   });
 
-  it('uses the guest session id for guest players', async () => {
+  it('rejects guests before trying to mint a token', async () => {
     mockUser = {
       sessionId: 'guest-player-1',
       displayName: 'Guest Alice',
@@ -134,24 +137,28 @@ describe('voice route', () => {
         { playerId: 'guest-player-1', displayName: 'Guest Alice', isBot: false },
       ]),
     );
-    mockJoinRoom.mockResolvedValue({
-      roomName: 'literati-voice-ABC123',
-      roomUrl: 'https://literati.daily.co/literati-voice-ABC123',
-      meetingToken: 'token-123',
-      expiresAt: '2026-03-16T10:00:00.000Z',
-    });
-
     const app = buildApp();
     const response = await request(app)
       .post('/api/rooms/ABC123/voice/join')
       .set('Authorization', 'Bearer guest-token');
 
-    expect(response.status).toBe(200);
-    expect(mockJoinRoom).toHaveBeenCalledWith({
-      roomCode: 'ABC123',
-      userId: 'guest-player-1',
-      userName: 'Guest Alice',
-    });
+    expect(response.status).toBe(403);
+    expect(mockJoinRoom).not.toHaveBeenCalled();
+  });
+
+  it('returns 429 when the monthly voice allowance is exhausted', async () => {
+    mockGetGame.mockReturnValue(
+      buildGame([{ playerId: 'player-1', displayName: 'Alice', isBot: false }]),
+    );
+    mockJoinRoom.mockResolvedValue(null);
+
+    const response = await request(buildApp())
+      .post('/api/rooms/ABC123/voice/join')
+      .set('Authorization', 'Bearer test-token');
+
+    expect(response.status).toBe(429);
+    expect(response.body.error).toBe('Voice allowance exhausted');
+    expect(response.body).not.toHaveProperty('meetingToken');
   });
 
   it('surfaces Daily configuration failures as 503', async () => {

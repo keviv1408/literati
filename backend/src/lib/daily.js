@@ -1,5 +1,7 @@
 'use strict';
 
+const { getSupabaseClient } = require('../db/supabase');
+
 /**
  * Daily REST API helper for Literati voice rooms.
  *
@@ -16,7 +18,6 @@
  */
 
 const DAILY_API_BASE_URL = 'https://api.daily.co/v1';
-const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60; // 1 hour
 
 /** @type {Map<string, { name: string, url: string }>} */
 const roomCache = new Map();
@@ -134,6 +135,7 @@ async function createRoom(roomName) {
       name: roomName,
       privacy: 'private',
       properties: {
+        enforce_unique_user_ids: true,
         enable_chat: false,
         enable_people_ui: false,
         enable_prejoin_ui: false,
@@ -145,6 +147,21 @@ async function createRoom(roomName) {
   return toCachedRoom(room);
 }
 
+async function _configureExistingRoom(room) {
+  if (room.privacy === 'private' && room.config?.enforce_unique_user_ids === true) {
+    return toCachedRoom(room);
+  }
+
+  const updatedRoom = await dailyFetch(`/rooms/${encodeURIComponent(room.name)}`, {
+    method: 'POST',
+    body: JSON.stringify({
+      privacy: 'private',
+      properties: { enforce_unique_user_ids: true },
+    }),
+  });
+  return toCachedRoom(updatedRoom);
+}
+
 async function ensureRoom(roomCode) {
   const normalizedRoomCode = normalizeRoomCode(roomCode);
   const cachedRoom = roomCache.get(normalizedRoomCode);
@@ -154,7 +171,7 @@ async function ensureRoom(roomCode) {
   const existingRoom = await getRoomByName(roomName);
 
   if (existingRoom) {
-    const cached = toCachedRoom(existingRoom);
+    const cached = await _configureExistingRoom(existingRoom);
     roomCache.set(normalizedRoomCode, cached);
     return cached;
   }
@@ -169,7 +186,7 @@ async function ensureRoom(roomCode) {
     if (error instanceof DailyRequestError && error.statusCode === 409) {
       const room = await getRoomByName(roomName);
       if (room) {
-        const cached = toCachedRoom(room);
+        const cached = await _configureExistingRoom(room);
         roomCache.set(normalizedRoomCode, cached);
         return cached;
       }
@@ -178,9 +195,21 @@ async function ensureRoom(roomCode) {
   }
 }
 
-async function createMeetingToken({ roomName, userId, userName }) {
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  const expiresAtSeconds = nowSeconds + DEFAULT_TOKEN_TTL_SECONDS;
+async function _reserveVoiceWindow(userId, roomCode) {
+  const { data, error } = await getSupabaseClient().rpc('reserve_voice_window', {
+    p_account_id: userId,
+    p_room_code: roomCode,
+  });
+  if (error || (data !== null && !Number.isSafeInteger(data))) {
+    throw new DailyRequestError('Could not check the monthly voice allowance.', 503, error);
+  }
+  return data;
+}
+
+async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds }) {
+  if (expiresAtSeconds <= Math.floor(Date.now() / 1000)) {
+    throw new DailyRequestError('The voice window expired. Try joining again.', 503);
+  }
 
   const response = await dailyFetch('/meeting-tokens', {
     method: 'POST',
@@ -191,10 +220,12 @@ async function createMeetingToken({ roomName, userId, userName }) {
         user_name: userName,
         is_owner: false,
         exp: expiresAtSeconds,
+        eject_at_token_exp: true,
         start_audio_off: true,
         start_video_off: true,
         enable_prejoin_ui: false,
         enable_screenshare: false,
+        permissions: { canSend: ['audio'] },
       },
     }),
   });
@@ -210,11 +241,17 @@ async function joinRoom({ roomCode, userId, userName }) {
     throw new DailyRequestError('roomCode, userId, and userName are required');
   }
 
-  const room = await ensureRoom(roomCode);
+  const normalizedRoomCode = normalizeRoomCode(roomCode);
+  getConfig();
+  const expiresAtSeconds = await _reserveVoiceWindow(userId, normalizedRoomCode);
+  if (expiresAtSeconds === null) return null;
+
+  const room = await ensureRoom(normalizedRoomCode);
   const meetingToken = await createMeetingToken({
     roomName: room.name,
     userId,
     userName,
+    expiresAtSeconds,
   });
 
   return {
