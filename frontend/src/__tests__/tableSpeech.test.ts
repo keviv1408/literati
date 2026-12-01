@@ -1,5 +1,6 @@
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { englishAskParts, tableSpeechClip } from '@/lib/tableSpeech';
+import alternateAsks from '@/locales/en-avatar-ask-variants.json';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { AVATAR_VOICES } from '../../test/avatarVoices';
@@ -62,6 +63,22 @@ it.each(AVATAR_VOICES)('uses %s (%s) for every card question', (avatarId, creatu
         expect(existsSync(path.join(process.cwd(), 'public/sounds/table', language, localized + '.mp3'))).toBe(true);
       }
       expect(existsSync(path.join(process.cwd(), 'public/sounds/table/en', clip + '.mp3'))).toBe(true);
+    }
+  }
+});
+
+it.each(AVATAR_VOICES)('ships all three alternate English asks for %s (%s)', (_avatarId, creature, folder) => {
+  const recordings = jest.requireActual<Record<string, number[]>>('@/lib/en-ask-recordings.json');
+  expect(alternateAsks[creature]).toHaveLength(3);
+  for (const template of alternateAsks[creature]) expect(template.match(/\{card\}/gi)).toHaveLength(1);
+  for (const suit of ['c', 'd', 'h', 's']) {
+    for (let rank = 1; rank <= 13; rank++) {
+      const card = `${rank}_${suit}`;
+      expect(recordings[`${folder}/${card}`]).toEqual([1, 2, 3]);
+      for (const variant of [1, 2, 3]) {
+        const file = path.join(process.cwd(), 'public/sounds/table/en', folder, `ask-${variant}`, card + '.mp3');
+        expect(existsSync(file)).toBe(true);
+      }
     }
   }
 });
