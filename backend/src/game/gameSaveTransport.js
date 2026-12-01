@@ -86,9 +86,19 @@ async function _writeWithDeadline(request) {
   }
 }
 
-async function saveGameUpdate(db, update) {
+function gameSaveTransport(players = []) {
+  const hosts = process.env.GAME_SAVE_BENCHMARK_HOST_IDS;
+  if (hosts) {
+    const index = hosts.split(',').findIndex(id =>
+      players.some(player => player.isGuest && player.playerId === id.trim()));
+    // Keep live rooms on HTTPS while alternating the ten known test rooms.
+    return index >= 0 && index % 2 === 0 ? 'pool' : 'https';
+  }
+  return process.env.GAME_SAVE_DATABASE_URL ? 'pool' : 'https';
+}
+
+async function saveGameUpdate(db, update, transport = gameSaveTransport()) {
   const procedure = update.p_status === 'completed' ? 'complete_game_update' : 'save_game_update';
-  const transport = process.env.GAME_SAVE_DATABASE_URL ? 'pool' : 'https';
   const timing = { started: performance.now(), acquired: null };
   let failed = true;
   try {
@@ -118,4 +128,4 @@ async function closeGameSavePool() {
   if (pool) await pool.end();
 }
 
-module.exports = { saveGameUpdate, closeGameSavePool };
+module.exports = { gameSaveTransport, saveGameUpdate, closeGameSavePool };

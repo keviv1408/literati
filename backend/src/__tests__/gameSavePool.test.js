@@ -3,7 +3,7 @@
 const { EventEmitter } = require('node:events');
 const { randomUUID, X509Certificate } = require('node:crypto');
 const { Pool } = require('pg');
-const { saveGameSnapshot, startGameJournal } = require('../game/gameJournal');
+const { saveGameSnapshot, startGameJournal, resumeGameJournal } = require('../game/gameJournal');
 const { closeGameSavePool, saveGameUpdate } = require('../game/gameSaveTransport');
 
 jest.mock('pg', () => ({ Pool: jest.fn() }));
@@ -78,9 +78,9 @@ test('benchmark timings cover fast saves and errors on both transports', async (
   process.env.GAME_SAVE_BENCHMARK_HOST_IDS = randomUUID();
   const update = { p_room_id: randomUUID(), p_sequence: 2, p_write_id: randomUUID() };
   try {
-    await saveGameUpdate(db, update);
+    await saveGameUpdate(db, update, 'pool');
     connection.query.mockRejectedValueOnce(new Error('query failed'));
-    await expect(saveGameUpdate(db, update)).rejects.toThrow('query failed');
+    await expect(saveGameUpdate(db, update, 'pool')).rejects.toThrow('query failed');
     delete process.env.GAME_SAVE_DATABASE_URL;
     db.rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: new Error('HTTP failed') });
     await saveGameUpdate(db, update);
@@ -99,6 +99,34 @@ test('benchmark timings cover fast saves and errors on both transports', async (
     process.env.GAME_SAVE_DATABASE_URL = url;
     if (originalHosts === undefined) delete process.env.GAME_SAVE_BENCHMARK_HOST_IDS;
     else process.env.GAME_SAVE_BENCHMARK_HOST_IDS = originalHosts;
+    log.mockRestore();
+  }
+});
+
+test('ten benchmark rooms alternate and keep their assignment through a restore', async () => {
+  const hosts = Array.from({ length: 10 }, () => randomUUID());
+  const oldHosts = process.env.GAME_SAVE_BENCHMARK_HOST_IDS;
+  process.env.GAME_SAVE_BENCHMARK_HOST_IDS = hosts.join(',');
+  const http = { rpc: jest.fn().mockResolvedValue({ error: null }) };
+  const log = jest.spyOn(console, 'info').mockImplementation(() => {});
+  try {
+    for (const [index, host] of [randomUUID(), ...hosts.slice().reverse()].entries()) {
+      const game = { roomId: randomUUID(), players: [{ isGuest: true, playerId: host }] };
+      const generation = randomUUID();
+      const snapshot = { status: 'active', players: game.players, moveHistory: [] };
+      startGameJournal(game, generation);
+      await saveGameSnapshot(game, http, snapshot);
+      const restored = { ...game };
+      resumeGameJournal(restored, { generation, sequence: 0 }, snapshot);
+      await saveGameSnapshot(restored, http, { ...snapshot, status: 'completed' });
+      const events = log.mock.calls.slice(-2).map(([, msg]) => JSON.parse(msg));
+      const expected = index > 0 && hosts.indexOf(host) % 2 === 0 ? 'pool' : 'https';
+      expect(events.map(event => event.transport)).toEqual([expected, expected]);
+    }
+    expect(http.rpc).toHaveBeenCalledTimes(12);
+  } finally {
+    if (oldHosts === undefined) delete process.env.GAME_SAVE_BENCHMARK_HOST_IDS;
+    else process.env.GAME_SAVE_BENCHMARK_HOST_IDS = oldHosts;
     log.mockRestore();
   }
 });
