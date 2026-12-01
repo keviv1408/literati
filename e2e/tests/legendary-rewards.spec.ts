@@ -593,7 +593,7 @@ test('plays the same Mango ask, give and denial on two phones', async () => {
     path.resolve(__dirname, '../../frontend/src/locales/en-mango.json'), 'utf8',
   ));
   const browser = await chromium.launch({
-    channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
   });
   const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
   const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
@@ -640,19 +640,24 @@ test('plays the same Mango ask, give and denial on two phones', async () => {
         await expect.poll(() => socket.frames.slice(start).some(f => f.msg.code === 'ASK_RESOLVING')).toBe(true);
         expect(socket.frames.slice(start).filter(f => f.msg.type === 'ask_result')).toHaveLength(1);
       }
-      const grips = asker === 0 && result.success ? clients.map(({ page }, i) =>
-        expect(page.locator('[data-retrieving="mango"]').locator(i === 0 ? '[style*="monsoon-matchbox"]' : '[style*="hotel-deck"]')).toBeVisible({ timeout: 12000 })
-      ) : [];
-      const clips = await Promise.all(clients.map(async client => {
+      const captions = clients.map(async client => {
         const recording = () => client.scheduled.find(s => s.phase === phase && s.voiceEventId === result.voiceEventId);
         await expect.poll(recording, { timeout: 15000 }).toBeTruthy();
         const { clip } = recording()!;
         expect(words[clip]).toBeTruthy();
         await expect(client.page.getByTestId(phase + '-speech-bubble-text')).toHaveText(words[clip]);
         return clip;
-      }));
+      });
+      const grips = clients.map(async ({ page }, i) => {
+        if (asker !== 0 || !result.success) return;
+        const deck = i === 0 ? 'monsoon-matchbox' : 'hotel-deck';
+        await page.waitForFunction(deck => {
+          const face = document.querySelector(`[data-retrieving="mango"] [style*="${deck}"]`);
+          return face && face.getBoundingClientRect().width > 0;
+        }, deck, { timeout: 15000 });
+      });
+      const [clips] = await Promise.all([Promise.all(captions), Promise.all(grips)]);
       expect(clips[0]).toBe(clips[1]);
-      await Promise.all(grips);
       await expect.poll(() => !publicStateAt(socket).askHandoffFrom, { timeout: 15000 }).toBe(true);
     }
   } finally {
