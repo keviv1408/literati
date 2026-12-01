@@ -132,5 +132,7 @@ export function useReactionBubble(
   const replyCard = (move.batchCardIds?.length ?? 0) >= 2 ? move.cardId : undefined;
   const text = !replyCard ? line :
     t(move.success ? 'asks.reactions.batchYes' : 'asks.reactions.batchNo', { card: cardLabel(move.cardId), line });
-  return { seat, variant: move.success ? 'given' : 'denied', text, replyCard, replyClip, replyAudioUrl };
+  const clearGrab = move.success && !replyCard && players.some(player =>
+    player.playerId === move.askerId && player.avatarId === 'avatar-16');
+  return { seat, clearGrab, variant: move.success ? 'given' : 'denied', text, replyCard, replyClip, replyAudioUrl };
 }

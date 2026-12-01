@@ -27,7 +27,7 @@ import type { AskResultPayload, CardId } from '@/types/game';
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
 import styles from './page.module.css';
 
-const PREVIEW_AVATARS = [...AVATAR_IDS, 'avatar-13', 'avatar-14', 'avatar-15'];
+const PREVIEW_AVATARS = [...AVATAR_IDS, 'avatar-13', 'avatar-14', 'avatar-15', 'avatar-16'];
 
 const DEAL: TableState = {
   ...PRACTICE_DEAL,
@@ -63,7 +63,9 @@ function AvatarPreview() {
   useLanguage();
   const params = useSearchParams();
   const requestedAvatar = params.get('avatar');
-  const viewer = PLAYERS.find(player => player.id === params.get('view'))?.id ?? 'you';
+  const from = params.get('view') ?? params.get('viewFrom');
+  const viewer = PLAYERS.find(player => player.id === from)?.id ?? 'you';
+  const adjacent = params.get('reach') === 'short';
   const tablePace = params.get('pace') === 'table';
   const requestedOpponent = params.get('opponent');
   const [selectedAvatar, setAsker] = useState<string | null>(null);
@@ -89,6 +91,12 @@ function AvatarPreview() {
     ...player,
     avatarId: player.playerId === 'maya' ? asker : player.playerId === 'ana' ? opponent : player.avatarId,
   }));
+
+  if (adjacent) {
+    const raj = players.find(player => player.playerId === 'raj')!;
+    const ana = players.find(player => player.playerId === 'ana')!;
+    [raj.seatIndex, ana.seatIndex] = [ana.seatIndex, raj.seatIndex];
+  }
 
   const speechBubble = useReactionBubble(reactionAsk, null, players) ?? askSpeechBubble;
 
@@ -121,7 +129,8 @@ function AvatarPreview() {
     <VoiceProvider roomCode={null} bearerToken={null} isGuest canJoin={false}>
       <main className={styles.preview}>
         <header className={styles.header}>
-          <Link className={styles.back} href="/" aria-label={t('preview.back')}>←</Link>
+          <Link className={styles.back} href={asker === 'avatar-16' ? '/avatar-preview/sir-stretchalot' : '/'}
+            aria-label={t(asker === 'avatar-16' ? 'stretchalot.closeUp' : 'preview.back')}>←</Link>
           <h1>{t('preview.title')}</h1>
           <TableScore scores={table.scores} myTeamId={1} />
         </header>

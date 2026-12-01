@@ -3,6 +3,7 @@ import { Model, _color, _eye, _path, type Curve, type Part, type Point, type Pos
 import type { CreatureKind } from './kind';
 import { createMango } from './mango';
 import { createAgentHue } from './agentHue';
+import { createSirStretchalot } from './sirStretchalot';
 import { createSly } from './sly';
 import { coastModels } from './trioCoast';
 import { wildModels } from './trioWild';
@@ -203,7 +204,7 @@ export function createCreature(kind: CreatureKind) {
     hue.pose(0, 0);
     return { root: model.root, pose: hue.pose, hue, dispose() { hue.dispose(); model.dispose(); } };
   }
-  const pose = { sly: createSly, mango: createMango, frog: _frog, octopus: _octopus, butterfly: _butterfly, ...coastModels, ...wildModels, ...forestModels }[kind](model);
+  const pose = { 'sir-stretchalot': createSirStretchalot, sly: createSly, mango: createMango, frog: _frog, octopus: _octopus, butterfly: _butterfly, ...coastModels, ...wildModels, ...forestModels }[kind](model);
   pose(0, 0);
   return { root: model.root, pose, dispose };
 }

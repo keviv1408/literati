@@ -15,8 +15,9 @@ const BOT_CREATURES = new Map<string, CreatureKind>([
 
 export function getLegendaryCreature(id: string | null | undefined) {
   if (id === 'avatar-13') return 'sly';
-  if (id === 'avatar-15') return 'agent-hue';
   if (id === 'avatar-14') return 'mango';
+  if (id === 'avatar-15') return 'agent-hue';
+  if (id === 'avatar-16') return 'sir-stretchalot';
 }
 
 export function getAvatarCreature(avatarId: string | null | undefined, displayName: string): CreatureKind {

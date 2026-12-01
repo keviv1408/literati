@@ -7,6 +7,7 @@ import type { CreatureKind } from './kind';
 import type { Reaction } from './geometry';
 import { mangoMotion } from './mango';
 import { agentHueMotion } from './agentHue';
+import { stretchalotMotion } from './sirStretchalot';
 import { slyMotion } from './sly';
 import { createPickupMotion } from './pickup';
 import { createRetrievalLimb } from './retrievalLimb';
@@ -63,6 +64,7 @@ function _createMotion(args: RetrievalArgs, actor: ReturnType<typeof _createActo
     actor.alternate = !actor.alternate;
     return motion;
   }
+  if (kind === 'sir-stretchalot') return stretchalotMotion(root, start, end, home.size, card, width, height);
   if (kind === 'sly') return slyMotion(root,actor.creature.pose,start,end,home.size,card);
   if (kind !== 'frog' && kind !== 'octopus' && kind !== 'butterfly') {
     return createPickupMotion(kind, start, end, home.size, root, actor.creature.pose, actor.effects, card);

@@ -1,6 +1,7 @@
 import { t } from '@/lib/i18n';
 
 export const CREATURE_NAMES = {
+  'sir-stretchalot': 'Sir Stretchalot',
   sly: 'Sly',
   mango: 'Mango',
   'agent-hue': 'Agent Hue',

@@ -15,7 +15,7 @@ import { cardLabel, parseCard, SUIT_COLORS, SUIT_NAMES, type CardId, type GamePl
 
 export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
   | { variant: 'ask'; voiceEventId?: string; cards: CardId[]; askerId?: string; targetName?: string; leadInKey?: string; leadIn?: string; questionKey?: string; askPatternSeed?: number }
-  | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyClip?: string; replyAudioUrl?: string }
+  | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyClip?: string; replyAudioUrl?: string; clearGrab?: boolean }
 );
 
 const SPANISH_RANKS = ['el as', 'el dos', 'el tres', 'el cuatro', 'el cinco', 'el seis', 'el siete',
@@ -99,9 +99,17 @@ export default function AskSpeechBubbleOverlay({ bubble, players }: { bubble: As
       const center = face.left + face.width / 2 - bounds.left;
       const left = Math.max(0, Math.min(center - box.width / 2, bounds.width - box.width));
       // The rotated 12px tail reaches 8px beyond the body to touch the avatar.
-      const above = face.top - bounds.top - box.height >= 8 && !seat.closest('[data-upper-seat]');
+      const clearGrab = bubble.variant === 'given' && bubble.clearGrab;
+      const seatBox = seat.getBoundingClientRect();
+      const seatCenter = seatBox.top - bounds.top + seatBox.height / 2;
+      const gap = 68;
+      const above = clearGrab
+        ? seatCenter < bounds.height / 2
+        : face.top - bounds.top - box.height >= 8 && !seat.closest('[data-upper-seat]');
+      const top = clearGrab ? (above ? seatCenter - gap - box.height : seatCenter + gap)
+        : above ? face.top - bounds.top - box.height - 8 : face.bottom - bounds.top + 8;
       body.style.left = `${left}px`;
-      body.style.top = `${above ? face.top - bounds.top - box.height - 8 : face.bottom - bounds.top + 8}px`;
+      body.style.top = `${clearGrab ? Math.max(0, Math.min(top, bounds.height - box.height)) : top}px`;
       body.dataset.placement = above ? 'above' : 'below';
       tail.style.left = `${Math.max(12, Math.min(center - left, box.width - 12))}px`;
     };

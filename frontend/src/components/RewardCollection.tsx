@@ -112,7 +112,7 @@ export default function RewardCollection({
                         <iframe
                           className="h-[30rem] w-full border-0"
                           title={name}
-                          src={'/avatar-preview?avatar=' + encodeURIComponent(id)}
+                          src={id === 'avatar-16' ? '/avatar-preview/sir-stretchalot' : '/avatar-preview?avatar=' + encodeURIComponent(id)}
                         />
                       ) : (
                         <div className="flex gap-1 py-2">

@@ -99,9 +99,10 @@ async function _render() {
           model.pose(0, 0, 'giver');
           const bounds = new T.Box3().setFromObject(model.root, true);
           const size = bounds.getSize(new T.Vector3());
-          const scale = Math.min(1.82 / size.x, 1.56 / size.y);
+          const scale = kind === 'sir-stretchalot' ? 1 : Math.min(1.82 / size.x, 1.56 / size.y);
           model.root.scale.setScalar(scale);
           model.root.position.set(-scale * (bounds.min.x + bounds.max.x) / 2, floor - scale * bounds.min.y, 0);
+          if (kind === 'sir-stretchalot') model.root.position.set(0,0,0);
           const sheet = document.createElement('canvas');
           sheet.width = tile * frames;
           sheet.height = tile;
@@ -141,6 +142,27 @@ async function _render() {
               }
               save(kind + '-' + mode, sheet);
             }
+          }
+          if (kind === 'sir-stretchalot') {
+            model.root.rotation.set(0,0,0);
+            const resolution = 240;
+            const count = 33;
+            renderer.setSize(resolution,resolution,false);
+            const poses = document.createElement('canvas');
+            poses.width = resolution * count;
+            poses.height = resolution;
+            const ink = poses.getContext('2d');
+            for (const gesture of ['greeting','unlock']) {
+              ink.clearRect(0,0,poses.width,poses.height);
+              for (let i = 0; i < count; i++) {
+                const phase = i/(count-1);
+                model.pose(Math.sin(Math.PI*phase),phase,gesture);
+                renderer.render(scene,camera);
+                ink.drawImage(renderer.domElement,i*resolution,0);
+              }
+              save(kind+'-'+gesture,poses);
+            }
+            renderer.setSize(tile,tile,false);
           }
           if (kind === 'sly') {
             ctx.clearRect(0,0,sheet.width,sheet.height);

@@ -1,4 +1,14 @@
 {
+  "stretchalot": {
+    "milestone": "60 partidas",
+    "legendary": "Avatar lendário",
+    "closeUp": "Ver de perto",
+    "grab": "Pegar uma carta",
+    "denied": "Recusa",
+    "greeting": "Saudação",
+    "unlock": "Entrada triunfal",
+    "table": "Jogar na mesa"
+  },
   "rewards": {
     "unlocked": "Você desbloqueou {{names}}",
     "signButton": "Entrar e salvar",
@@ -12,6 +22,10 @@
     "agent-hue": {
       "preview": "Agente Hue. Oficialmente, a gente não se conhece.",
       "unlock": "Você me encontrou. Isso costuma encerrar uma missão. Desta vez, somos uma dupla."
+    },
+    "sir-stretchalot": {
+      "preview": "Sir Stretchalot, ao seu dispor.",
+      "unlock": "Você conquistou um lugar ao lado de Sir Stretchalot. Chegue um pouco para lá, parceiro. O resto do meu corpo ainda está chegando."
     },
     "mango": {
       "preview": "Me dá cartas também. A cauda joga comigo.",

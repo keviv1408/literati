@@ -7,6 +7,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import type { AskResultPayload, DeclarationResultPayload, GamePlayer } from '@/types/game';
 import hueCaptions from '@/locales/en-agent-hue.json';
+import { legendaryCaption } from '@/lib/tableVoice';
 import replies from '@/locales/en-avatar-replies.json';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -135,6 +136,21 @@ describe('useReactionBubble', () => {
     } finally {
       seed.mockRestore();
     }
+  });
+
+  it.each([true, false])('uses the giraffe target’s recorded reply and caption (success=%s)', success => {
+    mountSeat('t', {});
+    const target: GamePlayer = {
+      playerId: 't', displayName: 'Owner', avatarId: 'avatar-16', teamId: 2, seatIndex: 0,
+      cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false,
+    };
+    const move = { ...deniedAsk, success, voiceEventId: 'same-event' };
+    const { result } = renderHook(() => useReactionBubble(move, null, [target]));
+    act(() => jest.advanceTimersByTime(0));
+    const reply = result.current;
+    if (reply?.variant !== (success ? 'given' : 'denied')) throw Error('Missing reply');
+    expect(reply.replyClip).toMatch(success ? /sir-stretchalot\/given\/given_lines/ : /sir-stretchalot\/deny\/denied_lines/);
+    expect(reply.text).toBe(legendaryCaption(reply.replyClip!));
   });
 
   it.each(AVATAR_VOICES)('matches every %s (%s) reply to its text and recording', (avatarId, creature, folder) => {

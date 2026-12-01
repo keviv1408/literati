@@ -1,4 +1,14 @@
 {
+  "stretchalot": {
+    "milestone": "60 games",
+    "legendary": "Legendary avatar",
+    "closeUp": "Close-up",
+    "grab": "Grab a card",
+    "denied": "Denial",
+    "greeting": "Greeting",
+    "unlock": "Unlock entrance",
+    "table": "Play at the table"
+  },
   "rewards": {
     "unlocked": "Unlocked {{names}}",
     "signButton": "Sign in and save progress",
@@ -12,6 +22,10 @@
     "agent-hue": {
       "preview": "Agent Hue. We haven’t met, officially.",
       "unlock": "You found me. That usually ends an assignment. This time, you’re my partner."
+    },
+    "sir-stretchalot": {
+      "preview": "Sir Stretchalot, at your service.",
+      "unlock": "Ye’ve earned a seat with Sir Stretchalot. Budge up, partner. The rest of me’s still coming."
     },
     "mango": {
       "preview": "Deal me in. The tail’s with me.",
