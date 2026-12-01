@@ -14,12 +14,18 @@ export function playSlyVoice(clip: 'preview' | 'unlock') {
   audio.volume = soundManager.volume;
   void audio.play()?.catch(() => {});
 }
-const Rewards = createContext({
-  catalog: [] as RewardProgress['catalog'],
-  progress: null as RewardProgress | null,
+const Rewards = createContext<{
+  catalog: RewardProgress['catalog'];
+  progress: RewardProgress | null;
+  total: number;
+  refresh: () => void;
+  equip: (changes: { avatarId?: string; deckId?: string }) => Promise<void>;
+}>({
+  catalog: [],
+  progress: null,
   total: 0,
   refresh: () => {},
-  equip: async (_changes: { avatarId?: string; deckId?: string }) => {},
+  equip: async () => {},
 });
 export const useRewards = () => useContext(Rewards);
 export function RewardsProvider({ children }: { children: ReactNode }) {

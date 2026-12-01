@@ -4,7 +4,8 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import MoveSummaryContent from '@/components/MoveSummaryContent';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useState } from 'react';
 import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import Avatar from '@/components/Avatar';
 import CircularGameTable from '@/components/CircularGameTable';
@@ -52,12 +53,14 @@ function AnimalSelect({ label, player, avatar, disabled, onChange }: {
 }
 
 export default function AvatarPreviewPage() {
+  return <Suspense fallback={null}><AvatarPreview /></Suspense>;
+}
+
+function AvatarPreview() {
   useLanguage();
-  const [asker, setAsker] = useState('avatar-3');
-  useEffect(() => {
-    const id = new URLSearchParams(location.search).get('avatar');
-    if (id && [...AVATAR_IDS,'avatar-13'].includes(id)) setAsker(id);
-  }, []);
+  const requestedAvatar = useSearchParams().get('avatar');
+  const [selectedAvatar, setAsker] = useState<string | null>(null);
+  const asker = selectedAvatar ?? (requestedAvatar && [...AVATAR_IDS, 'avatar-13'].includes(requestedAvatar) ? requestedAvatar : 'avatar-3');
   const [opponent, setOpponent] = useState('avatar-6');
   const [round, setRound] = useState<{ frames: Frame[]; index: number }>({ frames: [], index: 0 });
   const active = round.frames[round.index]?.result ?? null;
