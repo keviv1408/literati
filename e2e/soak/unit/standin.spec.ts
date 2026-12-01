@@ -255,12 +255,21 @@ test('a journal can retry a move and compact the same history at completion', as
     status: 'in_progress', game_sequence: 1, checkpoint_sequence: 0,
     game_state: start.p_checkpoint, game_updates: [{ sequence: 1, event }],
   });
+  const guest = randomUUID();
   const final = {
     ...start, p_sequence: 2, p_write_id: randomUUID(), p_status: 'completed',
-    p_checkpoint: { status: 'completed', moveHistory: event.moves, rematchWindow: { roundId: randomUUID() } },
+    p_checkpoint: { status: 'completed', players: [{ playerId: guest, isGuest: true }], moveHistory: event.moves, rematchWindow: { roundId: randomUUID() } },
   };
   expect((await db.rpc('complete_game_update', final)).error).toBeNull();
   expect((await db.rpc('complete_game_update', final)).error).toBeNull();
+  const recovered = await db.from('reward_finishes').select('receipt,match_generation').eq('seat_player_id', guest)
+    .is('redeemed_by', null).not('receipt', 'is', null);
+  expect(recovered.data).toEqual([{ match_generation: generation, receipt: expect.stringMatching(UUID) }]);
+  const delivered = await db.from('reward_finishes').select('seat_player_id,receipt').eq('match_generation', generation)
+    .not('receipt', 'is', null).is('redeemed_by', null);
+  expect(delivered.data).toEqual([{ seat_player_id: guest, receipt: recovered.data![0].receipt }]);
+  const catalog = await db.from('reward_catalog').select('id,kind,games').order('games');
+  expect(catalog.data?.map(row => row.games)).toEqual([3, 5]);
   expect((await db.rpc('save_game_update', { ...move, p_sequence: 3 })).error?.code).toBe('P0001');
   expect((await read()).data).toEqual({
     status: 'completed', game_sequence: 2, checkpoint_sequence: 2, game_state: final.p_checkpoint, game_updates: [],

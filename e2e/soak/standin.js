@@ -79,6 +79,7 @@ function _compare(a, b) {
 function createStandin() {
   const rows = [];
   const updates = new Map();
+  const guestFinishes = new Map();
   const unknown = [];
   const refused = [];
   let lastStamp = 0;
@@ -251,6 +252,23 @@ function createStandin() {
     if (line === 'GET /__standin/report') return [200, { unknown, refused }];
     // auth-js turns a 401 with a JSON body into an error at once; GoTrue's own shape.
     if (line === 'GET /auth/v1/user') return [401, { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' }];
+    if (line === 'GET /rest/v1/reward_catalog') {
+      if (url.searchParams.get('select') !== 'id,kind,games' || url.searchParams.get('order') !== 'games.asc')
+        throw _unknown('this reward catalog query');
+      return [200, [{ id: 'last-train-home', kind: 'deck', games: 3 }, { id: 'avatar-13', kind: 'avatar', games: 5 }]];
+    }
+    if (line === 'GET /rest/v1/reward_finishes') {
+      const query = url.searchParams;
+      const columns = query.get('select');
+      const filter = columns === 'seat_player_id,receipt' ? 'match_generation' : 'seat_player_id';
+      const value = query.get(filter);
+      if (!['seat_player_id,receipt', 'receipt,match_generation'].includes(columns) ||
+          !value?.startsWith('eq.') || !UUID.test(value.slice(3)) ||
+          query.get('receipt') !== 'not.is.null' || query.get('redeemed_by') !== 'is.null')
+        throw _unknown('this guest finish query');
+      const found = [...guestFinishes.values()].flat().filter(row => row[filter] === value.slice(3));
+      return [200, found.map(row => Object.fromEntries(columns.split(',').map(column => [column, row[column]])))];
+    }
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
     if (line === 'POST /rest/v1/rpc/close_game_rematch') {
       const { p_room_id, p_round_id } = _body(raw);
@@ -262,7 +280,14 @@ function createStandin() {
     if (line === 'POST /rest/v1/rpc/complete_game_update') {
       const update = _body(raw);
       if (update.p_status !== 'completed') throw _error(400, 'P0001', 'Expected a completed game');
-      return _saveGameUpdate(update);
+      const result = _saveGameUpdate(update);
+      if (!guestFinishes.has(update.p_generation)) {
+        const guests = (update.p_checkpoint.players ?? []).filter(seat => seat.isGuest && !seat.isBot);
+        guestFinishes.set(update.p_generation, guests.map(seat => ({
+          match_generation: update.p_generation, seat_player_id: seat.playerId, receipt: randomUUID(),
+        })));
+      }
+      return result;
     }
     if (line === 'POST /rest/v1/rpc/save_game_update') return _saveGameUpdate(_body(raw));
     if (url.pathname === '/rest/v1/rooms') return _rooms(req, url, raw);
