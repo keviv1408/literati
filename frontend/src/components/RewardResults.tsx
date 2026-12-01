@@ -4,6 +4,7 @@ import { useRewards } from '@/contexts/RewardsContext';
 import { rewardRequest } from '@/lib/api';
 import { recordReceipt } from '@/lib/rewardReceipts';
 import { isAndroidBuild } from '@/lib/appPaths';
+import { rewardName } from '@/lib/rewardNames';
 import { t } from '@/lib/i18n';
 import AccountControls from './AccountControls';
 import PlayingCard from './PlayingCard';
@@ -38,18 +39,22 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
       clearTimeout(timer);
     };
   }, [guest, token, refresh]);
+  const monsoon = rewardName('monsoon-matchbox');
+  function headline() {
+    if (total < 3) return t('rewards.first', { count: total });
+    if (total === 3) return rewardName('last-train-home');
+    if (total === 4) return t('rewards.oneMore');
+    if (total === 5) return 'Last Train Home + Sly';
+    if (total < 9) return t('rewards.towardDeck', { count: total, name: monsoon });
+    if (total === 9) return t('rewards.oneMoreDeck', { name: monsoon });
+    return monsoon;
+  }
   return (
     <section className="grid w-full gap-2 rounded-xl bg-emerald-950 p-4 text-paper">
-      <strong>
-        {total < 3
-          ? t('rewards.first', { count: total })
-          : total === 4
-            ? t('rewards.oneMore')
-            : total < 5
-              ? 'Last Train Home'
-              : 'Last Train Home + Sly'}
-      </strong>
-      {total >= 3 && <PlayingCard cardId="12_h" deckId="last-train-home" size="sm" />}
+      <strong>{headline()}</strong>
+      {total >= 3 && (
+        <PlayingCard cardId="12_h" deckId={total > 5 ? 'monsoon-matchbox' : 'last-train-home'} size="sm" />
+      )}
       {guest && (ready || receiptStored) && !isAndroidBuild() && (
         <>
           <p>{t('rewards.signSave')}</p>
@@ -71,7 +76,7 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
               void equip(id === 'avatar-13' ? { avatarId: id, rematchRoundId } : { deckId: id }).catch(() => setFailed(true));
             }}
           >
-            {t(id === 'avatar-13' ? 'rewards.equipSly' : 'rewards.equipDeck')}
+            {id === 'avatar-13' ? t('rewards.equipSly') : t('rewards.equipNamedDeck', { name: rewardName(id) })}
           </button>
         ))}
       {failed && <p role="alert">{t('account.saveFailed')}</p>}

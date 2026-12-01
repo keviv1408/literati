@@ -269,7 +269,7 @@ test('a journal can retry a move and compact the same history at completion', as
     .not('receipt', 'is', null).is('redeemed_by', null);
   expect(delivered.data).toEqual([{ seat_player_id: guest, receipt: recovered.data![0].receipt }]);
   const catalog = await db.from('reward_catalog').select('id,kind,games').order('games');
-  expect(catalog.data?.map(row => row.games)).toEqual([3, 5]);
+  expect(catalog.data?.map(row => row.games)).toEqual([3, 5, 10]);
   expect((await db.rpc('save_game_update', { ...move, p_sequence: 3 })).error?.code).toBe('P0001');
   expect((await read()).data).toEqual({
     status: 'completed', game_sequence: 2, checkpoint_sequence: 2, game_state: final.p_checkpoint, game_updates: [],

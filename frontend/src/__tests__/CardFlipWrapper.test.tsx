@@ -40,6 +40,8 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import PlayingCard from '@/components/PlayingCard';
+import { backUrl } from '@/lib/cardDeck';
 import CardFlipWrapper from '@/components/CardFlipWrapper';
 import DesktopCardHand from '@/components/DesktopCardHand';
 
@@ -352,4 +354,12 @@ describe('CardFlipWrapper — integration with DesktopCardHand', () => {
     );
     expect(screen.queryByTestId('card-flip-wrapper')).toBeNull();
   });
+});
+
+
+it('keeps a hidden Monsoon seven on the shared back with no rank or suit markings', () => {
+  render(<PlayingCard cardId="7_s" deckId="monsoon-matchbox" faceDown />);
+  const card = screen.getByRole('img', { name: /face down/i });
+  expect(card).toHaveStyle({ backgroundImage: `url("${backUrl}")` });
+  expect(card).toBeEmptyDOMElement();
 });

@@ -153,7 +153,7 @@ async function playRematch(first: GameSocket, second: GameSocket) {
     .toBe(true);
 }
 
-test('saves five guest finishes and equips both items across two browsers', async ({ browser, request }) => {
+test('saves ten guest finishes and equips earned rewards across two browsers', async ({ browser, request }) => {
   test.setTimeout(600000);
   const envFile = path.resolve(__dirname, '../../backend/.env');
   test.skip(!existsSync(envFile), 'Requires the disposable local Supabase stack');
@@ -193,7 +193,7 @@ test('saves five guest finishes and equips both items across two browsers', asyn
       other = await routeGameSocket(opponent);
     const spectator = await browser.newPage({ baseURL: origin });
     const spectatorWire = await routeGameSocket(spectator);
-    for (let n = 1; n <= 4; n++) {
+    for (const n of [1, 2, 3, 4, 6, 7, 8, 9, 10]) {
       const { code, cards, watch } = await finalHand(db, session.sessionId, member.id, n === 1);
       const [socket, observer] = await Promise.all([enter(page, wire, code), enter(opponent, other, code)]);
       if (n === 1) {
@@ -246,6 +246,12 @@ test('saves five guest finishes and equips both items across two browsers', asyn
           )
           .toBe(5);
       }
+      if (n === 9)
+        await expect(page.getByText('One more game to unlock Monsoon Matchbox.')).toBeVisible({ timeout: 15000 });
+      if (n === 10) {
+        await expect(page.getByText('Monsoon Matchbox', { exact: true }).first()).toBeVisible({ timeout: 15000 });
+        await expect(page.getByText('Sign in to equip', { exact: true })).toBeVisible();
+      }
       if (n === 3) {
         const state = await first.storageState();
         await first.close();
@@ -274,12 +280,12 @@ test('saves five guest finishes and equips both items across two browsers', asyn
     });
     const token = await signIn(first, env.SUPABASE_ANON_KEY, owner.email, password);
     await page.goto('/');
-    await expect(page.getByRole('status').filter({ hasText: '5 games saved' }).first()).toBeVisible({
+    await expect(page.getByRole('status').filter({ hasText: '10 games saved' }).first()).toBeVisible({
       timeout: 20000,
     });
     await page.goto('/settings');
     await page.getByText('Collection', { exact: true }).click();
-    for (const name of ['Sly', 'Last Train Home']) {
+    for (const name of ['Sly', 'Monsoon Matchbox', 'Last Train Home']) {
       const item = page.getByRole('button', { name: 'Preview ' + name, exact: true }).locator('..');
       await item.getByRole('button', { name: 'Equip', exact: true }).click();
       await expect(item.getByText('Equipped', { exact: true })).toBeVisible();
@@ -290,7 +296,7 @@ test('saves five guest finishes and equips both items across two browsers', asyn
     });
     expect(await again.json()).toMatchObject({
       added: 0,
-      progress: { total: 5, equipped: { avatarId: 'avatar-13', deckId: 'last-train-home' } },
+      progress: { total: 10, equipped: { avatarId: 'avatar-13', deckId: 'last-train-home' } },
     });
     const fresh = await browser.newContext({ baseURL: origin });
     try {
@@ -375,6 +381,11 @@ test('combines two account games with three guest games and deals the equipped i
     await opponent.getByTestId('join-name-input').fill('Second player');
     await opponent.getByTestId('join-room-btn').click();
     await expect(page.getByTestId('lobby-player-count')).toHaveText(/^2\/6/);
+    await opponent.getByText('Collection', { exact: true }).click();
+    const preview = opponent.getByRole('button', { name: 'Preview Monsoon Matchbox' });
+    await preview.click();
+    await expect(preview.locator('../..').getByText('0 of 10 games')).toBeVisible();
+    await expect(preview.locator('../..').locator('[style*="monsoon-matchbox-sevens"]')).toBeVisible();
     await page.getByTestId('start-game-btn').click();
     for (const connection of [wire, other])
       await expect
@@ -489,6 +500,77 @@ test('keeps the room avatar until the owner explicitly equips Sly on results', a
       await expect.poll(() => sock.frames.filter(f => f.msg.type === 'game_init').length).toBe(2);
       const rematch = sock.frames.findLast(f => f.msg.type === 'game_init')!.msg;
       expect(rematch.players.find((p: { playerId: string }) => p.playerId === owner.id).avatarId).toBe(equipOnResults ? 'avatar-13' : 'avatar-8');
+    }
+  } finally {
+    await Promise.all(clients.map(c => c.context.close()));
+    await db.end();
+  }
+});
+
+test('unlocks Monsoon at ten and renders the same seven in each player’s equipped deck', async ({ browser }) => {
+  const file = path.resolve(__dirname, '../../backend/.env');
+  test.skip(!existsSync(file), 'Requires local Supabase');
+  const env = parse(readFileSync(file));
+  test.skip(env.SUPABASE_URL !== localAuth, 'Requires local Supabase');
+  const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
+  const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
+  const clients = [];
+  try {
+    for (const games of [8, 11]) {
+      const email = randomUUID() + '@example.test', password = randomUUID() + 'X1!';
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error) throw error;
+      const id = data.user!.id;
+      await db.query('update user_stats set games_completed=$2 where user_id=$1', [id, games]);
+      const context = await browser.newContext({ baseURL: origin });
+      await signIn(context, env.SUPABASE_ANON_KEY, email, password);
+      const page = await context.newPage();
+      clients.push({ id, context, page, wire: await routeGameSocket(page) });
+      await page.goto('/settings');
+      await page.getByText('Collection', { exact: true }).click();
+      const preview = page.getByRole('button', { name: 'Preview Monsoon Matchbox' });
+      await preview.click();
+      const item = preview.locator('../..');
+      await expect(item.locator('[style*="monsoon-matchbox-sevens"]')).toBeVisible();
+      if (games === 8) {
+        await expect(item.getByText('8 of 10 games')).toBeVisible();
+        await expect(item.getByRole('button', { name: 'Equip', exact: true })).toHaveCount(0);
+      } else {
+        await expect(item.getByRole('button', { name: 'Equip', exact: true })).toBeVisible();
+        const train = page.getByRole('button', { name: 'Preview Last Train Home' }).locator('..');
+        await train.getByRole('button', { name: 'Equip', exact: true }).click();
+        await expect(train.getByText('Equipped', { exact: true })).toBeVisible();
+      }
+    }
+    const [owner, opponent] = clients;
+    for (const total of [9, 10]) {
+      const hand = await finalHand(db, owner.id, opponent.id, false, 'avatar-1', 'remove_7s', false);
+      const [socket] = await Promise.all(clients.map(c => enter(c.page, c.wire, hand.code)));
+      socket.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
+        assignment: Object.fromEntries(hand.cards.map(card => [card, owner.id])) }));
+      if (total === 9) {
+        await expect(owner.page.getByText('One more game to unlock Monsoon Matchbox.')).toBeVisible({ timeout: 15000 });
+      } else {
+        const equip = owner.page.getByRole('button', { name: 'Equip Monsoon Matchbox', exact: true });
+        await equip.click();
+        await expect(equip).toHaveCount(0);
+      }
+    }
+    const hand = await finalHand(db, owner.id, opponent.id, false, 'avatar-1', 'remove_2s', false);
+    const [socket] = await Promise.all(clients.map(c => enter(c.page, c.wire, hand.code)));
+    expect(hand.cards[5]).toBe('7_s');
+    socket.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
+      assignment: Object.fromEntries(hand.cards.map(card => [card, owner.id])) }));
+    const reveal = (page: Page) => page.getByRole('region', { name: 'Declared cards by actual holder' });
+    for (const [client, asset] of [[owner, 'monsoon-matchbox-sevens'], [opponent, '7_of_spades']] as const) {
+      const atlas = client === owner ? 'monsoon-matchbox-48' : 'last-train-home-48';
+      const ace = reveal(client.page).getByLabel('A of Spades', { exact: true });
+      await expect(ace.locator(`[style*="${atlas}"]`)).toBeVisible();
+      const seven = reveal(client.page).getByLabel('7 of Spades', { exact: true });
+      const face = seven.locator(`[style*="${asset}"]`);
+      await expect(face).toBeVisible();
+      await expect(face.locator('svg text')).toHaveCount(2);
+      if (client === owner) await expect(face).toHaveCSS('background-position', '100% 0%');
     }
   } finally {
     await Promise.all(clients.map(c => c.context.close()));
