@@ -2,6 +2,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountProvider, useAccount } from '@/contexts/AccountContext';
 import PlayerSettingsPage from '@/app/settings/page';
+import TranslationProvider from '@/components/TranslationProvider';
 import { i18n, selectLanguage } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -36,7 +37,11 @@ it('saves the signed-in profile and restores its defaults with a different devic
       } }) };
     },
   }));
-  const query = { eq: () => ({ single: async () => ({ data: { ...row } }) }) };
+  const query = {
+    eq: () => query,
+    abortSignal: () => query,
+    single: async () => ({ data: { ...row } }),
+  };
   const client = {
     from: (table: string) => {
       expect(table).toBe('user_profiles');
@@ -48,7 +53,7 @@ it('saves the signed-in profile and restores its defaults with a different devic
     } },
   };
   (getSupabaseBrowserClient as jest.Mock).mockReturnValue(client);
-  const first = render(<AccountProvider><Settings /></AccountProvider>);
+  const first = render(<AccountProvider><TranslationProvider><Settings /></TranslationProvider></AccountProvider>);
   const name = await screen.findByDisplayValue('Original');
   fireEvent.change(name, { target: { value: '  Ada  ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Frog' }));
@@ -63,7 +68,7 @@ it('saves the signed-in profile and restores its defaults with a different devic
   expect(row).toEqual({ display_name: 'Ada', avatar_id: 'avatar-3', default_language: 'fr' });
   first.unmount();
   selectLanguage('ja');
-  const fresh = render(<AccountProvider><Settings /></AccountProvider>);
+  const fresh = render(<AccountProvider><TranslationProvider><Settings /></TranslationProvider></AccountProvider>);
   expect(await screen.findByDisplayValue('Ada')).toBeVisible();
   await waitFor(() => expect(i18n.resolvedLanguage).toBe('fr'));
   expect(screen.getByRole('combobox')).toHaveValue('fr');
