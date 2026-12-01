@@ -1,4 +1,14 @@
 {
+  "stretchalot": {
+    "milestone": "60 partidas",
+    "legendary": "Avatar legendario",
+    "closeUp": "Primer plano",
+    "grab": "Tomar una carta",
+    "denied": "Negativa",
+    "greeting": "Saludo",
+    "unlock": "Entrada triunfal",
+    "table": "Jugar en la mesa"
+  },
   "rewards": {
     "unlocked": "Has desbloqueado {{names}}",
     "signButton": "Iniciar sesión y guardar",
@@ -8,6 +18,14 @@
     "sly": {
       "preview": "Hola, tesoros. Cuidado con la cola.",
       "unlock": "Pssst. Soy Sly. Te has ganado un sitio entre mis anillos."
+    },
+    "agent-hue": {
+      "preview": "Agente Hue. Oficialmente, no nos conocemos.",
+      "unlock": "Me encontraste. Eso suele poner fin a una misión. Esta vez, somos un equipo."
+    },
+    "sir-stretchalot": {
+      "preview": "Sir Stretchalot, a tu servicio.",
+      "unlock": "Te has ganado un sitio junto a Sir Stretchalot. Hazme un hueco, camarada. Aún falta que llegue el resto de mi cuerpo."
     },
     "mango": {
       "preview": "Repárteme cartas. La cola viene conmigo.",
@@ -1282,6 +1300,8 @@
     "activeGames_many": "{{count}} partidas en curso"
   },
   "preview": {
+    "greeting": "Saludo de sala",
+    "unlockEntrance": "Entrada de desbloqueo",
     "back": "Volver a Literati",
     "asker": "Quien pide",
     "opponent": "Oponente",

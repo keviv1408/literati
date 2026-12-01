@@ -7,22 +7,33 @@ import clubs from '@/assets/last-train-home/7_of_clubs.webp';
 import spades from '@/assets/last-train-home/7_of_spades.webp';
 import monsoon from '@/assets/monsoon-matchbox/monsoon-matchbox-48.webp';
 import monsoonSevens from '@/assets/monsoon-matchbox/monsoon-matchbox-sevens.webp';
+import museum from '@/assets/museum-of-small-disasters/museum-of-small-disasters-48.webp';
+import museumSevens from '@/assets/museum-of-small-disasters/museum-of-small-disasters-sevens.webp';
+import garden from '@/assets/one-square-of-garden/one-square-of-garden-48.webp';
+import gardenSevens from '@/assets/one-square-of-garden/one-square-of-garden-sevens.webp';
 import type { CardRank, CardSuit } from '@/types/game';
 
 export const backUrl = back.src;
 export const deckUrl = sheet.src;
 const suitRows: Record<CardSuit, number> = { h: 0, d: 1, c: 2, s: 3 };
 
+const illustratedDecks = new Map([
+  ['monsoon-matchbox', { sheet: monsoon.src, sevens: monsoonSevens.src }],
+  ['museum-of-small-disasters', { sheet: museum.src, sevens: museumSevens.src }],
+  ['one-square-of-garden', { sheet: garden.src, sevens: gardenSevens.src }],
+]);
+
 export function deckSheet(id?: string) {
-  if (id === 'monsoon-matchbox') return monsoon.src;
-  return id === 'last-train-home' ? train.src : deckUrl;
+  if (id === 'last-train-home') return train.src;
+  return illustratedDecks.get(id ?? '')?.sheet ?? deckUrl;
 }
 
 export function cardBackground(rank: CardRank, suit: CardSuit, id?: string) {
   if (rank === 7) {
-    if (id === 'monsoon-matchbox') {
+    const sevens = illustratedDecks.get(id ?? '')?.sevens;
+    if (sevens) {
       return {
-        backgroundImage: `url("${monsoonSevens.src}")`,
+        backgroundImage: `url("${sevens}")`,
         backgroundSize: '400% 100%',
         backgroundPosition: `${suitRows[suit] * 100 / 3}% 0%`,
       };

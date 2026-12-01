@@ -1,4 +1,14 @@
 {
+  "stretchalot": {
+    "milestone": "60 parties",
+    "legendary": "Avatar légendaire",
+    "closeUp": "Gros plan",
+    "grab": "Prendre une carte",
+    "denied": "Refus",
+    "greeting": "Salutation",
+    "unlock": "Entrée en scène",
+    "table": "Jouer à la table"
+  },
   "rewards": {
     "unlocked": "Récompenses débloquées : {{names}}",
     "signButton": "Se connecter et enregistrer",
@@ -8,6 +18,14 @@
     "sly": {
       "preview": "Bonjour, mes chéris. Attention à ma queue.",
       "unlock": "Pssst. Moi, c’est Sly. Tu as gagné ta place dans mes anneaux."
+    },
+    "agent-hue": {
+      "preview": "Agent Hue. Officiellement, nous ne nous sommes jamais rencontrés.",
+      "unlock": "Vous m’avez trouvée. D’habitude, ça met fin à la mission. Cette fois, nous faisons équipe."
+    },
+    "sir-stretchalot": {
+      "preview": "Sir Stretchalot, à votre service.",
+      "unlock": "Tu as gagné ta place aux côtés de Sir Stretchalot. Pousse-toi un peu, camarade. Le reste de mon corps arrive."
     },
     "mango": {
       "preview": "Distribue-moi des cartes. Ma queue joue avec moi.",
@@ -1282,6 +1300,8 @@
     "connectionError": "Connexion aux parties en direct interrompue. Reconnexion…"
   },
   "preview": {
+    "greeting": "Salutation du salon",
+    "unlockEntrance": "Entrée en scène",
     "back": "Retour à Literati",
     "asker": "Joueur qui demande",
     "opponent": "Adversaire",

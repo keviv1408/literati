@@ -1,0 +1,37 @@
+.dialog {
+  margin: auto;
+  width: min(22rem, calc(100vw - 2rem));
+  border: 1px solid #668174;
+  border-radius: 1.1rem;
+  background: #122b2a;
+  color: #f6efdb;
+  box-shadow: 0 1.5rem 4rem #031311a6;
+}
+.dialog::backdrop { background: #041211ae; }
+.header { display: flex; align-items: center; justify-content: space-between; padding: .4rem .55rem .2rem 1.2rem; }
+.header h2 { font-size: 1.25rem; font-weight: 650; }
+.header button { width: 44px; height: 44px; font-size: 1.5rem; cursor: pointer; }
+.stage {
+  position: relative;
+  isolation: isolate;
+  height: 11rem;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 38% 80%, #366153 0%, #1c3933 44%, #122b2a 73%);
+}
+.seat { position: absolute; left: 14%; bottom: .8rem; width: 7.4rem; aspect-ratio: 1; }
+.stage[data-mode='preview'] .seat { left: 50%; transform: translateX(-50%); }
+.seat > div { width: 100%; height: 100%; }
+.pose { position: absolute; inset: 0; background: left / 2100% 100% no-repeat; }
+.stage[data-mode='preview'] .pose { background-image: url('/creatures/platform/agent-hue-preview.webp'); }
+.stage[data-mode='unlock'] .pose { background-image: url('/creatures/platform/agent-hue-unlock.webp'); }
+.seat img, .seat:has([data-retrieving]) .pose { visibility: hidden; }
+.inline { width: min(100%, 22rem); margin: .5rem auto; }
+.inline p { padding: .4rem 0; }
+.dialog p { min-height: 4.5rem; padding: .75rem 1.25rem 1.2rem; line-height: 1.45; }
+@media (prefers-reduced-motion: no-preference) {
+  .pose { animation: pose 1.65s steps(20,end) both; }
+  .stage[data-mode='unlock'] .seat { animation: emerge .85s cubic-bezier(.2,.78,.25,1) both; }
+}
+@media (prefers-reduced-motion: reduce) { .pose { background-position: 50% 0; } }
+@keyframes pose { to { background-position: 100% 0; } }
+@keyframes emerge { from { opacity: .08; transform: translate(-25%,22%) scale(.7); } }

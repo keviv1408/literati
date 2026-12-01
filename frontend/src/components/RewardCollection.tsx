@@ -11,6 +11,7 @@ import { CREATURE_NAMES } from './creatures/kind';
 import styles from './AvatarPlatform.module.css';
 import AccountControls from './AccountControls';
 import Avatar from './Avatar';
+import AgentHueIntroduction from './AgentHueIntroduction';
 import PlayingCard from './PlayingCard';
 
 export default function RewardCollection({
@@ -68,7 +69,7 @@ export default function RewardCollection({
                 return (
                   <div key={id} className="border-b border-sage/25 py-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      {preview === id && legendary ? (
+                      {preview === id && legendary && legendary !== 'agent-hue' ? (
                         <span data-creature={legendary} className={styles.greeting} aria-hidden="true" />
                       ) : (
                         avatar && <Avatar avatarId={id} displayName={name} size="sm" />
@@ -80,7 +81,7 @@ export default function RewardCollection({
                         onClick={() => {
                           stopLegendaryVoice('preview');
                           setPreview(preview === id ? '' : id);
-                          if (legendary && preview !== id) playLegendaryVoice(legendary, 'preview');
+                          if (legendary && legendary !== 'agent-hue' && preview !== id) playLegendaryVoice(legendary, 'preview');
                         }}
                       >
                         {name}
@@ -106,13 +107,15 @@ export default function RewardCollection({
                     {preview === id && onAvatar && !progress && required > 0 && total >= required && !isAndroidBuild() && (
                       <AccountControls signInOnly signInLabel={t('rewards.signEquip')} />
                     )}
-                    {preview === id && legendary && <p>{t(`rewards.${legendary}.preview`)}</p>}
+                    {preview === id && legendary && (legendary === 'agent-hue'
+                      ? <AgentHueIntroduction mode="preview" />
+                      : <p>{t(`rewards.${legendary}.preview`)}</p>)}
                     {preview === id &&
                       (avatar ? (
                         <iframe
                           className="h-[30rem] w-full border-0"
                           title={name}
-                          src={'/avatar-preview?avatar=' + encodeURIComponent(id)}
+                          src={id === 'avatar-16' ? '/avatar-preview/sir-stretchalot' : '/avatar-preview?avatar=' + encodeURIComponent(id)}
                         />
                       ) : (
                         <div className="flex gap-1 py-2">

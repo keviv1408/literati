@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export type Point = [number, number, number];
 export type Curve = [number, number, number, number, number, number];
 export type Reaction = 'asker' | 'giver';
-export type Pose = (activity: number, phase: number, reaction?: Reaction) => void;
+export type Pose = (activity: number, phase: number, reaction?: Reaction | 'greeting' | 'unlock') => void;
 export type Part = BufferGeometry[];
 
 export function _path(start: [number, number], curves: Curve[]) {

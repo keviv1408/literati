@@ -1,6 +1,7 @@
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { englishAskParts } from '@/lib/tableSpeech';
 import { tableSpeechClip } from '@/lib/tableVoice';
+import hueCaptions from '@/locales/en-agent-hue.json';
 import alternateAsks from '@/locales/en-avatar-ask-variants.json';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -129,4 +130,26 @@ it.each([
     clips.add(clip);
   }
   expect(clips.size).toBe(5);
+});
+
+it('ships the caption and recording for every Agent Hue cue', () => {
+  const speaker = { avatarId: 'avatar-15', displayName: 'Agent Hue' };
+  const clips = new Set(['agent-hue/preview', 'agent-hue/unlock']);
+  for (const suit of ['c', 'd', 'h', 's']) {
+    for (let rank = 1; rank <= 13; rank++) {
+      for (const voiceEventId of ['a', 'b', 'c', 'd', 'e']) {
+        const bubble = { ...ask, voiceEventId, cards: [rank + '_' + suit] };
+        clips.add(tableSpeechClip(bubble, 'en', speaker)!);
+      }
+    }
+  }
+  for (let index = 0; index < 10; index++) {
+    clips.add('agent-hue/given/given_lines' + index);
+    clips.add('agent-hue/deny/denied_lines' + index);
+  }
+  expect(clips.size).toBe(282);
+  expect(new Set(Object.keys(hueCaptions))).toEqual(clips);
+  for (const clip of clips) expect(existsSync(path.join(process.cwd(), 'public/sounds/table/en', clip + '.mp3'))).toBe(true);
+  for (const language of ['fr', 'ja', 'pt-BR', 'es'] as const) expect(tableSpeechClip(ask, language, speaker)).toBeUndefined();
+  expect(tableSpeechClip({ ...ask, cards: ['7_d', '1_d'] }, 'en', speaker)).toBeUndefined();
 });

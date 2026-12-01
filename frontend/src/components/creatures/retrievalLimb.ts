@@ -42,7 +42,8 @@ export function createRetrievalLimb(kind: 'tongue' | 'arm') {
   const stamp = new Object3D();
   const path = Array.from({ length: SEGMENTS + 1 }, () => new Vector3());
 
-  function draw(base: Vector3, tip: Vector3, width: number, arch: number, ripple: number, phase: number, hook: number) {
+  function draw(base: Vector3, tip: Vector3, width: number, arch: number, ripple: number, phase: number, hook: number,
+    pad?: { press: number; angle: number; radius: number }) {
     const dx = tip.x - base.x;
     const dy = tip.y - base.y;
     const length = Math.hypot(dx, dy);
@@ -88,6 +89,12 @@ export function createRetrievalLimb(kind: 'tongue' | 'arm') {
       stamp.position.copy(tip);
       stamp.rotation.z = Math.atan2(tip.y - beforeTip.y, tip.x - beforeTip.x);
       stamp.scale.set(width * 1.8, width * 1.08, width * 0.76);
+      if (pad) {
+        // The tongue pad spreads along the rotated card edge as it takes the load.
+        const turn = pad.angle - stamp.rotation.z;
+        stamp.rotation.z += Math.atan2(Math.sin(2 * turn), Math.cos(2 * turn)) * 0.5 * pad.press;
+        stamp.scale.set(pad.radius * (1 + 0.63 * pad.press), pad.radius * (0.85 - 0.39 * pad.press), pad.radius * 0.60);
+      }
       stamp.updateMatrix();
       detail.setMatrixAt(0, stamp.matrix);
     }

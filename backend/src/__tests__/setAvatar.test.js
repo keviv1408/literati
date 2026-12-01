@@ -88,7 +88,7 @@ describe('handleSetAvatar', () => {
   });
 });
 
-it.each(['avatar-13', 'avatar-14'])('lets an entitled registered seat select %s', async avatarId => {
+it.each(['avatar-13', 'avatar-14', 'avatar-15', 'avatar-16'])('lets an entitled registered seat select %s', async avatarId => {
   const ws = createMockWs();
   const clients = seed([{ws, userId: 'owner', isGuest: false, avatarId: 'avatar-1'}]);
   _setSupabaseClientFactory(() => ({rpc: async () => ({data: {owned: [avatarId]}})}));

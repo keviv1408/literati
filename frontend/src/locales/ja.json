@@ -1,4 +1,14 @@
 {
+  "stretchalot": {
+    "milestone": "60ゲーム",
+    "legendary": "レジェンダリーアバター",
+    "closeUp": "拡大表示",
+    "grab": "カードを取る",
+    "denied": "断る",
+    "greeting": "あいさつ",
+    "unlock": "解放演出",
+    "table": "テーブルで試す"
+  },
   "rewards": {
     "unlocked": "{{names}}を獲得しました",
     "signButton": "ログインして保存",
@@ -8,6 +18,14 @@
     "sly": {
       "preview": "ごきげんよう、皆さま。しっぽにお気をつけて。",
       "unlock": "シーッ。わたくしはスライ。あなたなら、とぐろの中も特等席よ。"
+    },
+    "agent-hue": {
+      "preview": "エージェント・ヒューです。公式には、初対面です。",
+      "unlock": "私を見つけましたね。普段なら、ここで任務は終了です。今回は、あなたが私の相棒です。"
+    },
+    "sir-stretchalot": {
+      "preview": "サー・ストレッチャロット、ただいま参上。",
+      "unlock": "わしの隣に座る資格を得たな。ちと詰めてくれ、相棒。体はまだこっちに向かっとる。"
     },
     "mango": {
       "preview": "俺にも配ってくれよ。しっぽも一緒だぜ。",
@@ -1243,6 +1261,8 @@
     "connectionError": "対局一覧の接続が切れました。再接続中…"
   },
   "preview": {
+    "greeting": "ロビーの挨拶",
+    "unlockEntrance": "解放時の登場",
     "back": "Literatiに戻る",
     "asker": "要求する側",
     "opponent": "相手",
