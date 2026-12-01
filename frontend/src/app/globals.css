@@ -67,6 +67,14 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html[data-language-pending] {
+  background: var(--color-felt) url('/icons/high-diamond.svg') center / 3rem no-repeat fixed;
+}
+
+html[data-language-pending] body {
+  visibility: hidden;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

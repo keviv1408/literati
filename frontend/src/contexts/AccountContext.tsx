@@ -2,11 +2,13 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
-import { i18n, restoreLanguage, t, type Language } from '@/lib/i18n';
+import { t, type Language } from '@/lib/i18n';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { isAndroidBuild } from '@/lib/appPaths';
 
 type Profile = { display_name: string; avatar_id: string | null; default_language: Language | null };
+// A stalled profile lookup must still let the player enter in the device language.
+const PROFILE_TIMEOUT_MS = 8000;
 const columns = 'display_name, avatar_id, default_language';
 const AccountContext = createContext<{ session: Session | null; loading: boolean }>({
   session: null, loading: false,
@@ -28,7 +30,7 @@ function AccountProfileProvider({ id, children }: { id: string; children: ReactN
     async function load() {
       try {
         const { data, error } = await getSupabaseBrowserClient().from('user_profiles')
-          .select(columns).eq('id', id).single();
+          .select(columns).eq('id', id).abortSignal(AbortSignal.timeout(PROFILE_TIMEOUT_MS)).single();
         if (error) throw error;
         if (active) setProfile(data);
       } catch {
@@ -38,13 +40,6 @@ function AccountProfileProvider({ id, children }: { id: string; children: ReactN
     void load();
     return () => { active = false; };
   }, [id, attempt]);
-
-  const language = profile?.default_language;
-  useEffect(() => {
-    if (!language) return;
-    void i18n.changeLanguage(language);
-    return restoreLanguage;
-  }, [language]);
 
   async function save(changes: Partial<Profile>) {
     const { data, error } = await getSupabaseBrowserClient().from('user_profiles')
