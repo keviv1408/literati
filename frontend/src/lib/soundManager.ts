@@ -35,7 +35,7 @@
  * console.log(soundManager.volume); /0.5
  */
 
-import { isMuted } from '@/lib/audio';
+import { AUDIO_SETTINGS_CHANGED, isMuted } from '@/lib/audio';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -120,6 +120,7 @@ export class SoundManager {
    */
   setVolume(level: number): void {
     this._volume = clamp(level, 0, 1);
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUDIO_SETTINGS_CHANGED));
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(VOLUME_STORAGE_KEY, String(this._volume));

@@ -34,6 +34,19 @@ begin
   update public.user_profiles set deck_id='monsoon-matchbox' where id=owner;
   assert (select array_agg(id) = array['monsoon-matchbox'] from public.consume_reward_reveals(owner) id);
   assert (select avatar_id='avatar-13' from public.user_profiles where id=owner);
+  update public.user_stats set games_completed=14 where user_id=owner;
+  assert not public.can_use_taunt_avatar(owner,'avatar-14');
+  begin
+    update public.user_profiles set avatar_id='avatar-14' where id=owner;
+    assert false;
+  exception when check_violation then null;
+  end;
+  update public.user_stats set games_completed=15 where user_id=owner;
+  update public.user_profiles set avatar_id='avatar-14' where id=owner;
+  assert (select deck_id='monsoon-matchbox' and avatar_id='avatar-14' from public.user_profiles where id=owner);
+  assert public.can_use_taunt_avatar(owner,'avatar-14');
+  assert (select array_agg(id) = array['avatar-14'] from public.consume_reward_reveals(owner) id);
+  assert (select count(*)=0 from public.consume_reward_reveals(owner));
 end $$;
 do $$ begin
   assert not has_column_privilege('authenticated', 'public.user_profiles', 'deck_id', 'select');

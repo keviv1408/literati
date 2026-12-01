@@ -31,6 +31,7 @@
  */
 
 /** localStorage key used to persist the mute preference. */
+export const AUDIO_SETTINGS_CHANGED = 'audio-settings-changed';
 export const MUTE_STORAGE_KEY = 'literati:muted';
 
 /** Whether a real user gesture has unlocked Web Audio for this page session. */
@@ -62,6 +63,7 @@ export function setMuted(muted: boolean): void {
     return;
   }
   localStorage.setItem(MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+  window.dispatchEvent(new Event(AUDIO_SETTINGS_CHANGED));
 }
 
 /**

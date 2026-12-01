@@ -13,10 +13,15 @@
   aspect-ratio: 1;
   background: url('/creatures/platform/sly-greeting.webp') left / 2100% 100% no-repeat;
 }
+.greeting[data-creature='mango'] { background-image: url('/creatures/platform/mango-greeting.webp'); }
+.greeting.entrance[data-creature='mango'] { background-image: url('/creatures/platform/mango-entrance.webp'); }
+@media (prefers-reduced-motion: reduce) {
+  .greeting[data-creature='mango'] { background-position: 50% 0; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .greeting { animation: deny 1.2s steps(20,end) both; }
   .entrance { width: 5rem; animation-duration: 2.3s; }
-  .platform[data-creature='sly']:not([data-retrieving]):not([data-denial-role]) > img {
+  .platform:is([data-creature='sly'], [data-creature='mango']):not([data-retrieving]):not([data-denial-role]) > img {
     animation: breathe 3.8s ease-in-out infinite;
     transform-origin: 50% 80%;
   }

@@ -4,17 +4,12 @@ import styles from '@/components/AvatarPlatform.module.css';
 import { useAccount, useAccountProfile } from './AccountContext';
 import { rewardRequest, type RewardProgress } from '@/lib/api';
 import { pendingReceipts, receiptKeyPrefix, settleReceipts } from '@/lib/rewardReceipts';
+import { useLanguage } from '@/hooks/useLanguage';
 import { rewardName } from '@/lib/rewardNames';
-import { i18n, t } from '@/lib/i18n';
-import { isMuted } from '@/lib/audio';
-import { soundManager } from '@/lib/soundManager';
+import { t } from '@/lib/i18n';
+import { getLegendaryCreature } from '@/utils/avatar';
+import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
 
-export function playSlyVoice(clip: 'preview' | 'unlock') {
-  if (i18n.resolvedLanguage !== 'en' || isMuted() || !soundManager.volume) return;
-  const audio = new Audio('/sounds/table/en/sly/' + clip + '.mp3');
-  audio.volume = soundManager.volume;
-  void audio.play()?.catch(() => {});
-}
 const Rewards = createContext<{
   catalog: RewardProgress['catalog'];
   progress: RewardProgress | null;
@@ -38,37 +33,31 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
   );
 }
 function RewardsState({ children, token }: { children: ReactNode; token?: string }) {
+  useLanguage();
   const profile = useAccountProfile();
+  const waitingForProfile = !!profile && !profile.profile && !profile.failed;
+  useEffect(() => () => stopLegendaryVoice('unlock'), []);
   const [progress, setProgress] = useState<RewardProgress | null>(null);
   const [catalog, setCatalog] = useState<RewardProgress['catalog']>([]);
-  useEffect(() => {
-    if (token) return;
-    let live = true;
-    rewardRequest<RewardProgress['catalog']>('catalog', '')
-      .then((rows) => {
-        if (live) setCatalog(rows);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [token]);
   const [count, setCount] = useState(0);
-  const [entrance, setEntrance] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [entrance, setEntrance] = useState<ReturnType<typeof getLegendaryCreature>>();
+  const [notice, setNotice] = useState<{ confirmed: number; ids: string[] } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   useEffect(() => {
+    if (token && waitingForProfile) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     let failures = 0;
     async function load() {
       const pending = pendingReceipts();
-      if (!token) {
-        setCount(pending.length);
-        return;
-      }
       try {
+        if (!token) {
+          setCount(pending.length);
+          const rows = await rewardRequest<RewardProgress['catalog']>('catalog', '');
+          if (active) setCatalog(rows);
+          return;
+        }
         let next: RewardProgress;
         let confirmed = 0;
         if (pending.length) {
@@ -81,7 +70,10 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
           settleReceipts(claim.settled);
           next = claim.progress;
           confirmed = claim.confirmed;
-          if (confirmed) setNotice(t('rewards.saved', { count: confirmed }));
+          if (confirmed) {
+            setEntrance(undefined);
+            setNotice({ confirmed, ids: [] });
+          }
           if (pending.length > 200 && claim.settled.length) timer = setTimeout(refresh, 0);
         } else next = await rewardRequest<RewardProgress>('me', token);
         if (!active) return;
@@ -89,23 +81,14 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
         if (next.unseen.length) {
           const { ids } = await rewardRequest<{ ids: string[] }>('seen', token, 'POST');
           if (!active || !ids.length) return;
-          setNotice(
-            [
-              confirmed ? t('rewards.saved', { count: confirmed }) : '',
-              t('rewards.unlocked', {
-                names: ids.map(rewardName).join(' + '),
-              }),
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          );
-          if (ids.includes('avatar-13') && (confirmed > 0 || (ids.length === 1 && next.total === 5))) {
-            setEntrance(true);
-            playSlyVoice('unlock');
-          }
+          setNotice({ confirmed, ids });
+          const reveal = next.catalog.filter((item) => item.kind === 'avatar' && ids.includes(item.id)).at(-1);
+          const creature = getLegendaryCreature(reveal?.id);
+          setEntrance(creature);
+          if (creature) playLegendaryVoice(creature, 'unlock');
         }
       } catch {
-        if (active && (pendingReceipts().length || failures < 3)) {
+        if (active && (failures < 3 || (token && pendingReceipts().length))) {
           const delay = Math.min(5000 * 2 ** failures, 60000);
           failures++;
           timer = setTimeout(load, delay);
@@ -126,7 +109,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('reward-progress', refresh);
     };
-  }, [token, attempt, refresh]);
+  }, [token, attempt, refresh, waitingForProfile]);
   async function equip(changes: { avatarId?: string; deckId?: string; rematchRoundId?: string }) {
     if (!token) return;
     setProgress(await rewardRequest<RewardProgress>('equipment', token, 'PATCH', changes));
@@ -144,12 +127,17 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
     >
       {notice && (
         <aside role="status" className="p-2 text-center">
-          {entrance && <span aria-hidden="true" className={styles.greeting + ' ' + styles.entrance} />}{' '}
-          {notice}{' '}
+          {entrance && <span data-creature={entrance} aria-hidden="true" className={styles.greeting + ' ' + styles.entrance} />}{' '}
+          {[
+            notice.confirmed > 0 && t('rewards.saved', { count: notice.confirmed }),
+            notice.ids.length > 0 && t('rewards.unlocked', { names: notice.ids.map(rewardName).join(' + ') }),
+          ].filter(Boolean).join(' · ')}{' '}
+          {entrance && <span>{t(`rewards.${entrance}.unlock`)} </span>}
           <button
             onClick={() => {
-              setNotice('');
-              setEntrance(false);
+              stopLegendaryVoice('unlock');
+              setNotice(null);
+              setEntrance(undefined);
             }}
             aria-label={t('rewards.close')}
           >

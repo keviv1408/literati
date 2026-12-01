@@ -1,6 +1,6 @@
 'use client';
 import { askQuestionKey, englishAskParts } from '@/lib/tableSpeech';
-import { slyAskClip, slyCaption } from '@/lib/tableVoice';
+import { hasLegendaryVoice, legendaryAskClip, legendaryCaption } from '@/lib/tableVoice';
 import { i18n } from '@/lib/i18n';
 import { getAvatarCreature } from '@/utils/avatar';
 
@@ -47,8 +47,8 @@ function _renderAsk(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, p
   const language = i18n.resolvedLanguage;
   const asker = players?.find(player => player.playerId === bubble.askerId);
   const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
-  if (creature === 'sly') {
-    if (language === 'en' && bubble.cards.length === 1) return slyCaption(slyAskClip(bubble));
+  if (hasLegendaryVoice(creature)) {
+    if (language === 'en' && bubble.cards.length === 1) return legendaryCaption(legendaryAskClip(creature, bubble));
     return <Translate i18nKey={askQuestionKey(bubble)} values={{ name:bubble.targetName, leadIn:bubble.leadIn }}
       components={{ cards:<>{_renderCards(bubble.cards)}</> }} />;
   }

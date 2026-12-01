@@ -6,12 +6,13 @@ import { recordReceipt } from '@/lib/rewardReceipts';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { rewardName } from '@/lib/rewardNames';
 import { t } from '@/lib/i18n';
+import Avatar from './Avatar';
 import AccountControls from './AccountControls';
 import PlayingCard from './PlayingCard';
 import RewardCollection from './RewardCollection';
 
 export default function RewardResults({ token, guest, receiptStored, rematchRoundId }: { rematchRoundId?: string; receiptStored?: boolean; token: string | null; guest: boolean }) {
-  const { total, progress, refresh, equip } = useRewards();
+  const { catalog, total, progress, refresh, equip } = useRewards();
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -39,22 +40,28 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
       clearTimeout(timer);
     };
   }, [guest, token, refresh]);
-  const monsoon = rewardName('monsoon-matchbox');
+  const milestone = catalog.find((item) => item.games === total);
+  const next = catalog.find((item) => item.games > total);
+  const featured = milestone ?? next ?? catalog.at(-1);
   function headline() {
     if (total < 3) return t('rewards.first', { count: total });
-    if (total === 3) return rewardName('last-train-home');
     if (total === 4) return t('rewards.oneMore');
     if (total === 5) return 'Last Train Home + Sly';
-    if (total < 9) return t('rewards.towardDeck', { count: total, name: monsoon });
-    if (total === 9) return t('rewards.oneMoreDeck', { name: monsoon });
-    return monsoon;
+    if (!featured) return t('rewards.collection');
+    const name = rewardName(featured.id);
+    if (total >= featured.games) return name;
+    return t(total === featured.games - 1 ? 'rewards.oneMoreReward' : 'rewards.towardReward', {
+      name, count: total, goal: featured.games,
+    });
   }
   return (
     <section className="grid w-full gap-2 rounded-xl bg-emerald-950 p-4 text-paper">
       <strong>{headline()}</strong>
-      {total >= 3 && (
-        <PlayingCard cardId="12_h" deckId={total > 5 ? 'monsoon-matchbox' : 'last-train-home'} size="sm" />
-      )}
+      {total >= 3 && featured && (featured.kind === 'avatar' ? (
+        <Avatar avatarId={featured.id} displayName={rewardName(featured.id)} />
+      ) : (
+        <PlayingCard cardId="12_h" deckId={featured.id} size="sm" />
+      ))}
       {guest && (ready || receiptStored) && !isAndroidBuild() && (
         <>
           <p>{t('rewards.signSave')}</p>
@@ -65,18 +72,19 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
           <small>{t('rewards.browser')}</small>
         </>
       )}
-      {progress?.owned
-        .filter((id) => id !== progress.equipped.deckId && id !== progress.equipped.avatarId)
-        .map((id) => (
+      {progress?.catalog
+        .filter(({ id }) => progress.owned.includes(id) && id !== progress.equipped.deckId && id !== progress.equipped.avatarId)
+        .map(({ id, kind }) => (
           <button
             type="button"
             key={id}
             onClick={() => {
               setFailed(false);
-              void equip(id === 'avatar-13' ? { avatarId: id, rematchRoundId } : { deckId: id }).catch(() => setFailed(true));
+              const changes = kind === 'avatar' ? { avatarId: id, rematchRoundId } : { deckId: id };
+              void equip(changes).catch(() => setFailed(true));
             }}
           >
-            {id === 'avatar-13' ? t('rewards.equipSly') : t('rewards.equipNamedDeck', { name: rewardName(id) })}
+            {t('rewards.equipNamed', { name: rewardName(id) })}
           </button>
         ))}
       {failed && <p role="alert">{t('account.saveFailed')}</p>}

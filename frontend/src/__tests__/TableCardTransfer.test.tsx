@@ -8,7 +8,7 @@ import type { AskDeniedCueState, CardFlightState } from '@/hooks/useAskResultAni
 
 jest.mock('@/components/creatures/retrievalScene', () => ({ createRetrievalScene: jest.fn() }));
 
-it.each(['frog','sly'])('waits for a successful %s grab and keeps a denied card visible on interruption', async creature => {
+it.each(['frog','sly','mango'])('waits for a successful %s grab and keeps a denied card visible on interruption', async creature => {
   jest.useFakeTimers();
   const replacements = {
     WebGL2RenderingContext: class {},

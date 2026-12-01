@@ -2,10 +2,17 @@
   "rewards": {
     "unlocked": "Récompenses débloquées : {{names}}",
     "signButton": "Se connecter et enregistrer",
-    "equipSly": "Équiper Sly",
-    "equipNamedDeck": "Équiper {{name}}",
-    "towardDeck": "{{count}} parties sur 10 pour débloquer {{name}}",
-    "oneMoreDeck": "Encore une partie pour débloquer {{name}}.",
+    "equipNamed": "Équiper {{name}}",
+    "towardReward": "{{count}} parties sur {{goal}} pour débloquer {{name}}",
+    "oneMoreReward": "Encore une partie pour débloquer {{name}}.",
+    "sly": {
+      "preview": "Bonjour, mes chéris. Attention à ma queue.",
+      "unlock": "Pssst. Moi, c’est Sly. Tu as gagné ta place dans mes anneaux."
+    },
+    "mango": {
+      "preview": "Distribue-moi des cartes. Ma queue joue avec moi.",
+      "unlock": "Hé, tu as gagné un partenaire ! Moi, c’est Mango. Ma queue est comprise dans le prix."
+    },
     "collection": "Collection",
     "avatars": "Avatars",
     "decks": "Jeux de cartes",

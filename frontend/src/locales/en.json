@@ -2,10 +2,17 @@
   "rewards": {
     "unlocked": "Unlocked {{names}}",
     "signButton": "Sign in and save progress",
-    "equipSly": "Equip Sly",
-    "equipNamedDeck": "Equip {{name}}",
-    "towardDeck": "{{count}} of 10 games toward {{name}}",
-    "oneMoreDeck": "One more game to unlock {{name}}.",
+    "equipNamed": "Equip {{name}}",
+    "towardReward": "{{count}} of {{goal}} games toward {{name}}",
+    "oneMoreReward": "One more game to unlock {{name}}.",
+    "sly": {
+      "preview": "Hello, darlings. Mind the tail.",
+      "unlock": "Pssst. I’m Sly. You’ve earned a place in my coil."
+    },
+    "mango": {
+      "preview": "Deal me in. The tail’s with me.",
+      "unlock": "Hey, you earned yourself a partner! Name’s Mango. The tail gets no separate billing."
+    },
     "collection": "Collection",
     "avatars": "Avatars",
     "decks": "Decks",

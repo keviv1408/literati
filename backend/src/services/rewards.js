@@ -1,4 +1,4 @@
-const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
+const { chooseLobbyAvatar, isRewardAvatar } = require('../lobby/availableAvatar');
 
 async function getRewardProgress(db, owner) {
   const { data, error } = await db.rpc('reward_progress', { owner });
@@ -6,9 +6,9 @@ async function getRewardProgress(db, owner) {
   return data;
 }
 
-async function ownsSly(db, owner) {
+async function ownsRewardAvatar(db, owner, avatarId) {
   try {
-    return (await getRewardProgress(db, owner)).owned.includes('avatar-13');
+    return (await getRewardProgress(db, owner)).owned.includes(avatarId);
   } catch {
     return false;
   }
@@ -29,18 +29,18 @@ async function deliverGuestReceipts(db, generation, connections, send) {
   }
 }
 async function validateGameAvatars(db, seats) {
-  const reserved = seats.filter((seat) => seat.avatarId !== 'avatar-13');
+  const reserved = seats.filter((seat) => !isRewardAvatar(seat.avatarId));
   const valid = await Promise.all(
     seats.map(
       async (seat) =>
-        seat.avatarId === 'avatar-13' && !seat.isBot && !seat.isGuest && (await ownsSly(db, seat.playerId)),
+        isRewardAvatar(seat.avatarId) && !seat.isBot && !seat.isGuest && (await ownsRewardAvatar(db, seat.playerId, seat.avatarId)),
     ),
   );
-  let slyTaken = false;
+  const taken = new Set();
   return seats.map((seat, index) => {
-    if (seat.avatarId !== 'avatar-13') return seat;
-    if (valid[index] && !slyTaken) {
-      slyTaken = true;
+    if (!isRewardAvatar(seat.avatarId)) return seat;
+    if (valid[index] && !taken.has(seat.avatarId)) {
+      taken.add(seat.avatarId);
       return seat;
     }
     const replacement = { ...seat, avatarId: chooseLobbyAvatar(null, reserved) };
@@ -63,7 +63,7 @@ async function rematchPreferences(db, seats, roundId) {
     const current = seats[index];
     if (current.avatarId === preferred.avatarId) return current;
     const occupied = reserved.some((seat) => seat.avatarId === preferred.avatarId);
-    const fallback = current.avatarId === 'avatar-13' ? null : current.avatarId;
+    const fallback = isRewardAvatar(current.avatarId) ? null : current.avatarId;
     const avatarId = chooseLobbyAvatar(occupied ? fallback : preferred.avatarId, reserved);
     const seat = { ...current, avatarId };
     reserved.push(seat);
@@ -75,6 +75,7 @@ module.exports = {
   validateGameAvatars,
   rematchPreferences,
   getRewardProgress,
-  ownsSly,
+  ownsRewardAvatar,
+  isRewardAvatar,
   deliverGuestReceipts,
 };

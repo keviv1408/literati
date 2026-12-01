@@ -1,5 +1,5 @@
 'use strict';
-const { ownsSly } = require('./rewards');
+const { ownsRewardAvatar, isRewardAvatar } = require('./rewards');
 
 const { randomUUID } = require('crypto');
 const { generateTaunt } = require('../lib/tauntVoice');
@@ -75,7 +75,7 @@ async function _cleanupOldAudio(userId, supabase) {
 
 function _validate(input) {
   if (!['given', 'denied'].includes(input.outcome) || ![0, 1].includes(input.slot)) throw _error('Choose a valid taunt slot.', 400);
-  if (typeof input.text !== 'string' || typeof input.avatarId !== 'string' || !/^avatar-([1-9]|1[0-3])$/.test(input.avatarId || '')) throw _error('Provide text and a valid avatar.', 400);
+  if (typeof input.text !== 'string' || typeof input.avatarId !== 'string' || !/^avatar-([1-9]|1[0-4])$/.test(input.avatarId || '')) throw _error('Provide text and a valid avatar.', 400);
   if (/[\p{Cc}]/u.test(input.text)) throw _error('Taunts cannot contain control characters.', 400);
   const text = input.text.trim();
   if ([...text].length > 30) throw _error('Taunts can use up to 30 characters.', 400);
@@ -85,7 +85,7 @@ function _validate(input) {
 async function saveTaunt(input, supabase) {
   const text = _validate(input);
   const { userId, outcome, slot, avatarId } = input;
-  if (avatarId === 'avatar-13' && !await ownsSly(supabase, userId)) throw _error('Avatar locked.', 403);
+  if (isRewardAvatar(avatarId) && !await ownsRewardAvatar(supabase, userId, avatarId)) throw _error('Avatar locked.', 403);
   const token = randomUUID();
   const params = { p_user_id: userId, p_outcome: outcome, p_slot: slot, p_text: text, p_avatar_id: avatarId, p_token: token };
   const begin = await _rpc(supabase, 'begin_taunt_save', params);
@@ -138,7 +138,7 @@ async function loadGameTaunts(seats, supabase) {
       if (!eligible.includes(seat)) return seat;
       const customTaunts = { given: [], denied: [] };
       for (const row of data || []) {
-        if (row.user_id !== seat.playerId || !row.text || !row.audio_path || !/^avatar-([1-9]|1[0-3])$/.test(row.avatar_id) || !customTaunts[row.outcome]) continue;
+        if (row.user_id !== seat.playerId || !row.text || !row.audio_path || !/^avatar-([1-9]|1[0-4])$/.test(row.avatar_id) || !customTaunts[row.outcome]) continue;
         customTaunts[row.outcome].push({ text: row.text, avatarId: row.avatar_id, audioUrl: _audioUrl(row.audio_path, supabase) });
       }
       return customTaunts.given.length || customTaunts.denied.length ? { ...seat, customTaunts } : seat;

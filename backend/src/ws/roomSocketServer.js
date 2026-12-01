@@ -59,7 +59,7 @@
  * 4010 — Kicked by host
  */
 
-const { ownsSly } = require('../services/rewards');
+const { ownsRewardAvatar, isRewardAvatar } = require('../services/rewards');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
 const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer } = require('ws');
@@ -838,7 +838,7 @@ async function handleSetAvatar(ctx, message) {
   if (entry.ws !== ws) return;
   const request = Symbol();
   latestAvatarRequest.set(entry, request);
-  const entitled = avatarId === 'avatar-13' && entry.isGuest === false && await ownsSly(getSupabase(), userId);
+  const entitled = isRewardAvatar(avatarId) && entry.isGuest === false && await ownsRewardAvatar(getSupabase(), userId, avatarId);
   if (clients.get(userId) !== entry || entry.ws !== ws || latestAvatarRequest.get(entry) !== request) return;
   if (!entitled && !VALID_AVATAR_IDS.includes(avatarId)) {
     ws.send(JSON.stringify({ type: 'error', message: `avatarId must be one of: ${VALID_AVATAR_IDS.join(', ')}` }));
