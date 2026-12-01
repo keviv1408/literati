@@ -1,17 +1,17 @@
-const prefix = 'literati.reward.receipt.';
+export const receiptKeyPrefix = 'literati.reward.receipt.';
 const memory = new Set<string>();
 export function pendingReceipts() {
   const ids = new Set(memory);
   try {
     for (const key of Object.keys(localStorage))
-      if (key.startsWith(prefix)) ids.add(key.slice(prefix.length));
+      if (key.startsWith(receiptKeyPrefix)) ids.add(key.slice(receiptKeyPrefix.length));
   } catch {}
   return [...ids];
 }
 export function recordReceipt(receipt: string) {
   if (!receipt) return;
   try {
-    localStorage.setItem(prefix + receipt, '1');
+    localStorage.setItem(receiptKeyPrefix + receipt, '1');
   } catch {
     memory.add(receipt);
   }
@@ -21,7 +21,7 @@ export function settleReceipts(ids: string[]) {
   for (const id of ids) {
     memory.delete(id);
     try {
-      localStorage.removeItem(prefix + id);
+      localStorage.removeItem(receiptKeyPrefix + id);
     } catch {}
   }
 }

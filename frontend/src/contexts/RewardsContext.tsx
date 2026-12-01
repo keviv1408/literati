@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import styles from '@/components/AvatarPlatform.module.css';
 import { useAccount, useAccountProfile } from './AccountContext';
 import { rewardRequest, type RewardProgress } from '@/lib/api';
-import { pendingReceipts, settleReceipts } from '@/lib/rewardReceipts';
+import { pendingReceipts, receiptKeyPrefix, settleReceipts } from '@/lib/rewardReceipts';
 import { i18n, t } from '@/lib/i18n';
 import { isMuted } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
@@ -111,15 +111,18 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
         }
       }
     }
+    function onStorage(event: StorageEvent) {
+      if (event.storageArea === window.localStorage && (event.key === null || event.key.startsWith(receiptKeyPrefix))) refresh();
+    }
     void load();
-    window.addEventListener('storage', refresh);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('online', refresh);
     window.addEventListener('reward-progress', refresh);
     return () => {
       active = false;
       clearTimeout(timer);
       window.removeEventListener('online', refresh);
-      window.removeEventListener('storage', refresh);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('reward-progress', refresh);
     };
   }, [token, attempt, refresh]);
