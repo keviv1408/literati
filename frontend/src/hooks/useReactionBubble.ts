@@ -6,7 +6,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
 import { cardLabel, DEFAULT_BOT_DELAY_MS, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
-import { hasTableVoice, slyCaption } from '@/lib/tableSpeech';
+import { hasTableVoice, slyCaption } from '@/lib/tableVoice';
 import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';

@@ -8,7 +8,7 @@
  */
 
 // Bump this whenever we need clients to drop a stale UI bundle immediately.
-const CACHE_NAME = 'literati-v5';
+const CACHE_NAME = 'literati-v6';
 
 // Assets to pre-cache on install
 const PRECACHE_URLS = [
@@ -59,6 +59,9 @@ self.addEventListener('fetch', (event) => {
   ) {
     return; // Let the browser handle it normally
   }
+
+  // Route payloads refer to chunks from the build that produced them.
+  if (request.headers.has('rsc') || url.searchParams.has('_rsc')) return;
 
   // Cache-first for Next.js static assets (_next/static)
   if (url.pathname.startsWith('/_next/static')) {
