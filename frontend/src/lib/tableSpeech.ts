@@ -2,6 +2,8 @@ import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import type { CreatureKind } from '@/components/creatures/kind';
 import slyWords from '@/locales/en-sly.json';
 import avatarAsks from '@/locales/en-avatar-asks.json';
+import askVariants from '@/locales/en-avatar-ask-variants.json';
+import recordedVariants from './en-ask-recordings.json';
 import type { Language } from '@/lib/i18n';
 import { parseCard, type GamePlayer } from '@/types/game';
 import { getAvatarCreature, hashString } from '@/utils/avatar';
@@ -30,13 +32,24 @@ export function askQuestionKey(bubble: Extract<AskSpeechBubbleState, { variant: 
   return 'asks.question.' + (bubble.questionKey ?? 'unnamed') + (bubble.leadIn ? 'WithLeadIn' : '');
 }
 
+function _englishAskVariant(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, creature: CreatureKind) {
+  const recordings: Record<string, number[]> = recordedVariants;
+  const variants = recordings[voiceFolder('en', creature) + '/' + bubble.cards[0]] ?? [];
+  const slot = (bubble.askPatternSeed ?? 0) % (variants.length + 1);
+  return slot === 0 ? 0 : variants[slot - 1];
+}
+
 export function englishAskParts(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, creature: CreatureKind) {
   const { cards, targetName, leadIn } = bubble;
-  if (creature === 'sly' || creature === 'raccoon' || cards.length !== 1) return;
+  if (creature === 'sly' || cards.length !== 1) return;
+  const variant = _englishAskVariant(bubble, creature);
+  const quickAsk = creature === 'raccoon' ? undefined : avatarAsks[creature];
+  const template = variant ? askVariants[creature][variant - 1] : quickAsk;
+  if (!template) return;
   const { rank } = parseCard(cards[0]);
-  const [opening, ending] = avatarAsks[creature]
-    .replace('{article}', rank === 1 || rank === 8 ? 'an' : 'a').split('{card}');
-  const address = targetName ? targetName + ', ' + opening[0].toLowerCase() + opening.slice(1) : opening;
+  const [opening, ending] = template
+    .replace('{article}', rank === 1 || rank === 8 ? 'an' : 'a').split(/\{card\}/i);
+  const address = targetName ? targetName + ', ' + opening.replace(/^(?!I\b)[A-Z]/, first => first.toLowerCase()) : opening;
   return [leadIn ? leadIn + '. ' + address : address, ending];
 }
 
@@ -49,8 +62,10 @@ export function tableSpeechClip(
   if (bubble.variant === 'ask') {
     if (bubble.cards.length !== 1) return undefined;
     const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
-    if (creature === 'sly') return language==='en' ? slyAskClip(bubble) : undefined;
-    return voiceFolder(language, creature) + '/ask/' + bubble.cards[0];
+    if (creature === 'sly') return language === 'en' ? slyAskClip(bubble) : undefined;
+    const variant = language === 'en' && asker ? _englishAskVariant(bubble, creature) : 0;
+    const folder = variant ? 'ask-' + variant : 'ask';
+    return voiceFolder(language, creature) + '/' + folder + '/' + bubble.cards[0];
   }
   if (bubble.variant === 'declared' || bubble.replyCard) return undefined;
   return (language === 'en' && bubble.replyAudioUrl) || bubble.replyClip;

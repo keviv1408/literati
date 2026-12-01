@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { cardLabel, parseCard, SUIT_COLORS, SUIT_NAMES, type CardId, type GamePlayer } from '@/types/game';
 
 export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
-  | { variant: 'ask'; voiceEventId?: string; cards: CardId[]; askerId?: string; targetName?: string; leadInKey?: string; leadIn?: string; questionKey?: string }
+  | { variant: 'ask'; voiceEventId?: string; cards: CardId[]; askerId?: string; targetName?: string; leadInKey?: string; leadIn?: string; questionKey?: string; askPatternSeed?: number }
   | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyClip?: string; replyAudioUrl?: string }
 );
 

@@ -1,0 +1,62 @@
+{
+  "raccoon": [
+    "Psst. Sitting on the {card}?",
+    "Can I borrow the {card}? Forever?",
+    "Slide me the {card}. Act casual."
+  ],
+  "crab": [
+    "One clam for the {card}?",
+    "Name your price for the {card}.",
+    "Last call! Got the {card}?"
+  ],
+  "frog": [
+    "Float the {card} my way?",
+    "The {card}, before I doze off?",
+    "Pass the {card}? I just got comfy."
+  ],
+  "octopus": [
+    "Is my {card} in coat check?",
+    "One free tentacle. Pass the {card}?",
+    "I’ll take the {card}. Left hand, please."
+  ],
+  "toucan": [
+    "By popular request, the {card}!",
+    "Word is you’ve got the {card}. Confirm?",
+    "Over to you, caller. {Card}?"
+  ],
+  "elephant": [
+    "Still got the {card}, kiddo?",
+    "Slip Grandpa the {card}?",
+    "The {card}, if memory serves?"
+  ],
+  "kangaroo": [
+    "Pop the {card} in my pouch?",
+    "Is the {card} ready for pickup?",
+    "I can take the {card}. Going that way."
+  ],
+  "penguin": [
+    "Is the {card} on the menu?",
+    "The {card}, lightly chilled, please.",
+    "I believe I reserved the {card}."
+  ],
+  "spider": [
+    "My pattern calls for the {card}.",
+    "The {card} would fit. May I?",
+    "Let me try the {card} on for size."
+  ],
+  "gecko": [
+    "Pass the {card} up here?",
+    "Bet that’s the {card}. Am I right?",
+    "For science, can I have the {card}?"
+  ],
+  "beetle": [
+    "Spot me the {card}?",
+    "Load me up with the {card}!",
+    "Gimme the {card}. I’ll lift it one-handed."
+  ],
+  "butterfly": [
+    "Is the {card} ready for its solo?",
+    "Darling, send in the {card}.",
+    "Encore! The {card}, please."
+  ]
+}
