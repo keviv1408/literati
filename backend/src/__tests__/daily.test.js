@@ -17,6 +17,7 @@ const room = {
 };
 const rpc = jest.fn();
 const fetchMock = jest.fn();
+const claimId = '6305723e-046f-4a96-ab0d-c70b608b0016';
 const originalEnv = process.env;
 const originalFetch = global.fetch;
 
@@ -25,6 +26,10 @@ function jsonResponse(data, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+function _window(claim_id = null) {
+  return { expires_at: Math.floor(Date.now() / 1000) + 700, claim_id };
 }
 
 describe('Daily voice window', () => {
@@ -44,8 +49,10 @@ describe('Daily voice window', () => {
   });
 
   it('uses the database expiry and ejects the player when it arrives', async () => {
-    const expiry = Math.floor(Date.now() / 1000) + 700;
-    rpc.mockResolvedValue({ data: expiry, error: null });
+    const pending = _window(claimId);
+    const expiry = pending.expires_at;
+    rpc.mockResolvedValueOnce({ data: pending, error: null });
+    rpc.mockResolvedValueOnce({ data: true, error: null });
     fetchMock
       .mockResolvedValueOnce(jsonResponse(room))
       .mockResolvedValueOnce(jsonResponse({ token: 'daily-token' }));
@@ -61,6 +68,10 @@ describe('Daily voice window', () => {
       p_account_id: player.userId,
       p_room_code: player.roomCode,
     });
+    expect(rpc).toHaveBeenCalledWith('finish_voice_window', {
+      p_claim_id: claimId,
+      p_issued: true,
+    });
     const [url, options] = fetchMock.mock.calls[1];
     expect(url).toBe('https://api.daily.co/v1/meeting-tokens');
     expect(JSON.parse(options.body).properties).toMatchObject({
@@ -73,7 +84,7 @@ describe('Daily voice window', () => {
   });
 
   it('upgrades an existing room to allow one connection per user', async () => {
-    rpc.mockResolvedValue({ data: Math.floor(Date.now() / 1000) + 700, error: null });
+    rpc.mockResolvedValue({ data: _window(), error: null });
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ ...room, config: {} }))
       .mockResolvedValueOnce(jsonResponse(room))
@@ -91,7 +102,7 @@ describe('Daily voice window', () => {
   });
 
   it('creates new rooms with one connection per user', async () => {
-    rpc.mockResolvedValue({ data: Math.floor(Date.now() / 1000) + 700, error: null });
+    rpc.mockResolvedValue({ data: _window(), error: null });
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ error: 'Not found' }, 404))
       .mockResolvedValueOnce(jsonResponse(room))
@@ -107,15 +118,72 @@ describe('Daily voice window', () => {
     });
   });
 
-  it('does not contact Daily when there is no allowance left', async () => {
+  it('does not mint a Daily token when there is no allowance left', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(room));
     rpc.mockResolvedValue({ data: null, error: null });
     await expect(joinRoom(player)).resolves.toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('does not contact Daily if the database quota check fails', async () => {
+  it('does not mint a Daily token if the database quota check fails', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(room));
     rpc.mockResolvedValue({ data: null, error: { message: 'quota check failed' } });
     await expect(joinRoom(player)).rejects.toMatchObject({ statusCode: 503 });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reserve allowance if Daily rejects the room lookup', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: 'Bad API key' }, 401));
+
+    await expect(joinRoom(player)).rejects.toMatchObject({ statusCode: 502 });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('releases a new reservation when the token request times out', async () => {
+    rpc.mockResolvedValueOnce({ data: _window(claimId), error: null });
+    rpc.mockResolvedValueOnce({ data: true, error: null });
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(room))
+      .mockRejectedValueOnce(new DOMException('Timed out', 'TimeoutError'));
+
+    await expect(joinRoom(player)).rejects.toMatchObject({ statusCode: 503 });
+    expect(fetchMock.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal);
+    expect(rpc).toHaveBeenLastCalledWith('finish_voice_window', {
+      p_claim_id: claimId,
+      p_issued: false,
+    });
+  });
+
+  it('preserves a previously confirmed reservation when Daily rate limits a rejoin', async () => {
+    rpc.mockResolvedValueOnce({ data: _window(), error: null });
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(room))
+      .mockResolvedValueOnce(jsonResponse({ error: 'Rate limited' }, 429));
+
+    await expect(joinRoom(player)).rejects.toMatchObject({ statusCode: 502 });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the player to retry while another join owns the reservation', async () => {
+    rpc.mockResolvedValueOnce({ data: { retry: true }, error: null });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room));
+
+    await expect(joinRoom(player)).rejects.toMatchObject({ statusCode: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('withholds the token if the reservation can no longer be confirmed', async () => {
+    rpc.mockResolvedValueOnce({ data: _window(claimId), error: null });
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(room))
+      .mockResolvedValueOnce(jsonResponse({ token: 'daily-token' }));
+
+    await expect(joinRoom(player)).rejects.toMatchObject({ statusCode: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenLastCalledWith('finish_voice_window', {
+      p_claim_id: claimId,
+      p_issued: true,
+    });
   });
 });

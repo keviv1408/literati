@@ -63,7 +63,7 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
     if (voiceSession === null) {
       return res.status(429).json({
         error: 'Voice allowance exhausted',
-        message: 'The monthly voice allowance has been used up.',
+        message: 'There is not enough time left in the monthly voice allowance.',
       });
     }
 
