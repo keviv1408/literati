@@ -5,6 +5,11 @@ import path from 'node:path';
 import { AVATAR_VOICES } from '../../test/avatarVoices';
 import { getAvatarCreature } from '@/utils/avatar';
 
+jest.mock('@/lib/en-ask-recordings.json', () => ({
+  'amuro/12_c': [1, 2, 3],
+  'octopus/12_c': [3],
+}));
+
 const seat = document.createElement('div');
 const ask: Extract<AskSpeechBubbleState, { variant: 'ask' }> = {
   variant: 'ask', seat, text: '', targetName: 'Leo', cards: ['12_c'],
@@ -17,6 +22,30 @@ it.each([['1_s', 'an'], ['8_c', 'an'], ['6_d', 'a']])('uses the spoken article f
 it('keeps the original wording for the raccoon and for multi-card asks', () => {
   expect(englishAskParts(ask, 'raccoon')).toBeUndefined();
   expect(englishAskParts({ ...ask, cards: ['1_h', '2_h'] }, 'frog')).toBeUndefined();
+});
+
+it.each([
+  [0, 'ask', undefined],
+  [1, 'ask-1', ['Leo, psst. Sitting on the ', '?']],
+  [2, 'ask-2', ['Leo, can I borrow the ', '? Forever?']],
+  [3, 'ask-3', ['Leo, slide me the ', '. Act casual.']],
+] as const)('matches the English bubble to its recording for choice %i', (seed, folder, parts) => {
+  const bubble = { ...ask, askPatternSeed: seed };
+  const asker = { avatarId: 'avatar-1', displayName: 'Mina' };
+  expect(englishAskParts(bubble, 'raccoon')).toEqual(parts);
+  expect(tableSpeechClip(bubble, 'en', asker)).toBe(`amuro/${folder}/12_c`);
+  expect(tableSpeechClip(bubble, 'en')).toBe('amuro/ask/12_c');
+  expect(tableSpeechClip(bubble, 'ja', asker)).toBe('raccoon/ask/12_c');
+});
+
+it('selects only released recordings for the requested card and avatar', () => {
+  const bubble = { ...ask, askPatternSeed: 5, leadIn: 'Pretty sure' };
+  const asker = { avatarId: 'avatar-4', displayName: 'Mina' };
+  expect(englishAskParts(bubble, 'octopus')).toEqual(['Pretty sure. Leo, I’ll take the ', '. Left hand, please.']);
+  expect(tableSpeechClip(bubble, 'en', asker)).toBe('octopus/ask-3/12_c');
+  const other = { ...bubble, cards: ['12_h'] };
+  expect(englishAskParts(other, 'octopus')).toEqual(['Pretty sure. Leo, may I take your ', '?']);
+  expect(tableSpeechClip(other, 'en', asker)).toBe('octopus/ask/12_h');
 });
 
 it.each(AVATAR_VOICES)('uses %s (%s) for every card question', (avatarId, creature, folder) => {

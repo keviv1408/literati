@@ -34,6 +34,7 @@ import avatarReplies from '@/locales/en-avatar-replies.json';
 // Mocks
 // ---------------------------------------------------------------------------
 
+jest.mock('@/lib/en-ask-recordings.json', () => ({ 'gecko/5_h': [1] }));
 jest.mock('@/lib/audio', () => ({
   ...jest.requireActual('@/lib/audio'),
   getTableAudioContext: jest.fn().mockReturnValue(null),
@@ -1119,13 +1120,15 @@ describe('queued ask animations', () => {
     jest.useFakeTimers();
     try {
       act(() => sendWsMessage({
-        type: 'ask_result', voiceEventId: 'test-move', serverTime: Date.now(),
+        type: 'ask_result', voiceEventId: success ? 'test-move' : 'test-move1', serverTime: Date.now(),
         askerId: 'me', targetId: 'p2', cardId: '5_h', success,
         newTurnPlayerId: success ? 'me' : 'p2', lastMove: '5',
       }));
       await _advanceTime(20);
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
-      expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/gecko/ask/5_h.mp3`);
+      const askFolder = language === 'en' && success ? 'ask-1' : 'ask';
+      expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/gecko/${askFolder}/5_h.mp3`);
+      if (language === 'en' && success) expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('Alice, pass the 5♥ up here?');
       if (language === 'pt-BR') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent(/será que você tem o cinco de copas\?/i);
       if (language === 'fr') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('Alice, tu peux me passer le cinq de cœur ?');
       if (language === 'es') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('¿tienes el cinco de corazones en la mano?');
