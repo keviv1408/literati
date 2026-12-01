@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRewards, playSlyVoice } from '@/contexts/RewardsContext';
 import { useLanguage } from '@/hooks/useLanguage';
+import { rewardName } from '@/lib/rewardNames';
 import { t } from '@/lib/i18n';
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
 import { CREATURE_NAMES } from './creatures/kind';
@@ -42,7 +43,7 @@ export default function RewardCollection({
       <summary className="cursor-pointer font-semibold">{t('rewards.collection')}</summary>
       {(['avatar', 'deck'] as const).map((kind) => {
         const avatar = kind === 'avatar';
-        const ids = avatar ? ['avatar-13', ...AVATAR_IDS] : ['last-train-home', 'impossible-hotel'];
+        const ids = avatar ? ['avatar-13', ...AVATAR_IDS] : [...catalog.filter((row) => row.kind === 'deck').map((row) => row.id), 'impossible-hotel'];
         const equipped = avatar ? progress?.equipped.avatarId : progress?.equipped.deckId;
         return (
           <section key={kind} className="mt-3">
@@ -51,13 +52,7 @@ export default function RewardCollection({
               .sort((a, b) => Number(b === equipped) - Number(a === equipped))
               .map((id) => {
                 const name =
-                  id === 'avatar-13'
-                    ? 'Sly'
-                    : avatar
-                      ? CREATURE_NAMES[getAvatarCreature(id, '')]
-                      : id === 'last-train-home'
-                        ? 'Last Train Home'
-                        : 'Impossible Hotel';
+                  avatar && id !== 'avatar-13' ? CREATURE_NAMES[getAvatarCreature(id, '')] : rewardName(id);
                 const required = catalog.find((row) => row.id === id)?.games ?? 0;
                 const owned = !!progress && (!required || progress.owned.includes(id));
                 return (

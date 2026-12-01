@@ -24,6 +24,16 @@ begin
   assert (select deck_id='last-train-home' and avatar_id='avatar-13' from public.user_profiles where id=owner);
   assert (select count(*)=2 from public.consume_reward_reveals(owner));
   assert (select count(*)=0 from public.consume_reward_reveals(owner));
+  update public.user_stats set games_completed=9 where user_id=owner;
+  begin
+    update public.user_profiles set deck_id='monsoon-matchbox' where id=owner;
+    assert false;
+  exception when check_violation then null;
+  end;
+  update public.user_stats set games_completed=10 where user_id=owner;
+  update public.user_profiles set deck_id='monsoon-matchbox' where id=owner;
+  assert (select array_agg(id) = array['monsoon-matchbox'] from public.consume_reward_reveals(owner) id);
+  assert (select avatar_id='avatar-13' from public.user_profiles where id=owner);
 end $$;
 do $$ begin
   assert not has_column_privilege('authenticated', 'public.user_profiles', 'deck_id', 'select');

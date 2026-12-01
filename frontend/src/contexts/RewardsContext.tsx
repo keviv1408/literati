@@ -4,6 +4,7 @@ import styles from '@/components/AvatarPlatform.module.css';
 import { useAccount, useAccountProfile } from './AccountContext';
 import { rewardRequest, type RewardProgress } from '@/lib/api';
 import { pendingReceipts, receiptKeyPrefix, settleReceipts } from '@/lib/rewardReceipts';
+import { rewardName } from '@/lib/rewardNames';
 import { i18n, t } from '@/lib/i18n';
 import { isMuted } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
@@ -92,7 +93,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
             [
               confirmed ? t('rewards.saved', { count: confirmed }) : '',
               t('rewards.unlocked', {
-                names: ids.map((id) => (id === 'avatar-13' ? 'Sly' : 'Last Train Home')).join(' + '),
+                names: ids.map(rewardName).join(' + '),
               }),
             ]
               .filter(Boolean)
