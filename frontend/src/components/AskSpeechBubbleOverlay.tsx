@@ -1,5 +1,6 @@
 'use client';
-import { askQuestionKey, englishAskParts, slyAskClip, slyCaption } from '@/lib/tableSpeech';
+import { askQuestionKey, englishAskParts } from '@/lib/tableSpeech';
+import { slyAskClip, slyCaption } from '@/lib/tableVoice';
 import { i18n } from '@/lib/i18n';
 import { getAvatarCreature } from '@/utils/avatar';
 

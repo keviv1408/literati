@@ -1,5 +1,6 @@
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
-import { englishAskParts, tableSpeechClip } from '@/lib/tableSpeech';
+import { englishAskParts } from '@/lib/tableSpeech';
+import { tableSpeechClip } from '@/lib/tableVoice';
 import alternateAsks from '@/locales/en-avatar-ask-variants.json';
 import { existsSync } from 'node:fs';
 import path from 'node:path';

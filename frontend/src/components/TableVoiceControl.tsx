@@ -7,7 +7,7 @@ import { getReplyReadMs } from '@/hooks/useReactionBubble';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getTableAudioContext, unlockGameAudio } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
-import { hasTableVoice, tableSpeechClip, tableVoiceUrl } from '@/lib/tableSpeech';
+import { hasTableVoice, tableSpeechClip, tableVoiceUrl } from '@/lib/tableVoice';
 
 type Props = {
   bubble: AskSpeechBubbleState | null;

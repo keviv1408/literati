@@ -61,7 +61,7 @@ import GameOverScreen from '@/components/GameOverScreen';
 import SpectatorView from '@/components/SpectatorView';
 import { takeOpeningDeal } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
-import { hasTableVoice } from '@/lib/tableSpeech';
+import { hasTableVoice } from '@/lib/tableVoice';
 import TableVoiceControl from '@/components/TableVoiceControl';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import CountdownTimer from '@/components/CountdownTimer';

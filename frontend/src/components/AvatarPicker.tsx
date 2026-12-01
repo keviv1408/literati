@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isMuted } from '@/lib/audio';
 import { useLanguage } from '@/hooks/useLanguage';
-import { hasTableVoice, tableVoiceUrl, voiceFolder } from '@/lib/tableSpeech';
+import { hasTableVoice, tableVoiceUrl, voiceFolder } from '@/lib/tableVoice';
 import { t } from '@/lib/i18n';
 import { soundManager } from '@/lib/soundManager';
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';

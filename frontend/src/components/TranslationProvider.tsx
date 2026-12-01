@@ -4,6 +4,7 @@ import { useLayoutEffect, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { i18n, restoreLanguage, t } from '@/lib/i18n';
+import { rememberPageLanguage } from '@/lib/errorLanguage';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useAccount, useAccountProfile } from '@/contexts/AccountContext';
 
@@ -29,6 +30,7 @@ export default function TranslationProvider({ children }: { children: ReactNode 
     document.documentElement.lang = language;
     // React must commit the translated labels before the browser reveals them.
     if (!waiting && language === i18n.resolvedLanguage) {
+      rememberPageLanguage(language);
       document.documentElement.removeAttribute('data-language-pending');
     }
   }, [language, waiting, profileLanguage]);

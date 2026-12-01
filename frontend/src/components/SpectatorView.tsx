@@ -54,7 +54,7 @@ import CircularGameTable from '@/components/CircularGameTable';
 import CardHand from '@/components/CardHand';
 import type { GameWsStatus, TurnTimerPayload, DeclarationTimerPayload, PostDeclarationTimerPayload } from '@/hooks/useGameSocket';
 import DeclarationTimerBar from '@/components/DeclarationTimerBar';
-import { hasTableVoice } from '@/lib/tableSpeech';
+import { hasTableVoice } from '@/lib/tableVoice';
 import TableVoiceControl from '@/components/TableVoiceControl';
 import MuteToggle from '@/components/MuteToggle';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
