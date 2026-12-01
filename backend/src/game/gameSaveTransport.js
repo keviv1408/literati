@@ -124,8 +124,18 @@ async function saveGameUpdate(db, update, transport = gameSaveTransport()) {
   }
 }
 
+async function probeGameSavePool() {
+  if (!process.env.GAME_SAVE_DATABASE_URL && !process.env.GAME_SAVE_BENCHMARK_HOST_IDS) return;
+  try {
+    await _getPool().query({ text: 'select 1', query_timeout: GAME_SAVE_TIMEOUT_MS });
+    console.info('[game-save] pool startup probe passed');
+  } catch (error) {
+    console.error('[game-save] pool startup probe failed', { code: error.code ?? 'POOL_CONFIGURATION_OR_CONNECTION' });
+  }
+}
+
 async function closeGameSavePool() {
   if (pool) await pool.end();
 }
 
-module.exports = { gameSaveTransport, saveGameUpdate, closeGameSavePool };
+module.exports = { gameSaveTransport, saveGameUpdate, probeGameSavePool, closeGameSavePool };

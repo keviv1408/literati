@@ -4,13 +4,13 @@ const { EventEmitter } = require('node:events');
 const { randomUUID, X509Certificate } = require('node:crypto');
 const { Pool } = require('pg');
 const { saveGameSnapshot, startGameJournal, resumeGameJournal } = require('../game/gameJournal');
-const { closeGameSavePool, saveGameUpdate } = require('../game/gameSaveTransport');
+const { closeGameSavePool, probeGameSavePool, saveGameUpdate } = require('../game/gameSaveTransport');
 
 jest.mock('pg', () => ({ Pool: jest.fn() }));
 
 const previousUrl = process.env.GAME_SAVE_DATABASE_URL;
 const connection = Object.assign(new EventEmitter(), { query: jest.fn(), release: jest.fn() });
-const pool = Object.assign(new EventEmitter(), { connect: jest.fn(), end: jest.fn() });
+const pool = Object.assign(new EventEmitter(), { connect: jest.fn(), end: jest.fn(), query: jest.fn() });
 const db = { rpc: jest.fn() };
 
 beforeAll(() => {
@@ -128,5 +128,26 @@ test('ten benchmark rooms alternate and keep their assignment through a restore'
     if (oldHosts === undefined) delete process.env.GAME_SAVE_BENCHMARK_HOST_IDS;
     else process.env.GAME_SAVE_BENCHMARK_HOST_IDS = oldHosts;
     log.mockRestore();
+  }
+});
+
+test('the startup probe reports its result and leaves failed pooled traffic on the pool', async () => {
+  const info = jest.spyOn(console, 'info').mockImplementation(() => {});
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const badLogin = Object.assign(new Error('failed login'), { code: '28P01' });
+  pool.query.mockResolvedValueOnce({}).mockRejectedValueOnce(badLogin);
+  const http = { rpc: jest.fn() };
+  try {
+    await probeGameSavePool();
+    expect(pool.query).toHaveBeenCalledWith({ text: 'select 1', query_timeout: 10_000 });
+    expect(info).toHaveBeenCalledWith('[game-save] pool startup probe passed');
+    await probeGameSavePool();
+    expect(error).toHaveBeenCalledWith('[game-save] pool startup probe failed', { code: '28P01' });
+    pool.connect.mockRejectedValueOnce(badLogin);
+    await expect(saveGameUpdate(http, {})).rejects.toBe(badLogin);
+    expect(http.rpc).not.toHaveBeenCalled();
+  } finally {
+    info.mockRestore();
+    error.mockRestore();
   }
 });

@@ -22,7 +22,7 @@ const { createWsServer } = require('./ws/wsServer');
 const { attachRoomSocketServer } = require('./ws/roomSocketServer');
 const { attachGameSocketServer } = require('./game/gameSocketServer');
 const { attachLiveGamesSocketServer } = require('./ws/liveGamesSocketServer');
-const { closeGameSavePool } = require('./game/gameSaveTransport');
+const { probeGameSavePool, closeGameSavePool } = require('./game/gameSaveTransport');
 const { markStaleGamesAbandoned } = require('./game/gameState');
 const { syncInProgressRoomsToLiveGamesStore } = require('./liveGames/syncLiveGamesStore');
 const { getSupabaseClient } = require('./db/supabase');
@@ -179,6 +179,7 @@ if (require.main === module) {
     console.log(`Literati backend listening on port ${PORT}`);
     console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log('WebSocket (ws) servers active on the same port');
+    void probeGameSavePool();
 
     // AC 52: On startup, sweep any rooms left in 'in_progress' from a previous
     // server instance (crash / restart) and mark them 'abandoned' in Supabase.
