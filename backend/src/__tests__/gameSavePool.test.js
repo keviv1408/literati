@@ -63,6 +63,7 @@ test('a retry uses the original write ID before the next move and terminal check
   expect(connection.listenerCount('error')).toBe(0);
   expect(Pool).toHaveBeenCalledTimes(1);
   expect(Pool).toHaveBeenCalledWith(expect.objectContaining({
+    keepAlive: true, keepAliveInitialDelayMillis: 30_000,
     min: 1, max: 4, ssl: { rejectUnauthorized: true, ca: expect.any(String) }, connectionTimeoutMillis: 10_000,
   }));
   expect(new X509Certificate(Pool.mock.calls[0][0].ssl.ca).fingerprint256).toBe(

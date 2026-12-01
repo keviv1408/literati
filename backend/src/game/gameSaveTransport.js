@@ -34,6 +34,8 @@ function _getPool() {
     },
     min: 1,
     max: 4,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 30_000,
     connectionTimeoutMillis: GAME_SAVE_TIMEOUT_MS,
     idleTimeoutMillis: 60_000,
     allowExitOnIdle: true,
