@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { CREATURE_NAMES } from '@/components/creatures/kind';
 import PlayingCard from '@/components/PlayingCard';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import { useAccount, useAccountProfile } from '@/contexts/AccountContext';
@@ -97,13 +98,13 @@ function Showcase({ entrance }: { entrance: 'idle' | 'unlock' | 'greeting' }) {
   return (
     <main className={styles.page}>
       <header className={styles.nav}>
-        <Link href="/">← &nbsp; {t('preview.back')}</Link>
+        <Link href="/">← {t('preview.back')}</Link>
         <span>{t('stretchalot.milestone')}</span>
       </header>
       <section className={styles.case} aria-labelledby="stretchalot-title">
         <div className={styles.heading}>
           <p>{t('stretchalot.legendary')}</p>
-          <h1 id="stretchalot-title">Sir Stretchalot</h1>
+          <h1 id="stretchalot-title">{CREATURE_NAMES['sir-stretchalot']}</h1>
         </div>
         <div ref={stage} className={styles.stage}>
           <div className={styles.dial} aria-hidden="true" />
@@ -111,7 +112,7 @@ function Showcase({ entrance }: { entrance: 'idle' | 'unlock' | 'greeting' }) {
           <div ref={actor} data-player-id="sir" className={styles.actor}>
             <div className={'speech-avatar ' + styles.figurine} data-creature="sir-stretchalot">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/creatures/sir-stretchalot.webp" alt="Sir Stretchalot" />
+              <img src="/creatures/sir-stretchalot.webp" alt={CREATURE_NAMES['sir-stretchalot']} />
               {gesture && <span key={take.number} className={styles.pose} data-gesture={gesture} />}
             </div>
           </div>
@@ -139,7 +140,7 @@ function Showcase({ entrance }: { entrance: 'idle' | 'unlock' | 'greeting' }) {
             </button>
           ))}
         </div>
-        <Link href="/avatar-preview?avatar=avatar-16">{t('stretchalot.table')} &nbsp; →</Link>
+        <Link href="/avatar-preview?avatar=avatar-16">{t('stretchalot.table')} →</Link>
       </div>
     </main>
   );

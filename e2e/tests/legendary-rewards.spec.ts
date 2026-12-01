@@ -694,7 +694,7 @@ for (const cast of [
         const grips = clients.map(async ({ page, deck }) => {
           if (!result.success || !cast[asker].games) return;
           const snapshot = await page.waitForFunction(creature => {
-            const transfer = document.querySelector(`[data-testid="card-flight-card"][data-retrieving="${creature}"]`);
+            const transfer = document.querySelector(`.game-table-space [data-testid="card-flight-card"][data-retrieving="${creature}"]`);
             const card = transfer?.querySelector('.card-flight-face');
             if (!card || !card.getBoundingClientRect().width) return;
             const face = card.firstElementChild!;
