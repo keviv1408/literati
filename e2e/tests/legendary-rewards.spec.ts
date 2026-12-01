@@ -653,6 +653,7 @@ for (const cast of [
       const sockets = await Promise.all(clients.map(c => enter(c.page, c.wire, hand.code)));
       for (const { page } of clients) {
         for (const player of cast) await expect(page.locator(`.speech-avatar[data-creature="${player.voice}"]`).first()).toBeVisible();
+        await expect(page.locator('.game-table-space canvas.creature-retrieval')).toHaveAttribute('data-engine', /three/, { timeout: 15000 });
         await expect(page.locator('aside').filter({ hasText: 'Unlocked' })).toHaveCount(0);
         await page.keyboard.press('Shift');
       }
@@ -662,6 +663,30 @@ for (const cast of [
         [0, firstCard, 'ask'], [0, missingCard, 'ask'], [1, firstCard, 'given'], [1, missingCard, 'denied'],
       ] as const) {
         const socket = sockets[asker], start = socket.frames.length;
+        const grips = clients.map(async ({ page, deck }) => {
+          if (cardId !== firstCard || !cast[asker].games) return;
+          const snapshot = await page.waitForFunction(creature => {
+            const transfer = document.querySelector(`.game-table-space [data-testid="card-flight-card"][data-retrieving="${creature}"]`);
+            const card = transfer?.querySelector('.card-flight-face');
+            if (!card || !card.getBoundingClientRect().width) return;
+            const face = card.firstElementChild!;
+            const style = getComputedStyle(face);
+            return {
+              label: card.getAttribute('aria-label'),
+              art: style.backgroundImage,
+              position: style.backgroundPosition,
+              markings: face.querySelectorAll('svg text').length,
+            };
+          }, cast[asker].voice, { timeout: 15000 });
+          const face = await snapshot.jsonValue();
+          expect(face.label).toBe('7 of Spades');
+          expect(face.markings).toBe(2);
+          if (deck === 'impossible-hotel') expect(face.art).toBe('none');
+          else {
+            expect(face.art).toContain(deck + '-sevens');
+            expect(face.position).toBe('100% 0%');
+          }
+        });
         const hiddenBack = cardId === firstCard && cast[1].games
           ? clients[asker].page.waitForFunction(() => {
             const back = document.querySelector('[data-testid="card-flip-back"] [role="img"]');
@@ -693,30 +718,6 @@ for (const cast of [
             clips.push(clip);
           }
           return clips;
-        });
-        const grips = clients.map(async ({ page, deck }) => {
-          if (!result.success || !cast[asker].games) return;
-          const snapshot = await page.waitForFunction(creature => {
-            const transfer = document.querySelector(`.game-table-space [data-testid="card-flight-card"][data-retrieving="${creature}"]`);
-            const card = transfer?.querySelector('.card-flight-face');
-            if (!card || !card.getBoundingClientRect().width) return;
-            const face = card.firstElementChild!;
-            const style = getComputedStyle(face);
-            return {
-              label: card.getAttribute('aria-label'),
-              art: style.backgroundImage,
-              position: style.backgroundPosition,
-              markings: face.querySelectorAll('svg text').length,
-            };
-          }, cast[asker].voice, { timeout: 15000 });
-          const face = await snapshot.jsonValue();
-          expect(face.label).toBe('7 of Spades');
-          expect(face.markings).toBe(2);
-          if (deck === 'impossible-hotel') expect(face.art).toBe('none');
-          else {
-            expect(face.art).toContain(deck + '-sevens');
-            expect(face.position).toBe('100% 0%');
-          }
         });
         const [clips] = await Promise.all([Promise.all(captions), Promise.all(grips), hiddenBack]);
         expect(clips[0]).toEqual(clips[1]);
