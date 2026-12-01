@@ -88,18 +88,8 @@ async function _writeWithDeadline(request) {
   }
 }
 
-function gameSaveTransport(players = []) {
-  const hosts = process.env.GAME_SAVE_BENCHMARK_HOST_IDS;
-  if (hosts) {
-    const index = hosts.split(',').findIndex(id =>
-      players.some(player => player.isGuest && player.playerId === id.trim()));
-    // Keep live rooms on HTTPS while alternating the ten known test rooms.
-    return index >= 0 && index % 2 === 0 ? 'pool' : 'https';
-  }
-  return process.env.GAME_SAVE_DATABASE_URL ? 'pool' : 'https';
-}
-
-async function saveGameUpdate(db, update, transport = gameSaveTransport()) {
+async function saveGameUpdate(db, update) {
+  const transport = process.env.GAME_SAVE_DATABASE_URL ? 'pool' : 'https';
   const procedure = update.p_status === 'completed' ? 'complete_game_update' : 'save_game_update';
   const timing = { started: performance.now(), acquired: null };
   let failed = true;
@@ -114,7 +104,7 @@ async function saveGameUpdate(db, update, transport = gameSaveTransport()) {
   } finally {
     const ended = performance.now();
     const elapsed = ended - timing.started;
-    if (process.env.GAME_SAVE_BENCHMARK_HOST_IDS || failed || (transport === 'pool' && elapsed >= 1000)) {
+    if (failed || (transport === 'pool' && elapsed >= 1000)) {
       console.info('[game-save] timing', JSON.stringify({
         at: new Date().toISOString(), transport, procedure,
         roomId: update.p_room_id, sequence: update.p_sequence, writeId: update.p_write_id,
@@ -127,7 +117,7 @@ async function saveGameUpdate(db, update, transport = gameSaveTransport()) {
 }
 
 async function probeGameSavePool() {
-  if (!process.env.GAME_SAVE_DATABASE_URL && !process.env.GAME_SAVE_BENCHMARK_HOST_IDS) return;
+  if (!process.env.GAME_SAVE_DATABASE_URL) return;
   try {
     await _getPool().query({ text: 'select 1', query_timeout: GAME_SAVE_TIMEOUT_MS });
     console.info('[game-save] pool startup probe passed');
@@ -140,4 +130,4 @@ async function closeGameSavePool() {
   if (pool) await pool.end();
 }
 
-module.exports = { gameSaveTransport, saveGameUpdate, probeGameSavePool, closeGameSavePool };
+module.exports = { saveGameUpdate, probeGameSavePool, closeGameSavePool };

@@ -2,7 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
-const { gameSaveTransport, saveGameUpdate } = require('./gameSaveTransport');
+const { saveGameUpdate } = require('./gameSaveTransport');
 
 const GAME_SNAPSHOT_FIELDS = 'game_state,game_generation,game_sequence,checkpoint_sequence,game_updates(sequence,event)';
 const CHECKPOINT_INTERVAL = 32;
@@ -70,7 +70,6 @@ function readGameSnapshot(room) {
 
 function startGameJournal(gs, generation) {
   _journals.set(gs, {
-    transport: gameSaveTransport(gs.players),
     generation, sequence: -1, fields: null, historyLength: 0, pending: [], tail: Promise.resolve(),
   });
 }
@@ -121,7 +120,7 @@ async function saveGameSnapshot(gs, db, snapshot) {
     // A lost response retries the same write ID before any dependent change.
     while (journal.pending.length && journal.pending[0].p_sequence <= through) {
       const update = journal.pending[0];
-      await saveGameUpdate(db, update, journal.transport);
+      await saveGameUpdate(db, update);
       journal.pending.shift();
     }
   });
