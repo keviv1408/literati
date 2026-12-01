@@ -182,7 +182,7 @@ it('aborts an unavailable snapshot read after three seconds and starts with stoc
   }
 });
 
-it.each(['avatar-13', 'avatar-14'])('checks %s ownership before reserving and generating', async avatarId => {
+it.each(['avatar-13', 'avatar-14', 'avatar-15', 'avatar-16'])('checks %s ownership before reserving and generating', async avatarId => {
   db.rpc.mockResolvedValueOnce({data:{owned:[]}});
   await expect(saveTaunt({ ...input, avatarId }, db)).rejects.toMatchObject({statusCode:403});
   expect(generateTaunt).not.toHaveBeenCalled();

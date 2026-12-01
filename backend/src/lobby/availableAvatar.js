@@ -1,7 +1,7 @@
 const { VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
 
 function isRewardAvatar(id) {
-  return id === 'avatar-13' || id === 'avatar-14';
+  return ['avatar-13', 'avatar-14', 'avatar-15', 'avatar-16'].includes(id);
 }
 
 function chooseLobbyAvatar(preferred, players) {

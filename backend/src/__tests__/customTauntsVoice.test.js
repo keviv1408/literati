@@ -42,7 +42,7 @@ it('rejects missing configuration without an external call', async () => {
   expect(global.fetch).not.toHaveBeenCalled();
 });
 it('rejects unsupported avatars before spending credits', async () => {
-  await expect(generateTaunt('Nope', 'avatar-15')).rejects.toMatchObject({ statusCode: 400 });
+  await expect(generateTaunt('Nope', 'avatar-17')).rejects.toMatchObject({ statusCode: 400 });
   expect(global.fetch).not.toHaveBeenCalled();
 });
 it.each(['http', 'timeout'])('normalizes %s failure without leaking details', async (failure) => {
@@ -53,6 +53,8 @@ it.each(['http', 'timeout'])('normalizes %s failure without leaking details', as
 
 it.each([
   ['avatar-13', '3Drdg7QWqr45nZmYpXRP'],
+  ['avatar-15', 'R8yx8M2U4ZwZK8trfpkc'],
+  ['avatar-16', 'U5UjeJMsOvyhYhXfZdvZ'],
   ['avatar-14', 'QzTKubutNn9TjrB7Xb2Q'],
 ])('records an owner-authored taunt for %s with its approved voice', async (avatarId, voiceId) => {
   await generateTaunt('Try again!', avatarId);

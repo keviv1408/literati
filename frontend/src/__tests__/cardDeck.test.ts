@@ -27,9 +27,10 @@ it('renders every train seven and uses the atlas for all other faces', () => {
   }
 });
 
-it('selects the matching Monsoon seven from the four-suit strip', () => {
+it.each(['monsoon-matchbox', 'museum-of-small-disasters', 'one-square-of-garden'])(
+  'selects the matching seven from the four-suit strip for %s', deck => {
   for (const [index, suit] of (['h', 'd', 'c', 's'] as const).entries()) {
-    expect(cardBackground(7, suit, 'monsoon-matchbox')).toMatchObject({
+    expect(cardBackground(7, suit, deck)).toMatchObject({
       backgroundSize: '400% 100%',
       backgroundPosition: `${index * 100 / 3}% 0%`,
     });

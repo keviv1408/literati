@@ -48,6 +48,41 @@ begin
   assert (select array_agg(id) = array['avatar-14'] from public.consume_reward_reveals(owner) id);
   assert (select count(*)=0 from public.consume_reward_reveals(owner));
 end $$;
+do $$
+declare
+  owner uuid := gen_random_uuid();
+  reward record;
+  token uuid;
+begin
+  insert into auth.users(id) values(owner);
+  for reward in select * from public.reward_catalog where games >= 25 order by games loop
+    update public.user_stats set games_completed=reward.games-1 where user_id=owner;
+    assert not ((public.reward_progress(owner)->'owned') ? reward.id);
+    begin
+      if reward.kind='deck' then
+        update public.user_profiles set deck_id=reward.id where id=owner;
+      else
+        assert not public.can_use_taunt_avatar(owner,reward.id);
+        update public.user_profiles set avatar_id=reward.id where id=owner;
+      end if;
+      assert false;
+    exception when check_violation then null;
+    end;
+    update public.user_stats set games_completed=reward.games where user_id=owner;
+    assert (public.reward_progress(owner)->'owned') ? reward.id;
+    if reward.kind='deck' then
+      update public.user_profiles set deck_id=reward.id where id=owner;
+    else
+      update public.user_profiles set avatar_id=reward.id where id=owner;
+      token := gen_random_uuid();
+      assert public.begin_taunt_save(owner,'given',0,reward.id,reward.id,token)->>'status' = 'reserved';
+      assert public.complete_taunt_save(owner,'given',0,reward.id,reward.id,owner::text||'/'||token::text||'.wav',token)->>'status' = 'saved';
+    end if;
+  end loop;
+  assert (select array_agg(id) from public.consume_reward_reveals(owner) id) =
+    array['last-train-home','avatar-13','monsoon-matchbox','avatar-14','museum-of-small-disasters','avatar-15','one-square-of-garden','avatar-16'];
+  assert (select count(*)=0 from public.consume_reward_reveals(owner));
+end $$;
 do $$ begin
   assert not has_column_privilege('authenticated', 'public.user_profiles', 'deck_id', 'select');
   assert not has_column_privilege('anon', 'public.user_profiles', 'deck_id', 'select');

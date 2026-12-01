@@ -255,7 +255,16 @@ function createStandin() {
     if (line === 'GET /rest/v1/reward_catalog') {
       if (url.searchParams.get('select') !== 'id,kind,games' || url.searchParams.get('order') !== 'games.asc')
         throw _unknown('this reward catalog query');
-      return [200, [{ id: 'last-train-home', kind: 'deck', games: 3 }, { id: 'avatar-13', kind: 'avatar', games: 5 }, { id: 'monsoon-matchbox', kind: 'deck', games: 10 }]];
+      return [200, [
+        { id: 'last-train-home', kind: 'deck', games: 3 },
+        { id: 'avatar-13', kind: 'avatar', games: 5 },
+        { id: 'monsoon-matchbox', kind: 'deck', games: 10 },
+        { id: 'avatar-14', kind: 'avatar', games: 15 },
+        { id: 'museum-of-small-disasters', kind: 'deck', games: 25 },
+        { id: 'avatar-15', kind: 'avatar', games: 40 },
+        { id: 'one-square-of-garden', kind: 'deck', games: 50 },
+        { id: 'avatar-16', kind: 'avatar', games: 60 },
+      ]];
     }
     if (line === 'GET /rest/v1/reward_finishes') {
       const query = url.searchParams;
