@@ -43,6 +43,12 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
   const milestone = catalog.find((item) => item.games === total);
   const next = catalog.find((item) => item.games > total);
   const featured = milestone ?? next ?? catalog.at(-1);
+  const owned = progress?.catalog.filter(reward => progress.owned.includes(reward.id)) ?? [];
+  const equipOptions = (['deck', 'avatar'] as const).flatMap(kind => {
+    const latest = owned.findLast(reward => reward.kind === kind);
+    const equipped = kind === 'deck' ? progress?.equipped.deckId : progress?.equipped.avatarId;
+    return latest && latest.id !== equipped ? [latest] : [];
+  });
   function headline() {
     if (total < 3) return t('rewards.first', { count: total });
     if (total === 4) return t('rewards.oneMore');
@@ -72,9 +78,7 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
           <small>{t('rewards.browser')}</small>
         </>
       )}
-      {progress?.catalog
-        .filter(({ id }) => progress.owned.includes(id) && id !== progress.equipped.deckId && id !== progress.equipped.avatarId)
-        .map(({ id, kind }) => (
+      {equipOptions.map(({ id, kind }) => (
           <button
             type="button"
             key={id}

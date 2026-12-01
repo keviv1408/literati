@@ -359,8 +359,9 @@ describe('CardFlipWrapper — integration with DesktopCardHand', () => {
 
 it.each(['monsoon-matchbox', 'museum-of-small-disasters', 'one-square-of-garden'])(
   'keeps a hidden seven in %s on the shared back with no rank or suit markings', deck => {
-  render(<PlayingCard cardId="7_s" deckId={deck} faceDown />);
-  const card = screen.getByRole('img', { name: /face down/i });
-  expect(card).toHaveStyle({ backgroundImage: `url("${backUrl}")` });
-  expect(card).toBeEmptyDOMElement();
-});
+    render(<PlayingCard cardId="7_s" deckId={deck} faceDown />);
+    const card = screen.getByRole('img', { name: /face down/i });
+    expect(card).toHaveStyle({ backgroundImage: `url("${backUrl}")` });
+    expect(card).toBeEmptyDOMElement();
+  },
+);

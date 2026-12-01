@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import AgentHueIntroduction from '@/components/AgentHueIntroduction';
 import styles from '@/components/AvatarPlatform.module.css';
 import { useAccount, useAccountProfile } from './AccountContext';
 import { rewardRequest, type RewardProgress } from '@/lib/api';
@@ -85,7 +86,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
           const reveal = next.catalog.filter((item) => item.kind === 'avatar' && ids.includes(item.id)).at(-1);
           const creature = getLegendaryCreature(reveal?.id);
           setEntrance(creature);
-          if (creature) playLegendaryVoice(creature, 'unlock');
+          if (creature && creature !== 'agent-hue') playLegendaryVoice(creature, 'unlock');
         }
       } catch {
         if (active && (failures < 3 || (token && pendingReceipts().length))) {
@@ -127,12 +128,14 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
     >
       {notice && (
         <aside role="status" className="p-2 text-center">
-          {entrance && <span data-creature={entrance} aria-hidden="true" className={styles.greeting + ' ' + styles.entrance} />}{' '}
+          {entrance && entrance !== 'agent-hue' && <span data-creature={entrance} aria-hidden="true" className={styles.greeting + ' ' + styles.entrance} />}{' '}
           {[
             notice.confirmed > 0 && t('rewards.saved', { count: notice.confirmed }),
             notice.ids.length > 0 && t('rewards.unlocked', { names: notice.ids.map(rewardName).join(' + ') }),
           ].filter(Boolean).join(' · ')}{' '}
-          {entrance && <span>{t(`rewards.${entrance}.unlock`)} </span>}
+          {entrance && (entrance === 'agent-hue'
+            ? <AgentHueIntroduction mode="unlock" />
+            : <span>{t(`rewards.${entrance}.unlock`)} </span>)}
           <button
             onClick={() => {
               stopLegendaryVoice('unlock');

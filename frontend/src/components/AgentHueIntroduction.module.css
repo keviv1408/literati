@@ -25,6 +25,8 @@
 .stage[data-mode='preview'] .pose { background-image: url('/creatures/platform/agent-hue-preview.webp'); }
 .stage[data-mode='unlock'] .pose { background-image: url('/creatures/platform/agent-hue-unlock.webp'); }
 .seat img, .seat:has([data-retrieving]) .pose { visibility: hidden; }
+.inline { width: min(100%, 22rem); margin: .5rem auto; }
+.inline p { padding: .4rem 0; }
 .dialog p { min-height: 4.5rem; padding: .75rem 1.25rem 1.2rem; line-height: 1.45; }
 @media (prefers-reduced-motion: no-preference) {
   .pose { animation: pose 1.65s steps(20,end) both; }

@@ -4,11 +4,9 @@ Hue uses `avatar-15` and the creature and voice key `agent-hue`. Her review rout
 
 Play two successful asks in a row to see the two recoveries. Choose **Denied ask**, **Lobby greeting**, or **Unlock entrance** for the other performances. The unlock has a close-up entrance followed by a grab. Add `pace=table` to use the game's flight duration. The `view` query accepts the tutorial seat IDs. For Maya's ask, `maya` puts her at the near seat, `ana` at the far seat, `you` on the right and `raj` on the left.
 
-## Combined release hookup
+## Collection
 
-Register `avatar-15` at 40 completed games in the reward catalog and display names. Include it in the owned-avatar checks for the account and room, the seat-conflict path and the custom-taunt voice lookup. Keep the starter pool in `AVATAR_IDS` for random assignment. Merge the shared creature, preview and voice registrations with Mango and Sir Stretchalot.
-
-Mount `AgentHueIntroduction` with `mode="preview"` for the lobby or collection greeting and `mode="unlock"` for the owner's fresh unlock. The component plays the clip itself. Use the existing acknowledged-unlock flow to avoid replaying it after reload. The real table and spectator view resolve the avatar, card, language, ask and reply through their existing render paths.
+Agent Hue unlocks at 40 completed games. Her collection preview plays the greeting, and the first unlock plays the introduction once for the owner. To hear the two-player table exchange, choose Hue as the asker or opponent in the preview.
 
 ## Verification
 
