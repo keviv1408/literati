@@ -4,15 +4,11 @@
  * Voice join endpoint for Daily-backed in-game calls.
  *
  * POST /api/rooms/:roomCode/voice/join
- *
- * Validates the caller via the existing Bearer-token session model, confirms
- * they are an actual human player in the active game, lazily creates the Daily
- * room if needed, and returns a short-lived meeting token.
  */
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { requireAuth } = require('../middleware/auth');
+const { requireRegisteredUser } = require('../middleware/auth');
 const { getGame } = require('../game/gameStore');
 const { joinRoom } = require('../lib/daily');
 
@@ -31,11 +27,7 @@ function normalizeRoomCode(roomCode) {
   return String(roomCode || '').trim().toUpperCase();
 }
 
-function getRequesterPlayerId(user) {
-  return user.isGuest ? user.sessionId : user.id;
-}
-
-router.post('/:roomCode/voice/join', voiceJoinLimiter, requireAuth, async (req, res) => {
+router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, async (req, res) => {
   const roomCode = normalizeRoomCode(req.params.roomCode);
 
   if (!/^[A-Z0-9]{6}$/.test(roomCode)) {
@@ -50,9 +42,8 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireAuth, async (req, 
     });
   }
 
-  const requesterPlayerId = getRequesterPlayerId(req.user);
   const player = game.players.find(
-    (candidate) => candidate.playerId === requesterPlayerId && !candidate.isBot,
+    (candidate) => candidate.playerId === req.user.id && !candidate.isBot,
   );
 
   if (!player) {
@@ -68,6 +59,13 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireAuth, async (req, 
       userId: player.playerId,
       userName: player.displayName,
     });
+
+    if (voiceSession === null) {
+      return res.status(429).json({
+        error: 'Voice allowance exhausted',
+        message: 'There is not enough time left in the monthly voice allowance.',
+      });
+    }
 
     return res.status(200).json(voiceSession);
   } catch (error) {
