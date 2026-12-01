@@ -1,6 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import type { GamePlayer } from '@/types/game';
 import replies from '@/locales/en-avatar-replies.json';
@@ -118,7 +117,6 @@ it.each(AVATAR_VOICES.flatMap((voice, index) => [true, false].map(success => ({
     const bubble = idle ? null : reacting ? reaction : _ask(props.roomCode, 'test', '4_d').bubble!;
     return <div className="game-table-space">
       <div data-player-id={player.playerId} />
-      {bubble && <AskSpeechBubbleOverlay bubble={bubble} />}
       <TableVoiceControl {...props} players={players} move={move} bubble={bubble} currentTurnId={turn} />
     </div>;
   }
@@ -135,14 +133,16 @@ it.each(AVATAR_VOICES.flatMap((voice, index) => [true, false].map(success => ({
   asking.forEach(source => expect(source.stop).not.toHaveBeenCalled());
   view.rerender(<Table reacting turn="target" />);
   const kind = success ? 'given' : 'denied';
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(screen.queryByTestId(kind + '-speech-bubble-text')).toBeNull();
+  expect(_clipLabels()).toHaveLength(1);
+  await act(async () => { asking.forEach(source => source.onended?.()); });
   const bubble = await screen.findByTestId(kind + '-speech-bubble-text');
   const lines = creature === 'raccoon'
     ? Array.from({ length: 9 }, (_, index) => i18n.t(`asks.reactions.${kind}_lines${index}`))
     : replies[creature][kind];
   const index = lines.indexOf(bubble.textContent!);
   expect(index).toBeGreaterThanOrEqual(0);
-  expect(_clipLabels()).toHaveLength(1);
-  await act(async () => { asking.forEach(source => source.onended?.()); });
   await waitFor(() => expect(_clipLabels()).toEqual([
     question, `/sounds/table/en/${folder}/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`,
   ]));
@@ -154,6 +154,49 @@ it.each(AVATAR_VOICES.flatMap((voice, index) => [true, false].map(success => ({
     expect(source.stop).not.toHaveBeenCalled();
   });
   expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual(_clipLabels().sort());
+});
+
+it('lets a late reply finish speaking and gives a short reply its reading time from playback', async () => {
+  jest.useFakeTimers();
+  const table = document.createElement('div');
+  table.className = 'game-table-space';
+  table.append(seat);
+  document.body.append(table);
+  try {
+    const props = { ..._props('PACE'), ..._ask('PACE', 'one', '4_d'), botDelayMs: 6000 };
+    const view = render(<TableVoiceControl {...props} />);
+    await act(async () => {});
+    const reply = { seat, variant: 'denied' as const, text: 'Go fish', replyClip: 'amuro/deny/denied_lines1' };
+    view.rerender(<TableVoiceControl {...props} bubble={reply} />);
+    await act(async () => { jest.advanceTimersByTime(2500); });
+    view.rerender(<TableVoiceControl {...props} bubble={null} />);
+    expect(screen.getByTestId('ask-speech-bubble')).toBeVisible();
+    await act(async () => { sources[0].onended?.(); });
+    view.rerender(<TableVoiceControl {...props} move={null} bubble={null} />);
+    expect(screen.getByTestId('denied-speech-bubble')).toBeVisible();
+    expect(sources[1].stop).not.toHaveBeenCalled();
+    await act(async () => { sources[1].onended?.(); });
+    act(() => jest.advanceTimersByTime(2399));
+    expect(screen.getByTestId('denied-speech-bubble')).toBeVisible();
+    act(() => jest.advanceTimersByTime(1));
+    expect(screen.queryByTestId('denied-speech-bubble')).toBeNull();
+  } finally {
+    table.remove();
+    jest.useRealTimers();
+  }
+});
+
+it('plays an available reply even when the question recording is still loading', async () => {
+  let failQuestion!: () => void;
+  fetchMock.mockImplementationOnce(() => new Promise(resolve => { failQuestion = () => resolve({ ok: false }); }));
+  const props = { ..._props('LATE'), ..._ask('LATE', 'one', '4_d') };
+  const view = render(<TableVoiceControl {...props} />);
+  const reply = { seat, variant: 'given' as const, text: 'Here', replyClip: 'amuro/given/given_lines1' };
+  view.rerender(<TableVoiceControl {...props} bubble={reply} />);
+  await act(async () => {});
+  expect(_clipLabels()).toEqual(['/sounds/table/en/amuro/given/given_lines1.mp3']);
+  await act(async () => { failQuestion(); });
+  expect(sources).toHaveLength(1);
 });
 
 it.each(['muted', 'volume', 'locked', 'batch', 'superseded', 'declaration'])('suppresses playback for %s', async safeguard => {

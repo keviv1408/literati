@@ -2,10 +2,10 @@
 import { useLanguage } from '@/hooks/useLanguage';
 import { t, type Language } from '@/lib/i18n';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
-import { cardLabel, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
+import { cardLabel, DEFAULT_BOT_DELAY_MS, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
 import { hasTableVoice } from '@/lib/tableSpeech';
 import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import frenchVoices from '@/locales/fr-avatar-voices.json';
@@ -14,8 +14,7 @@ import japaneseReplies from '@/locales/ja-avatar-replies.json';
 import avatarReplies from '@/locales/en-avatar-replies.json';
 import { AVATAR_IDS, getAvatarCreature, hashString } from '@/utils/avatar';
 
-export const REACTION_BUBBLE_MS = 1200;
-const DENIED_REPLY_MS = 1000;
+const DECLARATION_BUBBLE_MS = 1200;
 const GIVEN_LINES = [
   'asks.reactions.given_lines0',
   'asks.reactions.given_lines1',
@@ -86,13 +85,19 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[], langu
   return { line: t('asks.reactions.otherPlayer', { name: other.displayName }) };
 }
 
+export function getReplyReadMs(botDelayMs = DEFAULT_BOT_DELAY_MS) {
+  return Math.round(botDelayMs * 0.4);
+}
+
 export function useReactionBubble(
   reactionAsk: AskResultPayload | null,
   lastDeclareResult: DeclarationResultPayload | null,
   players: readonly GamePlayer[],
+  botDelayMs = DEFAULT_BOT_DELAY_MS,
 ): AskSpeechBubbleState | null {
   const move = reactionAsk ?? lastDeclareResult;
   const language = useLanguage();
+  const readReplyDuration = useEffectEvent(() => getReplyReadMs(botDelayMs));
   const [shown, setShown] = useState<{ move: typeof move; seat: HTMLElement } | null>(null);
 
   useEffect(() => {
@@ -100,7 +105,7 @@ export function useReactionBubble(
     const isAsk = move.type === 'ask_result';
     if (!isAsk && (!move.correct || move.timedOut)) return;
     const playerId = isAsk ? move.targetId : move.declarerId;
-    const duration = isAsk && !move.success ? DENIED_REPLY_MS : REACTION_BUBBLE_MS;
+    const duration = isAsk ? readReplyDuration() : DECLARATION_BUBBLE_MS;
     const showTimer = setTimeout(() => {
       const seat = getPlayerSeatElement(playerId);
       if (seat) setShown({ move, seat });

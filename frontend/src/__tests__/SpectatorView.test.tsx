@@ -399,7 +399,7 @@ describe('SpectatorView', () => {
         const banner = screen.getByTestId('spectator-last-move');
         expect(banner.textContent).toBe('Bob asked Alice for A♥ - ?');
         expect(banner.querySelector('[data-ask-result]')).toBeNull();
-        act(() => jest.advanceTimersByTime(1400));
+        act(() => jest.advanceTimersByTime(2000));
         expect(banner).toHaveTextContent('Bob asked Alice for A♥ — got it');
         expect(banner.querySelector('[data-ask-result="received"]')).toBeInTheDocument();
       } finally {

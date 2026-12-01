@@ -1,7 +1,7 @@
 'use strict';
 
 function getAskTiming(speed, continuation, success) {
-  const checkMs = continuation ? 0 : Math.min(1400, Math.max(1000, speed - 2000));
+  const checkMs = continuation ? 0 : Math.max(1000, Math.round(speed / 3));
   const replyLeadMs = Math.min(400, Math.max(150, speed - 3000));
   const readMs = speed - 1000;
   const replyMs = success && !continuation ? readMs - checkMs : replyLeadMs;

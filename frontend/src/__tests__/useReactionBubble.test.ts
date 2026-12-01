@@ -4,10 +4,7 @@
 import * as avatar from '@/utils/avatar';
 import { i18n } from '@/lib/i18n';
 import { act, renderHook } from '@testing-library/react';
-import {
-  REACTION_BUBBLE_MS,
-  useReactionBubble,
-} from '@/hooks/useReactionBubble';
+import { useReactionBubble } from '@/hooks/useReactionBubble';
 import type { AskResultPayload, DeclarationResultPayload, GamePlayer } from '@/types/game';
 import replies from '@/locales/en-avatar-replies.json';
 import { existsSync } from 'node:fs';
@@ -51,16 +48,16 @@ describe('useReactionBubble', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('shows the denial’s reply at the asked player for one second', () => {
+  it.each([[6000, 2400], [8000, 3200], [10000, 4000]])('paces the denial at room speed %i', (speed, duration) => {
     mountSeat('t', { top: 700, bottom: 760 });
-    const { result } = renderHook(() => useReactionBubble(deniedAsk, null, []));
+    const { result } = renderHook(() => useReactionBubble(deniedAsk, null, [], speed));
     expect(result.current).toBeNull();
 
     act(() => jest.advanceTimersByTime(0));
     expect(result.current?.variant).toBe('denied');
     expect(result.current?.seat.dataset.playerId).toBe('t');
 
-    act(() => jest.advanceTimersByTime(999));
+    act(() => jest.advanceTimersByTime(duration - 1));
     expect(result.current?.variant).toBe('denied');
     act(() => jest.advanceTimersByTime(1));
     expect(result.current).toBeNull();
@@ -76,7 +73,7 @@ describe('useReactionBubble', () => {
       await act(async () => { await i18n.changeLanguage('ja'); });
       expect(result.current?.text).toMatch(/[ぁ-んァ-ヶ一-龯]/);
       expect(result.current?.seat).toBe(seat);
-      act(() => jest.advanceTimersByTime(250));
+      act(() => jest.advanceTimersByTime(1650));
       expect(result.current).toBeNull();
     } finally {
       await act(async () => { await i18n.changeLanguage('en'); });
@@ -100,14 +97,14 @@ describe('useReactionBubble', () => {
     expect(result.current).toBeNull();
   });
 
-  it('shows one reply at the giver before the next three-second turn', () => {
+  it('shows the reply at the giver for the same reading window as a denial', () => {
     const giver = mountSeat('t', {});
     const success = { ...deniedAsk, success: true };
     const { result } = renderHook(() => useReactionBubble(success, null, []));
     expect(result.current).toBeNull();
     act(() => jest.advanceTimersByTime(0));
     expect(result.current).toMatchObject({ seat: giver, variant: 'given', text: expect.any(String) });
-    act(() => jest.advanceTimersByTime(REACTION_BUBBLE_MS));
+    act(() => jest.advanceTimersByTime(2400));
     expect(result.current).toBeNull();
   });
 
@@ -285,7 +282,7 @@ describe('useReactionBubble', () => {
     expect(result.current?.variant).toBe('declared');
     expect(result.current?.seat.dataset.playerId).toBe('d');
 
-    act(() => jest.advanceTimersByTime(REACTION_BUBBLE_MS));
+    act(() => jest.advanceTimersByTime(1200));
     expect(result.current).toBeNull();
 
     rerender({ declare: { ...correctDeclare, correct: false, halfSuitId: 'low_hearts' } });

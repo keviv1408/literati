@@ -93,7 +93,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
       finishAskAnimation: finishAsk,
       getPlayerDisplayName: playerName,
     });
-  const reply = useReactionBubble(reactionAsk, declarationResult, players);
+  const reply = useReactionBubble(reactionAsk, declarationResult, players, BOT_DELAY_MS);
   const bubble = reply ?? askSpeechBubble;
   const lastMove = useLastMoveRibbon({
     lastAsk: askResult, pendingAsk: askResult, reply: reactionAsk,
