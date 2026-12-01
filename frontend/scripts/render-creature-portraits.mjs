@@ -130,6 +130,18 @@ async function _render() {
               save(kind + '-' + action, sheet);
             }
           }
+          if (model.hue) {
+            for (const mode of ['preview', 'unlock']) {
+              ctx.clearRect(0, 0, sheet.width, sheet.height);
+              for (let frame = 0; frame < frames; frame++) {
+                const phase = frame / (frames - 1);
+                model.hue.introduction(mode, phase);
+                renderer.render(scene, camera);
+                ctx.drawImage(renderer.domElement, frame * tile, 0);
+              }
+              save(kind + '-' + mode, sheet);
+            }
+          }
           if (kind === 'sly') {
             ctx.clearRect(0,0,sheet.width,sheet.height);
             for (let frame=0;frame<frames;frame++) {

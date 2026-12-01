@@ -9,6 +9,10 @@
       "preview": "Hello, darlings. Mind the tail.",
       "unlock": "Pssst. I’m Sly. You’ve earned a place in my coil."
     },
+    "agent-hue": {
+      "preview": "Agent Hue. We haven’t met, officially.",
+      "unlock": "You found me. That usually ends an assignment. This time, you’re my partner."
+    },
     "mango": {
       "preview": "Deal me in. The tail’s with me.",
       "unlock": "Hey, you earned yourself a partner! Name’s Mango. The tail gets no separate billing."
@@ -1243,6 +1247,8 @@
     "connectionError": "Live games connection interrupted. Reconnecting…"
   },
   "preview": {
+    "greeting": "Lobby greeting",
+    "unlockEntrance": "Unlock entrance",
     "back": "Back to Literati",
     "asker": "Asker",
     "opponent": "Opponent",

@@ -9,6 +9,10 @@
       "preview": "Olá, queridos. Cuidado com a cauda.",
       "unlock": "Pssst. Sou a Sly. Você ganhou um lugar entre os meus anéis."
     },
+    "agent-hue": {
+      "preview": "Agente Hue. Oficialmente, a gente não se conhece.",
+      "unlock": "Você me encontrou. Isso costuma encerrar uma missão. Desta vez, somos uma dupla."
+    },
     "mango": {
       "preview": "Me dá cartas também. A cauda joga comigo.",
       "unlock": "Ei, você ganhou um parceiro! O nome é Mango. A cauda não cobra cachê à parte."
@@ -1321,6 +1325,8 @@
     "activeGames_many": "{{count}} partidas em andamento"
   },
   "preview": {
+    "greeting": "Saudação na sala",
+    "unlockEntrance": "Entrada de desbloqueio",
     "back": "Voltar ao Literati",
     "asker": "Quem pede",
     "opponent": "Adversário",

@@ -9,6 +9,10 @@
       "preview": "Bonjour, mes chéris. Attention à ma queue.",
       "unlock": "Pssst. Moi, c’est Sly. Tu as gagné ta place dans mes anneaux."
     },
+    "agent-hue": {
+      "preview": "Agent Hue. Officiellement, nous ne nous sommes jamais rencontrés.",
+      "unlock": "Vous m’avez trouvée. D’habitude, ça met fin à la mission. Cette fois, nous faisons équipe."
+    },
     "mango": {
       "preview": "Distribue-moi des cartes. Ma queue joue avec moi.",
       "unlock": "Hé, tu as gagné un partenaire ! Moi, c’est Mango. Ma queue est comprise dans le prix."
@@ -1282,6 +1286,8 @@
     "connectionError": "Connexion aux parties en direct interrompue. Reconnexion…"
   },
   "preview": {
+    "greeting": "Salutation du salon",
+    "unlockEntrance": "Entrée en scène",
     "back": "Retour à Literati",
     "asker": "Joueur qui demande",
     "opponent": "Adversaire",

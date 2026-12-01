@@ -1,5 +1,6 @@
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import type { CreatureKind } from '@/components/creatures/kind';
+import hueWords from '@/locales/en-agent-hue.json';
 import mangoWords from '@/locales/en-mango.json';
 import slyWords from '@/locales/en-sly.json';
 import recordedVariants from './en-ask-recordings.json';
@@ -9,12 +10,12 @@ import { getAvatarCreature, hashString } from '@/utils/avatar';
 
 type TableVoiceLanguage = 'en' | 'ja' | 'es' | 'fr' | 'pt-BR';
 
-const legendaryWords: Record<string, string> = { ...slyWords, ...mangoWords };
+const legendaryWords: Record<string, string> = { ...slyWords, ...mangoWords, ...hueWords };
 
-export type LegendaryVoice = 'sly' | 'mango';
+export type LegendaryVoice = 'sly' | 'mango' | 'agent-hue';
 
 export function hasLegendaryVoice(creature: CreatureKind): creature is LegendaryVoice {
-  return creature === 'sly' || creature === 'mango';
+  return creature === 'sly' || creature === 'mango' || creature === 'agent-hue';
 }
 
 export function legendaryCaption(clip: string) {
