@@ -154,7 +154,8 @@
   cursor: default;
 }
 
-.ask-card:disabled [role="img"] {
+.ask-card:disabled [role="img"],
+.declare-card-held {
   opacity: 0.5;
 }
 

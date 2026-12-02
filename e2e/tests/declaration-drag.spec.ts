@@ -73,31 +73,39 @@ async function _dragTo(page: Page, card: Locator, destination: { x: number; y: n
 }
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-  test(`a declaration survives a missed drop and accepts a seat-edge drop at ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await _openDeclaration(page);
-    const tray = page.getByTestId('inline-declare-tray');
-    const card = (rank: number) => tray.locator(`[data-card-id="${rank}_s"]`).first();
-    const seat = page.locator('[data-testid="declare-drop-seat"][data-player-id="player-2"]');
-    await expect(tray).toContainText('1/6 assigned');
-    const originalPosition = await _bounds(card(3));
+  test.describe(`at ${viewport.width}px`, () => {
+    test.use({ viewport, hasTouch: viewport.width === 390 });
 
-    const target = await _bounds(seat);
-    const rightOfSeat = target.x + target.width + 6;
-    const middleOfSeat = target.y + target.height / 2;
-    const touch = viewport.width === 390;
-    await _dragTo(page, card(2), { x: rightOfSeat, y: middleOfSeat }, touch, async () => {
-      await expect(seat).toHaveAttribute('data-over', 'true');
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    test('a declaration accepts a seat-edge drop, survives a missed drop and cancels on an outside click', async ({ page }) => {
+      await _openDeclaration(page);
+      const tray = page.getByTestId('inline-declare-tray');
+      const card = (rank: number) => tray.locator(`[data-card-id="${rank}_s"]`).first();
+      const seat = page.locator('[data-testid="declare-drop-seat"][data-player-id="player-2"]');
+      await expect(tray).toContainText('1/6 assigned');
+      await expect(tray.getByRole('img', { name: 'A♠ is fixed in your hand' })).toHaveCSS('opacity', '0.5');
+      await expect(card(2)).toHaveCSS('opacity', '1');
+      const originalPosition = await _bounds(card(3));
+
+      const target = await _bounds(seat);
+      const rightOfSeat = target.x + target.width + 6;
+      const middleOfSeat = target.y + target.height / 2;
+      const touch = viewport.width === 390;
+      await _dragTo(page, card(2), { x: rightOfSeat, y: middleOfSeat }, touch, async () => {
+        await expect(seat).toHaveAttribute('data-over', 'true');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+      });
+      await expect(tray).toContainText('2/6 assigned');
+      await expect(tray).toContainText('Pebble');
+      await expect.poll(async () => (await _bounds(card(3))).x).toBeCloseTo(originalPosition.x, 0);
+
+      await _dragTo(page, card(3), { x: viewport.width / 2, y: viewport.height / 2 }, touch);
+      await expect(tray).toContainText('2/6 assigned');
+      await expect(tray).toContainText('Pebble');
+      await expect(card(3)).toBeVisible();
+      if (touch) await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
+      else await page.mouse.click(viewport.width / 2, viewport.height / 2);
+      await expect(tray).toBeHidden();
+      await expect(page.getByTestId('toggle-ask')).toHaveAttribute('aria-checked', 'true');
     });
-    await expect(tray).toContainText('2/6 assigned');
-    await expect(tray).toContainText('Pebble');
-    await expect.poll(async () => (await _bounds(card(3))).x).toBeCloseTo(originalPosition.x, 0);
-
-    await _dragTo(page, card(3), { x: viewport.width / 2, y: viewport.height / 2 }, touch);
-    await page.mouse.click(viewport.width / 2, viewport.height / 2);
-    await expect(tray).toContainText('2/6 assigned');
-    await expect(tray).toContainText('Pebble');
-    await expect(card(3)).toBeVisible();
   });
 }

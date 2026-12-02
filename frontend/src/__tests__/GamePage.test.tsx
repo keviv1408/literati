@@ -1502,9 +1502,9 @@ describe('GamePage — game controls always available', () => {
 
       const cards = within(tray).getAllByTestId('declare-draggable-card');
       fireEvent.click(cards[0]);
-      fireEvent.click(mySeat!);
-
       expect(within(tray).getByText(/1\/6 assigned/)).toBeTruthy();
+      fireEvent.click(mySeat!);
+      expect(tray).not.toBeInTheDocument();
     });
 
     it('keeps the declare tray open when assigning a card to a teammate seat', async () => {
@@ -1535,8 +1535,6 @@ describe('GamePage — game controls always available', () => {
       const assigned = within(teammateSeat!).getByRole('button', { name: /Unassign 2♠/ });
       const slot = cards[0].parentElement;
       expect(slot).toHaveAttribute('data-owner', 'p2');
-      fireEvent.click(document.body);
-      expect(slot).toHaveAttribute('data-owner', 'p2');
       fireEvent.click(cards[0]);
       const secondSeat = screen.getAllByTestId('declare-drop-seat').find(seat => seat.getAttribute('data-player-id') === 'p3')!;
       fireEvent.click(secondSeat);
@@ -1547,7 +1545,7 @@ describe('GamePage — game controls always available', () => {
       expect(within(tray).getByText(/1\/6 assigned/)).toBeInTheDocument();
     });
 
-    it('preserves the declaration on outside taps and exits on explicit cancellation', async () => {
+    it('keeps hints usable and cancels the declaration on an outside tap', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
@@ -1568,9 +1566,7 @@ describe('GamePage — game controls always available', () => {
       expect(screen.getByRole('region', { name: 'Memory hints' })).toHaveTextContent('Low Spades');
       fireEvent.pointerDown(document.body);
       fireEvent.click(document.body);
-      expect(screen.getByRole('button', { name: 'Hints' })).toBeInTheDocument();
       expect(screen.queryByRole('region', { name: 'Memory hints' })).toBeNull();
-      fireEvent.click(screen.getByTestId('inline-declare-cancel'));
 
       await waitFor(() => {
         expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
@@ -2914,7 +2910,6 @@ describe('GamePage — while the game socket reconnects', () => {
       update({ declarationTimer: { type: 'declaration_timer', playerId: MY_PLAYER_ID, durationMs: 60_000, expiresAt: Date.now() + 2000 } });
       fireEvent.click(within(tray).getByRole('button', { name: /2♠/ }));
       fireEvent.click(teammateDropSeat('p3'));
-      fireEvent.click(document.body);
       act(() => jest.advanceTimersByTime(1100));
       expect(tray).toBeInTheDocument();
       expect(fake.state.sendDeclare).not.toHaveBeenCalled();
