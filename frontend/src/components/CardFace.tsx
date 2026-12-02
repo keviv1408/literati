@@ -11,11 +11,16 @@ const pips: Record<CardSuit, string> = {
 // The alternate rules can deal sevens, which have no hotel illustration.
 const sevenPips = [[67,70], [133,70], [100,110], [67,150], [133,150], [67,230], [133,230]];
 
-export default function CardFace({ rank, suit, deckId }: { rank: CardRank; suit: CardSuit; deckId?: string }) {
+export default function CardFace({ rank, suit, deckId, className = 'absolute inset-0 pointer-events-none' }: {
+  rank: CardRank;
+  suit: CardSuit;
+  deckId?: string;
+  className?: string;
+}) {
   const face = cardBackground(rank, suit, deckId);
   const classic = !deckSheet(deckId);
   return (
-    <span className="absolute inset-0 pointer-events-none" style={classic ? undefined : face}>
+    <span className={className} style={classic ? undefined : face}>
       <CardMarkings rank={cardRankLabel(rank)} suit={suit} showSevenPips={!face || classic} />
       {classic && <span className="absolute inset-0" style={face} />}
     </span>
