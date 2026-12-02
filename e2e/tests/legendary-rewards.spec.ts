@@ -214,6 +214,9 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
       const { code, cards, watch } = await finalHand(db, session.sessionId, member.id, n === 1);
       const [socket, observer] = await Promise.all([enter(page, wire, code), enter(opponent, other, code)]);
       if (n === 1) {
+        for (const newcomer of [page, opponent]) {
+          await expect(newcomer.locator('[style*="/cards/svg/"]').first()).toBeVisible();
+        }
         await page.route('**/api/rewards/guest', (route) => route.fulfill({ status: 401, body: '{}' }));
         await spectator.goto('/game/' + code + '?spectatorToken=' + watch);
         await expect
@@ -238,7 +241,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
             Object.keys(localStorage).some((key) => key.startsWith('literati.reward.receipt.')),
           ),
         ).toBe(false);
-        await expect(page.getByText('Sign in and save progress', { exact: true }).first()).toBeVisible({
+        await expect(page.getByRole('button', { name: 'Sign in to claim Impossible Hotel' })).toBeVisible({
           timeout: 10000,
         });
         await page.unroute('**/api/rewards/guest');
@@ -252,7 +255,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
         )
         .toBe(n);
       if (n === 1)
-        await expect(page.getByText('1 of 3 games toward your first deck')).toBeVisible({ timeout: 12000 });
+        await expect(page.getByText('You earned Impossible Hotel for finishing your first game.')).toBeVisible({ timeout: 12000 });
       if (n === 4) {
         await playRematch(socket, observer);
         await expect
@@ -302,7 +305,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
     });
     await page.goto('/settings');
     await page.getByText('Collection', { exact: true }).click();
-    for (const name of ['Sly', 'Monsoon Matchbox', 'Last Train Home']) {
+    for (const name of ['Impossible Hotel', 'Sly', 'Monsoon Matchbox', 'Last Train Home']) {
       const item = await _previewReward(page, name, name === 'Sly' ? 'Avatars' : 'Decks');
       await item.getByRole('button', { name: 'Equip', exact: true }).click();
       await expect(item.getByText('Equipped', { exact: true })).toBeVisible();
@@ -368,7 +371,7 @@ test('combines two account games with three guest games and deals the equipped i
     const token = await signIn(host, env.SUPABASE_ANON_KEY, email, password);
     const headers = { Authorization: 'Bearer ' + token };
     await db.query('update user_stats set games_completed=2 where user_id=$1', [owner.data.user.id]);
-    expect((await (await request.get(api + '/rewards/me', { headers })).json()).owned).toEqual([]);
+    expect((await (await request.get(api + '/rewards/me', { headers })).json()).owned).toEqual(['impossible-hotel']);
     const rows = await db.query(
       'insert into reward_finishes(match_generation,seat_player_id,receipt) select gen_random_uuid(),$1,gen_random_uuid() from generate_series(1,3) returning receipt',
       [randomUUID()],
@@ -423,7 +426,7 @@ test('combines two account games with three guest games and deals the equipped i
     for (const player of [page, opponent])
       await expect(player.locator('.speech-avatar[data-creature="sly"]').first()).toBeVisible();
     await expect(page.locator('[style*="last-train-home-48"]').first()).toBeVisible();
-    await expect(opponent.locator('[style*="hotel-deck"]').first()).toBeVisible();
+    await expect(opponent.locator('[style*="/cards/svg/"]').first()).toBeVisible();
     await watcher.goto('/game/' + room.code + '?spectatorToken=' + room.spectator_token);
     await expect
       .poll(() => watching.sockets.some((socket) => findFrame(socket, 'spectator_init')))
@@ -608,7 +611,7 @@ test('unlocks Monsoon at ten and renders the same seven in each player’s equip
 for (const cast of [
   [
     { id: 'avatar-14', voice: 'mango', games: 15, deck: 'monsoon-matchbox' },
-    { id: 'avatar-2', voice: 'crab', games: 0, deck: 'impossible-hotel' },
+    { id: 'avatar-2', voice: 'crab', games: 0, deck: 'classic' },
   ],
   [
     { id: 'avatar-15', voice: 'agent-hue', games: 40, deck: 'museum-of-small-disasters' },
@@ -678,7 +681,7 @@ for (const cast of [
             const style = getComputedStyle(face);
             return {
               label: card.getAttribute('aria-label'),
-              art: style.backgroundImage,
+              art: face.querySelector<HTMLElement>('[style]')?.style.backgroundImage || style.backgroundImage,
               position: style.backgroundPosition,
               markings: face.querySelectorAll('svg text').length,
             };
@@ -686,7 +689,7 @@ for (const cast of [
           const face = await snapshot.jsonValue();
           expect(face.label).toBe('7 of Spades');
           expect(face.markings).toBe(2);
-          if (deck === 'impossible-hotel') expect(face.art).toBe('none');
+          if (deck === 'classic') expect(face.art).toContain('/cards/svg/7_of_spades.svg');
           else {
             expect(face.art).toContain(deck + '-sevens');
             expect(face.position).toBe('100% 0%');

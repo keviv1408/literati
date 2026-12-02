@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
 import { useLanguage } from '@/hooks/useLanguage';
 import type { RewardProgress } from '@/lib/api';
+import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
 import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
 import { rewardName } from '@/lib/rewardNames';
 import { getLegendaryCreature } from '@/utils/avatar';
+import AccountControls from '../AccountControls';
 import RewardArt, { LockIcon } from '../RewardArt';
 import styles from './HomeRewards.module.css';
 
@@ -62,25 +64,28 @@ export default function HomeRewards() {
         <header className={styles.trailHeader}>
           <h2 id={title}>{t('rewards.trail')}</h2>
           <p>{t('rewards.collected', { count: collected, goal: catalog.length })}</p>
+          {!progress && total >= catalog[0].games && !isAndroidBuild() &&
+            <AccountControls signInOnly signInLabel={t('rewards.signEquip')} />}
         </header>
         <ol className={styles.trail}>
           {catalog.map(row => {
             const earned = !!progress?.owned.includes(row.id);
+            const claimable = !progress && total >= row.games;
             const current = next?.id === row.id;
             const name = rewardName(row.id);
-            return <li key={row.id} data-state={earned ? 'earned' : current ? 'next' : 'locked'}>
-              <span className={styles.node} aria-label={t(earned ? 'rewards.earned' : current ? 'rewards.next' : 'rewards.locked')}>
-                {earned ? '✓' : current ? '♦' : <LockIcon />}
+            return <li key={row.id} data-state={earned || claimable ? 'earned' : current ? 'next' : 'locked'}>
+              <span className={styles.node} aria-label={t(claimable ? 'rewards.claimable' : earned ? 'rewards.earned' : current ? 'rewards.next' : 'rewards.locked')}>
+                {earned || claimable ? '✓' : current ? '♦' : <LockIcon />}
               </span>
               <div className={styles.rowArt}><RewardArt kind={row.kind} id={row.id} /></div>
               <div className={styles.rowText}>
                 <small>{t('rewards.milestone', { count: row.games })}</small>
                 <strong>{name}</strong>
                 {current && <>
-                  <span>{t('rewards.next')} · {t('rewards.games', { count: total, goal: row.games })}</span>
-                  <progress value={total} max={row.games} aria-label={t('rewards.towardReward', { count: total, goal: row.games, name })} />
+                  <span>{t('rewards.next')} · {t('rewards.games', { completed: total, count: row.games })}</span>
+                  <progress value={total} max={row.games} aria-label={name} />
                 </>}
-                {!progress && total >= row.games && <span>{t('rewards.signEquip')}</span>}
+                {claimable && <span>{t('rewards.claimable')}</span>}
               </div>
               {earned && <button className={styles.replay} type="button" onClick={() => setSelected(row)}
                 aria-label={progress?.unseen.includes(row.id) ? t('rewards.openGift') + ' · ' + name : t('rewards.replay', { name })}>

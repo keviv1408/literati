@@ -256,6 +256,7 @@ function createStandin() {
       if (url.searchParams.get('select') !== 'id,kind,games' || url.searchParams.get('order') !== 'games.asc')
         throw _unknown('this reward catalog query');
       return [200, [
+        { id: 'impossible-hotel', kind: 'deck', games: 1 },
         { id: 'last-train-home', kind: 'deck', games: 3 },
         { id: 'avatar-13', kind: 'avatar', games: 5 },
         { id: 'monsoon-matchbox', kind: 'deck', games: 10 },

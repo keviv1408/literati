@@ -1,4 +1,5 @@
-import { SUIT_SYMBOLS, type CardSuit } from '@/types/game';
+import { cardBackground, deckSheet } from '@/lib/cardDeck';
+import { cardRankLabel, SUIT_SYMBOLS, type CardRank, type CardSuit } from '@/types/game';
 
 const pips: Record<CardSuit, string> = {
   h: 'M50 94C43 83 4 60 4 32C4 6 37 0 50 23C63 0 96 6 96 32C96 60 57 83 50 94Z',
@@ -10,7 +11,18 @@ const pips: Record<CardSuit, string> = {
 // The alternate rules can deal sevens, which have no hotel illustration.
 const sevenPips = [[67,70], [133,70], [100,110], [67,150], [133,150], [67,230], [133,230]];
 
-export default function CardMarkings({ rank, suit, showSevenPips = true }: { rank: string; suit: CardSuit; showSevenPips?: boolean }) {
+export default function CardFace({ rank, suit, deckId }: { rank: CardRank; suit: CardSuit; deckId?: string }) {
+  const face = cardBackground(rank, suit, deckId);
+  const classic = !deckSheet(deckId);
+  return (
+    <span className="absolute inset-0 pointer-events-none" style={classic ? undefined : face}>
+      <CardMarkings rank={cardRankLabel(rank)} suit={suit} showSevenPips={!face || classic} />
+      {classic && <span className="absolute inset-0" style={face} />}
+    </span>
+  );
+}
+
+function CardMarkings({ rank, suit, showSevenPips }: { rank: string; suit: CardSuit; showSevenPips: boolean }) {
   const ink = suit === 'h' || suit === 'd' ? '#b51d17' : '#20211d';
   const corner = (
     <g>

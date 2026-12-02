@@ -15,7 +15,10 @@ import type { CardRank, CardSuit } from '@/types/game';
 
 export const backUrl = back.src;
 export const deckUrl = sheet.src;
+export const DEFAULT_DECK = 'classic';
 const suitRows: Record<CardSuit, number> = { h: 0, d: 1, c: 2, s: 3 };
+const suitFiles: Record<CardSuit, string> = { h: 'hearts', d: 'diamonds', c: 'clubs', s: 'spades' };
+const rankFiles: Partial<Record<CardRank, string>> = { 1: 'ace', 11: 'jack', 12: 'queen', 13: 'king' };
 
 const illustratedDecks = new Map([
   ['monsoon-matchbox', { sheet: monsoon.src, sevens: monsoonSevens.src }],
@@ -24,11 +27,17 @@ const illustratedDecks = new Map([
 ]);
 
 export function deckSheet(id?: string) {
+  if (id === 'impossible-hotel') return deckUrl;
   if (id === 'last-train-home') return train.src;
-  return illustratedDecks.get(id ?? '')?.sheet ?? deckUrl;
+  return illustratedDecks.get(id ?? '')?.sheet;
 }
 
 export function cardBackground(rank: CardRank, suit: CardSuit, id?: string) {
+  const atlas = deckSheet(id);
+  if (!atlas) {
+    const file = (rankFiles[rank] ?? rank) + '_of_' + suitFiles[suit] + (rank >= 11 ? '2' : '');
+    return { backgroundImage: `url("/cards/svg/${file}.svg")`, backgroundSize: '100% 100%' };
+  }
   if (rank === 7) {
     const sevens = illustratedDecks.get(id ?? '')?.sevens;
     if (sevens) {
@@ -44,7 +53,7 @@ export function cardBackground(rank: CardRank, suit: CardSuit, id?: string) {
   }
   const index = suitRows[suit] * 12 + rank - (rank > 7 ? 2 : 1);
   return {
-    backgroundImage: `url("${deckSheet(id)}")`,
+    backgroundImage: `url("${atlas}")`,
     backgroundSize: '800% 600%',
     backgroundPosition: `${(index % 8) * 100 / 7}% ${Math.floor(index / 8) * 20}%`,
     backgroundRepeat: 'no-repeat',
@@ -53,9 +62,13 @@ export function cardBackground(rank: CardRank, suit: CardSuit, id?: string) {
 
 const decoded = new Map<string, HTMLImageElement>();
 const loading = new Map<string, Promise<void>>();
-export function isDeckReady(id?: string) { return decoded.has(deckSheet(id)); }
+export function isDeckReady(id?: string) {
+  const url = deckSheet(id);
+  return !url || decoded.has(url);
+}
 export function warmCardDeck(id?: string) {
   const url = deckSheet(id);
+  if (!url) return Promise.resolve();
   const existing = loading.get(url);
   if (existing) return existing;
   const image = new Image();

@@ -1,5 +1,7 @@
 import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
 import { CREATURE_NAMES } from '@/components/creatures/kind';
+import { DEFAULT_DECK } from './cardDeck';
+import { t } from './i18n';
 
 const names: Record<string, string> = {
   'avatar-13': 'Sly',
@@ -14,6 +16,7 @@ const names: Record<string, string> = {
 };
 
 export function rewardName(id: string) {
+  if (id === DEFAULT_DECK) return t('rewards.classicDeck');
   if (AVATAR_IDS.includes(id)) return CREATURE_NAMES[getAvatarCreature(id, '')];
   return names[id] ?? id;
 }

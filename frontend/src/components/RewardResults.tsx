@@ -41,6 +41,7 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
     };
   }, [guest, token, refresh]);
   const milestone = catalog.find((item) => item.games === total);
+  const firstDeck = milestone?.games === 1 && milestone.kind === 'deck' ? rewardName(milestone.id) : null;
   const next = catalog.find((item) => item.games > total);
   const featured = milestone ?? next ?? catalog.at(-1);
   const owned = progress?.catalog.filter(reward => progress.owned.includes(reward.id)) ?? [];
@@ -50,7 +51,7 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
     return latest && latest.id !== equipped ? [latest] : [];
   });
   function headline() {
-    if (total < 3) return t('rewards.first', { count: total });
+    if (firstDeck) return t('rewards.first', { name: firstDeck });
     if (total === 4) return t('rewards.oneMore');
     if (total === 5) return 'Last Train Home + Sly';
     if (!featured) return t('rewards.collection');
@@ -63,17 +64,18 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
   return (
     <section className="grid w-full gap-2 rounded-xl bg-emerald-950 p-4 text-paper">
       <strong>{headline()}</strong>
-      {total >= 3 && featured && (featured.kind === 'avatar' ? (
+      {total > 0 && featured && (featured.kind === 'avatar' ? (
         <Avatar avatarId={featured.id} displayName={rewardName(featured.id)} />
       ) : (
         <PlayingCard cardId="12_h" deckId={featured.id} size="sm" />
       ))}
       {guest && (ready || receiptStored) && !isAndroidBuild() && (
         <>
-          <p>{t('rewards.signSave')}</p>
+          {!firstDeck && <p>{t('rewards.signSave')}</p>}
           <AccountControls
             signInOnly
-            signInLabel={t(total >= 3 ? 'rewards.signEquip' : 'rewards.signButton')}
+            signInLabel={firstDeck ? t('rewards.claimDeck', { name: firstDeck })
+              : t(total > 0 ? 'rewards.signEquip' : 'rewards.signButton')}
           />
           <small>{t('rewards.browser')}</small>
         </>

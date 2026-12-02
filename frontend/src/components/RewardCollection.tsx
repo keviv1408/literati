@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
 import { useLanguage } from '@/hooks/useLanguage';
 import { isAndroidBuild } from '@/lib/appPaths';
+import { DEFAULT_DECK } from '@/lib/cardDeck';
 import { t } from '@/lib/i18n';
 import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
 import { rewardName } from '@/lib/rewardNames';
@@ -43,9 +44,9 @@ function Picker({ onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
   useEffect(() => () => stopLegendaryVoice('preview'), []);
 
   const avatar = kind === 'avatar';
-  const equipped = avatar ? progress?.equipped.avatarId : progress?.equipped.deckId;
+  const equipped = avatar ? progress?.equipped.avatarId : progress?.equipped.deckId ?? DEFAULT_DECK;
   const ids = [...catalog.filter(row => row.kind === kind).map(row => row.id),
-    ...(avatar ? AVATAR_IDS : ['impossible-hotel'])];
+    ...(avatar ? AVATAR_IDS : [DEFAULT_DECK])];
   const id = preview || equipped || ids[0];
   const name = rewardName(id);
   const legendary = getLegendaryCreature(id);
@@ -99,7 +100,7 @@ function Picker({ onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
           : owned ? <button type="button" className={styles.equip} disabled={busy || unavailable}
               onClick={() => void _equip()}>{t(unavailable ? 'rewards.taken' : 'rewards.equip')}</button>
           : required > 0 && <span className={styles.progress}>
-              {t('rewards.games', { count: Math.min(total, required), goal: required })}
+              {t('rewards.games', { completed: Math.min(total, required), count: required })}
             </span>}
         {onAvatar && !progress && required > 0 && total >= required && !isAndroidBuild() &&
           <AccountControls signInOnly signInLabel={t('rewards.signEquip')} />}
