@@ -215,7 +215,7 @@ function PlayerLobby({ params }: PageProps) {
   const amIHostLive = myWsPlayer?.isHost ?? false;
   const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
   const canUseLobbyVoice = room?.status === 'waiting' && wsStatus === 'connected' && voiceEnabled &&
-    hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isSpectator && !isKicked;
+    hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isKicked;
   const { balance: myVoiceBalance } = useVoiceBalance(canUseLobbyVoice ? bearerToken : null);
   let voiceHelp = t('voice.lobbyHelp');
   if (myVoiceBalance?.poolStatus === 'exhausted') voiceHelp = t('voice.poolExhausted');
