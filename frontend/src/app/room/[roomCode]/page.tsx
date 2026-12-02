@@ -81,6 +81,13 @@ interface PageProps {
   params: Promise<{ roomCode: string }>;
 }
 
+function _closedLobbyMessage(status: Room['status'] | undefined, stopCode: number | null) {
+  if (status === 'abandoned' || stopCode === 4012) return { title: 'lobby.gameEndedEarly', body: 'lobby.gameInviteClosed' };
+  if (status === 'completed' || stopCode === 4011) return { title: 'lobby.gameFinished', body: 'lobby.gameInviteClosed' };
+  if (status === 'cancelled' || stopCode === 4005) return { title: 'lobby.lobbyClosed', body: 'lobby.thisLobbyIsClosedForEveryone' };
+  return null;
+}
+
 export default function RoomLobbyPage({ params }: PageProps) {
   const retired = isRetiredRoomLink(useSearchParams());
   const [roomCode, setRoomCode] = useState<string | null>(null);
@@ -176,7 +183,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
     stopCode,
     hostChangedEvent,
   } = useRoomSocket({
-    roomCode: !kickedOnEntry && lookup === 'ready' ? roomCode : null,
+    roomCode: !kickedOnEntry && lookup === 'ready' && (room?.status === 'waiting' || room?.status === 'starting') ? roomCode : null,
     sessionId,
     bearerToken,
     onKicked: handleKickedLive,
@@ -396,16 +403,17 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
     }
   };
 
-  const lobbyClosed = room?.status === 'cancelled' || (stopCode === 4005 && wsError === 'Lobby closed');
+  const closedMessage = _closedLobbyMessage(room?.status, stopCode);
+  const lobbyClosed = !!closedMessage;
   useEffect(() => {
     if (lobbyClosed && roomCode) clearRoomMembership(roomCode);
   }, [lobbyClosed, roomCode]);
 
-  if (lobbyClosed) {
+  if (closedMessage) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow text-paper" data-testid="closed-lobby">
-        <h1 className="text-2xl font-bold">{t('lobby.lobbyClosed')}</h1>
-        <p>{t('lobby.thisLobbyIsClosedForEveryone')}</p>
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper" data-testid="closed-lobby">
+        <h1 className="text-2xl font-bold">{t(closedMessage.title)}</h1>
+        <p className="max-w-sm text-sm text-paper-muted">{t(closedMessage.body)}</p>
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
       </main>
     );
@@ -492,7 +500,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
             {lookup === 'error' ? t('lobby.couldNotReachTheServerPleaseCheck')
               : reconnectStatus === 'error'
               ? (reconnectError ?? t('lobby.couldNotReachTheServerPleaseCheck'))
-              : wsError ? playerError(wsError)
+              : wsError ? playerError({ message: wsError, code: lastErrorCode }, 'lobby.lostConnectionToTheRoom')
               : stopCode ? t('lobby.connectionClosed', { code: stopCode }) : t('lobby.lostConnectionToTheRoom')}
           </p>
         </div>
@@ -653,14 +661,11 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   }
 
   // ── Room lobby ───────────────────────────────────────────────────────────
-  const isCancelled = room.status === 'completed';
   const savingSetting = hintsSaving || voiceSaving;
   const openSeats = Math.max(0, room.player_count - wsPlayers.length);
   const startLabel = openSeats === 0
     ? t('lobby.startGame')
     : t('lobby.startWithBots', { count: openSeats });
-
-  const hasStartPanel = !isCancelled;
 
   async function _confirmAbandon() {
     if (!room || !bearerToken || closing) return;
@@ -733,7 +738,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
         )}
 
         <header className="flex flex-col gap-4">
-          <LobbyHeading roomCode={hasStartPanel ? room.code : undefined} />
+          <LobbyHeading roomCode={room.code} />
           {lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
             <LobbyGuestBanner key={room.code} />
           )}
@@ -755,35 +760,33 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
               onChange={amIHostLive ? changeVoiceEnabled : undefined}
             />
           )}
-          {hasStartPanel && (
-            <div className="flex flex-col gap-3" data-testid="start-game-panel">
-              <div className={amIHostLive ? 'grid grid-cols-2 items-start gap-2' : 'flex flex-col gap-3'}>
-                <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
-                {myWsPlayer && (amIHostLive || !lobbyStarting) && (
-                  <LobbyStartControl
-                    isHost={amIHostLive}
-                    hostName={wsPlayers.find((player) => player.isHost)?.displayName ?? null}
+          <div className="flex flex-col gap-3" data-testid="start-game-panel">
+            <div className={amIHostLive ? 'grid grid-cols-2 items-start gap-2' : 'flex flex-col gap-3'}>
+              <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
+              {myWsPlayer && (amIHostLive || !lobbyStarting) && (
+                <LobbyStartControl
+                  isHost={amIHostLive}
+                  hostName={wsPlayers.find((player) => player.isHost)?.displayName ?? null}
+                >
+                  <button
+                    type="button"
+                    onClick={_startLobbyGame}
+                    disabled={savingSetting || isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
+                    aria-busy={isStarting || lobbyStarting}
+                    data-testid="start-game-btn"
+                    className="min-h-12 rounded-xl bg-copper px-3 py-2 text-sm font-bold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage disabled:cursor-wait disabled:opacity-60"
                   >
-                    <button
-                      type="button"
-                      onClick={_startLobbyGame}
-                      disabled={savingSetting || isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
-                      aria-busy={isStarting || lobbyStarting}
-                      data-testid="start-game-btn"
-                      className="min-h-12 rounded-xl bg-copper px-3 py-2 text-sm font-bold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage disabled:cursor-wait disabled:opacity-60"
-                    >
-                      {isStarting || lobbyStarting ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('lobby.starting')}</span> : startLabel}
-                    </button>
-                  </LobbyStartControl>
-                )}
-              </div>
-              {wsError && !lobbyStarting && (
-                <p className="text-sm text-red-300" role="alert" data-testid="start-game-error">
-                  {playerError({ message: wsError, code: lastErrorCode })}
-                </p>
+                    {isStarting || lobbyStarting ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('lobby.starting')}</span> : startLabel}
+                  </button>
+                </LobbyStartControl>
               )}
             </div>
-          )}
+            {wsError && !lobbyStarting && (
+              <p className="text-sm text-red-300" role="alert" data-testid="start-game-error">
+                {playerError({ message: wsError, code: lastErrorCode })}
+              </p>
+            )}
+          </div>
           {myWsPlayer && lobbyWaiting && !isStarting && !lobbyStarting && (
             <LobbyTutorial />
           )}
@@ -797,111 +800,95 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
         " style={{ animationDelay: '160ms' }}>
           <h2 className="mb-3 text-sm font-semibold text-paper uppercase tracking-widest">
             {t('lobby.players')}
-            {hasStartPanel && (
-              <span className="sr-only" data-testid="lobby-player-count">
-                {t('lobby.seatedCount', { joined: wsPlayers.length, total: room.player_count })}
-              </span>
-            )}
+            <span className="sr-only" data-testid="lobby-player-count">
+              {t('lobby.seatedCount', { joined: wsPlayers.length, total: room.player_count })}
+            </span>
           </h2>
 
-          {isCancelled ? (
-            <p className="text-sm text-red-400 text-center py-2">
-              {t('lobby.roomCompleted')}
-              <button
-                onClick={() => router.push('/')}
-                className="ml-1 underline hover:text-red-300 transition-colors"
+          <DraggableLobbyTeamColumns
+            playerCount={room.player_count}
+            seats={seats}
+            isHost={amIHostLive}
+            readOnly={!myWsPlayer || wsStatus !== 'connected' || isStarting || lobbyStarting}
+            onReassign={handleReassign}
+          />
+
+          {myWsPlayer && (
+            <div className="mt-4 flex flex-col items-center gap-2">
+              <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
+                {t('lobby.yourAvatar')}
+              </span>
+              <RewardCollection roomAvatar={myWsPlayer.avatarId} onAvatar={setAvatar} taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)}/>
+              <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={setAvatar}
+                taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)} />
+            </div>
+          )}
+
+          {/* ── Host Kick Controls ────────────────────────
+              Visible ONLY when the current user is the room host AND
+              at least one player is connected via WebSocket.
+              Kick button is rendered next to every non-host player.
+              ────────────────────────────────────────────────────── */}
+          {amIHostLive && wsPlayers.length > 0 && (
+            <div
+              className="mt-4 pt-4 border-t border-sage/30"
+              data-testid="host-kick-panel"
+            >
+              <h3 className="text-xs font-semibold text-paper-muted uppercase tracking-widest mb-2">
+                {t('lobby.connectedPlayers')}
+              </h3>
+              <ul
+                className="flex flex-col gap-1.5"
+                aria-label={t('lobby.connectedPlayersHostControls')}
               >
-                {t('lobby.goHome')}
-              </button>
-            </p>
-          ) : (
-            <>
-              <DraggableLobbyTeamColumns
-                playerCount={room.player_count}
-                seats={seats}
-                isHost={amIHostLive}
-                readOnly={!myWsPlayer || wsStatus !== 'connected' || isStarting || lobbyStarting}
-                onReassign={handleReassign}
-              />
+                {wsPlayers.map((player) => {
+                  const isMe = player.playerId === myPlayerId;
+                  const canKick = !player.isHost && !isMe;
 
-              {myWsPlayer && (
-                <div className="mt-4 flex flex-col items-center gap-2">
-                  <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
-                    {t('lobby.yourAvatar')}
-                  </span>
-                  <RewardCollection roomAvatar={myWsPlayer.avatarId} onAvatar={setAvatar} taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)}/>
-                  <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={setAvatar}
-                    taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)} />
-                </div>
-              )}
+                  return (
+                    <li
+                      key={player.playerId}
+                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-felt-inset border border-sage/20"
+                      data-testid={`player-row-${player.playerId}`}
+                    >
+                      <span className="flex items-center gap-2 text-sm text-paper min-w-0">
+                        <span aria-hidden="true" className="shrink-0">
+                          {player.isHost ? '👑' : '👤'}
+                        </span>
+                        <span className="truncate">{player.displayName}</span>
+                        {isMe && (
+                          <span className="text-xs text-paper-muted shrink-0">{t('lobby.youMarker')}</span>
+                        )}
+                        {player.isHost && (
+                          <span className="text-xs text-gold shrink-0">{t('lobby.host')}</span>
+                        )}
+                      </span>
 
-              {/* ── Host Kick Controls ────────────────────────
-                  Visible ONLY when the current user is the room host AND
-                  at least one player is connected via WebSocket.
-                  Kick button is rendered next to every non-host player.
-                  ────────────────────────────────────────────────────── */}
-              {amIHostLive && wsPlayers.length > 0 && (
-                <div
-                  className="mt-4 pt-4 border-t border-sage/30"
-                  data-testid="host-kick-panel"
-                >
-                  <h3 className="text-xs font-semibold text-paper-muted uppercase tracking-widest mb-2">
-                    {t('lobby.connectedPlayers')}
-                  </h3>
-                  <ul
-                    className="flex flex-col gap-1.5"
-                    aria-label={t('lobby.connectedPlayersHostControls')}
-                  >
-                    {wsPlayers.map((player) => {
-                      const isMe = player.playerId === myPlayerId;
-                      const canKick = !player.isHost && !isMe;
-
-                      return (
-                        <li
-                          key={player.playerId}
-                          className="flex items-center justify-between px-3 py-2 rounded-xl bg-felt-inset border border-sage/20"
-                          data-testid={`player-row-${player.playerId}`}
+                      {canKick && (
+                        <button
+                          type="button"
+                          onClick={() => kickPlayer(player.playerId)}
+                          aria-label={t('lobby.kickPlayer', { name: player.displayName })}
+                          data-testid={`kick-btn-${player.playerId}`}
+                          className="
+                            ml-3 shrink-0 px-2 py-1 rounded-lg
+                            text-xs font-semibold
+                            bg-red-900/60 hover:bg-red-700/80
+                            text-red-300 hover:text-white
+                            border border-red-700/50 hover:border-red-500
+                            transition-all duration-150
+                            focus:outline-none focus:ring-2 focus:ring-red-500
+                            active:scale-95
+                          "
                         >
-                          <span className="flex items-center gap-2 text-sm text-paper min-w-0">
-                            <span aria-hidden="true" className="shrink-0">
-                              {player.isHost ? '👑' : '👤'}
-                            </span>
-                            <span className="truncate">{player.displayName}</span>
-                            {isMe && (
-                              <span className="text-xs text-paper-muted shrink-0">{t('lobby.youMarker')}</span>
-                            )}
-                            {player.isHost && (
-                              <span className="text-xs text-gold shrink-0">{t('lobby.host')}</span>
-                            )}
-                          </span>
-
-                          {canKick && (
-                            <button
-                              type="button"
-                              onClick={() => kickPlayer(player.playerId)}
-                              aria-label={t('lobby.kickPlayer', { name: player.displayName })}
-                              data-testid={`kick-btn-${player.playerId}`}
-                              className="
-                                ml-3 shrink-0 px-2 py-1 rounded-lg
-                                text-xs font-semibold
-                                bg-red-900/60 hover:bg-red-700/80
-                                text-red-300 hover:text-white
-                                border border-red-700/50 hover:border-red-500
-                                transition-all duration-150
-                                focus:outline-none focus:ring-2 focus:ring-red-500
-                                active:scale-95
-                              "
-                            >
-                              {t('lobby.kick')}
-                            </button>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-            </>
+                          {t('lobby.kick')}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
         </div>
 

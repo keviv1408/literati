@@ -10,6 +10,7 @@ import type { GameWsStatus } from '@/hooks/useGameSocket';
 import { DEFAULT_BOT_DELAY_MS, MAX_BOT_DELAY_MS, MIN_BOT_DELAY_MS, type PublicGameState } from '@/types/game';
 import MuteToggle from './MuteToggle';
 import LanguageControl from './LanguageControl';
+import GuestVoiceSignIn from './GuestVoiceSignIn';
 
 interface GameHeaderProps {
   gameState: PublicGameState | null;
@@ -110,7 +111,7 @@ export default function GameHeader({
       <button type="button" onClick={onGoHome} aria-label={t('game.GameHeader.home')} className="header-button">←</button>
       <TableScore scores={gameState?.scores} myTeamId={myTeamId} />
       <div className="header-actions">
-        {guestVoiceSeat && <small className="header-voice-hint">{t('voice.guestHint')}</small>}
+        {guestVoiceSeat && <GuestVoiceSignIn />}
         {voice.canJoin && voiceToken && <VoiceButtons voice={voice} token={voiceToken} />}
         <div className="header-menu" ref={menu} onBlur={(event) => {
           if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setPanel(false);
