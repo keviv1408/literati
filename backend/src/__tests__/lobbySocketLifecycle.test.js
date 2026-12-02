@@ -19,6 +19,11 @@ const http      = require('http');
 const request = require('supertest');
 const WebSocket = require('ws');
 const { once } = require('node:events');
+const { _setSupabaseClient } = require('../db/supabase');
+const guests = require('../sessions/guestSessionStore');
+const room = require('../ws/roomSocketServer');
+const rematches = require('../game/pendingRematchStore');
+const app = require('../index');
 
 const ROOM_CODE = 'LOBBY1';
 const MEMBER_TOKEN = 'registered-member-token';
@@ -47,7 +52,7 @@ function deferred() {
 }
 
 describe('lobby socket lifecycle', () => {
-  let httpServer, port, wss, room, logSpy, guests, supabase, rematches;
+  let httpServer, port, wss, logSpy, supabase;
   let hostToken, hostId, friendToken;
   let lookups = 0;
   let chain;
@@ -79,7 +84,6 @@ describe('lobby socket lifecycle', () => {
   };
 
   beforeAll((done) => {
-    jest.resetModules();
     logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 
     chain = {};
@@ -108,20 +112,17 @@ describe('lobby socket lifecycle', () => {
         }),
       },
     };
-    require('../db/supabase')._setSupabaseClient(supabase);
+    _setSupabaseClient(supabase);
 
-    guests = require('../sessions/guestSessionStore');
     const host   = guests.createGuestSession('Host');
     hostToken    = host.token;
     hostId       = host.session.sessionId;
     friendToken  = guests.createGuestSession('Friend').token;
     ROOM_ROW.host_guest_id = hostId;
 
-    room = require('../ws/roomSocketServer');
     room._setSupabaseClientFactory(() => supabase);
 
-    rematches = require('../game/pendingRematchStore');
-    httpServer = http.createServer(require('../index'));
+    httpServer = http.createServer(app);
     wss = room.attachRoomSocketServer(httpServer);
     httpServer.listen(0, () => {
       port = httpServer.address().port;
