@@ -2,11 +2,9 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ImageResponse } from 'next/og';
 
-export const size = { width: 1200, height: 630 };
-export const contentType = 'image/png';
 export const dynamic = 'force-static';
 
-export default async function Image() {
+export async function GET() {
   const mark = await readFile(path.join(process.cwd(), 'public/icons/icon-384x384.png'));
   return new ImageResponse(
     <div style={{
@@ -17,6 +15,6 @@ export default async function Image() {
       <div style={{ fontSize: 148, lineHeight: 1.12, letterSpacing: -7 }}>Literati</div>
       <div style={{ marginTop: 26, fontSize: 46, color: '#d8efdc' }}>The team card game of memory and deduction.</div>
     </div>,
-    size,
+    { width: 1200, height: 630 },
   );
 }
