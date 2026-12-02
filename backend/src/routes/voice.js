@@ -10,6 +10,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { requireRegisteredUser } = require('../middleware/auth');
 const { getGame } = require('../game/gameStore');
+const { hasMultipleHumanPlayers } = require('../game/gameState');
 const { joinRoom } = require('../lib/daily');
 
 const router = express.Router();
@@ -35,7 +36,7 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
   }
 
   const game = getGame(roomCode);
-  if (!game) {
+  if (game?.status !== 'active') {
     return res.status(409).json({
       error: 'Voice unavailable',
       message: 'Voice is only available while this game is active.',
@@ -43,7 +44,7 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
   }
 
   const player = game.players.find(
-    (candidate) => candidate.playerId === req.user.id && !candidate.isBot,
+    (candidate) => candidate.playerId === req.user.id && !candidate.isBot && !candidate.isGuest,
   );
 
   if (!player) {
@@ -53,9 +54,16 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
     });
   }
 
+  if (game.voiceEnabled !== true || !game.voiceRoomKey || !hasMultipleHumanPlayers(game.players)) {
+    return res.status(409).json({
+      error: 'Voice unavailable',
+      message: 'Voice requires a host-enabled game with at least two human players.',
+    });
+  }
+
   try {
     const voiceSession = await joinRoom({
-      roomCode,
+      voiceRoomKey: game.voiceRoomKey,
       userId: player.playerId,
       userName: player.displayName,
     });

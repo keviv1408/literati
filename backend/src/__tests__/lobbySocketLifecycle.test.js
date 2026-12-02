@@ -141,6 +141,45 @@ describe('lobby socket lifecycle', () => {
     expect(players(member)).toEqual([expect.objectContaining({ displayName: 'Renamed', avatarId: 'avatar-6' })]);
   });
 
+  it('lets the host enable voice after a second player joins and sends the choice to late arrivals', async () => {
+    const host = connect(hostToken);
+    await received(host, 'connected');
+    expect(host.messages.find(m => m.type === 'connected').voiceEnabled).toBe(false);
+    const toggle = JSON.stringify({ type: 'set_voice_enabled', enabled: true });
+
+    const spectator = connect(friendToken, '&role=spectator&spectator_token=SPECTOK');
+    await received(spectator, 'connected');
+    host.ws.send(toggle);
+    expect(await received(host, 'error')).toBe(true);
+    expect(host.messages.find(m => m.type === 'error').message).toMatch(/two human players/);
+    expect(chain.update).not.toHaveBeenCalled();
+
+    const member = connect(MEMBER_TOKEN);
+    await received(member, 'connected');
+    member.ws.send(toggle);
+    expect(await received(member, 'error')).toBe(true);
+    expect(chain.update).not.toHaveBeenCalled();
+
+    serveRow({ ...ROOM_ROW, voice_enabled: true });
+    host.ws.send(toggle);
+    for (const client of [host, member, spectator]) {
+      expect(await received(client, 'voice_enabled_changed')).toBe(true);
+      expect(client.messages).toContainEqual({ type: 'voice_enabled_changed', enabled: true });
+    }
+    expect(chain.update).toHaveBeenCalledWith({ voice_enabled: true });
+    expect(chain.eq).toHaveBeenCalledWith('host_guest_id', hostId);
+    expect(chain.eq).toHaveBeenCalledWith('status', 'waiting');
+    expect(chain.eq).toHaveBeenCalledWith('is_matchmaking', false);
+
+    const late = connect(friendToken);
+    await received(late, 'connected');
+    expect(late.messages.find(m => m.type === 'connected').voiceEnabled).toBe(true);
+    serveRow({ ...ROOM_ROW, voice_enabled: false });
+    host.ws.send(JSON.stringify({ type: 'set_voice_enabled', enabled: false }));
+    expect(await received(late, 'voice_enabled_changed')).toBe(true);
+    expect(late.messages).toContainEqual({ type: 'voice_enabled_changed', enabled: false });
+  });
+
   it('keeps the first pick and assigns an available avatar for this lobby only', async () => {
     memberProfile = { display_name: 'Renamed', avatar_id: 'avatar-1' };
     const host = connect(hostToken);

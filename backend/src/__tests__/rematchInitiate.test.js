@@ -54,6 +54,7 @@ jest.mock('../db/supabase', () => ({
           if (!update) return { data: matches ? row : null, error: mockDbConfig.readbackError };
           if (matches && (!mockDbConfig.updateError || mockDbConfig.commitOnError)) {
             mockDbConfig.status = update.status;
+            mockDbConfig.voiceEnabled = update.voice_enabled;
           }
           mockDbConfig.afterWrite?.();
           return { data: matches ? row : null, error: mockDbConfig.updateError };
@@ -113,6 +114,7 @@ beforeEach(() => {
   mockDbConfig.matches = true;
   mockDbConfig.roomId = 'room-uuid';
   mockDbConfig.status = 'completed';
+  mockDbConfig.voiceEnabled = true;
   mockDbConfig.commitOnError = false;
   mockDbConfig.readbackError = null;
   mockDbConfig.afterWrite = null;
@@ -210,6 +212,7 @@ describe('handleRematchInitiate ', () => {
     const rematchMsg = observerWs._sent.find((m) => m.type === 'rematch_start');
     expect(rematchMsg).toBeDefined();
     expect(rematchMsg.roomCode).toBe(ROOM_CODE);
+    expect(mockDbConfig.voiceEnabled).toBe(false);
   });
 
   it('2. matchmaking room → rejects with NOT_PRIVATE_ROOM, no broadcast', async () => {

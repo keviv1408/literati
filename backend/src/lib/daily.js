@@ -2,21 +2,6 @@
 
 const { getSupabaseClient } = require('../db/supabase');
 
-/**
- * Daily REST API helper for Literati voice rooms.
- *
- * Responsibilities:
- *   - Validate Daily env configuration
- *   - Lazily create one private Daily room per Literati room code
- *   - Mint short-lived meeting tokens for authenticated players
- *
- * Room strategy:
- *   literati-voice-<ROOMCODE>
- *
- * The room name is stable so rematches that stay inside the same Literati room
- * code can keep using the same voice room.
- */
-
 const DAILY_API_BASE_URL = 'https://api.daily.co/v1';
 const DAILY_REQUEST_TIMEOUT_MS = 5000;
 
@@ -31,14 +16,6 @@ class DailyRequestError extends Error {
     this.details = details;
     this.upstreamStatus = upstreamStatus;
   }
-}
-
-function normalizeRoomCode(roomCode) {
-  return String(roomCode || '').trim().toUpperCase();
-}
-
-function buildDailyRoomName(roomCode) {
-  return `literati-voice-${normalizeRoomCode(roomCode)}`;
 }
 
 function normalizeDailyDomain(domain) {
@@ -168,23 +145,22 @@ async function _configureExistingRoom(room) {
   return toCachedRoom(updatedRoom);
 }
 
-async function ensureRoom(roomCode) {
-  const normalizedRoomCode = normalizeRoomCode(roomCode);
-  const cachedRoom = roomCache.get(normalizedRoomCode);
-  if (cachedRoom) return cachedRoom;
+async function ensureRoom(roomName) {
+  const [roomCode] = roomName.split('-');
+  const cachedRoom = roomCache.get(roomCode);
+  if (cachedRoom?.name === roomName) return cachedRoom;
 
-  const roomName = buildDailyRoomName(normalizedRoomCode);
   const existingRoom = await getRoomByName(roomName);
 
   if (existingRoom) {
     const cached = await _configureExistingRoom(existingRoom);
-    roomCache.set(normalizedRoomCode, cached);
+    roomCache.set(roomCode, cached);
     return cached;
   }
 
   try {
     const createdRoom = await createRoom(roomName);
-    roomCache.set(normalizedRoomCode, createdRoom);
+    roomCache.set(roomCode, createdRoom);
     return createdRoom;
   } catch (error) {
     // Two players can race on first join. If another request created the room
@@ -193,7 +169,7 @@ async function ensureRoom(roomCode) {
       const room = await getRoomByName(roomName);
       if (room) {
         const cached = await _configureExistingRoom(room);
-        roomCache.set(normalizedRoomCode, cached);
+        roomCache.set(roomCode, cached);
         return cached;
       }
     }
@@ -243,7 +219,7 @@ async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds
         is_owner: false,
         exp: expiresAtSeconds,
         eject_at_token_exp: true,
-        start_audio_off: true,
+        start_audio_off: false,
         start_video_off: true,
         enable_prejoin_ui: false,
         enable_screenshare: false,
@@ -262,15 +238,14 @@ async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds
   };
 }
 
-async function joinRoom({ roomCode, userId, userName }) {
-  if (!roomCode || !userId || !userName) {
-    throw new DailyRequestError('roomCode, userId, and userName are required');
+async function joinRoom({ voiceRoomKey, userId, userName }) {
+  if (!voiceRoomKey || !userId || !userName) {
+    throw new DailyRequestError('voiceRoomKey, userId, and userName are required');
   }
 
-  const normalizedRoomCode = normalizeRoomCode(roomCode);
   getConfig();
-  const room = await ensureRoom(normalizedRoomCode);
-  const reservation = await _reserveVoiceWindow(userId, normalizedRoomCode);
+  const room = await ensureRoom(voiceRoomKey);
+  const reservation = await _reserveVoiceWindow(userId, voiceRoomKey);
   if (reservation === null) return null;
 
   const claimId = reservation.claim_id;
@@ -309,7 +284,6 @@ function _clearRoomCache() {
 
 module.exports = {
   DailyRequestError,
-  buildDailyRoomName,
   joinRoom,
   _clearRoomCache,
 };

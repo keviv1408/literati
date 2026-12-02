@@ -4,6 +4,31 @@ begin;
 do $$
 declare
   player uuid := gen_random_uuid();
+  roster_a text := 'ABC123-' || repeat('a', 32);
+  roster_b text := 'ABC123-' || repeat('b', 32);
+  reservation jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtext('literati.reserve_voice_window'));
+  delete from public.voice_windows;
+  begin
+    perform public.reserve_voice_window(player, 'ABC123-bad-suffix');
+    raise exception 'malformed voice room key was accepted';
+  exception when check_violation then
+    null;
+  end;
+  reservation := public.reserve_voice_window(player, roster_a);
+  assert public.finish_voice_window((reservation->>'claim_id')::uuid, true);
+  assert public.reserve_voice_window(player, roster_a) = jsonb_set(reservation, '{claim_id}', 'null'::jsonb);
+  reservation := public.reserve_voice_window(player, roster_b);
+  assert (reservation->>'claim_id') is not null;
+  assert public.finish_voice_window((reservation->>'claim_id')::uuid, true);
+  assert (select count(*) from public.voice_windows where account_id = player) = 2;
+end;
+$$;
+
+do $$
+declare
+  player uuid := gen_random_uuid();
   rival uuid := gen_random_uuid();
   filler uuid := gen_random_uuid();
   current_month date := date_trunc('month', clock_timestamp() at time zone 'UTC')::date;

@@ -45,13 +45,14 @@ function makeSeats() {
   ];
 }
 
-function makeGame() {
+function makeGame(options = {}) {
   return createGameState({
     roomCode: 'TESTX',
     roomId: 'room-uuid-001',
     variant: 'remove_7s',
     playerCount: 6,
     seats: makeSeats(),
+    ...options,
   });
 }
 
@@ -266,6 +267,47 @@ describe('serializeForPlayer', () => {
 // ---------------------------------------------------------------------------
 
 describe('buildPersistedSnapshot / restoreGameState', () => {
+  it.each([
+    [undefined, 2, false],
+    [true, 1, false],
+    [true, 2, true],
+  ])('applies voice opt-in %s with %i human seats and restores it as %s', (voiceEnabled, humans, expected) => {
+    const seats = makeSeats().map((seat, i) => ({ ...seat, isBot: i >= humans }));
+    const gs = makeGame({ voiceEnabled, seats });
+    expect(serializePublicState(gs).voiceEnabled).toBe(expected);
+    const restored = restoreGameState(buildPersistedSnapshot(gs), gs.roomCode, gs.roomId);
+    expect(serializePublicState(restored).voiceEnabled).toBe(expected);
+  });
+
+  it('restores older snapshots with voice off', () => {
+    const gs = makeGame();
+    const snapshot = buildPersistedSnapshot(gs);
+    delete snapshot.voiceEnabled;
+    expect(restoreGameState(snapshot, gs.roomCode, gs.roomId).voiceEnabled).toBe(false);
+  });
+
+  it('binds the call to the room and signed-in roster across seat changes, rejoining and recovery', () => {
+    const seats = makeSeats();
+    seats[4].isBot = true;
+    seats[5].isGuest = true;
+    const options = { roomCode: 'ABC123', voiceEnabled: true, seats };
+    const gs = makeGame(options);
+    expect(gs.voiceRoomKey).toMatch(/^ABC123-[0-9a-f]{32}$/);
+    expect(serializePublicState(gs)).not.toHaveProperty('voiceRoomKey');
+
+    const rematch = [...seats].reverse().map((seat, index) => ({
+      ...seat, seatIndex: index, playerId: seat.isBot || seat.isGuest ? 'fresh-' + seat.playerId : seat.playerId,
+    }));
+    expect(makeGame({ ...options, seats: rematch }).voiceRoomKey).toBe(gs.voiceRoomKey);
+    expect(makeGame({ ...options, roomId: 'another-room' }).voiceRoomKey).not.toBe(gs.voiceRoomKey);
+    rematch.find(seat => seat.playerId === 'p1').playerId = 'another-account';
+    expect(makeGame({ ...options, seats: rematch }).voiceRoomKey).not.toBe(gs.voiceRoomKey);
+
+    gs.players[0].isBot = true;
+    const restored = restoreGameState(buildPersistedSnapshot(gs), gs.roomCode, gs.roomId);
+    expect(restored.voiceRoomKey).toBe(gs.voiceRoomKey);
+  });
+
   it.each([[3_000, 6_000], [8_000, 8_000], [12_000, 10_000], [undefined, 6_000], ['fast', 6_000]])(
     'restores a saved bot delay of %s as %i ms',
     (saved, expected) => {

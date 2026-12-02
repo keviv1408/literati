@@ -2690,7 +2690,7 @@ function _handleRematchTimeout(roomCode) {
 
 async function _resetHostRematch(db, roomId, hostId) {
   try {
-    const { data, error } = await db.from('rooms').update({ status: 'waiting', game_state: null })
+    const { data, error } = await db.from('rooms').update({ status: 'waiting', game_state: null, voice_enabled: false })
       .eq('id', roomId).eq('status', 'completed').eq('is_matchmaking', false).eq('host_user_id', hostId)
       .select('id').maybeSingle();
     if (error) throw error;
@@ -3141,6 +3141,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
         generation:  claimed.game_start_id,
         variant:     rematchVariant,
         memoryHintsEnabled: claimed.memory_hints_enabled,
+        voiceEnabled: finishedGs?.voiceEnabled,
         playerCount: rematchPlayerCount,
         seats: await rematchPreferences(supabase, seats, summary.roundId),
       }, supabase);
