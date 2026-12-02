@@ -460,11 +460,10 @@ describe('room lobby controls', () => {
     _drive({ wsStatus: 'connected', stopCode: null });
   }
 
-  it.each([true, false])('counts the final roster once after the server confirms the start (home bots %s)', async fromHome => {
+  it.each([[true, 1], [false, 2], [false, 6]] as const)('counts a confirmed start once (home bots %s, humans %i)', async (fromHome, humanCount) => {
     if (fromHome) cacheCreatedRoom(ROOM, true);
     const host = _player('p-ada', 'Ada', true);
-    const friend = _player('p-sam', 'Sam', false);
-    const humans = fromHome ? [host] : [host, friend];
+    const humans = [host, ...Array.from({ length: humanCount - 1 }, (_, i) => _player('p' + i, 'Friend', false))];
     await _renderLobby(humans);
     if (!fromHome) fireEvent.click(screen.getByTestId('start-game-btn'));
     expect(trackEvent).not.toHaveBeenCalled();
@@ -474,7 +473,7 @@ describe('room lobby controls', () => {
     _drive({ wsStatus: 'connected', stopCode: null });
     _drive({ wsStatus: 'connected', stopCode: null });
     expect(jest.mocked(trackEvent).mock.calls).toEqual([['lobby_game_started', {
-      player_count: 6, human_count: humans.length, bot_count: bots.length, start_with_bots: fromHome,
+      player_count: 6, human_count: humans.length, bot_count: bots.length, started_from_home_with_bots: fromHome,
     }]]);
   });
 

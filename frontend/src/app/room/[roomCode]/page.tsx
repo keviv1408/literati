@@ -47,6 +47,7 @@ import { abandonLobby, getRoomByCode, ApiError } from '@/lib/api';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
 import { trackEvent } from '@/lib/analytics';
+import { trackLobbyGameStarted } from '@/lib/trackLobbyGameStarted';
 import { isKickedFromRoom } from '@/lib/kickedRooms';
 import {
   saveRoomMembership,
@@ -276,13 +277,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   useEffect(() => {
     if (!lobbyStarting || !amIHostLive || countedStart.current) return;
     countedStart.current = true;
-    const bots = wsPlayers.filter(player => player.isBot).length;
-    trackEvent('lobby_game_started', {
-      player_count: wsPlayers.length,
-      human_count: wsPlayers.length - bots,
-      bot_count: bots,
-      start_with_bots: startedFromHome.current,
-    });
+    trackLobbyGameStarted(wsPlayers, startedFromHome.current);
   }, [lobbyStarting, amIHostLive, wsPlayers]);
 
   // ── Navigate to game board when the server triggers lobby-starting ──────────
