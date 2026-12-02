@@ -144,6 +144,12 @@ describe('handleDeclareProgress', () => {
     expect(msg.assignment).toEqual(assignment);
   });
 
+  test('leaves cards assigned to an empty teammate out of the progress broadcast', () => {
+    gs.hands.get('p3').clear();
+    handleDeclareProgress(ROOM, 'p1', 'low_s', { '1_s': 'p1', '2_s': 'p3' });
+    expect(wsP2._sent).toContainEqual(expect.objectContaining({ assignedCount: 1, assignment: { '1_s': 'p1' } }));
+  });
+
   test('7. assignedCount reflects number of entries in assignment object', () => {
     // 2 entries
     handleDeclareProgress(ROOM, 'p1', 'low_s', { '1_s': 'p1', '2_s': 'p3' });

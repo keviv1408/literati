@@ -154,8 +154,7 @@
   cursor: default;
 }
 
-.ask-card:disabled [role="img"],
-.declare-card-held {
+.ask-card:disabled [role="img"] {
   opacity: 0.5;
 }
 
@@ -249,6 +248,10 @@
 button.declare-card:enabled, button.declare-chip:enabled { cursor: grab; }
 button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .declare-card > [role='img'] { width: 100%; height: auto; aspect-ratio: 2 / 3; }
+.declare-slot[data-owner] .declare-card > [role='img'] {
+  filter: grayscale(1);
+  opacity: .5;
+}
 .declare-card[aria-pressed='true'] { outline: 3px solid #cf9eff; outline-offset: 1px; }
 .declare-slot[data-ghost] .declare-card {
   outline: 2px dashed #d8bafa;

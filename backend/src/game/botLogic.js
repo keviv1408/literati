@@ -694,7 +694,7 @@ function _buildBestGuessAssignment(
     return publicSolutions[0];
   }
 
-  const teamPlayerIds = teamPlayers.map((p) => p.playerId);
+  const teamPlayerIds = teamPlayers.map(p => p.playerId).filter(id => getCardCount(gs, id) > 0);
   const assignment = { ...partialAssignment };
   const remainingTargetSlots = new Map(
     teamPlayers.map((p) => [p.playerId, _getVisibleTargetCapacity(gs, declarerId, p.playerId, halfSuitId)])

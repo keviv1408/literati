@@ -2901,8 +2901,10 @@ describe('GamePage — while the game socket reconnects', () => {
       jest.useRealTimers();
     });
 
-    it('keeps assignments past the replaced turn clock and submits at the declaration deadline', async () => {
-      const fake = fakeGameSocket();
+    it('keeps assignments past the replaced turn clock and skips empty teammates at the declaration deadline', async () => {
+      const fake = fakeGameSocket({
+        players: players6.map(player => player.playerId === 'p2' ? { ...player, cardCount: 0 } : player),
+      });
       const update = await renderWithFake(fake, 'game-view');
       const tray = openDeclareTray();
       jest.useFakeTimers();
@@ -2915,7 +2917,9 @@ describe('GamePage — while the game socket reconnects', () => {
       expect(fake.state.sendDeclare).not.toHaveBeenCalled();
       act(() => jest.advanceTimersByTime(1000));
       expect(fake.state.sendDeclare).toHaveBeenCalledTimes(1);
-      expect(fake.state.sendDeclare).toHaveBeenCalledWith('low_s', expect.objectContaining({ '1_s': MY_PLAYER_ID, '2_s': 'p3' }));
+      expect(fake.state.sendDeclare).toHaveBeenCalledWith('low_s', {
+        '1_s': MY_PLAYER_ID, '2_s': 'p3', '3_s': 'p3', '4_s': 'p3', '5_s': 'p3', '6_s': 'p3',
+      });
     });
 
     it('keeps the ask tray open when the old deadline passes during the drop', async () => {

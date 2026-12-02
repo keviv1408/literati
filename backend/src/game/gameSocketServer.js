@@ -1671,6 +1671,10 @@ async function executeTimedOutTurn(roomCode, playerId) {
   }
 }
 
+function _assignmentsToPlayersWithCards(gs, assignment) {
+  return Object.fromEntries(Object.entries(assignment).filter(([, playerId]) => getCardCount(gs, playerId) > 0));
+}
+
 /**
  * Store a partial card-selection state reported by the active player.
  *
@@ -1709,7 +1713,7 @@ function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, as
     partial.cardId = cardId;
   }
   if (flow === 'declare' && assignment && typeof assignment === 'object') {
-    partial.assignment = assignment;
+    partial.assignment = _assignmentsToPlayersWithCards(gs, assignment);
   }
 
   setPartialSelection(roomCode, playerId, partial);
@@ -1723,10 +1727,8 @@ function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, as
   // extension on every subsequent partial_selection update as the player
   // changes individual card assignments.
   if (
-    flow === 'declare' &&
-    assignment &&
-    typeof assignment === 'object' &&
-    Object.keys(assignment).length > 0 &&
+    partial.assignment &&
+    Object.keys(partial.assignment).length > 0 &&
     !_declarationPhaseStarted.has(roomCode)
   ) {
     _declarationPhaseStarted.add(roomCode);
@@ -2623,7 +2625,7 @@ function handleDeclareProgress(roomCode, declarerId, halfSuitId, assignment) {
   // Only the current-turn player may send declaration progress.
   if (gs.currentTurnPlayerId !== declarerId) return;
 
-  const safeAssignment = (assignment && typeof assignment === 'object') ? assignment : {};
+  const safeAssignment = assignment && typeof assignment === 'object' ? _assignmentsToPlayersWithCards(gs, assignment) : {};
   const assignedCount  = Object.keys(safeAssignment).length;
   const totalCards     = 6;
 
