@@ -70,6 +70,7 @@
 .fan > div:first-child { transform: translate(-60%, 12%) rotate(-27deg) rotateY(-8deg); }
 .fan > div:nth-child(2) { transform: translate(-8%, -6%) rotate(-6deg); }
 .fan > div:last-child { transform: translate(44%, 9%) rotate(17deg) rotateY(-7deg); }
+.fan .back { display: none; }
 .card, .front, .back { position: absolute; inset: 0; border-radius: 6% / 4%; }
 .card { transform-style: preserve-3d; }
 .front, .back {
