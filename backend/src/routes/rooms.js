@@ -9,6 +9,7 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
+const { rateLimitHandler } = require('../middleware/rateLimitHandler');
 const router = express.Router();
 
 // Stricter limit for room creation only (not reads)
@@ -17,6 +18,7 @@ const roomCreationLimiter = rateLimit({
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: rateLimitHandler('room-create', 'POST /api/rooms'),
   message: { error: 'Too many room creation attempts, please wait' },
   skip: () => process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development',
 });

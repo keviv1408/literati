@@ -1,5 +1,7 @@
 import { RewardsProvider } from '@/contexts/RewardsContext';
 import { LANGUAGES, LANGUAGE_STORAGE_KEY, t } from '@/lib/i18n';
+import { isAndroidBuild } from '@/lib/appPaths';
+import { linkPreview, siteOrigin } from '@/lib/linkPreview';
 import { supabaseUrl } from '@/lib/supabase/config';
 import TranslationProvider from '@/components/TranslationProvider';
 import type { Metadata, Viewport } from 'next';
@@ -44,6 +46,7 @@ const languageBootstrap = `(() => {
 })()`;
 
 export const metadata: Metadata = {
+  ...(!isAndroidBuild() && { metadataBase: siteOrigin, ...linkPreview() }),
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

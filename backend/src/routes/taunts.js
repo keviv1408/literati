@@ -2,6 +2,7 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
+const { rateLimitHandler } = require('../middleware/rateLimitHandler');
 const { requireRegisteredUser } = require('../middleware/auth');
 const { getSupabaseClient } = require('../db/supabase');
 const { getTauntSlots, saveTaunt } = require('../services/customTaunts');
@@ -12,6 +13,7 @@ const saveLimiter = rateLimit({
   max: 12,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: rateLimitHandler('taunt-save', 'PUT /api/taunts/me/:outcome/:slot'),
   keyGenerator: (req) => req.user.id,
   message: { error: 'Too many save attempts. Please try again in an hour.', code: 'save_rate_limited' },
 });

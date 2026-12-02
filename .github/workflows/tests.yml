@@ -24,6 +24,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Check immutable media URLs
+        if: github.event_name == 'pull_request' && matrix.package == 'frontend'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 scripts/test_immutable_media.py
+          python3 scripts/check_immutable_media.py "$BASE_SHA" HEAD
       - uses: actions/setup-node@v7
         with:
           node-version: 24

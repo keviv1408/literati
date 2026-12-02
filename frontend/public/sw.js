@@ -8,7 +8,9 @@
  */
 
 // Bump this whenever we need clients to drop a stale UI bundle immediately.
-const CACHE_NAME = 'literati-v6';
+const CACHE_NAME = 'literati-v7';
+// Sounds, cards and creature art keep their URLs forever, so changed files need new names.
+const MEDIA_CACHE_NAME = 'literati-media-v1';
 
 // Assets to pre-cache on install
 const PRECACHE_URLS = [
@@ -36,7 +38,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CACHE_NAME)
+          .filter((k) => k !== CACHE_NAME && k !== MEDIA_CACHE_NAME)
           .map((k) => caches.delete(k))
       )
     )
@@ -52,16 +54,29 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET, WebSocket upgrades, and cross-origin API calls
   if (
     request.method !== 'GET' ||
+    request.headers.has('range') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth/') ||
     url.pathname.startsWith('/ws') ||
-    !url.origin.startsWith(self.location.origin)
+    url.origin !== self.location.origin
   ) {
     return; // Let the browser handle it normally
   }
 
   // Route payloads refer to chunks from the build that produced them.
   if (request.headers.has('rsc') || url.searchParams.has('_rsc')) return;
+
+  if (['/sounds/', '/cards/', '/creatures/'].some((prefix) => url.pathname.startsWith(prefix))) {
+    event.respondWith((async () => {
+      const cache = await caches.open(MEDIA_CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (_isComplete(response)) event.waitUntil(cache.put(request, response.clone()));
+      return response;
+    })());
+    return;
+  }
 
   // Cache-first for Next.js static assets (_next/static)
   if (url.pathname.startsWith('/_next/static')) {
@@ -71,7 +86,7 @@ self.addEventListener('fetch', (event) => {
           cached ||
           fetch(request).then((res) => {
             // A 404 during a deploy switch must not be cached, or the asset stays broken forever.
-            if (res.ok) {
+            if (_isComplete(res)) {
               const clone = res.clone();
               event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)));
             }
@@ -100,7 +115,7 @@ self.addEventListener('fetch', (event) => {
       cache.match(request).then((cached) => {
         const fetchPromise = fetch(request)
           .then((res) => {
-            if (res.ok) cache.put(request, res.clone());
+            if (_isComplete(res)) cache.put(request, res.clone());
             return res;
           })
           .catch(() => cached || caches.match('/offline.html'));
@@ -109,3 +124,7 @@ self.addEventListener('fetch', (event) => {
     )
   );
 });
+
+function _isComplete(response) {
+  return response.status === 200 && !response.headers.has('content-range');
+}
