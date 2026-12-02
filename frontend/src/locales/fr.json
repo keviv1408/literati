@@ -10,6 +10,7 @@
     "table": "Jouer à la table"
   },
   "rewards": {
+    "allUnlocked": "Félicitations ! Tu as débloqué toutes les récompenses.",
     "trail": "Parcours des récompenses",
     "collected": "{{count}} récompenses sur {{goal}} obtenues",
     "earned": "Obtenu",

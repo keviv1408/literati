@@ -10,6 +10,7 @@
     "table": "Play at the table"
   },
   "rewards": {
+    "allUnlocked": "Congratulations! You’ve unlocked every reward.",
     "trail": "Reward trail",
     "collected": "{{count}} of {{goal}} rewards collected",
     "earned": "Collected",
