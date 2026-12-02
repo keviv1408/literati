@@ -30,6 +30,10 @@ async function signIn(context: BrowserContext, anonKey: string, email: string, p
   });
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
+  const nickname = 'Member-' + data.user!.id.slice(0, 8);
+  const saved = await client.from('user_profiles').update({ display_name: nickname })
+    .eq('id', data.user!.id).not('nickname_suggestion', 'is', null);
+  if (saved.error) throw saved.error;
   await context.addCookies(Array.from(cookies, ([name, value]) => ({ name, value, url: origin })));
   return data.session!.access_token;
 }

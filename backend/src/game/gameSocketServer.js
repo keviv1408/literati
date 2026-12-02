@@ -108,7 +108,7 @@
  * turn timer so clients can resync their turn-countdown display.
  */
 
-const { getSocketProfile } = require('../sessions/accountProfile');
+const { getSocketProfile, getPublicSeatNames } = require('../sessions/accountProfile');
 const { attachSocketRoute } = require('../ws/socketRoute');
 const {
   enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
@@ -3206,9 +3206,9 @@ function _registerGame(options, gs) {
  * @param {Object} snapshot
  * @returns {Object} Restored GameState
  */
-function recoverGame(roomCode, roomId, snapshot) {
+function recoverGame(roomCode, roomId, snapshot, seatNames) {
   if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
-  const gs = restoreGameState(snapshot, roomCode, roomId);
+  const gs = restoreGameState(snapshot, roomCode, roomId, seatNames);
   setGame(roomCode, gs);
   if (gs.status === 'active') {
     _holdAbsentSeats(gs);
@@ -3223,12 +3223,15 @@ const _pendingRecoveries = new Map();
 
 async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
   if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
-  if (snapshot.status !== 'active') return recoverGame(roomCode, roomId, snapshot);
   if (_pendingRecoveries.has(roomCode)) return _pendingRecoveries.get(roomCode);
-  snapshot.players = snapshot.players.map(player =>
-    player.isBot && !player.botReplacedAt && !_isOriginalBot(player) ? { ...player, isBot: false } : player);
-  const recovery = checkpointRecoveredGame(db, roomId, snapshot)
-    .then(saved => recoverGame(roomCode, roomId, saved))
+  const recovery = getPublicSeatNames(db, snapshot.players)
+    .then(async seatNames => {
+      if (snapshot.status !== 'active') return recoverGame(roomCode, roomId, snapshot, seatNames);
+      snapshot.players = snapshot.players.map(player =>
+        player.isBot && !player.botReplacedAt && !_isOriginalBot(player) ? { ...player, isBot: false } : player);
+      const saved = await checkpointRecoveredGame(db, roomId, snapshot);
+      return recoverGame(roomCode, roomId, saved, seatNames);
+    })
     .finally(() => _pendingRecoveries.delete(roomCode));
   _pendingRecoveries.set(roomCode, recovery);
   return recovery;

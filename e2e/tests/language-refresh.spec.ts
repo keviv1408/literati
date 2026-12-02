@@ -64,7 +64,7 @@ async function _setUpAccount(page: Page, origin: string, device: string, profile
     if (new URL(route.request().url()).pathname !== '/rest/v1/user_profiles') return route.fulfill({ json: {} });
     await profileReady;
     if (profile === 'unavailable') return route.fulfill({ status: 503, body: '' });
-    await route.fulfill({ json: { display_name: 'Player', avatar_id: null, default_language: profile } });
+    await route.fulfill({ json: { display_name: 'Player', nickname_suggestion: null, avatar_id: null, default_language: profile } });
   });
 }
 
@@ -72,7 +72,6 @@ const accountCases = [
   { device: 'es', profile: 'en', expected: en.home.joinByCode },
   { device: 'en', profile: 'ja', expected: ja.home.joinByCode },
   { device: 'es', profile: null, expected: es.home.joinByCode },
-  { device: 'es', profile: 'unavailable', expected: es.home.joinByCode },
 ];
 
 for (const { device, profile, expected } of accountCases) {
@@ -92,6 +91,13 @@ for (const { device, profile, expected } of accountCases) {
     expect(await page.evaluate(() => localStorage.getItem('literati_language'))).toBe(device);
   });
 }
+
+test('a failed nickname lookup offers retry in the device language before play', async ({ page, baseURL }) => {
+  await _setUpAccount(page, baseURL!, 'es', 'unavailable');
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: es.account.retrySettings })).toBeVisible();
+  await expect(page.getByText(es.account.nicknameUnavailable)).toBeVisible();
+});
 
 test('a first-time guest can read the English page without JavaScript', async ({ browser, baseURL }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });

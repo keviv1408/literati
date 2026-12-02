@@ -301,7 +301,7 @@ describe('GET /api/auth/me', () => {
     app = loadApp();
   });
 
-  it('returns the verified Google account ID and name for a registered player', async () => {
+  it('uses a neutral nickname when a Google account has no saved profile', async () => {
     app = loadApp(buildMockSupabase({
       data: { user: { id: 'google-player', email: 'player@example.com', user_metadata: { full_name: 'Card Player' } } },
       error: null,
@@ -309,7 +309,7 @@ describe('GET /api/auth/me', () => {
 
     const res = await request(app).get('/api/auth/me').set('Authorization', 'Bearer account-token');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ id: 'google-player', isGuest: false, displayName: 'Card Player' });
+    expect(res.body).toMatchObject({ id: 'google-player', isGuest: false, displayName: 'Player' });
     expect(res.body.sessionId).toBeUndefined();
   });
 
@@ -404,7 +404,7 @@ describe('GET /api/auth/me: profile enrichment', () => {
     };
   }
 
-  it('falls back to metadata display_name when user_profiles row not found', async () => {
+  it('ignores the metadata name when the profile is missing', async () => {
     const mock = buildProfileMock(
       {
         data: {
@@ -426,7 +426,7 @@ describe('GET /api/auth/me: profile enrichment', () => {
       .set('Authorization', 'Bearer jwt');
 
     expect(res.status).toBe(200);
-    expect(res.body.displayName).toBe('MetaUser');
+    expect(res.body.displayName).toBe('Player');
     expect(res.body.avatarId).toBe('avatar-5');
   });
 
@@ -456,7 +456,7 @@ describe('GET /api/auth/me: profile enrichment', () => {
 
     // Must still return 200 — profile lookup failure is non-fatal
     expect(res.status).toBe(200);
-    expect(res.body.displayName).toBe('ThrowUser');
+    expect(res.body.displayName).toBe('Player');
   });
 
   it('profile lookup is NOT performed for guest sessions (guest /me is DB-free)', async () => {

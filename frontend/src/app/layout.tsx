@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import '@/components/game-table.css';
+import AccountNicknameGate from '@/components/AccountNicknameGate';
 import { AccountProvider } from '@/contexts/AccountContext';
 import { GuestProvider } from '@/contexts/GuestContext';
 import GuestNameModal from '@/components/GuestNameModal';
@@ -80,7 +81,7 @@ export default function RootLayout({
         <AccountProvider>
           <TranslationProvider>
             <GuestProvider>
-              <RewardsProvider>{children}</RewardsProvider>
+              <RewardsProvider><AccountNicknameGate>{children}</AccountNicknameGate></RewardsProvider>
               <GuestNameModal />
               <ServiceWorkerRegistrar />
             </GuestProvider>

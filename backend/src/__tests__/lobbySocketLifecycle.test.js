@@ -437,7 +437,7 @@ describe('lobby socket lifecycle', () => {
     const member = connect(MEMBER_TOKEN);
     await received(member, 'room_players');
 
-    expect(hostFlags(member)).toEqual({ Member: true });
+    expect(hostFlags(member)).toEqual({ Player: true });
   });
 
   it('does not flag a second player the room row names while the host is connected', async () => {
@@ -448,7 +448,7 @@ describe('lobby socket lifecycle', () => {
     const member = connect(MEMBER_TOKEN);
     await received(member, 'room_players');
 
-    expect(hostFlags(member)).toEqual({ Host: true, Member: false });
+    expect(hostFlags(member)).toEqual({ Host: true, Player: false });
   });
 
   it('keeps the crown a transfer gave when that player reconnects', async () => {

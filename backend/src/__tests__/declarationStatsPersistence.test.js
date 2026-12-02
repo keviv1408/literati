@@ -58,7 +58,10 @@ describe('GET /api/stats/profile/:userId — declarationsAttempted ', () => {
       .get('/api/stats/profile/uuid-abc')
       .expect(200);
 
-    expect(res.body.profile).toMatchObject({ userId: 'uuid-abc', displayName: 'Alice', wins: 5, declarationsAttempted: 8 });
+    expect(res.body.profile).toEqual({
+      displayName: 'Alice', avatarId: null, wins: 5, losses: 3, gamesCompleted: 8, gamesPlayed: 10,
+      declarationsCorrect: 6, declarationsIncorrect: 2, declarationsAttempted: 8, winRate: 0.63,
+    });
     expect(res.body.profile).toHaveProperty('declarationsCorrect', 6);
     expect(res.body.profile).toHaveProperty('declarationsIncorrect', 2);
   });

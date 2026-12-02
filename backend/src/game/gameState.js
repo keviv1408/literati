@@ -483,7 +483,7 @@ async function markStaleGamesAbandoned(supabase, staleAfterMs = 2 * 60 * 60 * 10
  * @param {string} roomId
  * @returns {Object} Restored GameState
  */
-function restoreGameState(snapshot, roomCode, roomId) {
+function restoreGameState(snapshot, roomCode, roomId, seatNames) {
   const gs = {
     roomCode,
     roomId,
@@ -516,6 +516,12 @@ function restoreGameState(snapshot, roomCode, roomId) {
     turnRecipients:      new Map(Object.entries(snapshot.turnRecipients ?? {})),
   };
   resumeGameJournal(gs, snapshot.gameCursor, buildPersistedSnapshot(gs));
+  if (seatNames && gs.players.some(p => seatNames.has(p.playerId) && seatNames.get(p.playerId) !== p.displayName)) {
+    const move = _latestPublicMove(gs);
+    gs.players = gs.players.map(p => ({ ...p, displayName: seatNames.get(p.playerId) ?? p.displayName }));
+    // Free-text legacy moves can include a previous name that no longer appears in the roster.
+    gs.lastMove = move ? _serializeMove(gs, gs.moveHistory.at(-1)).message : null;
+  }
   return gs;
 }
 

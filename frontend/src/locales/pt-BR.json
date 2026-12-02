@@ -413,6 +413,10 @@
     "change": "Mudar"
   },
   "account": {
+    "publicNickname": "Seu apelido público",
+    "nicknameAudience": "Os jogadores veem este nome na mesa, no seu perfil público e no ranking.",
+    "confirmNickname": "Usar este apelido",
+    "nicknameUnavailable": "Não foi possível carregar seu apelido público.",
     "signedIn": "Sessão iniciada",
     "monthlyVoiceBalance": "Tempo de voz restante neste mês",
     "voiceBalance": "Tempo restante neste mês: {{remaining}} de {{total}}",

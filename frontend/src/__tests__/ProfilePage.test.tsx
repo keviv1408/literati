@@ -245,10 +245,10 @@ describe('ProfilePage — /profile/[username]', () => {
 
   it('14. calls getProfileByUsername with the username param', async () => {
     mockGetProfileByUsername.mockResolvedValue({ profile: buildProfile() });
-    await renderProfile('TestPlayer');
+    await renderProfile('Card%20Shark');
 
     await waitFor(() =>
-      expect(mockGetProfileByUsername).toHaveBeenCalledWith('TestPlayer')
+      expect(mockGetProfileByUsername).toHaveBeenCalledWith('Card Shark')
     );
   });
 

@@ -22,7 +22,6 @@
 
 const { getAccountProfile } = require('../sessions/accountProfile');
 const { verifyAccountToken } = require('../sessions/verifyAccountToken');
-const { accountDisplayName } = require('../sessions/accountDisplayName');
 const { getSupabaseClient } = require('../db/supabase');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 
@@ -83,7 +82,7 @@ async function resolveUser(req) {
   return {
     id: user.id,
     email: user.email,
-    displayName: accountDisplayName(user),
+    displayName: 'Player',
     avatarId: user.user_metadata?.avatar_id || null,
     isGuest: false,
     _noDbWrites: false,

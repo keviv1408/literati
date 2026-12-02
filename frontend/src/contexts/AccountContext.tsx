@@ -6,10 +6,10 @@ import { t, type Language } from '@/lib/i18n';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { isAndroidBuild } from '@/lib/appPaths';
 
-type Profile = { display_name: string; avatar_id: string | null; default_language: Language | null };
+type Profile = { display_name: string; nickname_suggestion: string | null; avatar_id: string | null; default_language: Language | null };
 // A stalled profile lookup must still let the player enter in the device language.
 const PROFILE_TIMEOUT_MS = 8000;
-const columns = 'display_name, avatar_id, default_language';
+const columns = 'display_name, avatar_id, default_language, nickname_suggestion';
 const AccountContext = createContext<{ session: Session | null; loading: boolean }>({
   session: null, loading: false,
 });
@@ -17,7 +17,7 @@ const ProfileContext = createContext<{
   profile: Profile | null;
   failed: boolean;
   retry: () => void;
-  save: (changes: Partial<Profile>) => Promise<void>;
+  save: (changes: Partial<Omit<Profile, 'nickname_suggestion'>>) => Promise<void>;
 } | null>(null);
 
 function AccountProfileProvider({ id, children }: { id: string; children: ReactNode }) {
@@ -41,7 +41,7 @@ function AccountProfileProvider({ id, children }: { id: string; children: ReactN
     return () => { active = false; };
   }, [id, attempt]);
 
-  async function save(changes: Partial<Profile>) {
+  async function save(changes: Partial<Omit<Profile, 'nickname_suggestion'>>) {
     const { data, error } = await getSupabaseBrowserClient().from('user_profiles')
       .update(changes).eq('id', id).select(columns).single();
     if (error) throw error;
@@ -81,10 +81,6 @@ export function useAccountProfile() {
 export function useAccount() {
   const account = useContext(AccountContext);
   const profile = useAccountProfile()?.profile;
-  const user = account.session?.user;
-  const metadata = user?.user_metadata;
-  const name = [profile?.display_name, metadata?.display_name, metadata?.full_name, metadata?.name, user?.email?.split('@')[0]]
-    .find((value): value is string => typeof value === 'string' && !!value.trim());
-  const displayName = user ? Array.from(name?.trim() || t('account.player')).slice(0, 20).join('') : null;
+  const displayName = account.session ? profile?.display_name ?? t('account.player') : null;
   return { ...account, displayName };
 }

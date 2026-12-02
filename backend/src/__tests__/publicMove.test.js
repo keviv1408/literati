@@ -44,3 +44,15 @@ it('falls back to the legacy string for old snapshots and exceptional messages',
   gs.status = 'active';
   expect(serializePublicState(gs).lastMoveDetails).toBeNull();
 });
+
+it('restores a member nickname in the roster and last move without changing the saved hand', () => {
+  const gs = _game();
+  applyAsk(gs, 'p0', 'p1', '9_h');
+  const snapshot = buildPersistedSnapshot(gs);
+  const restored = restoreGameState(snapshot, gs.roomCode, gs.roomId, new Map([['p0', 'New Nick']]));
+  expect(restored.players[0].displayName).toBe('New Nick');
+  expect(restored.hands.get('p0')).toEqual(gs.hands.get('p0'));
+  expect(restored.lastMove).toBe(gs.lastMove.replace('Player 0', 'New Nick'));
+  expect(serializePublicState(restored).lastMoveDetails).toEqual(serializePublicState(gs).lastMoveDetails);
+  expect(snapshot.players[0].displayName).toBe('Player 0');
+});
