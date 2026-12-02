@@ -120,6 +120,8 @@ it('can retry a timed-out balance request with a fresh signal', async () => {
     expect(first?.aborted).toBe(true);
     expect(screen.getByText('Voice balance is temporarily unavailable.')).toBeVisible();
     await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(getBalance).toHaveBeenCalledTimes(1);
+    await act(() => jest.advanceTimersByTimeAsync(52000));
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '3360');
     const next = getBalance.mock.calls[1][1];
     expect(next).not.toBe(first);

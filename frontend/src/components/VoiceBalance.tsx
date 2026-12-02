@@ -5,6 +5,8 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { getVoiceBalance, type VoiceAllowance } from '@/lib/api';
 import { t } from '@/lib/i18n';
 
+const BALANCE_REFRESH_MS = 60_000;
+
 function _formatTime(seconds: number, language: string) {
   const minutes = Math.floor(seconds / 60);
   const remainder = seconds % 60;
@@ -21,8 +23,10 @@ export default function VoiceBalance({ token }: { token: string }) {
 
   useEffect(() => {
     let pending: AbortController | null = null;
+    let lastStarted = -Infinity;
     async function refresh() {
-      if (pending || document.hidden) return;
+      if (pending || document.hidden || performance.now() - lastStarted < BALANCE_REFRESH_MS) return;
+      lastStarted = performance.now();
       const request = new AbortController();
       pending = request;
       const timeout = window.setTimeout(() => request.abort(), 8000);
@@ -40,7 +44,7 @@ export default function VoiceBalance({ token }: { token: string }) {
       }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 15000);
+    const timer = window.setInterval(refresh, BALANCE_REFRESH_MS);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
     return () => {
