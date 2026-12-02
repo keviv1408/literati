@@ -8,6 +8,7 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
+const { rateLimitHandler } = require('../middleware/rateLimitHandler');
 const { getSupabaseClient } = require('../db/supabase');
 const { requireRegisteredUser } = require('../middleware/auth');
 const { getGame } = require('../game/gameStore');
@@ -21,6 +22,7 @@ const voiceJoinLimiter = rateLimit({
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: rateLimitHandler('voice-join', 'POST /api/rooms/:roomCode/voice/join'),
   message: { error: 'Too many voice join attempts, please wait' },
   skip: () => process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development',
 });

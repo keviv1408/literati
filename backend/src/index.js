@@ -6,6 +6,8 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const { rateLimitHandler } = require('./middleware/rateLimitHandler');
+const { observeHealthProxy } = require('./lib/healthProxyObservation');
 
 const roomsRouter = require('./routes/rooms');
 const voiceRouter = require('./routes/voice');
@@ -26,9 +28,6 @@ const { getBlockedRoomCount } = require('./rooms/roomBlocklist');
 const app = express();
 const PORT = process.env.PORT || 3012;
 
-// Render and similar hosts terminate TLS / proxy requests before they reach
-// Express. Trust the first proxy hop in production so request.ip and
-// express-rate-limit behave correctly with X-Forwarded-For.
 if (process.env.TRUST_PROXY_HOPS) {
   const trustedProxyValue = Number(process.env.TRUST_PROXY_HOPS);
   app.set(
@@ -62,31 +61,23 @@ app.use(
   })
 );
 
-// ── General rate limiting ──────────────────────────────────────────────────────
-const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many requests, please try again later' },
-  skip: () => process.env.NODE_ENV === 'development',
-});
-// Daily delivers every player's events from shared addresses.
-app.post('/api/voice/events', express.json({ limit: '10kb' }), receiveDailyEvent);
-app.use(generalLimiter);
-
-// ── Body parsing ──────────────────────────────────────────────────────────────
-app.use(express.json({ limit: '10kb' }));
-app.use(express.urlencoded({ extended: false }));
-
 // ── Health check ──────────────────────────────────────────────────────────────
-app.get('/health', (_req, res) => {
+app.get('/health', (req, res) => {
+  observeHealthProxy(req);
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
 const HEALTH_DB_TIMEOUT_MS = 5_000;
+const healthDbLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later' },
+  handler: rateLimitHandler('health-db', 'GET /health/db'),
+});
 
-app.get('/health/db', async (_req, res) => {
+app.get('/health/db', healthDbLimiter, async (_req, res) => {
   let timer;
   const timeout = new Promise((_resolve, reject) => {
     timer = setTimeout(
@@ -108,6 +99,22 @@ app.get('/health/db', async (_req, res) => {
 });
 
 // ── API routes ────────────────────────────────────────────────────────────────
+// Daily delivers every player's events from shared addresses.
+app.post('/api/voice/events', express.json({ limit: '10kb' }), receiveDailyEvent);
+
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later' },
+  handler: rateLimitHandler('general', '/*'),
+  skip: () => process.env.NODE_ENV === 'development',
+});
+app.use(generalLimiter);
+app.use(express.json({ limit: '10kb' }));
+app.use(express.urlencoded({ extended: false }));
+
 app.use('/api/auth', authRouter);
 app.use('/api/stats', statsRouter);
 app.use('/api/rewards', rewardsRouter);
@@ -160,6 +167,7 @@ if (require.main === module) {
   httpServer.listen(PORT, () => {
     console.log(`Literati backend listening on port ${PORT}`);
     console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log('Express trust proxy:', app.get('trust proxy'));
     console.log('WebSocket (ws) servers active on the same port');
     void probeGameSavePool();
 

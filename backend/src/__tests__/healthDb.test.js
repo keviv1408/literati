@@ -34,6 +34,7 @@ describe('GET /health/db', () => {
     const res = await request(app).get('/health/db');
 
     expect(res.status).toBe(200);
+    expect(res.headers['ratelimit-policy']).toBe('12;w=60');
     expect(res.body.status).toBe('ok');
     expect(Number.isNaN(Date.parse(res.body.timestamp))).toBe(false);
     expect(mock.client.from).toHaveBeenCalledWith('rooms');
@@ -48,6 +49,7 @@ describe('GET /health/db', () => {
     const res = await request(app).get('/health/db');
 
     expect(res.status).toBe(503);
+    expect(res.headers['ratelimit-policy']).toBe('12;w=60');
     expect(res.body.status).toBe('error');
     expect(Number.isNaN(Date.parse(res.body.timestamp))).toBe(false);
     expect(JSON.stringify(res.body)).not.toContain('boom');
@@ -114,6 +116,7 @@ describe('GET /health', () => {
     const res = await request(app).get('/health');
 
     expect(res.status).toBe(200);
+    expect(Object.keys(res.headers).filter((name) => /^(x-)?ratelimit/.test(name))).toEqual([]);
     expect(res.body.status).toBe('ok');
     expect(mock.client.from).not.toHaveBeenCalled();
   });
