@@ -1131,11 +1131,7 @@ export default function GamePage({ params }: PageProps) {
         </div>
       )}
 
-      {declarationReveal ? (
-        <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} />
-      ) : (
-        <LastMoveDisplay message={currentLastMoveMessage} players={players} />
-      )}
+      <LastMoveDisplay message={currentLastMoveMessage} players={players} concealed={!!declarationReveal} />
 
       {declareProgress && declareProgress.halfSuitId && declareProgress.declarerId !== myPlayerId && (
         <div className="relative z-10 px-4 py-2 border-b border-amber-800/40">
@@ -1171,6 +1167,9 @@ export default function GamePage({ params }: PageProps) {
           <>
           <main className="relative z-10 flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 sm:py-3 lg:px-5 xl:px-6">
             <div className="game-table-space h-full w-full">
+              {declarationReveal && (
+                <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} />
+              )}
               <CircularGameTable
                 tableAsk={tableAsk}
                 presentingAskerId={presentingAskerId}

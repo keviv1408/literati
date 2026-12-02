@@ -30,8 +30,8 @@ async function _openDeclaration(page: Page) {
           winningTeam: 2, lastMove: 'Vivek declared Low Spades — incorrect! Team 2 scores',
         };
         const actualHolders = {
-          '1_s': 'player-0', '2_s': 'player-2', '3_s': 'player-2',
-          '4_s': 'player-2', '5_s': 'player-1', '6_s': 'player-3',
+          '1_s': 'player-0', '2_s': 'player-2', '3_s': 'player-5',
+          '4_s': 'player-1', '5_s': 'player-1', '6_s': 'player-3',
         };
         socket.send(JSON.stringify({ type: 'declaration_result', ...result, correct: false, newTurnPlayerId: 'player-1' }));
         socket.send(JSON.stringify({ type: 'declarationFailed', ...result, actualHolders,
@@ -55,6 +55,17 @@ async function _openDeclaration(page: Page) {
   await page.goto('/game/DRAG01');
   await page.getByTestId('toggle-declare').click();
   await page.getByRole('button', { name: 'Low Spades', exact: true }).click();
+}
+
+async function _declareLowSpades(page: Page) {
+  await _openDeclaration(page);
+  const tray = page.getByTestId('inline-declare-tray');
+  for (const rank of [2, 3, 4, 5, 6]) {
+    await tray.getByRole('button', { name: new RegExp(rank + '♠') }).click();
+    await page.getByRole('button', { name: 'Assign selected card to Pebble' }).click();
+  }
+  await tray.getByRole('button', { name: 'Confirm' }).click();
+  return page.getByRole('region', { name: 'Declared cards by actual holder' });
 }
 
 async function _bounds(locator: Locator) {
@@ -94,23 +105,26 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     test.use({ viewport, hasTouch: viewport.width === 390 });
 
     test('compares missed declarations and groups the correct guesses by holder', async ({ page }) => {
-      await _openDeclaration(page);
-      const tray = page.getByTestId('inline-declare-tray');
-      for (const rank of [2, 3, 4, 5, 6]) {
-        await tray.getByRole('button', { name: new RegExp(rank + '♠') }).click();
-        await page.getByRole('button', { name: 'Assign selected card to Pebble' }).click();
-      }
-      await tray.getByRole('button', { name: 'Confirm' }).click();
-      const reveal = page.getByRole('region', { name: 'Declared cards by actual holder' });
-      await expect(reveal.getByRole('heading', { level: 2 })).toContainText('4 of 6 correct');
+      const reveal = await _declareLowSpades(page);
+      await expect(reveal.getByRole('heading', { level: 2 })).toContainText('2 of 6 correct');
       await expect(reveal).toContainText('Team 2 scores 1 point');
       const misses = reveal.getByRole('table', { name: 'Missed cards' });
       await expect(misses.getByRole('columnheader')).toHaveText(['Card', 'You declared', 'Actual holder']);
       await expect(misses.getByRole('row', { name: /5 of Spades/ }).getByRole('cell')).toHaveText(['Pebble', 'Ziggy']);
       await expect(misses.getByRole('row', { name: /6 of Spades/ }).getByRole('cell')).toHaveText(['Pebble', 'Echo']);
-      await expect(reveal.getByRole('listitem')).toHaveText(['A♠ → Held by You', '2♠ 3♠ 4♠ → Held by Pebble']);
+      await expect(reveal.getByRole('listitem')).toHaveText(['A♠ → Held by You', '2♠ → Held by Pebble']);
       expect(await reveal.evaluate(panel => panel.scrollWidth === panel.clientWidth && panel.scrollHeight === panel.clientHeight)).toBe(true);
-      await test.info().attach('declaration-result', { body: await reveal.screenshot(), contentType: 'image/png' });
+      const table = page.getByTestId('circular-game-table');
+      const tableWithReveal = await _bounds(table);
+      const panel = await _bounds(reveal);
+      const center = { x: tableWithReveal.x + tableWithReveal.width / 2, y: tableWithReveal.y + tableWithReveal.height / 2 };
+      expect(await reveal.evaluate((element, point) => element.contains(document.elementFromPoint(point.x, point.y)), center)).toBe(true);
+      const hand = await _bounds(page.getByTestId('card-hand'));
+      expect(panel.y + panel.height).toBeLessThanOrEqual(hand.y);
+      await test.info().attach('declaration-result', { body: await page.screenshot(), contentType: 'image/png' });
+
+      await expect(reveal).toBeHidden({ timeout: 10_000 });
+      expect(await _bounds(table)).toEqual(tableWithReveal);
     });
 
     test('rejects empty seats and restores the card color when unassigned', async ({ page }) => {
@@ -151,6 +165,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       const card = (rank: number) => tray.locator(`[data-card-id="${rank}_s"]`).first();
       const seat = page.locator('[data-testid="declare-drop-seat"][data-player-id="player-2"]');
       await expect(tray).toContainText('1/6 assigned');
+      await expect(tray.getByText('Tap outside to cancel.')).toBeVisible();
+      await expect(tray.getByRole('button', { name: 'Cancel Declaration' })).toHaveCount(0);
       await expect(tray.getByRole('img', { name: 'A♠ is fixed in your hand' }).locator('[role="img"]')).toHaveCSS('opacity', '0.5');
       await expect(card(2).getByRole('img')).toHaveCSS('opacity', '1');
       const originalPosition = await _bounds(card(3));
@@ -175,6 +191,32 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       else await page.mouse.click(viewport.width / 2, viewport.height / 2);
       await expect(tray).toBeHidden();
       await expect(page.getByTestId('toggle-ask')).toHaveAttribute('aria-checked', 'true');
+      await page.getByTestId('toggle-declare').click();
+      await page.getByRole('button', { name: 'Low Spades', exact: true }).click();
+      await expect(tray).toContainText('1/6 assigned');
+      const hints = tray.getByRole('button', { name: 'Hints' });
+      await hints.click();
+      await page.keyboard.press('Escape');
+      await expect(hints).toHaveAttribute('aria-expanded', 'false');
+      await page.keyboard.press('Escape');
+      await expect(tray).toBeHidden();
     });
   });
 }
+
+test('keeps a tall declaration result scrollable over the table on a landscape phone', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const reveal = await _declareLowSpades(page);
+  await expect(reveal).toBeVisible();
+  const table = page.getByTestId('circular-game-table');
+  const originalTable = await _bounds(table);
+  const panel = await _bounds(reveal);
+  const playArea = await _bounds(page.getByRole('main'));
+  expect(panel.y).toBeGreaterThanOrEqual(playArea.y);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(playArea.y + playArea.height);
+  expect(await reveal.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+  await reveal.getByRole('list').scrollIntoViewIfNeeded();
+  await expect(reveal.getByRole('list')).toBeInViewport({ ratio: 1 });
+  await expect(reveal).toBeHidden({ timeout: 10_000 });
+  expect(await _bounds(table)).toEqual(originalTable);
+});

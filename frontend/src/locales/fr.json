@@ -1035,6 +1035,7 @@
     "compactHalfSuit": "{{tier}} <suit>{{symbol}}</suit>"
   },
   "declarations": {
+    "tapOutsideToCancel": "Touche en dehors du panneau pour annuler.",
     "result": {
       "countCorrect": "{{correct}} sur {{total}} correctes",
       "point": "L’équipe {{team}} marque 1 point",

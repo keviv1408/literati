@@ -3007,7 +3007,9 @@ describe('GamePage — while the game socket reconnects', () => {
 
         update({ wsStatus: 'connected', declarationTimer: null, myHand: [...HAND], gameState: activeState(MY_PLAYER_ID) });
 
-        expect(screen.getByTestId('inline-declare-cancel')).toBeEnabled();
+        expect(screen.getByTestId('inline-declare-tray')).toBeInTheDocument();
+        fireEvent.click(document.body);
+        expect(screen.queryByTestId('inline-declare-tray')).not.toBeInTheDocument();
         expect(fake.state.sendDeclare).not.toHaveBeenCalled();
       } finally {
         jest.useRealTimers();

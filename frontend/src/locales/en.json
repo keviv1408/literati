@@ -1002,6 +1002,7 @@
     "compactHalfSuit": "{{tier}} <suit>{{symbol}}</suit>"
   },
   "declarations": {
+    "tapOutsideToCancel": "Tap outside to cancel.",
     "result": {
       "countCorrect": "{{correct}} of {{total}} correct",
       "point": "Team {{team}} scores 1 point",

@@ -1002,6 +1002,7 @@
     "compactHalfSuit": "<suit>{{symbol}}</suit>{{tier}}"
   },
   "declarations": {
+    "tapOutsideToCancel": "枠の外をタップするとキャンセルできます。",
     "result": {
       "countCorrect": "{{total}}枚中{{correct}}枚正解",
       "point": "チーム{{team}}に1点",
