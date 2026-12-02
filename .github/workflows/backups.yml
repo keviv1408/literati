@@ -30,10 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install backup tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y age postgresql-client-17
-          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+        run: scripts/backup/install-runner-tools.sh backup
       - name: Take or retire snapshot
         env:
           OPERATION: ${{ inputs.operation || 'daily' }}

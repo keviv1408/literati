@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - run: scripts/backup/install-runner-tools.sh
+      - run: scripts/backup/install-runner-tools.sh drill
       - name: Install disposable S3 server
         run: |
           python3 -m venv "$RUNNER_TEMP/moto"
