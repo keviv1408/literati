@@ -159,7 +159,7 @@ router.post('/return', requireAuth, async (req, res) => {
         }
       } else {
         const clients = roomClients.get(code);
-        if (clients?.has(playerId) || (recentlyLeftLobby(playerId, code) && (clients?.size ?? 0) < room.player_count)) {
+        if (clients?.has(playerId) || (recentlyLeftLobby(playerId, code) && !isLobbyFullFor(code, room.player_count, playerId))) {
           return res.json({ room: { code, destination: 'lobby' }, hosting, ...otherLobby });
         }
       }
