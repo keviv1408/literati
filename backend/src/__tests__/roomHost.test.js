@@ -5,6 +5,38 @@ const { _claimRoomStart, _cancelWaitingRoom, isRoomHost, hostColumns, storedHost
 const { setGame, deleteGame } = require('../game/gameStore');
 
 describe('starting status recovery', () => {
+  it.each(['waiting', 'completed'])('claims a legacy %s room without dropping its start guards', async status => {
+    const run = {
+      eq: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn()
+        .mockResolvedValueOnce({ error: { code: '42703', message: 'column rooms.voice_enabled does not exist' } })
+        .mockResolvedValueOnce({ data: { code: 'ABCDEF', memory_hints_enabled: true } }),
+    };
+    const db = { from: jest.fn().mockReturnThis(), update: jest.fn().mockReturnValue(run) };
+    const result = await _claimRoomStart(db, 'ABCDEF', status, 'host_user_id', 'host');
+    expect(result.voice_enabled).toBeUndefined();
+    expect(result.memory_hints_enabled).toBe(true);
+    expect(run.select.mock.calls).toEqual([['code, memory_hints_enabled, voice_enabled'], ['code, memory_hints_enabled']]);
+    const guards = [['code', 'ABCDEF'], ['status', status]];
+    if (status === 'waiting') guards.push(['is_matchmaking', false]);
+    guards.push(['host_user_id', 'host']);
+    expect(run.eq.mock.calls).toEqual([...guards, ...guards]);
+    expect(db.update.mock.calls[0]).toEqual(db.update.mock.calls[1]);
+  });
+
+  it.each([
+    { code: '42703', message: 'column rooms.memory_hints_enabled does not exist' },
+    { code: '42501', message: 'permission denied for column voice_enabled' },
+  ])('preserves unrelated database errors at game start', async error => {
+    const write = {
+      eq: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({ error }),
+    };
+    const db = { from: () => ({ update: () => write }) };
+    await expect(_claimRoomStart(db, 'ABCDEF', 'waiting')).rejects.toBe(error);
+    expect(write.select).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['waiting', 'completed'])('restores %s after the database commits but its response is lost', async previousStatus => {
     const write = {
       eq: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(),

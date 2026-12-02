@@ -25,7 +25,7 @@ const MEMBER_ID    = 'registered-member-id';
 const MEMBER_TWO_TOKEN = 'second-registered-member-token';
 const ROOM_ROW  = {
   id: 'room-id-lobby1', code: ROOM_CODE, host_user_id: null, status: 'waiting',
-  player_count: 6, is_matchmaking: false, spectator_token: 'SPECTOK',
+  player_count: 6, is_matchmaking: false, spectator_token: 'SPECTOK', voice_enabled: false,
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -144,6 +144,24 @@ describe('lobby socket lifecycle', () => {
     const member = connect(MEMBER_TOKEN);
     await received(member, 'room_players');
     expect(players(member)).toEqual([expect.objectContaining({ displayName: 'Renamed', avatarId: 'avatar-6' })]);
+  });
+
+  it.each(['', '&role=spectator&spectator_token=SPECTOK'])('admits a legacy lobby connection %s without offering voice', async query => {
+    const { voice_enabled, ...legacyRow } = ROOM_ROW;
+    const before = chain.select.mock.calls.length;
+    nextLookup = () => {
+      const fields = chain.select.mock.calls.at(-1)[0];
+      return fields.includes('voice_enabled')
+        ? { error: { code: '42703', message: 'column rooms.voice_enabled does not exist' } }
+        : { data: legacyRow };
+    };
+    const client = connect(hostToken, query);
+    expect(await received(client, 'connected')).toBe(true);
+    expect(client.messages.find(m => m.type === 'connected')).not.toHaveProperty('voiceEnabled');
+    const queries = chain.select.mock.calls.slice(before).map(([fields]) => fields);
+    expect(queries).toHaveLength(2);
+    expect(queries[1]).not.toContain('voice_enabled');
+    if (query) expect(queries[1]).toContain('spectator_token');
   });
 
   it('lets a guest host enable voice once two signed-in players are seated and sends the choice to late arrivals', async () => {

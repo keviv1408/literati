@@ -73,6 +73,7 @@ const { hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
 const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
+const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const { cancelLobbyTimer } = require('../matchmaking/lobbyTimer');
 const liveGamesStore = require('../liveGames/liveGamesStore');
 const {
@@ -575,20 +576,8 @@ const _closureChecks = new Map();
  * @param {string} roomCode
  * @returns {Promise<{host_user_id: string, status: string, player_count: number, is_matchmaking: boolean, spectator_token: string}|null>}
  */
-async function fetchRoomMetaWithToken(roomCode) {
-  try {
-    const supabase = getSupabase();
-    const { data: room, error } = await supabase
-      .from('rooms')
-      .select('host_user_id, status, player_count, is_matchmaking, memory_hints_enabled, voice_enabled, spectator_token')
-      .eq('code', roomCode)
-      .maybeSingle();
-
-    if (error || !room) return null;
-    return room;
-  } catch {
-    return null;
-  }
+function fetchRoomMetaWithToken(roomCode) {
+  return fetchRoomMeta(roomCode, true);
 }
 
 /**
@@ -596,14 +585,14 @@ async function fetchRoomMetaWithToken(roomCode) {
  * @param {string} roomCode
  * @returns {Promise<{id: string, host_user_id: string|null, host_guest_id: string|null, status: string, player_count: number, is_matchmaking: boolean}|null>}
  */
-async function fetchRoomMeta(roomCode) {
+async function fetchRoomMeta(roomCode, withToken = false) {
   try {
     const supabase = getSupabase();
-    const { data: room, error } = await supabase
-      .from('rooms')
-      .select('id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled, voice_enabled')
-      .eq('code', roomCode)
-      .maybeSingle();
+    const columns = 'id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled';
+    const { data: room, error } = await withRoomVoiceColumn(includeVoice =>
+      supabase.from('rooms')
+        .select(columns + (withToken ? ', spectator_token' : '') + (includeVoice ? ', voice_enabled' : ''))
+        .eq('code', roomCode).maybeSingle());
 
     if (error || !room) return null;
     return room;
@@ -1898,7 +1887,7 @@ function attachRoomSocketServer(httpServer) {
       ws.send(JSON.stringify({
         type: 'connected', userId, role: 'spectator',
         memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true,
-        voiceEnabled: dbRoom.voice_enabled === true,
+        voiceEnabled: dbRoom.voice_enabled,
       }));
 
       // Send the current player list so spectators see who is already in the lobby.
@@ -2001,7 +1990,7 @@ function attachRoomSocketServer(httpServer) {
     ws.send(JSON.stringify({
       type: 'connected', userId,
       memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true,
-      voiceEnabled: dbRoom.voice_enabled === true,
+      voiceEnabled: dbRoom.voice_enabled,
     }));
 
     // ── Broadcast updated player list to ALL clients (players + spectators) ──
