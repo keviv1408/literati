@@ -1,12 +1,14 @@
 name: e2e-soak
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
   pull-requests: read
 concurrency:
-  group: e2e-soak-${{ github.event.pull_request.number || github.ref }}
+  group: e2e-soak-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   changes:
