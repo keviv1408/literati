@@ -54,7 +54,11 @@ async function _account(sql, api) {
   const { rows: [account] } = await sql.query(`
     select u.id, p.display_name, i.provider from auth.identities i join auth.users u on u.id = i.user_id
     left join public.user_profiles p on p.id = u.id
-    where not coalesce(u.is_anonymous, false) and u.deleted_at is null order by u.id, i.provider limit 1
+    left join public.user_stats s on s.user_id = u.id
+    where not coalesce(u.is_anonymous, false) and u.deleted_at is null
+    order by coalesce(s.games_completed, 0) +
+      (select count(*) from public.reward_finishes f where f.credited_account = u.id and f.receipt is not null) desc,
+      u.id, i.provider limit 1
   `);
   if (!account) return false;
   const { data: { user }, error } = await api.auth.admin.getUserById(account.id);
@@ -66,10 +70,10 @@ async function _account(sql, api) {
   assert.ok(account.display_name);
   assert.equal(profile.data.id, user.id);
   assert.equal(profile.data.display_name, account.display_name);
-  return true;
+  return _rewards(sql, api, account.id);
 }
 
-async function _rewards(sql, api) {
+async function _rewards(sql, api, accountId) {
   const { rows: [stats] } = await sql.query(`
     select s.user_id, s.games_played, s.games_completed, s.wins, s.losses,
            s.declarations_correct, s.declarations_incorrect, s.declarations_attempted,
@@ -77,9 +81,9 @@ async function _rewards(sql, api) {
            (select count(*)::int from public.reward_finishes f
             where f.credited_account = s.user_id and f.receipt is not null) as claimed
     from public.user_stats s join public.user_profiles p on p.id = s.user_id
-    order by s.games_completed desc, claimed desc, s.user_id limit 1
-  `);
-  if (!stats) return false;
+    where s.user_id = $1
+  `, [accountId]);
+  assert.ok(stats);
   const { user_id, deck_id, avatar_id, claimed, ...counters } = stats;
   const result = await api.from('user_stats').select(Object.keys(counters).join(',')).eq('user_id', user_id).single();
   if (result.error) throw result.error;
@@ -128,8 +132,8 @@ async function _main() {
   try {
     for (const [description, check] of [
       ['Writer grants, checkpoint privacy and signup triggers', _access],
-      ['Saved game', _game], ['Account, Auth identity and profile', _account],
-      ['Player stats and unlocked rewards', _rewards], ['Custom taunt WAV playback', _taunt],
+      ['Saved game', _game], ['Player account, Auth identity, profile, stats and rewards', _account],
+      ['Custom taunt WAV playback', _taunt],
     ]) {
       try {
         const result = await check(sql, api);
