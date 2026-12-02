@@ -144,7 +144,7 @@ describe('requireAuth (guest session)', () => {
   });
 
   it('returns 401 for an unknown / invalid token', async () => {
-    const mock = buildMockSupabase({ data: { user: null }, error: { message: 'bad' } });
+    const mock = buildMockSupabase({ data: { user: null }, error: { status: 401, message: 'bad' } });
     const { auth } = freshModules(mock);
     const app = buildTestApp(auth.requireAuth);
 
@@ -188,7 +188,7 @@ describe('requireAuth (Supabase JWT)', () => {
   });
 
   it('returns 401 when Supabase reports an error', async () => {
-    const mock = buildMockSupabase({ data: { user: null }, error: { message: 'bad jwt' } });
+    const mock = buildMockSupabase({ data: { user: null }, error: { status: 401, message: 'bad jwt' } });
     const { auth } = freshModules(mock);
     const app = buildTestApp(auth.requireAuth);
 
@@ -199,7 +199,7 @@ describe('requireAuth (Supabase JWT)', () => {
     expect(res.status).toBe(401);
   });
 
-  it('returns 401 (not 500) when Supabase throws an exception', async () => {
+  it('keeps an unavailable auth service retryable', async () => {
     jest.resetModules();
     const { _setSupabaseClient } = require('../db/supabase');
     _setSupabaseClient({
@@ -216,7 +216,7 @@ describe('requireAuth (Supabase JWT)', () => {
       .get('/test')
       .set('Authorization', 'Bearer anything');
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(500);
   });
 });
 
@@ -274,7 +274,7 @@ describe('optionalAuth middleware', () => {
   });
 
   it('sets req.user to null for an unknown token and returns 200', async () => {
-    const mock = buildMockSupabase({ data: { user: null }, error: { message: 'bad' } });
+    const mock = buildMockSupabase({ data: { user: null }, error: { status: 401, message: 'bad' } });
     const { auth } = freshModules(mock);
     const app = buildTestApp(auth.optionalAuth);
 

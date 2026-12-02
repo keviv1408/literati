@@ -29,7 +29,7 @@ const {
 const { findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
 const { getGame } = require('../game/gameStore');
 const { getGuestSession } = require('../sessions/guestSessionStore');
-const { roomClients, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
+const { roomClients, isLobbyFullFor, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
 const { requireAuth, extractBearerToken } = require('../middleware/auth');
 const {
   blockPlayer,
@@ -348,6 +348,7 @@ router.get('/:code', async (req, res) => {
  * Response 401: unauthenticated
  * Response 403: { error: 'You have been removed from this room and cannot rejoin' }
  * Response 404: { error: 'Room not found' }
+ * Response 409: { error: 'Room is full' }
  * Response 410: { error: 'This room is no longer accepting players' }
  */
 router.post('/:code/join', requireAuth, async (req, res) => {
@@ -403,6 +404,8 @@ router.post('/:code/join', requireAuth, async (req, res) => {
       }
     } else if (room.status !== ROOM_STATUS.WAITING && room.status !== ROOM_STATUS.STARTING) {
       return res.status(410).json({ error: 'This room is no longer accepting players' });
+    } else if (isLobbyFullFor(roomCode, room.player_count, playerId)) {
+      return res.status(409).json({ error: 'Room is full' });
     }
 
     return res.status(200).json({ allowed: true, roomCode: room.code });

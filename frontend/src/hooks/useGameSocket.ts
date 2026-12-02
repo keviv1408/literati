@@ -142,6 +142,7 @@ export type PartialSelectionPayload =
 export interface UseGameSocketReturn {
   rewardReceipt?: string;
   wsStatus: GameWsStatus;
+  stopCode: number | null;
   myPlayerId: string | null;
   myHand: CardId[];
   /** Every ask this game, oldest first. Seeded from game_init, appended on ask_result. */
@@ -364,6 +365,7 @@ export function useGameSocket({
 }: UseGameSocketOptions): UseGameSocketReturn {
   const [rewardReceipt, setRewardReceipt] = useState<string>();
   const [wsStatus, setWsStatus]         = useState<GameWsStatus>('idle');
+  const [stopCode, setStopCode] = useState<number | null>(null);
   const [myPlayerId, setMyPlayerId]      = useState<string | null>(null);
   const [myHand, setMyHand]              = useState<CardId[]>([]);
   const [askHistory, setAskHistory] = useState<AskRecord[]>([]);
@@ -874,6 +876,7 @@ export function useGameSocket({
       onMessage,
       onStatus: (status, stop) => {
         setWsStatus(status);
+        setStopCode(stop?.code ?? null);
         if (status === 'reconnecting' || status === 'error') _resetAskPlayback();
         if (status === 'connecting') setError(null);
         if (status !== 'error') return;
@@ -899,6 +902,7 @@ export function useGameSocket({
       socketRef.current = null;
       // close() is silent, so nothing else marks the hook as unconnected.
       setWsStatus('idle');
+      setStopCode(null);
       _resetAskPlayback();
     };
   }, [roomCode, playerIdentity, guestRecoveryKey, setError]);
@@ -1013,6 +1017,7 @@ export function useGameSocket({
   return {
     rewardReceipt,
     wsStatus,
+    stopCode,
     myPlayerId,
     myHand,
     askHistory,

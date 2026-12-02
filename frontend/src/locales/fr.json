@@ -437,6 +437,10 @@
     "player": "Joueur"
   },
   "lobby": {
+    "roomFull": "Le salon est complet",
+    "allSeatsTaken": "Toutes les places de ce salon sont prises.",
+    "gameAlreadyStarted": "La partie a déjà commencé",
+    "seatsClosedAfterStart": "Les places sont attribuées avant le début de la partie.",
     "newHost": "{{name}} est désormais l’hôte.",
     "startWithBots_one": "Lancer avec {{count}} robot",
     "startWithBots_other": "Lancer avec {{count}} robots",

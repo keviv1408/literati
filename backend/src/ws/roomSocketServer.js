@@ -56,6 +56,9 @@
  * 4001 — Unauthorized (missing or invalid token)
  * 4004 — Room not found
  * 4005 — Room not accepting connections
+ * 4007 — Game already started
+ * 4009 — Room is full
+ * 4500 — Temporary admission failure
  * 4010 — Kicked by host
  */
 
@@ -74,6 +77,8 @@ const { hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
 const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
+const { getGame } = require('../game/gameStore');
+const { verifyAccountToken } = require('../sessions/verifyAccountToken');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const {
   HOST_RECONNECT_WINDOW_MS,
@@ -214,6 +219,11 @@ function getRoomClientMap(roomCode) {
     roomClients.set(roomCode, new Map());
   }
   return roomClients.get(roomCode);
+}
+
+function isLobbyFullFor(roomCode, playerCount, userId) {
+  const clients = roomClients.get(roomCode);
+  return clients != null && clients.size >= playerCount && !clients.has(userId);
 }
 
 function _hasConnectedHost(clients) {
@@ -473,20 +483,14 @@ async function resolveUserFromToken(token) {
   }
 
   // 2. Supabase JWT
-  try {
-    const supabase = getSupabase();
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data?.user) return null;
-
-    const { user } = data;
-    return {
-      userId: user.id,
-      ...await getSocketProfile(supabase, user),
-      isGuest: false,
-    };
-  } catch {
-    return null;
-  }
+  const supabase = getSupabase();
+  const user = await verifyAccountToken(supabase, token);
+  if (!user) return null;
+  return {
+    userId: user.id,
+    ...await getSocketProfile(supabase, user),
+    isGuest: false,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -503,19 +507,14 @@ const _closureChecks = new Map();
  * @returns {Promise<{id: string, host_user_id: string|null, host_guest_id: string|null, status: string, player_count: number, is_matchmaking: boolean}|null>}
  */
 async function fetchRoomMeta(roomCode) {
-  try {
-    const supabase = getSupabase();
-    const columns = 'id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled';
-    const { data: room, error } = await withRoomVoiceColumn(includeVoice =>
-      supabase.from('rooms')
-        .select(columns + (includeVoice ? ', voice_enabled' : ''))
-        .eq('code', roomCode).maybeSingle());
-
-    if (error || !room) return null;
-    return room;
-  } catch {
-    return null;
-  }
+  const supabase = getSupabase();
+  const columns = 'id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled';
+  const { data: room, error } = await withRoomVoiceColumn(includeVoice =>
+    supabase.from('rooms')
+      .select(columns + (includeVoice ? ', voice_enabled' : ''))
+      .eq('code', roomCode).maybeSingle());
+  if (error) throw error;
+  return room;
 }
 
 const LOBBY_SETTINGS = {
@@ -1098,7 +1097,13 @@ async function handleStartGame(ctx) {
 
   try {
     // ── Fetch full room metadata from Supabase ────────────────────────────────
-    const dbRoom = await fetchRoomMetaFull(roomCode);
+    let dbRoom;
+    try {
+      dbRoom = await fetchRoomMetaFull(roomCode, true);
+    } catch {
+      ws.send(JSON.stringify({ type: 'error', message: 'Failed to start game. Please try again.' }));
+      return;
+    }
     if (!dbRoom || dbRoom.is_matchmaking) {
       ws.send(JSON.stringify({ type: 'error', message: 'Room not found' }));
       return;
@@ -1521,7 +1526,13 @@ function attachRoomSocketServer(httpServer) {
     }
 
     // ── Resolve identity from bearer token ─────────────────────────────────
-    const userInfo = await resolveUserFromToken(token);
+    let userInfo;
+    try {
+      userInfo = await resolveUserFromToken(token);
+    } catch {
+      closeWithNotice(ws, 4500, 'Could not verify session');
+      return;
+    }
     if (ws.readyState !== 1) return;
     if (!userInfo) {
       closeWithNotice(ws, 4001, 'Unauthorized');
@@ -1544,6 +1555,9 @@ function attachRoomSocketServer(httpServer) {
     let dbRoom;
     try {
       dbRoom = await fetchRoomMeta(roomCode);
+    } catch {
+      closeWithNotice(ws, 4500, 'Could not look up room');
+      return;
     } finally {
       ws.off('close', forgetLookup);
       forgetLookup();
@@ -1552,6 +1566,15 @@ function attachRoomSocketServer(httpServer) {
     if (ws.readyState !== 1 /* OPEN */) return;
     if (!dbRoom || dbRoom.is_matchmaking) {
       closeWithNotice(ws, 4004, 'Room not found');
+      return;
+    }
+    // The opening roster may have been frozen while this socket awaited the room row.
+    if (_startingRooms.has(roomCode)) {
+      closeWithNotice(ws, 4500, 'Game start is pending');
+      return;
+    }
+    if (dbRoom.status === 'in_progress' || getGame(roomCode)?.status === 'active') {
+      closeWithNotice(ws, 4007, 'Game already started');
       return;
     }
     if (!JOINABLE_STATUSES.includes(dbRoom.status)) {
@@ -1569,6 +1592,11 @@ function attachRoomSocketServer(httpServer) {
     const clients = getRoomClientMap(roomCode);
     const playerCount = meta ? meta.playerCount : 6;
     const existingEntry = clients.get(userId);
+    // Keep this check and clients.set synchronous so two joins cannot take the last seat.
+    if (isLobbyFullFor(roomCode, playerCount, userId)) {
+      closeWithNotice(ws, 4009, 'Room is full');
+      return;
+    }
 
     // ── Determine host status ───────────────────────────────────────────────
     // A reconnecting player keeps the crown the lobby gave them, even after a transfer the row may not reflect yet.
@@ -1864,6 +1892,7 @@ module.exports = {
   closeCancelledLobby,
   attachRoomSocketServer,
   recentlyLeftLobby,
+  isLobbyFullFor,
 
   // Exported for unit testing:
   roomClients,

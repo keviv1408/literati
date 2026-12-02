@@ -18,10 +18,8 @@ const request = require('supertest');
 // the in-memory store are predictable.
 function loadApp(mockSupabase) {
   jest.resetModules();
-  if (mockSupabase) {
-    const { _setSupabaseClient } = require('../db/supabase');
-    _setSupabaseClient(mockSupabase);
-  }
+  const { _setSupabaseClient } = require('../db/supabase');
+  _setSupabaseClient(mockSupabase ?? buildMockSupabase({ data: { user: null }, error: { status: 401 } }));
   const { stopCleanupTimer, _clearStore } = require('../sessions/guestSessionStore');
   _clearStore();
   stopCleanupTimer();

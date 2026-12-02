@@ -124,12 +124,12 @@ describe('useRoomSocket', () => {
       expect(result.current.wsStatus).toBe('idle');
     });
 
-    it('stays idle and does not open a socket when sessionId is null', () => {
+    it('tries the cached token while the HTTP session id is unavailable', () => {
       const { result } = renderHook(() =>
         useRoomSocket({ roomCode: 'ABC123', sessionId: null })
       );
-      expect(wsInstances).toHaveLength(0);
-      expect(result.current.wsStatus).toBe('idle');
+      expect(wsInstances).toHaveLength(1);
+      expect(result.current.wsStatus).toBe('connecting');
     });
 
     it('stays idle when both roomCode and sessionId are null', () => {

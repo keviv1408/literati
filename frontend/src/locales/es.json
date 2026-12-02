@@ -437,6 +437,10 @@
     "player": "Jugador"
   },
   "lobby": {
+    "roomFull": "La sala está llena",
+    "allSeatsTaken": "Todos los asientos de esta sala están ocupados.",
+    "gameAlreadyStarted": "La partida ya empezó",
+    "seatsClosedAfterStart": "No se puede entrar una vez que ha empezado la partida.",
     "newHost": "{{name}} ahora es el anfitrión.",
     "startWithBots_one": "Empezar con {{count}} bot",
     "startWithBots_other": "Empezar con {{count}} bots",

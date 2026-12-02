@@ -27,7 +27,7 @@ function _render(initial: Props) {
   });
 }
 
-const RECOVERY_CALLS = ['clearRoomMembership:ABC123', 'invalidateGuestToken', 'retry'];
+const RECOVERY_CALLS = ['invalidateGuestToken', 'retry'];
 
 beforeEach(() => {
   mockCalls.length = 0;
@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 
 describe('useLobbyRecovery', () => {
-  it('clears the membership, drops the token and retries once on a 4001, recovering on that render', () => {
+  it('keeps the membership, drops the token and retries once on a 4001, recovering on that render', () => {
     const seen: boolean[] = [];
     const { result } = renderHook(
       (props: Props) => {

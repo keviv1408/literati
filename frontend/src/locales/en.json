@@ -433,6 +433,10 @@
     "player": "Player"
   },
   "lobby": {
+    "roomFull": "Room is full",
+    "allSeatsTaken": "Every seat in this room is taken.",
+    "gameAlreadyStarted": "Game already started",
+    "seatsClosedAfterStart": "Seats are closed once play begins.",
     "newHost": "{{name}} is now the host.",
     "startWithBots_one": "Start with {{count}} bot",
     "startWithBots_other": "Start with {{count}} bots",

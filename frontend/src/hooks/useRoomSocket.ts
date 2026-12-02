@@ -40,7 +40,7 @@
  *
  * @param options.roomCode 6-char room code to join.
  * @param options.sessionId Caller's backend identity (guest sessionId or
- * Supabase user id). Pass null to skip connecting.
+ * Supabase user id), when validated by HTTP.
  * @param options.bearerToken Auth token passed as ?token= query param.
  * Pass null to skip connecting (server will reject).
  * @param options.onKicked Optional callback fired once when the server
@@ -100,8 +100,7 @@ export interface UseRoomSocketOptions {
    * - guest: the sessionId returned by POST /api/auth/guest
    * - registered: the Supabase user UUID from session.user.id
    *
-   * Pass null while the session is still loading; the hook will not connect
-   * until a non-null value is provided.
+   * May be null when the cached bearer token still needs socket confirmation.
    */
   sessionId: string | null;
   /**
@@ -217,6 +216,7 @@ export interface UseRoomSocketResult {
    * Cleared when a new WebSocket connection is opened.
    */
   lastError: string | null;
+  lastErrorCode: string | undefined;
   /** Increments on every server error frame, including repeats of the same message. */
   errorSeq: number;
   /** Close code the server stopped the socket with. Null on every new connection and while not in 'error'. */
@@ -254,7 +254,7 @@ export function useRoomSocket({
   const [isKicked, setIsKicked] = useState(false);
   const [lobbyTimer, setLobbyTimer] = useState<LobbyTimerState | null>(null);
   const [lobbyStarting, setLobbyStarting] = useState(false);
-  const [lastError, setLastError] = useState<string | null>(null);
+  const [lastError, setLastError] = useState<{ message: string; code?: string } | null>(null);
   const [errorSeq, setErrorSeq] = useState(0);
   const [stopCode, setStopCode] = useState<number | null>(null);
   const [hostChangedEvent, setHostChangedEvent] = useState<HostChangedEvent | null>(null);
@@ -267,7 +267,7 @@ export function useRoomSocket({
   if (previousRoom.roomCode !== roomCode || previousRoom.sessionId !== sessionId || previousRoom.hasToken !== hasToken) {
     setPreviousRoom({ roomCode, sessionId, hasToken });
     // Keep the roster during reconnects to the same room.
-    if (roomCode && sessionId && hasToken) {
+    if (roomCode && hasToken) {
       setPlayers([]);
       setMyPlayerId(null);
       setIsKicked(false);
@@ -298,11 +298,8 @@ export function useRoomSocket({
   });
 
   useEffect(() => {
-    // Don't connect until we have a room code, session ID, and bearer token.
-    // bearerToken is set one render after sessionId (via a useEffect in the
-    // page component), so guarding on it prevents a wasted WS attempt that
-    // the backend would reject with 4001 (Unauthorized).
-    if (!roomCode || !sessionId || !hasToken) return;
+    // A cached guest token can still authenticate when the HTTP session check times out.
+    if (!roomCode || !hasToken) return;
 
     // Build WebSocket URL.
     // The room WS server listens at /ws/room/<ROOMCODE>; the room code is
@@ -313,7 +310,7 @@ export function useRoomSocket({
     const roomUrl = `${wsBase}/ws/room/${roomCode.toUpperCase()}`;
 
     const failWith = (code: number, reason: string) => {
-      setLastError(reason || null);
+      setLastError(reason ? { message: reason } : null);
       setErrorSeq((n) => n + 1);
       setStopCode(code);
       setWsStatus('error');
@@ -487,7 +484,7 @@ export function useRoomSocket({
           setVoiceSaving(false);
           const errMessage = msg.message as string | undefined;
           if (typeof errMessage === 'string') {
-            setLastError(errMessage);
+            setLastError({ message: errMessage, code: typeof msg.code === 'string' ? msg.code : undefined });
             setErrorSeq((n) => n + 1);
           }
           break;
@@ -608,7 +605,8 @@ export function useRoomSocket({
     startGame,
     lobbyTimer,
     lobbyStarting,
-    lastError,
+    lastError: lastError?.message ?? null,
+    lastErrorCode: lastError?.code,
     errorSeq,
     stopCode,
     hostChangedEvent,

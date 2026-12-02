@@ -49,13 +49,22 @@ test('an invited player returns to their own seat and hand after closing the gam
     const gameUrl = guest.url();
     await guest.close();
     const returning = await invitee.newPage();
-    await returning.goto(gameUrl, { waitUntil: 'domcontentloaded' });
+    const code = new URL(inviteUrl).pathname.split('/').pop();
+    await returning.route('**/api/rooms/' + code, route => route.fulfill({ status: 503 }), { times: 1 });
+    await returning.goto(inviteUrl, { waitUntil: 'domcontentloaded' });
+    await expect(returning.getByTestId('connection-error-screen')).toBeVisible();
+    await expect(returning.getByTestId('join-name-input')).toHaveCount(0);
     await expect.poll(() => _playerState(returning), { timeout: 30_000 }).toEqual(guestState);
     await returning.reload({ waitUntil: 'domcontentloaded' });
     await expect.poll(() => _playerState(returning), { timeout: 30_000 }).toEqual(guestState);
 
     const viewer = await browser.newPage();
     try {
+      await viewer.goto(inviteUrl);
+      await expect(viewer.getByRole('heading', { name: 'Game already started' })).toBeVisible();
+      await expect(viewer.getByTestId('card-hand')).toHaveCount(0);
+      await viewer.getByRole('button', { name: 'Back to Home' }).click();
+      await expect(viewer).toHaveURL(new URL('/', inviteUrl).href);
       for (const url of [inviteUrl, gameUrl]) {
         await viewer.goto(url + '?spectate=1');
         await expect(viewer.getByRole('heading', { name: '404', exact: true })).toBeVisible();
