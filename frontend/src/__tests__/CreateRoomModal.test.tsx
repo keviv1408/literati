@@ -60,7 +60,6 @@ const MOCK_ROOM: Room = {
   id: 'room-uuid-1234',
   code: 'ABCD12',
   invite_code: 'abcdef1234567890',
-  spectator_token: 'spectatortoken12345678901234567890ab',
   host_user_id: 'user-uuid-5678',
   player_count: 6,
   card_removal_variant: 'remove_7s',

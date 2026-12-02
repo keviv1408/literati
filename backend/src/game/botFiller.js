@@ -71,8 +71,7 @@ function _generateUniqueBotKey(usedKeys) {
 /**
  * Generate bot seat descriptors for all unoccupied seats in a lobby.
  *
- * Returns an array of LobbySeat-shaped objects (matching lobbyManager's
- * expected shape) — one per empty seat.
+ * Returns a seat descriptor for each empty seat.
  *
  * BALANCE GUARANTEE
  * -----------------

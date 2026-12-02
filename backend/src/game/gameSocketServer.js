@@ -39,11 +39,9 @@
  * Only the final `ask_card` message is processed. The server guarantees:
  * • Validation errors (NOT_YOUR_TURN, ALREADY_HELD, SAME_TEAM, …) are
  * returned ONLY to the sending WebSocket connection — never broadcast.
- * • Spectator game-action attempts return a SPECTATOR error ONLY to the
- * spectator's connection — never broadcast to player connections.
  * • Unrecognised message types (e.g. any "preview" message) are rejected
  * with UNKNOWN_TYPE ONLY to the sender.
- * • Valid asks publish the result and public state changes to players and spectators.
+ * • Valid asks publish the result and public state changes to players.
  * • `hand_update` is sent ONLY to the two players whose hands changed.
  * ──────────────────────────────────────────────────────────────────────────
  *
@@ -58,7 +56,6 @@
  * lastMove, declaredSuits, winner } }
  * { type: 'game_players', players: [...] }
  * With updates=delta-v1, the full init is followed by { type: 'game_delta', state?, players? }.
- * Spectators also receive { type: 'spectator_delta', hands?, moveHistory? } with newly appended moves.
  * Compact clients count down from expiresAt and receive no periodic timer frames.
  * { type: 'ask_result', askerId, targetId, cardId, success, newTurnPlayerId }
  * { type: 'declaration_result', declarerId, halfSuitId, correct, winningTeam,
@@ -125,19 +122,19 @@ const { getSocketProfile } = require('../sessions/accountProfile');
 const { WebSocketServer } = require('ws');
 const {
   enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
-  sendGameInit, sendSpectatorInit, isSpectatorConnection,
+  sendGameInit,
 } = require('./gameBroadcast');
 const url = require('url');
+const GAME_SOCKET_PATH = /^\/ws\/game\/([A-Za-z0-9]{6})$/;
 const crypto = require('crypto');
 
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const rateLimiter = require('../ws/rateLimiter');
 const { getAskTiming } = require('./askTiming');
-const { closeWithNotice } = require('../ws/closeWs');
+const { closeWithNotice, rejectSpectatorConnection } = require('../ws/closeWs');
 const { gameGeneration } = require('./gameJournal');
 const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
 const { getSupabaseClient } = require('../db/supabase');
-const liveGamesStore = require('../liveGames/liveGamesStore');
 const { _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
@@ -429,7 +426,6 @@ const _declarationSelections = new Map();
  */
 const _botControlledDeclarations = new Map();
 
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -465,43 +461,6 @@ async function resolveUser(token) {
       ...await getSocketProfile(supabase, user),
       isGuest:     false,
     };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Validate a spectator token against the room in Supabase.
- *
- * The spectator token is the 32-char hex value stored in rooms.spectator_token.
- * It is included in the spectator link shared by the host:
- * /spectate/<TOKEN> → frontend resolves roomCode → WS ?spectatorToken=<TOKEN>
- *
- * Returns the minimal room record { id, code, status } if valid, null otherwise.
- *
- * @param {string} roomCode The 6-char room code from the WS URL path.
- * @param {string} spectatorToken The token to validate (case-insensitive).
- * @returns {Promise<{id: string, code: string, status: string}|null>}
- */
-async function resolveSpectatorToken(roomCode, spectatorToken) {
-  if (!spectatorToken || typeof spectatorToken !== 'string') return null;
-
-  const token = spectatorToken.toUpperCase();
-
-  // Spectator tokens are exactly 32 uppercase hex characters.
-  if (!/^[0-9A-F]{32}$/.test(token)) return null;
-
-  try {
-    const supabase = getSupabaseClient();
-    const { data: room, error } = await supabase
-      .from('rooms')
-      .select('id, code, status')
-      .eq('code', roomCode)
-      .eq('spectator_token', token)
-      .maybeSingle();
-
-    if (error || !room) return null;
-    return room;
   } catch {
     return null;
   }
@@ -566,7 +525,7 @@ function scheduleBotTurnIfNeeded(gs, elapsedMs = 0, minimumDelayMs = 0) {
  * existing client code that reads { playerId, durationMs, expiresAt }.
  * - `timer_start` / `timer_tick` / `timer_threshold` (every 1 s, plus a
  * one-time threshold event at ≤10 s) via timerService — broadcast to ALL
- * players AND spectators in the room.
+ * players in the room.
  *
  * @param {Object} gs
  */
@@ -585,7 +544,7 @@ function scheduleTurnTimerIfNeeded(gs) {
 
   // Start the countdown via timerService.
   // timerService handles: 1-second tick events, ≤10 s threshold event, and
-  // the expiry callback — all broadcast to ALL connections (players + spectators).
+  // the expiry callback — all broadcast to ALL connections.
   const { expiresAt } = timerService.startCountdownTimer(
     roomCode,
     'turn',
@@ -721,11 +680,10 @@ function cancelTurnTimer(roomCode) {
  * 2. Starts a 60-second DECLARATION_PHASE_TIMEOUT_MS timer that calls
  * `executeTimedOutTurn` on expiry (same as the original turn timer).
  * 3. Emits real-time `timer_tick` events every 1 second AND a `timer_threshold`
- * event at ≤10 s via timerService — broadcast to ALL players and spectators.
+ * event at ≤10 s via timerService — broadcast to ALL players.
  * (Only the timer countdown is broadcast; the card-assignment choices remain
  * private until the player submits or times out.)
- * 4. Broadcasts a `declaration_timer` event to ALL connections (players +
- * spectators) so the entire table sees the declaration countdown.
+ * 4. Broadcasts a `declaration_timer` event to all seated players.
  *
  * Uses the shared countdown timer service for start, tick, and expiry events.
  *
@@ -738,7 +696,7 @@ function startDeclarationPhaseTimer(roomCode, playerId) {
 
   // Start the 60-second countdown via timerService.
   // Broadcasts `timer_start`, `timer_tick` (every 1 s), and `timer_threshold`
-  // (once at ≤10 s) to ALL connections (players + spectators).
+  // (once at ≤10 s) to ALL connections.
   const { expiresAt } = timerService.startCountdownTimer(
     roomCode,
     'declaration',
@@ -757,7 +715,7 @@ function startDeclarationPhaseTimer(roomCode, playerId) {
   _turnTimers.set(roomCode, { playerId, expiresAt, isDeclarationPhase: true });
 
   // Broadcast the legacy `declaration_timer` event to ALL connections
-  // (players + spectators) so everyone on the table can show the 60-second
+  // (players) so everyone on the table can show the 60-second
   // countdown. Only the assignment details remain private — this event only
   // carries { playerId, durationMs, expiresAt }.
   broadcastToGame(roomCode, {
@@ -905,7 +863,6 @@ const _abandonGameIfAllBots = _serializeAction(async (roomCode) => {
   broadcastStateUpdate(gs);
   broadcastToGame(roomCode, { type: 'room_dissolved', reason: 'all_bots' });
 
-  liveGamesStore.removeGame(roomCode);
   _clearRoomRuntimeState(roomCode);
   clearBlocklistRoom(roomCode);
   deleteGame(roomCode);
@@ -920,8 +877,7 @@ const _abandonGameIfAllBots = _serializeAction(async (roomCode) => {
  * `choose_next_turn` message, the server auto-selects a random eligible
  * player.
  *
- * Broadcasts `post_declaration_timer` to ALL connected clients (players +
- * spectators) so the entire table sees the countdown.
+ * Broadcasts `post_declaration_timer` to all seated players.
  *
  * @param {string} roomCode - Room the game is running in
  * @param {string} declarerId - The player who just made the declaration
@@ -979,7 +935,7 @@ function startPostDeclarationTimer(roomCode, declarerId, eligiblePlayers) {
 
   _postDeclarationTimers.set(roomCode, { timerId, expiresAt, declarerId, eligiblePlayers });
 
-  // Broadcast timer start to ALL clients (players + spectators).
+  // Broadcast timer start to ALL clients.
   broadcastToGame(roomCode, {
     type:            'post_declaration_timer',
     declarerId,
@@ -1464,14 +1420,12 @@ function cancelReconnectWindow(roomCode, playerId) {
  * 60-second turn timer concurrently (`turn_timer` → `turn_timer_tick`
  * → `bot_takeover`).
  *
- * Spectators disconnecting are silently ignored.
  *
  * @param {string} roomCode
  * @param {string} playerId
- * @param {boolean} isSpectator
  */
-function handlePlayerDisconnect(roomCode, playerId, isSpectator) {
-  if (isSpectator) return; // spectator disconnect is silent
+function handlePlayerDisconnect(roomCode, playerId) {
+  if (!getGame(roomCode)?.players.some(player => player.playerId === playerId)) return;
 
   // Notify remaining clients
   broadcastToGame(roomCode, { type: 'player_disconnected', playerId }, playerId);
@@ -1879,8 +1833,6 @@ function _turnOnHold(gs, ws) {
  * `ask_result`, `game_state`, and `game_players`.
  * 4. `hand_update` is sent only to the two affected players (asker and
  * target) via `broadcastStateUpdate(gs, changedHands)`.
- * 5. Spectators are blocked one layer up: the `ws.on('message')` handler
- * returns a SPECTATOR error to the spectator's WS only if they try to
  * send any message, never reaching this function.
  * 6. Unrecognised message types (e.g. any future "preview" event) are
  * rejected with UNKNOWN_TYPE at the switch-default handler — only to
@@ -2323,7 +2275,7 @@ async function _handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
  * @param {string} halfSuitId
  */
 function _deliverRewards(gs, connections = getRoomConnections(gs.roomCode)) {
-  const players = new Map([...connections].filter(([id,ws]) => !isSpectatorConnection(gs,id,ws)));
+  const players = new Map([...connections].filter(([id,ws]) => gs.players.some(player => player.playerId === id)));
   if (!players.size) return;
   void deliverGuestReceipts(getSupabaseClient(), gameGeneration(gs), players, sendJson)
     .catch(() => console.warn('[rewards] Guest receipt delivery deferred to results recovery'));
@@ -2382,11 +2334,6 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
   // ── handle newly eliminated players ───────────────────────────
   _processNewlyEliminatedPlayers(gs, newlyEliminated ?? []);
 
-  // Update live games store with new scores
-  if (liveGamesStore.get(roomCode)) {
-    liveGamesStore.updateGame(roomCode, { scores: { ...gs.scores } });
-  }
-
   // Handle game over
   if (gs.status === 'completed') {
     console.log(
@@ -2400,7 +2347,6 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
       tiebreakerWinner: gs.tiebreakerWinner,
       scores:           { ...gs.scores },
     });
-    liveGamesStore.removeGame(roomCode);
     clearDisconnectRoom(roomCode);
     clearRoomPartialSelections(roomCode);
     _openRematchVote(gs);
@@ -2505,11 +2451,6 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
   // ── handle newly eliminated players ───────────────────────────
   _processNewlyEliminatedPlayers(gs, newlyEliminated ?? []);
 
-  // ── Update live games store with new scores ──────────────────────────────
-  if (liveGamesStore.get(roomCode)) {
-    liveGamesStore.updateGame(roomCode, { scores: { ...gs.scores } });
-  }
-
   // Handle game over
   if (gs.status === 'completed') {
     console.log(
@@ -2523,9 +2464,6 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
       tiebreakerWinner: gs.tiebreakerWinner,
       scores:           { ...gs.scores },
     });
-
-    // ── Remove game from live games store (game has ended) ─────────────────
-    liveGamesStore.removeGame(roomCode);
 
     // ── Clean up all pending disconnect timers and reclaim queue ──
     // Cancel any outstanding reconnect windows (avoids dangling setTimeout
@@ -2599,17 +2537,11 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
 
 /**
  * Broadcast live card-assignment progress from the declarant to all other
- * connected clients (players + spectators).
+ * connected clients.
  *
  * This is a fire-and-forget operation: no game state is mutated, no
  * persistence occurs, and no response is sent back to the sender.
  *
- * ── Why we broadcast to spectators ──────────────────────────────────────────
- * In physical Literature the declaration is announced aloud for everyone in
- * the room to hear. Spectators therefore have the same right to observe the
- * declaration in progress as the opposing team does. The assignment being
- * streamed here is the SAME information that will appear in the final
- * `declaration_result` broadcast, so no extra information is leaked.
  * ──────────────────────────────────────────────────────────────────────────
  *
  * @param {string} roomCode The room the game is running in.
@@ -2695,7 +2627,7 @@ async function _resetHostRematch(db, roomId, hostId) {
   try {
     const { data, error } = await withRoomVoiceColumn(includeVoice => db.from('rooms')
       .update({ status: 'waiting', game_state: null, ...(includeVoice && { voice_enabled: false }) })
-      .eq('id', roomId).eq('status', 'completed').eq('is_matchmaking', false).eq('host_user_id', hostId)
+      .eq('id', roomId).eq('status', 'completed').eq('is_matchmaking', false).eq('legacy_public_code', false).eq('host_user_id', hostId)
       .select('id').maybeSingle());
     if (error) throw error;
     return data ? 'waiting' : null;
@@ -2703,7 +2635,7 @@ async function _resetHostRematch(db, roomId, hostId) {
     // A lost write response can leave the original room waiting with its vote still on screen.
     console.error('[game-ws] Checking room after rematch reset failed:', err.message);
     const { data, error } = await db.from('rooms').select('status')
-      .eq('id', roomId).eq('is_matchmaking', false).eq('host_user_id', hostId).maybeSingle();
+      .eq('id', roomId).eq('is_matchmaking', false).eq('legacy_public_code', false).eq('host_user_id', hostId).maybeSingle();
     if (error) throw error;
     return data?.status ?? null;
   }
@@ -2738,7 +2670,7 @@ async function handleRematchInitiate(roomCode, playerId, ws) {
   try {
     const { data, error } = await supabase
       .from('rooms')
-      .select('id, status, host_user_id, is_matchmaking')
+      .select('id, status, host_user_id, is_matchmaking, legacy_public_code')
       .eq('code', roomCode)
       .single();
     if (error || !data) throw error || new Error('Room not found');
@@ -2750,6 +2682,10 @@ async function handleRematchInitiate(roomCode, playerId, ws) {
   }
 
   // Only the registered host of a private room may force a rematch
+  if (dbRoom.legacy_public_code) {
+    sendJson(ws, { type: 'error', message: 'Vote to play again with this table, or create a new private room.', code: 'PRIVATE_INVITE_REQUIRED' });
+    return;
+  }
   if (dbRoom.is_matchmaking) {
     if (ws) sendJson(ws, { type: 'error', message: 'Rematch initiation is only available in private rooms', code: 'NOT_PRIVATE_ROOM' });
     return;
@@ -2850,7 +2786,6 @@ async function handleRematchInitiate(roomCode, playerId, ws) {
     roomWS.startRematchBotFillTimer(roomCode);
   }
 }
-
 
 // ---------------------------------------------------------------------------
 // Rematch gathering countdown
@@ -3160,16 +3095,12 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       // post-game screen and prepare for the incoming game_init messages.
       broadcastToGame(roomCode, { type: 'rematch_starting', roomCode });
 
-      // ── Send personalised game_init to every connected player/spectator ───
+      // ── Send personalised game_init to every connected player ───
       // We reuse the existing open connections — no page reload required.
       const connections = getRoomConnections(roomCode);
       for (const [pid, connWs] of connections) {
-        const isSpectator = isSpectatorConnection(newGs, pid, connWs);
-        if (isSpectator) {
-          sendSpectatorInit(newGs, connWs);
-        } else {
-          sendGameInit(newGs, pid, connWs);
-        }
+        if (newGs.players.some(player => player.playerId === pid)) sendGameInit(newGs, pid, connWs);
+        else closeWithNotice(connWs, 4003, 'Player not in game');
       }
 
       // Schedule bot turns and the first human turn timer for the new game.
@@ -3210,14 +3141,13 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
 
 /**
  * Create and store a new game from a lobby seat snapshot.
- * Called by wsServer._handleGameStart after 'starting' status is set.
+ * Starts a game after the room has been claimed.
  *
  * @param {{
  * roomCode: string,
  * roomId: string,
  * variant: string,
  * playerCount: number,
- * spectatorUrl?: string,
  * seats: Array<Object>,
  * }} options
  * @returns {Object} The created GameState
@@ -3290,55 +3220,7 @@ function _registerGame(options, gs) {
     `[game-ws] Game created: room=${options.roomCode}, players=${humanCount} humans + ${botCount} bots, variant=${options.variant}`
   );
 
-  // ── Register in live games store ──────────────────────────────────────────
-  // Computes currentPlayers from the seat list (human + bot seats).
-  try {
-    const humanSeats = Array.isArray(options.seats)
-      ? options.seats.filter((s) => !s.isBot).length
-      : 0;
-    liveGamesStore.addGame({
-      roomCode:       options.roomCode,
-      playerCount:    options.playerCount,
-      currentPlayers: humanSeats,
-      cardVariant:    options.variant,
-      spectatorUrl:   options.spectatorUrl ?? `/game/${options.roomCode}`,
-      scores:         { team1: 0, team2: 0 },
-      status:         'in_progress',
-      createdAt:      Date.now(),
-      startedAt:      Date.now(),
-    });
-  } catch (err) {
-    console.warn('[game] liveGamesStore.addGame failed for room', options.roomCode, ':', err.message);
-  }
-
   return gs;
-}
-
-function syncRecoveredGameToLiveGamesStore(gs) {
-  try {
-    const humanPlayers = Array.isArray(gs.players)
-      ? gs.players.filter((player) => !player.isBot).length
-      : 0;
-    const payload = {
-      roomCode:       gs.roomCode,
-      playerCount:    gs.playerCount,
-      currentPlayers: humanPlayers,
-      cardVariant:    gs.variant,
-      spectatorUrl:   liveGamesStore.get(gs.roomCode)?.spectatorUrl ?? `/game/${gs.roomCode}`,
-      scores:         { ...gs.scores },
-      status:         'in_progress',
-      createdAt:      Date.now(),
-      startedAt:      Date.now(),
-    };
-
-    if (liveGamesStore.get(gs.roomCode)) {
-      liveGamesStore.updateGame(gs.roomCode, payload);
-    } else {
-      liveGamesStore.addGame(payload);
-    }
-  } catch (err) {
-    console.warn('[game] liveGamesStore sync failed for recovered room', gs.roomCode, ':', err.message);
-  }
 }
 
 /**
@@ -3353,10 +3235,6 @@ function recoverGame(roomCode, roomId, snapshot) {
   const gs = restoreGameState(snapshot, roomCode, roomId);
   setGame(roomCode, gs);
   if (gs.status === 'active') {
-    syncRecoveredGameToLiveGamesStore(gs);
-    // Recovery can be triggered by a spectator connection after a backend
-    // restart, so restart server-side timers here instead of waiting for a
-    // human player to reconnect.
     scheduleBotTurnIfNeeded(gs);
     scheduleTurnTimerIfNeeded(gs);
   }
@@ -3380,7 +3258,7 @@ function attachGameSocketServer(httpServer) {
   // Route HTTP upgrade requests for game paths
   httpServer.on('upgrade', (req, socket, head) => {
     const parsed = url.parse(req.url || '', true);
-    const match = parsed.pathname.match(/^\/ws\/game\/([A-Za-z0-9]{6})$/);
+    const match = parsed.pathname.match(GAME_SOCKET_PATH);
     if (!match) return; // Not a game path — let other handlers deal with it
 
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -3396,10 +3274,10 @@ function attachGameSocketServer(httpServer) {
 
   wss.on('connection', async (ws, req) => {
     const parsed         = url.parse(req.url || '', true);
-    const match          = parsed.pathname.match(/^\/ws\/game\/([A-Za-z0-9]{6})$/);
+    const match          = parsed.pathname.match(GAME_SOCKET_PATH);
     const roomCode       = match ? match[1].toUpperCase() : null;
     const token          = typeof parsed.query.token === 'string' ? parsed.query.token : null;
-    const spectatorToken = typeof parsed.query.spectatorToken === 'string' ? parsed.query.spectatorToken : null;
+    if (rejectSpectatorConnection(ws, parsed.query)) return;
     const guestRecoveryKey =
       typeof parsed.query.guestRecoveryKey === 'string' ? parsed.query.guestRecoveryKey : null;
 
@@ -3410,39 +3288,9 @@ function attachGameSocketServer(httpServer) {
       return;
     }
 
-    // ── Authentication ──────────────────────────────────────────────────────
-    // Priority:
-    // 1. Bearer token (registered user or guest) — full identity resolution.
-    // 2. Spectator token — anonymous read-only access via the spectator link.
-    // If neither is present/valid the connection is rejected with 4001.
-
     let user = await resolveUser(token);
 
-    if (!user && spectatorToken) {
-      // Anonymous spectator arriving via the spectator link (/spectate/<TOKEN>).
-      // Validate the 32-char hex token against rooms.spectator_token in Supabase.
-      const spectatorRoom = await resolveSpectatorToken(roomCode, spectatorToken);
-      if (!spectatorRoom) {
-        sendJson(ws, {
-          type:    'error',
-          code:    'INVALID_SPECTATOR_TOKEN',
-          message: 'Invalid or expired spectator token',
-        });
-        closeWithNotice(ws, 4001, 'Invalid spectator token');
-        return;
-      }
-
-      // Assign a read-only, synthetic spectator identity.
-      // The 'spectator_' prefix ensures this ID never collides with a real
-      // player or guest session ID, so isSpectator is always true below.
-      const syntheticId = `spectator_${crypto.randomBytes(8).toString('hex')}`;
-      user = {
-        playerId:    syntheticId,
-        displayName: 'Spectator',
-        avatarId:    null,
-        isGuest:     false,
-      };
-    } else if (!user && guestRecoveryKey) {
+    if (!user && guestRecoveryKey) {
       // Token expired (e.g. server restarted, in-memory guest session lost)
       // but the client still has a recovery key. Create a temporary identity
       // so the recovery-key matching logic below can rebind the player.
@@ -3508,7 +3356,13 @@ function attachGameSocketServer(httpServer) {
           // Another connection may have recovered the game while this read was in flight.
           gs = getGame(roomCode);
           if (!gs) {
-            gs = recoverGame(roomCode, room.id, readGameSnapshot(room));
+            const snapshot = readGameSnapshot(room);
+            if (!findReturningSeat(snapshot.players, playerId, user.isGuest && guestRecoveryKey)) {
+              sendJson(ws, { type: 'error', code: 'PLAYER_NOT_IN_GAME', message: 'You are not a player in this game' });
+              closeWithNotice(ws, 4003, 'Player not in game');
+              return;
+            }
+            gs = recoverGame(roomCode, room.id, snapshot);
             console.log(`[game-ws] Recovered game state for room ${roomCode} from Supabase`);
           }
         } else {
@@ -3533,20 +3387,13 @@ function attachGameSocketServer(httpServer) {
     // A socket that closed during the awaits above has no close listener yet.
     if (ws.readyState !== 1) return;
 
-    // Verify this player is in the game (or is a spectator)
     const playerInGame = findReturningSeat(gs.players, playerId, user.isGuest && guestRecoveryKey);
     const recoveredIdentity = playerInGame && playerInGame.playerId !== playerId;
     if (recoveredIdentity) {
       playerId = playerInGame.playerId;
       displayName = playerInGame.displayName || displayName;
     }
-    const isExplicitSpectator = Boolean(spectatorToken);
-
-    // Never silently downgrade a player connection to spectator mode.
-    // If a bearer-token user is not part of this game and did not provide an
-    // explicit spectator token, reject so the client can retry with its
-    // room-membership token / recovery key instead of entering read-only mode.
-    if (!playerInGame && !isExplicitSpectator) {
+    if (!playerInGame) {
       console.warn(
         `[game-ws] Rejecting non-member player connection for room ${roomCode}: ` +
         `playerId=${playerId}, tokenProvided=${Boolean(token)}, guestRecoveryKey=${Boolean(guestRecoveryKey)}`
@@ -3560,11 +3407,9 @@ function attachGameSocketServer(httpServer) {
       return;
     }
 
-    const isSpectator  = !playerInGame;
-
     // Holds a seat this socket took back but never registered; a superseding socket keeps it.
     const holdIfUnclaimed = () => {
-      if (!isSpectator && getGame(roomCode) === gs && !getConnection(roomCode, playerId)) _startSeatHold(roomCode, playerId);
+      if (getGame(roomCode) === gs && !getConnection(roomCode, playerId)) _startSeatHold(roomCode, playerId);
     };
     // The reclaim persist below is awaited before the main close listener exists.
     ws.once('close', holdIfUnclaimed);
@@ -3597,7 +3442,7 @@ function attachGameSocketServer(httpServer) {
     // bot assignment, `_reconnectWindows` is empty but `botReplacedAt` survives
     // in the Supabase snapshot, so the reclaim queue is properly re-populated.
     else if (
-      gs.status === 'active' && !isSpectator &&
+      gs.status === 'active' &&
       playerInGame &&
       playerInGame.isBot &&
       playerInGame.botReplacedAt
@@ -3637,46 +3482,36 @@ function attachGameSocketServer(httpServer) {
     if (compact) enableCompactUpdates(ws);
     registerConnection(roomCode, playerId, ws);
 
-    if (isSpectator) {
-      const label = playerId.startsWith('spectator_') ? 'anonymous' : playerId;
-      console.log(`[game-ws] Spectator (${label}) connected to room ${roomCode}`);
-    } else {
-      const isReconnect = Boolean(reconnectEntry) || Boolean(playerInGame?.botReplacedAt);
-      console.log(
-        `[game-ws] Player ${displayName} (${playerId}) connected to room ${roomCode}` +
-        (isReconnect ? ' (reconnect)' : '') +
-        (user.isGuest ? ' [guest]' : '')
-      );
-    }
+    const isReconnect = Boolean(reconnectEntry) || Boolean(playerInGame?.botReplacedAt);
+    console.log(
+      `[game-ws] Player ${displayName} (${playerId}) connected to room ${roomCode}` +
+      (isReconnect ? ' (reconnect)' : '') +
+      (user.isGuest ? ' [guest]' : '')
+    );
 
     // Send game init to this player
-    if (isSpectator) {
-      sendSpectatorInit(gs, ws);
-    } else {
-      sendGameInit(gs, playerId, ws);
-      if (gs.status === 'completed' && !playerInGame.isBot) {
-        if (playerInGame.isGuest) _deliverRewards(gs,new Map([[playerId,ws]]));
-        const summary = getVoteSummary(roomCode);
-        if (summary) sendJson(ws, { type: 'rematch_vote_update', ...summary });
-        else if (gs.rematchWindow && !_startingRooms.has(roomCode)) _openRematchVote(gs);
-      }
+    sendGameInit(gs, playerId, ws);
+    if (gs.status === 'completed' && !playerInGame.isBot) {
+      if (playerInGame.isGuest) _deliverRewards(gs,new Map([[playerId,ws]]));
+      const summary = getVoteSummary(roomCode);
+      if (summary) sendJson(ws, { type: 'rematch_vote_update', ...summary });
+      else if (gs.rematchWindow && !_startingRooms.has(roomCode)) _openRematchVote(gs);
+    }
 
-      // ── Notify a reclaim-queued player that they are waiting ──────
-      // If this player is now in the reclaim queue (just added above, or was
-      // already queued from a previous connection attempt), send them a targeted
-      // `reclaim_queued` message so the UI can show a "Waiting to reclaim" banner
-      // instead of the normal game controls.
-      if (isInReclaimQueue(roomCode, playerId)) {
-        sendJson(ws, { type: 'reclaim_queued', playerId });
-      }
-
+    // ── Notify a reclaim-queued player that they are waiting ──────
+    // If this player is now in the reclaim queue (just added above, or was
+    // already queued from a previous connection attempt), send them a targeted
+    // `reclaim_queued` message so the UI can show a "Waiting to reclaim" banner
+    // instead of the normal game controls.
+    if (isInReclaimQueue(roomCode, playerId)) {
+      sendJson(ws, { type: 'reclaim_queued', playerId });
     }
 
     if (gs.status === 'active') {
       const live = _turnTimers.get(roomCode);
       const selection = _postDeclarationTimers.get(roomCode);
       const takeover = _botDeclarationTimers.get(roomCode);
-      if (live && (!isSpectator || compact)) {
+      if (live) {
         sendJson(ws, {
           type: live.isDeclarationPhase ? 'declaration_timer' : 'turn_timer',
           playerId: live.playerId,
@@ -3702,7 +3537,7 @@ function attachGameSocketServer(httpServer) {
         }
       }
       // A joining socket must never extend a running clock or start a second action during selection.
-      if (!isSpectator && !_roomActions.has(gs) && !selection && !takeover) {
+      if (!_roomActions.has(gs) && !selection && !takeover) {
         if (!live) scheduleTurnTimerIfNeeded(gs);
         if (!_botTimers.has(roomCode) || isInReclaimQueue(roomCode, playerId)) scheduleBotTurnIfNeeded(gs);
       }
@@ -3710,11 +3545,6 @@ function attachGameSocketServer(httpServer) {
 
     // ── Message handler ──────────────────────────────────────────────────────
     ws.on('message', async (data) => {
-      if (isSpectator) {
-        // Spectators cannot send game messages
-        sendJson(ws, { type: 'error', message: 'Spectators cannot interact with the game', code: 'SPECTATOR' });
-        return;
-      }
 
       // ── Per-connection rate limiting ────────────────────────────────────────
       const rlResult = rateLimiter.check(ws);
@@ -3810,7 +3640,7 @@ function attachGameSocketServer(httpServer) {
         case 'declare_progress': {
           // The active player streams their in-progress card assignment from
           // Step 2 of DeclareModal. The server re-broadcasts to all OTHER
-          // connected clients (players + spectators) so they can show a live
+          // connected players so they can show a live
           // "declaration in progress" banner.
           // halfSuitId === null means the player cancelled (went back to
           // Step 1 or closed the modal) — clients clear their progress banner.
@@ -3923,32 +3753,25 @@ function attachGameSocketServer(httpServer) {
       removeConnection(roomCode, playerId);
 
       // Only human players in active games get a seat hold.
-      // Bots and spectators are excluded.
-      if (!isSpectator) {
-        const currentGs = getGame(roomCode);
-        if (currentGs && currentGs.status === 'active') {
-          const player = currentGs.players.find((p) => p.playerId === playerId);
-          if (player && !player.isBot) {
-            _startSeatHold(roomCode, playerId);
-            console.log(
-              `[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode} — ` +
-              `seat held ${SEAT_HOLD_MS / 1000}s`
-            );
-            return;
-          }
+
+      const currentGs = getGame(roomCode);
+      if (currentGs && currentGs.status === 'active') {
+        const player = currentGs.players.find((p) => p.playerId === playerId);
+        if (player && !player.isBot) {
+          _startSeatHold(roomCode, playerId);
+          console.log(
+            `[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode} — ` +
+            `seat held ${SEAT_HOLD_MS / 1000}s`
+          );
+          return;
         }
       }
 
-      if (isSpectator) {
-        const discLabel = playerId.startsWith('spectator_') ? 'anonymous' : playerId;
-        console.log(`[game-ws] Spectator (${discLabel}) disconnected from room ${roomCode}`);
-      } else {
-        console.log(`[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode}`);
-      }
+      console.log(`[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode}`);
     });
 
     ws.on('error', (err) => {
-      console.error(`[game-ws] Error for ${isSpectator ? 'spectator' : 'player'} ${playerId} in room ${roomCode}:`, err.message);
+      console.error(`[game-ws] Error for player ${playerId} in room ${roomCode}:`, err.message);
     });
   });
 
@@ -3956,6 +3779,7 @@ function attachGameSocketServer(httpServer) {
 }
 
 module.exports = {
+  GAME_SOCKET_PATH,
   attachGameSocketServer,
   createGame,
   startGame,
@@ -3981,7 +3805,6 @@ module.exports = {
   cancelBotTimer,
   // Exported for unit testing:
   _cancelAskHandoff,
-  resolveSpectatorToken,
   executeTimedOutTurn,
   sanitizePartialStateForBroadcast,
   // Seat reclaim:

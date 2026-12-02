@@ -15,13 +15,6 @@ jest.mock('../db/supabase', () => ({
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
 
-const mockLiveGamesStore = {
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(undefined),
-};
-jest.mock('../liveGames/liveGamesStore', () => mockLiveGamesStore);
 
 const { recoverGame, cancelBotTimer } = require('../game/gameSocketServer');
 
@@ -30,10 +23,9 @@ describe('recoverGame', () => {
     cancelBotTimer('RECOVR');
     jest.clearAllTimers();
     jest.clearAllMocks();
-    mockLiveGamesStore.get.mockReturnValue(undefined);
   });
 
-  it('rehydrates the live-games store and resumes bot timers for recovered active games', () => {
+  it('resumes bot timers for recovered active games', () => {
     const snapshot = {
       variant: 'remove_7s',
       playerCount: 6,
@@ -67,16 +59,6 @@ describe('recoverGame', () => {
 
     recoverGame('RECOVR', 'room-id', snapshot);
 
-    expect(mockLiveGamesStore.addGame).toHaveBeenCalledWith(
-      expect.objectContaining({
-        roomCode: 'RECOVR',
-        playerCount: 6,
-        currentPlayers: 5,
-        cardVariant: 'remove_7s',
-        scores: { team1: 1, team2: 0 },
-        status: 'in_progress',
-      })
-    );
     expect(jest.getTimerCount()).toBeGreaterThan(0);
   });
 });

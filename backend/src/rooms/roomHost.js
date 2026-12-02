@@ -31,12 +31,12 @@ async function _cancelWaitingRoom(db, code, hostColumn, hostId) {
   return Boolean(data);
 }
 
-async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId, isMatchmaking = false) {
+async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId) {
   const generation = randomUUID();
   try {
     const { data, error } = await withRoomVoiceColumn(includeVoice => {
       let query = db.from('rooms').update({ status: 'starting', game_start_id: generation }).eq('code', code).eq('status', previousStatus);
-      if (previousStatus === 'waiting') query = query.eq('is_matchmaking', isMatchmaking);
+      if (previousStatus === 'waiting') query = query.eq('is_matchmaking', false);
       if (hostColumn) query = query.eq(hostColumn, hostId);
       return query.select(includeVoice ? 'code, memory_hints_enabled, voice_enabled' : 'code, memory_hints_enabled').maybeSingle();
     });

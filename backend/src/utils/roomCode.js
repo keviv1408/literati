@@ -7,7 +7,6 @@
  *
  * Also provides:
  *   generateInviteCode()      — 16-char hex token for player invite links
- *   generateSpectatorToken()  — 32-char hex token for spectator view links
  */
 
 const crypto = require('crypto');
@@ -72,21 +71,8 @@ function generateInviteCode() {
   return crypto.randomBytes(8).toString('hex').toUpperCase();
 }
 
-/**
- * Generates a cryptographically secure spectator view token.
- *
- * 16 random bytes encoded as a 32-character uppercase hex string.
- * Provides 128 bits of entropy — suitable as a secret bearer token.
- *
- * @returns {string} 32-character uppercase hex string
- */
-function generateSpectatorToken() {
-  return crypto.randomBytes(16).toString('hex').toUpperCase();
-}
-
 module.exports = {
   generateRoomCode,
   generateUniqueRoomCode,
   generateInviteCode,
-  generateSpectatorToken,
 };

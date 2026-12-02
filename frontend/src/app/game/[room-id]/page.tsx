@@ -1,28 +1,12 @@
 'use client';
+import { isRetiredRoomLink } from '@/lib/roomJoinInput';
 import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import DeclarationDndContext, { declarationSeatCollision } from '@/components/DeclarationDndContext';
 
 import Translate from '@/components/Translate';
 
-/**
- * Game View — /game/[room-id]
- *
- * Full game interface with real-time card play, ask/declare flows,
- * turn indicators, score tracking, and bot support.
- *
- * Spectator support:
- * When the WebSocket server sends `spectator_init` (i.e. the connecting
- * client's bearer token is not mapped to any player in the game), this page
- * automatically switches to the read-only `SpectatorView` component. The
- * detection is purely reactive: `myPlayerId` stays `null` while `players`
- * becomes non-empty after `spectator_init` is received.
- *
- * Spectators connect to /ws/game/<ROOMCODE>?token=<any-valid-bearer> — any
- * guest or registered token works. The backend classifies the connection as
- * a spectator if the playerId is not in the game's player list.
- */
-
+import NotFoundPage from '@/components/NotFoundPage';
 import CardFan from '@/components/CardFan';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
@@ -59,7 +43,6 @@ import RematchVotePanel from '@/components/RematchVotePanel';
 import ReconnectBar from '@/components/ReconnectBar';
 import RewardResults from '@/components/RewardResults';
 import GameOverScreen from '@/components/GameOverScreen';
-import SpectatorView from '@/components/SpectatorView';
 import { takeOpeningDeal } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import { hasTableVoice } from '@/lib/tableVoice';
@@ -108,10 +91,16 @@ function _askPartial(halfSuitId: HalfSuitId, cardIds: CardId[]): PartialSelectio
 }
 
 export default function GamePage({ params }: PageProps) {
+  const query = useSearchParams();
+  if (isRetiredRoomLink(query)) return <NotFoundPage />;
+  return <PlayerGame params={params} />;
+}
+
+function PlayerGame({ params }: PageProps) {
   const language = useLanguage();
   const canShowCards = useCardDeck();
   const router = useRouter();
-  const searchParams = useSearchParams();
+
   const { guestSession } = useGuest();
   const { refresh: refreshRewards } = useRewards();
   const { status: reconnectStatus, sessionId, bearerToken: reconnectBearerToken, isGuest, retry: retrySession } = useReconnect();
@@ -136,7 +125,6 @@ export default function GamePage({ params }: PageProps) {
   const [invalidFormat, setInvalidFormat] = useState(false);
   const [notFound, setNotFound]           = useState(false);
   const gameBearerToken = reconnectStatus === 'ready' ? reconnectBearerToken : null;
-  const spectatorToken = searchParams.get('spectatorToken');
 
   const [declareMode, setDeclareMode]     = useState(false);
   const [declareSelectedSuit, setDeclareSelectedSuit] = useState<HalfSuitId | null>(null);
@@ -227,7 +215,7 @@ export default function GamePage({ params }: PageProps) {
   }
 
   const {
-    wsStatus, myPlayerId, myHand, spectatorHands, spectatorMoveHistory, askHistory, players, gameState, variant, playerCount,
+    wsStatus, myPlayerId, myHand, askHistory, players, gameState, variant, playerCount,
     lastAskResult, lastVisibleAskResult, nextAskAnimation, finishAskAnimation, lastDeclareResult, declarationReveal, turnTimer, declarationTimer,
     botTakeover, reclaimQueued, rematchVote, rematchDeclined, roomDissolved,
     sendAsk, sendDeclare, sendRematchVote, sendRematchInitiate,
@@ -244,9 +232,8 @@ export default function GamePage({ params }: PageProps) {
     sessionId,
     bearerToken: gameBearerToken,
     guestRecoveryKey: isGuest ? guestSession?.sessionId ?? null : null,
-    spectatorToken,
     onGameOver: (payload) => {
-      setGameOver({ ...payload, rewardRevision: myPlayerId && !spectatorToken ? refreshRewards() : undefined });
+      setGameOver({ ...payload, rewardRevision: myPlayerId ? refreshRewards() : undefined });
       setVoteStartedAt(Date.now());
     },
     onRematchStart: () => {
@@ -265,15 +252,6 @@ export default function GamePage({ params }: PageProps) {
     if (!roomCode || !myPlayerId || !gameBearerToken) return;
     saveRoomMembership(roomCode, myPlayerId, 'player');
   }, [roomCode, myPlayerId, gameBearerToken]);
-
-  // ── Host detection for private-room Rematch button ───────────
-  //
-  // Only registered users can be hosts (guests cannot create rooms).
-  // A player is the host when:
-  // 1. Their Supabase user ID matches the room's host_user_id.
-  // 2. The room is NOT a matchmaking room (private rooms only).
-  //
-  // This flag gates the "🔄 Rematch" button shown only at game-end.
   // Guest-only mode: host detection not applicable (no Supabase user ID).
   const isHostOfPrivateRoom = false;
 
@@ -828,7 +806,7 @@ export default function GamePage({ params }: PageProps) {
 
   const handleGoHome = useCallback(() => router.push('/'), [router]);
 
-  if (reconnectStatus === 'session_expired' && !spectatorToken) return <GameErrorView testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
+  if (reconnectStatus === 'session_expired') return <GameErrorView testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
   if (invalidFormat) return <GameErrorView testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
   if (loading && serverUnreachable) return <GameErrorView testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;
   if (loading) return <LoadingView wakingUp={roomRetrying} />;
@@ -897,7 +875,7 @@ export default function GamePage({ params }: PageProps) {
 
     const resultActions = (
       <div className="flex w-full max-w-sm flex-col items-center gap-2">
-        {myPlayerId && !spectatorToken && <RewardResults
+        {myPlayerId && <RewardResults
           token={reconnectBearerToken}
           guest={!!isGuest}
           rewardReceipt={rewardReceipt}
@@ -922,7 +900,7 @@ export default function GamePage({ params }: PageProps) {
             </p>
           </div>
         ) : (
-          /* Rematch voting panel — only shown to actual players (not spectators) */
+          /* Rematch voting panel — only shown to actual players */
           myPlayerId && (rematchVote || rematchDeclined) && (
             <RematchVotePanel
               rematchVote={rematchVote}
@@ -989,65 +967,12 @@ export default function GamePage({ params }: PageProps) {
     );
   }
 
-  // ── Spectator mode ────────────────────────────────────────────
-  //
-  // When the WebSocket server sends `spectator_init` the hook populates
-  // `players` but leaves `myPlayerId` as null. We detect this combination
-  // once the socket is connected (or reconnecting after a drop) AND players have
-  // been received: if players are populated but the current client has no
-  // assigned player ID, we are a spectator.
-  //
-  // This must only trigger after `spectator_init` is actually received — NOT
-  // during the initial connection phase when both players[] and myPlayerId are
-  // still empty (that state is shared with legitimate players pre-game_init).
   if (!canShowCards) return <LoadingView label={t('game.messages.loadingCardArt')} />;
-  const isSpectatorMode =
-    (wsStatus === 'connected' || wsStatus === 'reconnecting') && players.length > 0 && !myPlayerId;
-
-  if (isSpectatorMode && room) {
-    return (
-      <VoiceProvider
-        roomCode={room.code}
-        bearerToken={gameBearerToken}
-        isGuest={isGuest}
-        canJoin={false}
-      >
-        <SpectatorView
-          muted={muted}
-          onToggleMute={toggleMute}
-          wsStatus={wsStatus}
-          players={players}
-          spectatorHands={spectatorHands}
-          spectatorMoveHistory={spectatorMoveHistory}
-          gameState={gameState}
-          variant={variant}
-          playerCount={playerCount}
-          turnTimer={turnTimer}
-          declarationTimer={declarationTimer}
-          lastAskResult={lastAskResult}
-          lastVisibleAskResult={lastVisibleAskResult}
-          nextAskAnimation={nextAskAnimation}
-          finishAskAnimation={finishAskAnimation}
-          onAskReply={playReply}
-          lastDeclareResult={lastDeclareResult}
-          declareProgress={declareProgress ?? null}
-          declarationReveal={declarationReveal}
-          postDeclarationTimer={postDeclarationTimer}
-          roomCode={room.code}
-          cardRemovalVariant={room.card_removal_variant}
-          gamePlayerCount={room.player_count}
-          onGoHome={handleGoHome}
-          onRetry={retryNow}
-        />
-      </VoiceProvider>
-    );
-  }
-
   const effectiveVariant = resolvedVariant;
   const effectivePlayerCount = playerCount ?? room.player_count;
   const hasVoiceSeat = Boolean(
     gameState?.voiceEnabled === true && gameState.status === 'active' && room.code === roomCode &&
-    !spectatorToken && myPlayer && !myPlayer.isBot && hasEnoughVoicePlayers(players),
+    myPlayer && !myPlayer.isBot && hasEnoughVoicePlayers(players),
   );
   const guestVoiceSeat = hasVoiceSeat && (isGuest || Boolean(myPlayer?.isGuest));
   const canJoinVoice = hasVoiceSeat && !guestVoiceSeat && myPlayer?.isGuest === false && sessionId === myPlayerId;
@@ -1320,20 +1245,10 @@ export default function GamePage({ params }: PageProps) {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-2 text-xs text-slate-500 py-2" data-testid="spectator-status">
-                {/*
-                 * Distinguish "truly spectating" (spectator_init was received so
-                 * players is populated but myPlayerId was never set) from
-                 * "still connecting / awaiting game_init". This prevents the
-                 * "Watching as spectator" label from briefly flashing for
-                 * legitimate players who connected but haven't yet received
-                 * their personalised game_init message.
-                 */}
+              <div className="flex items-center justify-center gap-2 text-xs text-slate-500 py-2" data-testid="seat-status">
                 {(wsStatus === 'reconnecting' || wsStatus === 'connecting' || (wsStatus === 'connected' && !players.length)) && <CardFan compact />}
                 {wsStatus === 'reconnecting'
                   ? t('game.labels.reconnecting')
-                  : wsStatus === 'connected' && players.length > 0
-                  ? t('game.labels.watchingAsSpectator')
                   : (wsStatus === 'connected' || wsStatus === 'connecting')
                   ? t('game.labels.connectingToGame')
                   : wsStatus === 'error'

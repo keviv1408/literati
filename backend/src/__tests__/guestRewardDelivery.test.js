@@ -3,7 +3,7 @@ it('sends a receipt only on its guest seat connection', async () => {
   const send = jest.fn();
   const sockets = new Map([
     ['guest', 'guest socket'],
-    ['spectator', 'spectator socket'],
+    ['other', 'other player socket'],
   ]);
   const db = {
     from: () => ({

@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const http = require('http');
+const url = require('node:url');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -10,27 +11,17 @@ const roomsRouter = require('./routes/rooms');
 const voiceRouter = require('./routes/voice');
 const { receiveDailyEvent, usageRouter } = require('./routes/voiceUsage');
 const authRouter = require('./routes/auth');
-const matchmakingRouter = require('./routes/matchmaking');
-const liveGamesRouter = require('./routes/liveGames');
 const statsRouter = require('./routes/stats');
 const rewardsRouter = require('./routes/rewards');
 const tauntsRouter = require('./routes/taunts');
 const { startCleanupTimer, stopCleanupTimer } = require('./sessions/guestSessionStore');
-const {
-  startQueueCleanupTimer,
-  stopQueueCleanupTimer,
-} = require('./matchmaking/matchmakingQueue');
-const { createWsServer } = require('./ws/wsServer');
-const { attachRoomSocketServer } = require('./ws/roomSocketServer');
-const { attachGameSocketServer } = require('./game/gameSocketServer');
-const { attachLiveGamesSocketServer } = require('./ws/liveGamesSocketServer');
+const { attachRoomSocketServer, ROOM_SOCKET_PATH } = require('./ws/roomSocketServer');
+const { attachGameSocketServer, GAME_SOCKET_PATH } = require('./game/gameSocketServer');
 const { probeGameSavePool, closeGameSavePool } = require('./game/gameSaveTransport');
 const { markStaleGamesAbandoned } = require('./game/gameState');
-const { syncInProgressRoomsToLiveGamesStore } = require('./liveGames/syncLiveGamesStore');
 const { getSupabaseClient } = require('./db/supabase');
 const { getGameCount } = require('./game/gameStore');
 const { getBlockedRoomCount } = require('./rooms/roomBlocklist');
-const liveGamesStore = require('./liveGames/liveGamesStore');
 
 const app = express();
 const PORT = process.env.PORT || 3012;
@@ -124,8 +115,6 @@ app.use('/api/taunts', tauntsRouter);
 app.use('/api/rooms', roomsRouter);
 app.use('/api/rooms', voiceRouter);
 app.use('/api/voice', usageRouter);
-app.use('/api/matchmaking', matchmakingRouter);
-app.use('/api/live-games', liveGamesRouter);
 
 // ── 404 catch-all ─────────────────────────────────────────────────────────────
 app.use((_req, res) => {
@@ -144,42 +133,28 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
+function attachPlayerSockets(server) {
+  const game = attachGameSocketServer(server);
+  const lobby = attachRoomSocketServer(server);
+  server.on('upgrade', (req, socket) => {
+    const path = url.parse(req.url || '').pathname;
+    if (!GAME_SOCKET_PATH.test(path) && !ROOM_SOCKET_PATH.test(path)) {
+      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    }
+  });
+  return { game, lobby };
+}
+
 // ── Start server ───────────────────────────────────────────────────────────────
 if (require.main === module) {
   // Start the guest-session cleanup timer before accepting connections.
   startCleanupTimer();
 
-  // Start the matchmaking queue cleanup timer.
-  startQueueCleanupTimer();
-
   // Create a plain Node.js HTTP server so the WebSocket server can share
   // the same port via the 'upgrade' event.
   const httpServer = http.createServer(app);
 
-  // Attach the game WebSocket server FIRST (path-based: /ws/game/<CODE>).
-  // Handles all active gameplay messages.
-  attachGameSocketServer(httpServer);
-
-  // Attach the room WebSocket server (path-based: /ws/room/<CODE>).
-  // It handles the upgrade event for matching paths and lets non-matching
-  // paths fall through to the next handler.
-  attachRoomSocketServer(httpServer);
-
-  // Attach the live games WebSocket server (path: /ws/live-games).
-  // Public, read-only feed of all active matchmaking games.
-  attachLiveGamesSocketServer(httpServer);
-
-  // Attach the legacy lobby WebSocket server (catch-all: /ws).
-  // Registered AFTER roomSocketServer so it only sees connections that the
-  // path-based handler did not claim.
-  createWsServer(httpServer);
-
-  // Node leaves an upgrade open when no listener answers it; every server above skips foreign paths.
-  httpServer.on('upgrade', (req, socket) => {
-    setTimeout(() => {
-      if (socket.writable && socket.bytesWritten === 0) socket.destroy();
-    }, 1000);
-  });
+  attachPlayerSockets(httpServer);
 
   httpServer.listen(PORT, () => {
     console.log(`Literati backend listening on port ${PORT}`);
@@ -195,11 +170,6 @@ if (require.main === module) {
     markStaleGamesAbandoned(supabase)
       .catch((err) => {
         console.error('[startup] markStaleGamesAbandoned failed:', err.message);
-      })
-      .finally(() => {
-        syncInProgressRoomsToLiveGamesStore(supabase).catch((err) => {
-          console.error('[startup] syncInProgressRoomsToLiveGamesStore failed:', err.message);
-        });
       });
   });
 
@@ -217,8 +187,7 @@ if (require.main === module) {
     console.log(
       `[sweep] In-memory store sizes — ` +
       `games: ${getGameCount()}, ` +
-      `blocklist rooms: ${getBlockedRoomCount()}, ` +
-      `live games: ${liveGamesStore.size}`
+      `blocklist rooms: ${getBlockedRoomCount()}`
     );
   }, SWEEP_INTERVAL_MS);
   // Prevent the sweep timer from keeping Node alive during shutdown.
@@ -228,7 +197,6 @@ if (require.main === module) {
   const shutdown = () => {
     console.log('Shutting down...');
     stopCleanupTimer();
-    stopQueueCleanupTimer();
     clearInterval(sweepTimer);
     httpServer.close(async () => {
       await closeGameSavePool();
@@ -245,3 +213,4 @@ if (require.main === module) {
 }
 
 module.exports = app;
+module.exports.attachPlayerSockets = attachPlayerSockets;

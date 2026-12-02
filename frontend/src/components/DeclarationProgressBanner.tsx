@@ -6,7 +6,7 @@ import Translate from '@/components/Translate';
 /**
  * DeclarationProgressBanner — live "declaration in progress" indicator.
  *
- * Shown to all players and spectators (except the declarant) while the
+ * Shown to all players (except the declarant) while the
  * active player is filling out the DeclareModal Step 2 card-assignment form.
  */
 

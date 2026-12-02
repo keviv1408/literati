@@ -42,6 +42,7 @@ jest.mock('../db/supabase', () => ({
         status: mockDbConfig.status,
         host_user_id: mockDbConfig.hostUserId,
         is_matchmaking: mockDbConfig.isMatchmaking,
+        legacy_public_code: mockDbConfig.legacyPublicCode,
       });
       return {
         eq(column, value) { filters[column] = value; return this; },
@@ -112,6 +113,7 @@ beforeEach(() => {
   // Reset DB config to happy-path defaults
   mockDbConfig.hostUserId    = HOST_ID;
   mockDbConfig.isMatchmaking = false;
+  mockDbConfig.legacyPublicCode = false;
   mockDbConfig.lookupError   = null;
   mockDbConfig.updateError   = null;
   mockDbConfig.matches = true;
@@ -225,6 +227,16 @@ describe('handleRematchInitiate ', () => {
     expect(rematchMsg).toBeDefined();
     expect(rematchMsg.roomCode).toBe(ROOM_CODE);
     expect(mockDbConfig.voiceEnabled).toBe(false);
+  });
+
+  it('keeps a previously published room code closed to new lobby players', async () => {
+    mockDbConfig.legacyPublicCode = true;
+    const caller = makeFakeWs();
+
+    await handleRematchInitiate(ROOM_CODE, HOST_ID, caller);
+
+    expect(caller._sent).toContainEqual(expect.objectContaining({ type: 'error', code: 'PRIVATE_INVITE_REQUIRED' }));
+    expect(mockDbConfig.status).toBe('completed');
   });
 
   it('2. matchmaking room → rejects with NOT_PRIVATE_ROOM, no broadcast', async () => {

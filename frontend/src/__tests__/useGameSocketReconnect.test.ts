@@ -95,15 +95,6 @@ const GAME_INIT = {
   playerCount: 6,
 };
 
-const SPECTATOR_INIT = {
-  type: 'spectator_init',
-  players: [],
-  hands: {},
-  moveHistory: [],
-  gameState: { status: 'active' },
-  variant: 'remove_7s',
-  playerCount: 6,
-};
 
 function _latestWs(): MockWsInstance {
   return wsInstances[wsInstances.length - 1];
@@ -113,11 +104,6 @@ function _renderPlayer() {
   return renderHook(() => useGameSocket({ roomCode: 'ABCDEF', bearerToken: 't' }));
 }
 
-function _renderSpectator() {
-  return renderHook(() =>
-    useGameSocket({ roomCode: 'ABCDEF', bearerToken: null, spectatorToken: 's' }),
-  );
-}
 
 function _open(ws: MockWsInstance) {
   act(() => {
@@ -179,19 +165,6 @@ describe('useGameSocket reconnect', () => {
     expect(result.current.myHand).toEqual(['4_h']);
   });
 
-  it('applies changed spectator hands and appends moves until a fresh full init', () => {
-    const { result } = _renderSpectator();
-    const ws = _latestWs();
-    const first = { type: 'ask', ts: 1, message: 'First' };
-    const second = { type: 'ask', ts: 2, message: 'Second' };
-    _confirm(ws, { ...SPECTATOR_INIT, hands: { p1: ['1_s'], p2: ['5_h'] }, moveHistory: [first] });
-    _message(ws, { type: 'spectator_delta', hands: { p1: [] }, moveHistory: [second] });
-    expect(result.current.spectatorHands).toEqual({ p1: [], p2: ['5_h'] });
-    expect(result.current.spectatorMoveHistory).toEqual([first, second]);
-    _message(ws, SPECTATOR_INIT);
-    expect(result.current.spectatorHands).toEqual({});
-    expect(result.current.spectatorMoveHistory).toEqual([]);
-  });
 
   it('keeps the game connected on token refresh and uses the new token for the next handshake', () => {
     const { rerender } = renderHook(
@@ -370,14 +343,6 @@ describe('useGameSocket reconnect', () => {
     expect(second).toHaveBeenCalledWith('active');
   });
 
-  it('calls onGameInit on spectator_init', () => {
-    const onGameInit = jest.fn();
-    renderHook(() =>
-      useGameSocket({ roomCode: 'ABCDEF', bearerToken: null, spectatorToken: 's', onGameInit }),
-    );
-    _confirm(_latestWs(), SPECTATOR_INIT);
-    expect(onGameInit).toHaveBeenCalledWith('active');
-  });
 
   it.each([
     ['onGameOver', { type: 'game_over', winner: 1, tiebreakerWinner: null, scores: { team1: 5, team2: 3 } }],
@@ -510,17 +475,6 @@ describe('useGameSocket reconnect', () => {
     expect(trackSocketDropped).not.toHaveBeenCalled();
   });
 
-  it('tracks nothing for a spectator drop and recovery', () => {
-    const { result } = _renderSpectator();
-    _confirm(_latestWs(), SPECTATOR_INIT);
-    _serverClose(_latestWs(), 1006);
-    _advance(2000);
-    _confirm(_latestWs(), SPECTATOR_INIT);
-    expect(result.current.wsStatus).toBe('connected');
-    expect(trackSocketDropped).not.toHaveBeenCalled();
-    expect(reportPendingSocketDrop).not.toHaveBeenCalled();
-    expect(trackSocketRecovered).not.toHaveBeenCalled();
-  });
 
   it('stops on a closing 4006 notice', () => {
     const { result } = _renderPlayer();
@@ -592,7 +546,6 @@ describe('useGameSocket reconnect', () => {
 
 describe.each([
   ['player', _renderPlayer, GAME_INIT],
-  ['spectator', _renderSpectator, SPECTATOR_INIT],
 ] as const)('latest move for a %s', (_viewer, renderViewer, init) => {
   const declaration = { type: 'declaration_result', declarerId: 'p1', halfSuitId: 'low_h',
     correct: false, winningTeam: 2, assignment: {}, newTurnPlayerId: 'p2', lastMove: 'Old declaration' };

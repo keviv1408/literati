@@ -20,9 +20,9 @@
  * urgency cue exactly once per timer lifecycle
  * 4. Calls onExpiry(roomCode, playerId) when the timer fires
  *
- * Both players AND spectators receive all three broadcast types because the
+ * All players receive all three broadcast types because the
  * broadcastFn is expected to be `broadcastToGame()`, which iterates over all
- * registered WebSocket connections for a room (players + spectators).
+ * registered WebSocket connections for a room.
  *
  * Design notes:
  * - One active countdown timer per room (keyed by roomCode). Starting a new
@@ -93,7 +93,7 @@ const _timers = new Map();
  * @param {string} playerId - The player whose turn is ticking down.
  * @param {number} durationMs - Duration in milliseconds (e.g. 30_000 or 60_000).
  * @param {Function} broadcastFn - fn(roomCode, data) → void — sends to ALL connections
- * in the room (players + spectators).
+ * in the room.
  * @param {Function} onExpiry - fn(roomCode, playerId) → void|Promise — called when
  * the timer fires. Async rejections are caught and logged.
  * @returns {{ expiresAt: number }} Absolute epoch-ms timestamp when the timer will fire.

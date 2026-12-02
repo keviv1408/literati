@@ -46,8 +46,12 @@ public class RoomInviteTest {
     public void opensRoomOnColdLaunchAndHandlesAnotherInviteWhileRunning() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(_invite("/room/ab12cD"))) {
             _awaitRoute(scenario, "room=AB12CD");
-            context.startActivity(_invite("/room/ef34gh/?spectate=1"));
-            _awaitRoute(scenario, "room=EF34GH&spectate=1");
+            for (String marker : new String[]{"spectate=1", "spectatorToken=old", "spectator_token=old", "role=spectator"}) {
+                scenario.onActivity(activity -> activity.onNewIntent(_invite("/room/ef34gh/?" + marker)));
+                _awaitRoute(scenario, "room=AB12CD");
+            }
+            context.startActivity(_invite("/room/ef34gh/?ref=invite"));
+            _awaitRoute(scenario, "room=EF34GH");
         }
     }
 

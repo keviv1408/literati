@@ -36,8 +36,6 @@ import type {
   GamePlayer,
   PublicGameState,
   HalfSuitId,
-  SpectatorHands,
-  SpectatorMoveEntry,
   AskResultPayload,
   AskRecord,
   DeclarationResultPayload,
@@ -66,13 +64,11 @@ const _DROP_COUNTED_AFTER_MS = 2_000;
 function toWsUrl(
   roomCode: string,
   token: string | null,
-  spectatorToken: string | null,
   guestRecoveryKey: string | null,
 ): string {
   const wsBase = API_URL.replace(/^https?/, (p) => (p === 'https' ? 'wss' : 'ws'));
   const params = new URLSearchParams();
   if (token) params.set('token', token);
-  if (spectatorToken) params.set('spectatorToken', spectatorToken);
   if (guestRecoveryKey) params.set('guestRecoveryKey', guestRecoveryKey);
   params.set('updates', 'delta-v1');
   return `${wsBase}/ws/game/${roomCode}?${params.toString()}`;
@@ -82,7 +78,6 @@ interface UseGameSocketOptions {
   roomCode: string | null;
   bearerToken: string | null;
   sessionId?: string | null;
-  spectatorToken?: string | null;
   guestRecoveryKey?: string | null;
   onGameOver?: (payload: GameOverPayload) => void;
   onRematchStart?: (payload: RematchStartPayload) => void;
@@ -149,8 +144,6 @@ export interface UseGameSocketReturn {
   wsStatus: GameWsStatus;
   myPlayerId: string | null;
   myHand: CardId[];
-  spectatorHands: SpectatorHands;
-  spectatorMoveHistory: SpectatorMoveEntry[];
   /** Every ask this game, oldest first. Seeded from game_init, appended on ask_result. */
   askHistory: AskRecord[];
   players: GamePlayer[];
@@ -227,7 +220,7 @@ export interface UseGameSocketReturn {
    * Host-only rematch initiation for private rooms.
    *
    * Sends `rematch_initiate` to the server with the current room code.
-   * Only visible and callable for the registered host of a non-matchmaking room.
+   * Only visible and callable for the registered host of a room.
    * The server validates host identity via DB lookup and immediately broadcasts
    * `rematch_start` to all connected clients without requiring a majority vote.
    *
@@ -318,9 +311,6 @@ export interface UseGameSocketReturn {
    *
    * Cleared when `post_declaration_turn_selected` arrives (either because a
    * player chose, or the 30-second timer expired and the server auto-selected).
-   *
-   * Components use this to render a countdown bar visible to all players and
-   * spectators so everyone sees the selection window expiring.
    */
   postDeclarationTimer: PostDeclarationTimerPayload | null;
   /**
@@ -364,20 +354,6 @@ export interface PostDeclarationHighlight {
   eligibleSameTeamIds: string[];
 }
 
-function sortSpectatorHands(
-  hands: SpectatorHands | null | undefined,
-  variant: CardVariant | null,
-): SpectatorHands {
-  if (!hands) return {};
-
-  return Object.fromEntries(
-    Object.entries(hands).map(([playerId, hand]) => [
-      playerId,
-      variant ? sortHandByHalfSuit(hand, variant) : hand,
-    ]),
-  );
-}
-
 function describeClose(code: number): string | null {
   switch (code) {
     case 4000: return t('game.socket.invalidRoom');
@@ -396,7 +372,6 @@ export function useGameSocket({
   roomCode,
   bearerToken,
   sessionId,
-  spectatorToken = null,
   guestRecoveryKey = null,
   onGameOver,
   onRematchStart,
@@ -407,8 +382,6 @@ export function useGameSocket({
   const [wsStatus, setWsStatus]         = useState<GameWsStatus>('idle');
   const [myPlayerId, setMyPlayerId]      = useState<string | null>(null);
   const [myHand, setMyHand]              = useState<CardId[]>([]);
-  const [spectatorHands, setSpectatorHands] = useState<SpectatorHands>({});
-  const [spectatorMoveHistory, setSpectatorMoveHistory] = useState<SpectatorMoveEntry[]>([]);
   const [askHistory, setAskHistory] = useState<AskRecord[]>([]);
   const [players, setPlayers]            = useState<GamePlayer[]>([]);
   const [gameState, setGameState]        = useState<PublicGameState | null>(null);
@@ -462,13 +435,12 @@ export function useGameSocket({
 
   // ── Connect / reconnect when roomCode and token are ready ─────────────────
   useEffect(() => {
-    if (!roomCode || (!playerIdentity && !spectatorToken)) return;
+    if (!roomCode || !playerIdentity) return;
 
     let lost: { drop: SocketDrop; at: number } | null = null;
     let countTimer: ReturnType<typeof setTimeout> | undefined;
 
     let currentState: PublicGameState | null = null;
-    let spectating = false;
 
     function _applyState(state: PublicGameState) {
       if (currentState?.askHandoffFrom && !state.askHandoffFrom) _discardAskAnimations();
@@ -512,7 +484,6 @@ export function useGameSocket({
       setRematchVote(null);
       setRematchDeclined(null);
       setError(null);
-      if (spectatorToken) return;
       if (countTimer !== undefined) {
         clearTimeout(countTimer);
         countTimer = undefined;
@@ -542,15 +513,12 @@ export function useGameSocket({
           const initVariant = payload.variant ?? null;
           variantRef.current = initVariant;
 
-          spectating = false;
           setMyPlayerId(payload.myPlayerId);
           myPlayerIdRef.current = payload.myPlayerId;
           setReclaimQueued(false);
           // Auto-sort hand by half-suit on initial deal
           const initHand = payload.myHand ?? [];
           setMyHand(initVariant ? sortHandByHalfSuit(initHand, initVariant) : initHand);
-          setSpectatorHands({});
-          setSpectatorMoveHistory([]);
           setPlayers(payload.players ?? []);
           currentState = payload.gameState ?? null;
           setGameState(currentState);
@@ -560,37 +528,6 @@ export function useGameSocket({
           // from a previous turn/room before the next timer event arrives.
           setTurnTimer(null);
           trackGameInit(roomCode, payload.gameState?.status, payload.playerCount);
-          if (payload.gameState) _handleGameInit(payload.gameState.status);
-          break;
-        }
-
-        case 'spectator_init': {
-          confirmSocket();
-          setLastDeclareResult(null);
-          const payload = msg as unknown as {
-            players: GamePlayer[];
-            hands: SpectatorHands;
-            moveHistory: SpectatorMoveEntry[];
-            gameState: PublicGameState;
-            variant: 'remove_2s' | 'remove_7s' | 'remove_8s';
-            playerCount: 6 | 8;
-          };
-          const spectatorVariant = payload.variant ?? null;
-          variantRef.current = spectatorVariant;
-          spectating = true;
-          myPlayerIdRef.current = null;
-          setMyPlayerId(null);
-          setMyHand([]);
-          setAskHistory([]);
-          setPlayers(payload.players ?? []);
-          setSpectatorHands(sortSpectatorHands(payload.hands, spectatorVariant));
-          setSpectatorMoveHistory(payload.moveHistory ?? []);
-          currentState = payload.gameState ?? null;
-          setGameState(currentState);
-          setVariant(spectatorVariant);
-          setPlayerCount(payload.playerCount ?? null);
-          // Spectators should not carry over a player's previous turn timer.
-          setTurnTimer(null);
           if (payload.gameState) _handleGameInit(payload.gameState.status);
           break;
         }
@@ -608,16 +545,6 @@ export function useGameSocket({
         case 'game_players': {
           const { players: pl } = msg as { players: GamePlayer[] };
           if (Array.isArray(pl)) setPlayers(pl);
-          break;
-        }
-
-        case 'spectator_hands': {
-          const { hands, moveHistory } = msg as {
-            hands: SpectatorHands;
-            moveHistory?: SpectatorMoveEntry[];
-          };
-          setSpectatorHands(sortSpectatorHands(hands, variantRef.current));
-          if (Array.isArray(moveHistory)) setSpectatorMoveHistory(moveHistory);
           break;
         }
 
@@ -653,17 +580,6 @@ export function useGameSocket({
               return next;
             }));
           }
-          break;
-        }
-
-        case 'spectator_delta': {
-          if (!spectating) break;
-          const { hands, moveHistory } = msg as { hands?: SpectatorHands; moveHistory?: SpectatorMoveEntry[] };
-          if (hands) {
-            const sorted = sortSpectatorHands(hands, variantRef.current);
-            setSpectatorHands(previous => ({ ...previous, ...sorted }));
-          }
-          if (moveHistory) setSpectatorMoveHistory(previous => [...previous, ...moveHistory]);
           break;
         }
 
@@ -793,10 +709,6 @@ export function useGameSocket({
         }
 
         case 'declaration_timer': {
-          // 36: 60-second declaration phase timer broadcast to ALL
-          // connected clients (players + spectators) so the entire table can follow
-          // the declarant's countdown. Drives DeclarationTimerBar in DeclareModal
-          // (for the declaring player) and in SpectatorView (for spectators).
           const payload = msg as unknown as DeclarationTimerPayload;
           setDeclarationTimer(payload);
           break;
@@ -826,7 +738,7 @@ export function useGameSocket({
         case 'game_over': {
           _resetAskPlayback();
           const payload = msg as unknown as GameOverPayload;
-          if (!spectatorToken) trackGameOver(roomCode);
+          trackGameOver(roomCode);
           _handleGameOver(payload);
           break;
         }
@@ -943,7 +855,6 @@ export function useGameSocket({
         case 'post_declaration_timer': {
           // Broadcast to ALL after a human makes a correct declaration.
           // Gives the declaring team 30 seconds to choose who takes the next turn.
-          // Renders a countdown bar visible to all players and spectators.
           const payload = msg as unknown as PostDeclarationTimerPayload;
           setPostDeclarationTimer(payload);
           break;
@@ -976,7 +887,7 @@ export function useGameSocket({
     };
 
     const socket = createReconnectingSocket({
-      getUrl: () => toWsUrl(roomCode, tokenRef.current, spectatorToken, guestRecoveryKey),
+      getUrl: () => toWsUrl(roomCode, tokenRef.current, guestRecoveryKey),
       onMessage,
       onStatus: (status, stop) => {
         setWsStatus(status);
@@ -989,7 +900,6 @@ export function useGameSocket({
       },
       onDrop: (drop) => {
         lost = { drop, at: Date.now() };
-        if (spectatorToken) return;
         countTimer = setTimeout(() => {
           countTimer = undefined;
           trackSocketDropped(drop);
@@ -1008,7 +918,7 @@ export function useGameSocket({
       setWsStatus('idle');
       _resetAskPlayback();
     };
-  }, [roomCode, playerIdentity, spectatorToken, guestRecoveryKey, setError]);
+  }, [roomCode, playerIdentity, guestRecoveryKey, setError]);
 
   useEffect(() => {
     if (!declarationReveal) return;
@@ -1141,8 +1051,6 @@ export function useGameSocket({
     wsStatus,
     myPlayerId,
     myHand,
-    spectatorHands,
-    spectatorMoveHistory,
     askHistory,
     players,
     gameState,

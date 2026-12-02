@@ -19,7 +19,7 @@
  * Timer content — my timer (isMyTimer=true):
  * • Fill element uses emerald colour class when plenty of time remains
  * • Label renders the provided label prop text
- * Timer content — other player / spectator (isMyTimer=false):
+ * Timer content — other player (isMyTimer=false):
  * • Fill element uses slate colour class when time > warning threshold
  * • Seconds text is rendered with base slate colour above warning threshold
  * Warning state (≤ WARNING_THRESHOLD_S seconds remaining):
@@ -187,7 +187,7 @@ describe('CountdownTimer — my timer (isMyTimer=true)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Timer content — other player / spectator (isMyTimer=false)
+// Timer content — other player (isMyTimer=false)
 // ---------------------------------------------------------------------------
 
 describe('CountdownTimer — other player timer (isMyTimer=false)', () => {
@@ -374,7 +374,7 @@ describe('CountdownTimer — exports', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Integration — both timer flavours (my-timer + spectator)
+// Integration — both timer flavours (my-timer + other-player)
 // ---------------------------------------------------------------------------
 
 describe('CountdownTimer — integration scenarios', () => {
@@ -385,14 +385,14 @@ describe('CountdownTimer — integration scenarios', () => {
     expect(screen.getByTestId('countdown-timer-seconds').textContent).toBe('20s');
   });
 
-  it('renders correctly as a spectator timer (isMyTimer=false, 25 s remaining)', () => {
+  it('renders correctly as a other-player timer (isMyTimer=false, 25 s remaining)', () => {
     renderTimer(25_000, { isMyTimer: false, label: 'Turn timer' });
     expect(screen.getByTestId('countdown-timer-label').textContent).toBe('Turn timer');
     expect(screen.getByTestId('countdown-timer-fill').className).toContain('bg-slate-500');
     expect(screen.getByTestId('countdown-timer-seconds').textContent).toBe('25s');
   });
 
-  it('both my-timer and spectator-timer show red in warning zone', () => {
+  it('both my-timer and other-player-timer show red in warning zone', () => {
     const { unmount } = renderTimer(8_000, { isMyTimer: true });
     expect(screen.getByTestId('countdown-timer-fill').className).toContain('bg-red-500');
     unmount();

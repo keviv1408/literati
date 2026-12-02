@@ -8,7 +8,7 @@
  * Tests cover:
  *  • Initial rendering with correct team column structure
  *  • Correct seat distribution between team columns
- *  • Disabled drag for non-host viewers (spectators/players)
+ *  • Disabled drag for non-host players
  *  • onReassign callback invoked on drop
  *  • Visual feedback (drop hint) during active drag
  *  • Seat card rendering (empty vs occupied)

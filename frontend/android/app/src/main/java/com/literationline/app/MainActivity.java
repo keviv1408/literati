@@ -56,11 +56,13 @@ public class MainActivity extends BridgeActivity {
         Matcher match = ROOM_PATH.matcher(path);
         if (!match.matches()) return;
 
+        if (invite.getQueryParameterNames().contains("spectate")
+            || invite.getQueryParameterNames().contains("spectatorToken")
+            || invite.getQueryParameterNames().contains("spectator_token")
+            || invite.getQueryParameters("role").contains("spectator")) return;
+
         Uri.Builder destination = Uri.parse(bridge.getLocalUrl()).buildUpon().path("/")
             .appendQueryParameter("room", match.group(1).toUpperCase(Locale.ROOT));
-        if ("1".equals(invite.getQueryParameter("spectate"))) {
-            destination.appendQueryParameter("spectate", "1");
-        }
         WebView webView = bridge.getWebView();
         String url = destination.toString();
         if (!url.equals(webView.getUrl())) webView.loadUrl(url);

@@ -16,7 +16,7 @@
  *  10. Renders ask-denied message correctly
  *  11. Renders correct-declaration message correctly
  *  12. Renders incorrect-declaration message correctly
- *  13. Spectator testId variant ("spectator-last-move")
+ *  13. Custom testId variant ("custom-last-move")
  */
 
 import React from 'react';
@@ -89,8 +89,8 @@ describe('LastMoveDisplay', () => {
   });
 
   it('custom testId overrides the default', () => {
-    render(<LastMoveDisplay message="test msg" testId="spectator-last-move" />);
-    expect(screen.getByTestId('spectator-last-move')).toBeTruthy();
+    render(<LastMoveDisplay message="test msg" testId="custom-last-move" />);
+    expect(screen.getByTestId('custom-last-move')).toBeTruthy();
     expect(screen.queryByTestId('last-move-display')).toBeNull();
   });
 
@@ -142,10 +142,10 @@ describe('LastMoveDisplay', () => {
     expect(screen.getByTestId('last-move-display').textContent).toContain(msg);
   });
 
-  it('spectator testId "spectator-last-move" works correctly', () => {
+  it('custom testId "custom-last-move" works correctly', () => {
     const msg = 'Bob asked Eve for K♦ — denied';
-    render(<LastMoveDisplay message={{ type: 'ask', askerId: 'p1', targetId: 'p2', cardId: '13_d', success: false }} players={[{ ...PLAYERS[0], displayName: 'Bob' }, { ...PLAYERS[1], displayName: 'Eve' }]} testId="spectator-last-move" />);
-    const el = screen.getByTestId('spectator-last-move');
+    render(<LastMoveDisplay message={{ type: 'ask', askerId: 'p1', targetId: 'p2', cardId: '13_d', success: false }} players={[{ ...PLAYERS[0], displayName: 'Bob' }, { ...PLAYERS[1], displayName: 'Eve' }]} testId="custom-last-move" />);
+    const el = screen.getByTestId('custom-last-move');
     expect(el.textContent).toBe(msg);
     expect(el.querySelector('[data-ask-result="denied"]')).toHaveAttribute('aria-hidden', 'true');
   });

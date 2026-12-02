@@ -51,7 +51,7 @@ let mockSpectatorToken: string | null = null;
 const mockRouter = { push: mockPush, replace: mockReplace };
 jest.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
-  useSearchParams: () => ({ get: (key: string) => key === 'spectatorToken' ? mockSpectatorToken : null }),
+  useSearchParams: () => new URLSearchParams(mockSpectatorToken ? { spectatorToken: mockSpectatorToken } : {}),
 }));
 
 type GameSocketOptions = Parameters<typeof useGameSocket>[0];
@@ -1149,24 +1149,17 @@ describe('queued ask animations', () => {
   });
 
   it.each([
-    ['player', 'pt-BR', false], ['player', 'pt-BR', true, true],
-    ['spectator', 'pt-BR', true], ['spectator', 'pt-BR', false, true],
-    ['player', 'fr', false], ['player', 'fr', true, true],
-    ['spectator', 'fr', true], ['spectator', 'fr', false, true],
-    ['player', 'ja', true], ['player', 'ja', false],
-    ['spectator', 'ja', true], ['spectator', 'ja', false],
-    ['player', 'es', true, true], ['player', 'es', false, true],
-    ['spectator', 'es', true], ['spectator', 'es', false],
-    ['player', 'en', true], ['player', 'en', false],
-    ['spectator', 'en', true], ['spectator', 'en', false],
-    ['player', 'en', true, true], ['player', 'en', false, true],
-    ['spectator', 'en', true, true], ['spectator', 'en', false, true],
-    ['player', 'en', true, false, 'mango'], ['spectator', 'en', false, false, 'mango'],
-    ['player', 'en', false, true, 'mango'], ['spectator', 'ja', true, false, 'mango'],
-  ] as const)('routes a single-card reply for a %s in %s (success=%s, custom=%s, target=%s)', async (viewer, language, success, custom = false, target = 'elephant') => {
+    ['pt-BR', false], ['pt-BR', true, true],
+    ['fr', false], ['fr', true, true],
+    ['ja', true], ['ja', false],
+    ['es', true, true], ['es', false, true],
+    ['en', true], ['en', false],
+    ['en', true, true], ['en', false, true],
+    ['en', true, false, 'mango'],
+    ['en', false, true, 'mango'],
+  ] as const)('routes a single-card reply for a player in %s (success=%s, custom=%s, target=%s)', async (language, success, custom = false, target = 'elephant') => {
     await i18n.changeLanguage(language);
-    if (viewer === 'spectator') mockSpectatorToken = (success ? 'A' : 'B').repeat(32);
-    else mockReconnect = {
+    mockReconnect = {
       status: 'ready', sessionId: 'me', bearerToken: 'voice-player-' + success, isGuest: true,
       displayName: 'Me', errorMessage: null, retry: jest.fn(),
     };
@@ -1185,9 +1178,9 @@ describe('queued ask animations', () => {
     ]);
     act(() => {
       openWs();
-      sendWsMessage(viewer === 'player' ? init : { ...init, type: 'spectator_init', hands: {} });
+      sendWsMessage(init);
     });
-    await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
+    await screen.findByTestId('game-view');
     const start = jest.fn();
     jest.mocked(getTableAudioContext).mockReturnValue({
       currentTime: 0,
@@ -1286,7 +1279,7 @@ describe('queued ask animations', () => {
     expect(screen.getByTestId('inline-ask-tray')).toBeVisible();
   });
 
-  it.each(['player', 'spectator'])('clears a denial as soon as the next human ask reaches the %s', async viewer => {
+  it('clears a denial as soon as the next human ask reaches the player', async () => {
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
@@ -1295,10 +1288,10 @@ describe('queued ask animations', () => {
     const init = makeGameInit(me, roster);
     act(() => {
       openWs();
-      sendWsMessage({ ...init, type: viewer === 'player' ? 'game_init' : 'spectator_init', hands: {},
+      sendWsMessage({ ...init, type: 'game_init', hands: {},
         gameState: { ...init.gameState, botDelayMs: 6000 } });
     });
-    await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
+    await screen.findByTestId('game-view');
     const ask = (askerId: string, targetId: string, cardId: string, success: boolean) => act(() =>
       sendWsMessage({ type: 'ask_result', askerId, targetId, cardId, success,
         newTurnPlayerId: success ? askerId : targetId, lastMove: cardId }));
@@ -1326,12 +1319,11 @@ describe('queued ask animations', () => {
   });
 
   it.each([
-    ['player', 'en', true], ['player', 'en', false],
-    ['spectator', 'en', true], ['spectator', 'en', false],
-    ['player', 'ja', false], ['spectator', 'ja', false],
-    ['player', 'fr', false], ['spectator', 'fr', true],
-    ['player', 'pt-BR', false], ['spectator', 'pt-BR', false],
-  ] as const)('plays a five-card ask for a %s in %s with final success %s', async (viewer, language, allGiven) => {
+    ['en', true], ['en', false],
+    ['ja', false],
+    ['fr', false],
+    ['pt-BR', false],
+  ] as const)('plays a five-card ask for a player in %s with final success %s', async (language, allGiven) => {
     await i18n.changeLanguage(language);
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);
@@ -1349,10 +1341,10 @@ describe('queued ask animations', () => {
     const finalTurn = allGiven ? bot : me;
     act(() => {
       openWs();
-      sendWsMessage({ ...init, type: viewer === 'player' ? 'game_init' : 'spectator_init',
+      sendWsMessage({ ...init, type: 'game_init',
         myHand: [...batchCardIds.slice(0, allGiven ? 5 : 4), '9_s'], hands: {}, gameState: state });
     });
-    await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
+    await screen.findByTestId('game-view');
     jest.useFakeTimers();
     try {
       act(() => {
@@ -1364,10 +1356,8 @@ describe('queued ask animations', () => {
         sendWsMessage({ type: 'hand_update', hand: ['9_s'] });
         sendWsMessage({ type: 'game_state', state: { ...state, currentTurnPlayerId: finalTurn, askHandoffFrom: bot } });
       });
-      if (viewer === 'player') {
-        expect(screen.getByTestId('card-wrapper-9_s')).toBeInTheDocument();
-        expect(screen.queryByTestId('card-wrapper-3_h')).toBeNull();
-      }
+      expect(screen.getByTestId('card-wrapper-9_s')).toBeInTheDocument();
+      expect(screen.queryByTestId('card-wrapper-3_h')).toBeNull();
       const expectRank = (overlay: string, rank: string) =>
         expect(screen.getByTestId(overlay).querySelector('[data-rank]')).toHaveAttribute('data-rank', rank);
       await _advanceTime(20);
@@ -1930,10 +1920,7 @@ describe('GamePage — game controls always available', () => {
       expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
     });
 
-    it('game controls are never disabled due to matchmaking state', async () => {
-      // This verifies that no matchmaking-related import/state is gating the
-      // controls. The game page should not import useMatchmakingSocket or
-      // reference any matchmaking status.
+    it('enables declarations for a seated player on their turn', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
@@ -2017,12 +2004,12 @@ describe('GamePage — game controls always available', () => {
       });
     });
 
-    it('shows game controls immediately after game_init (no matchmaking delay)', async () => {
+    it('shows game controls immediately after game_init', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
 
       // Before WS open: player-hand-area shows connecting status
-      expect(screen.getByTestId('spectator-status')).toBeTruthy();
+      expect(screen.getByTestId('seat-status')).toBeTruthy();
 
       // After WS open but before game_init: still connecting
       act(() => openWs());
@@ -2038,9 +2025,16 @@ describe('GamePage — game controls always available', () => {
     });
   });
 
-  describe('connecting/spectator state distinction', () => {
+  describe('connecting before seat initialization', () => {
     beforeEach(() => {
       mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    });
+
+    it('rejects a retired spectator link without opening the room', async () => {
+      mockSpectatorToken = 'old-token';
+      render(<GamePage params={makeParams('ABC123')} />);
+      expect(await screen.findByText('404')).toBeInTheDocument();
+      expect(mockGetRoomByCode).not.toHaveBeenCalled();
     });
 
     it('shows "Connecting to game…" when WS is open but game_init not yet received', async () => {
@@ -2052,48 +2046,11 @@ describe('GamePage — game controls always available', () => {
 
       await waitFor(() => {
         // Should show "Connecting to game…" not "Watching as spectator"
-        expect(screen.getByTestId('spectator-status').textContent).toContain('Connecting to game');
+        expect(screen.getByTestId('seat-status').textContent).toContain('Connecting to game');
       });
       expect(screen.queryByText('Watching as spectator')).toBeNull();
     });
 
-    it('shows SpectatorView with spectator banner once spectator_init is received', async () => {
-      render(<GamePage params={makeParams('ABC123')} />);
-      await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
-      act(() => openWs());
-
-      // Send spectator_init (no myPlayerId set)
-      act(() => sendWsMessage({
-        type: 'spectator_init',
-        players: [
-          makePlayer('p1', 'Player1', 1, 0),
-          makePlayer('p2', 'Player2', 1, 2),
-          makePlayer('p3', 'Player3', 1, 4),
-          makePlayer('p4', 'Player4', 2, 1),
-          makePlayer('p5', 'Player5', 2, 3),
-          makePlayer('p6', 'Player6', 2, 5),
-        ],
-        gameState: {
-          status: 'active',
-          currentTurnPlayerId: 'p1',
-          scores: { team1: 0, team2: 0 },
-          lastMove: null,
-          winner: null,
-          tiebreakerWinner: null,
-          declaredSuits: [],
-        },
-        variant: 'remove_7s',
-        playerCount: 6,
-      }));
-
-      // After spectator_init, the page switches from game-view to spectator-view
-      await waitFor(() => {
-        expect(screen.getByTestId('spectator-view')).toBeTruthy();
-        expect(screen.getByTestId('spectator-banner')).toBeTruthy();
-      });
-      // The regular game view should no longer be shown
-      expect(screen.queryByTestId('game-view')).toBeNull();
-    });
   });
 });
 
@@ -2212,14 +2169,14 @@ describe('GamePage — declaration outcome broadcast', () => {
   });
 
   it.each([
-    ['player', true], ['player', false], ['spectator', true], ['spectator', false],
-  ] as const)('shows the final declaration to a %s for seven seconds (correct=%s)', async (viewer, correct) => {
+    [true], [false],
+  ] as const)('shows the final declaration to a player for seven seconds (correct=%s)', async (correct) => {
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
     act(() => {
       openWs();
       const init = makeGameInit(MY_PLAYER_ID, players6);
-      sendWsMessage(viewer === 'player' ? init : { ...init, type: 'spectator_init', hands: {} });
+      sendWsMessage(init);
     });
 
     const holders = { '1_c': MY_PLAYER_ID, '2_c': MY_PLAYER_ID, '3_c': 'p2', '4_c': 'p2', '5_c': 'p3', '6_c': 'p3' };
@@ -2252,7 +2209,7 @@ describe('GamePage — declaration outcome broadcast', () => {
         const table = within(reveal).getByRole('table', { name: 'Missed cards' });
         expect(within(table).getByRole('columnheader', { name: 'Alice declared' })).toBeVisible();
         const cells = within(table).getAllByRole('cell');
-        expect(cells.map(cell => cell.textContent)).toEqual(['Alice', viewer === 'player' ? 'You' : 'Me']);
+        expect(cells.map(cell => cell.textContent)).toEqual(['Alice', 'You']);
       }
       expect(screen.queryByTestId('game-completed-view')).toBeNull();
       expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
@@ -2620,8 +2577,6 @@ describe('GamePage — while the game socket reconnects', () => {
         wsStatus: 'connected',
         myPlayerId: MY_PLAYER_ID,
         myHand: HAND,
-        spectatorHands: {},
-        spectatorMoveHistory: [],
         askHistory: [],
         players: players6,
         gameState: activeState(MY_PLAYER_ID),
@@ -3069,22 +3024,9 @@ describe('GamePage — while the game socket reconnects', () => {
     });
   });
 
-  it('keeps the spectator view mounted, with its God mode still on, when the socket drops', async () => {
-    const fake = fakeGameSocket({ myPlayerId: null, myHand: [] });
-    const update = await renderWithFake(fake, 'spectator-view');
-    fireEvent.click(screen.getByTestId('spectator-god-mode-toggle'));
-    const view = screen.getByTestId('spectator-view');
-
-    update({ wsStatus: 'reconnecting' });
-
-    expect(screen.getByTestId('ws-reconnecting-banner')).toBeTruthy();
-    expect(screen.getByTestId('spectator-view')).toBe(view);
-    expect(screen.getByTestId('spectator-god-mode-toggle')).toHaveAttribute('aria-pressed', 'true');
-  });
 
   const viewers: Array<[string, string | null, string]> = [
     ['a player', MY_PLAYER_ID, 'game-view'],
-    ['a spectator', null, 'spectator-view'],
   ];
 
   describe.each(viewers)('a rematch that started during the drop, for %s', (_viewer, myPlayerId, liveView) => {
@@ -3119,7 +3061,7 @@ describe('GamePage — while the game socket reconnects', () => {
   });
 
   describe.each(viewers)('the last move after a reconnect, for %s', (_viewer, myPlayerId, liveView) => {
-    const lastMoveTestId = myPlayerId ? 'last-move-display' : 'spectator-last-move';
+    const lastMoveTestId = 'last-move-display';
 
     function carolAsksAlice(cardId: CardId, lastMove: string, batchCardIds?: CardId[]) {
       return {
@@ -3266,7 +3208,7 @@ describe('GamePage — while the game socket reconnects', () => {
     });
     await renderWithFake(fake, 'game-view');
 
-    const footer = screen.getByTestId('spectator-status');
+    const footer = screen.getByTestId('seat-status');
     expect(footer.textContent).toBe('Reconnecting…');
     expect(footer.textContent).not.toMatch(/refresh/i);
   });

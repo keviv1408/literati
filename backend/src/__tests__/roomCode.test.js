@@ -2,7 +2,6 @@ const {
   generateRoomCode,
   generateUniqueRoomCode,
   generateInviteCode,
-  generateSpectatorToken,
 } = require('../utils/roomCode');
 
 describe('generateRoomCode', () => {
@@ -117,35 +116,5 @@ describe('generateInviteCode', () => {
     }
     // 64-bit entropy: extremely unlikely to see a collision in 20 calls
     expect(codes.size).toBe(20);
-  });
-});
-
-// ── generateSpectatorToken ─────────────────────────────────────────────────────
-
-describe('generateSpectatorToken', () => {
-  it('returns a 32-character string', () => {
-    const token = generateSpectatorToken();
-    expect(token).toHaveLength(32);
-  });
-
-  it('contains only uppercase hex characters', () => {
-    for (let i = 0; i < 50; i++) {
-      expect(generateSpectatorToken()).toMatch(/^[0-9A-F]{32}$/);
-    }
-  });
-
-  it('generates unique values on successive calls', () => {
-    const tokens = new Set();
-    for (let i = 0; i < 20; i++) {
-      tokens.add(generateSpectatorToken());
-    }
-    // 128-bit entropy: no collisions expected
-    expect(tokens.size).toBe(20);
-  });
-
-  it('is longer than invite_code (spectator token has higher entropy)', () => {
-    const inviteCode = generateInviteCode();
-    const spectatorToken = generateSpectatorToken();
-    expect(spectatorToken.length).toBeGreaterThan(inviteCode.length);
   });
 });

@@ -21,6 +21,7 @@ import RoomLobbyPage from '@/app/room/[roomCode]/page';
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 jest.mock('@/components/LobbyInviteButton', () => ({
@@ -457,11 +458,6 @@ describe('room lobby controls', () => {
     expect(screen.queryByRole('switch', { name: 'Voice chat' })).toBeNull();
   });
 
-  it('keeps the voice setting locked in a matchmaking lobby', async () => {
-    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, is_matchmaking: true } });
-    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)].map(player => ({ ...player, isGuest: false })));
-    expect(screen.getByRole('switch', { name: 'Voice chat' })).toBeDisabled();
-  });
 
   it('shows the guest tip only after seating, keeps it in Strict Mode and skips it on a second room visit', async () => {
     mockGetGuestBearerToken.mockResolvedValue('token-1');
@@ -512,8 +508,7 @@ describe('room lobby controls', () => {
 
   it.each([
     [false, ''],
-    [true, '?spectate=1'],
-  ] as const)('skips the guest tip for an account seat or spectator view (guest %s, query %s)', async (isGuest, query) => {
+  ] as const)('skips the guest tip for an account seat (guest %s, query %s)', async (isGuest, query) => {
     await _renderLobby([{ ..._player('p-ada', 'Ada', false), isGuest }], query);
     expect(screen.queryByRole('button', { name: 'Dismiss sign-in tip' })).toBeNull();
   });
@@ -603,18 +598,12 @@ describe('room lobby controls', () => {
     expect(screen.queryByTestId('waiting-for-host')).not.toBeInTheDocument();
   });
 
-  it('shows the start panel on a spectate page when the server flags this browser host', async () => {
-    await _renderLobby([_player('p-ada', 'Ada', true)], '?spectate=1');
 
-    expect(await screen.findByTestId('spectator-banner')).toBeInTheDocument();
-    expect(screen.getByTestId('start-game-panel')).toBeInTheDocument();
-    expect(screen.getByTestId('start-game-btn')).toBeInTheDocument();
-  });
-
-  it('hides the start panel on a spectate page without the host flag', async () => {
-    await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)], '?spectate=1');
-
-    expect(await screen.findByTestId('spectator-banner')).toBeInTheDocument();
-    expect(screen.queryByTestId('start-game-panel')).not.toBeInTheDocument();
+  it('rejects an old spectator link before opening the room', async () => {
+    window.history.replaceState({}, '', '/room/ABC123?spectate=1');
+    _renderPage();
+    expect(screen.getByText('404')).toBeInTheDocument();
+    expect(mockSocketCalls).toHaveLength(0);
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
   });
 });

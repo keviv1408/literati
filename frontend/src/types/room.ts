@@ -42,22 +42,10 @@ export interface Room {
    * Present on all GET /api/rooms/:code responses and the POST 201 response.
    */
   invite_code: string;
-  /**
-   * 32-char hex spectator view token (/spectate/:spectator_token).
-   * Only returned in the POST /api/rooms 201 response (creation time).
-   * Not exposed in public GET responses — keep it out of the URL bar.
-   */
-  spectator_token?: string;
   host_user_id: string;
   player_count: 6 | 8;
   card_removal_variant: CardRemovalVariant;
   status: RoomStatus;
-  /**
-   * True for rooms created by the matchmaking queue (no host controls,
-   * auto-start when all matched players join or the 30-second timer fires).
-   * False (default) for private rooms created by a specific host.
-   */
-  is_matchmaking?: boolean;
   /** Players connected to the lobby right now. Present on GET /api/rooms/:code. */
   players?: RoomLobbyPlayer[];
   created_at: string;
