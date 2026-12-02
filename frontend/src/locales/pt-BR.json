@@ -431,7 +431,7 @@
   },
   "account": {
     "signedIn": "Sessão iniciada",
-    "voiceChat": "Chat de voz",
+    "monthlyVoiceBalance": "Tempo de voz restante neste mês",
     "voiceBalance": "Tempo restante neste mês: {{remaining}} de {{total}}",
     "voiceBalanceUnavailable": "O saldo do chat de voz está temporariamente indisponível.",
     "playerProfile": "Perfil do jogador",

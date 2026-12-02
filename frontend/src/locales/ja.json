@@ -426,7 +426,7 @@
   },
   "account": {
     "signedIn": "ログイン中",
-    "voiceChat": "ボイスチャット",
+    "monthlyVoiceBalance": "今月のボイスチャット残り時間",
     "voiceBalance": "今月の残り時間：{{remaining}}（全{{total}}）",
     "voiceBalanceUnavailable": "現在、残り時間を表示できません。",
     "playerProfile": "プレイヤープロフィール",

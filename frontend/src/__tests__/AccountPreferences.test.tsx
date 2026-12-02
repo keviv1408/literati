@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountProvider, useAccount } from '@/contexts/AccountContext';
 import PlayerSettingsPage from '@/app/settings/page';
 import TranslationProvider from '@/components/TranslationProvider';
+import VoiceBalance from '@/components/VoiceBalance';
+import { getVoiceBalance } from '@/lib/api';
 import { i18n, selectLanguage } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -25,7 +27,7 @@ it('requires sign-in before showing private settings to a direct visitor', () =>
   expect(screen.getByRole('heading', { name: 'Player profile' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
   expect(screen.queryByRole('textbox')).toBeNull();
-  expect(screen.queryByText('Voice chat')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Voice time left this month' })).toBeNull();
   expect(screen.queryByText('Custom taunts')).toBeNull();
 });
 
@@ -61,7 +63,10 @@ it('saves the signed-in profile and restores its defaults with a different devic
   (getSupabaseBrowserClient as jest.Mock).mockReturnValue(client);
   const first = render(<AccountProvider><TranslationProvider><Settings /></TranslationProvider></AccountProvider>);
   const name = await screen.findByDisplayValue('Original');
-  expect(await screen.findByText('56 min of 60 min left this month')).toBeVisible();
+  const meter = await screen.findByRole('meter', { name: 'Voice time left this month' });
+  expect(meter).toHaveAttribute('aria-valuetext', '56 min of 60 min left this month');
+  expect(screen.getByText('56 min')).toBeVisible();
+  expect(screen.queryByText('56 min of 60 min left this month')).toBeNull();
   fireEvent.change(name, { target: { value: '  Ada  ' } });
   expect(screen.getByText('Collection')).toBeInTheDocument();
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'fr' } });
@@ -83,4 +88,21 @@ it('saves the signed-in profile and restores its defaults with a different devic
   fresh.unmount();
   expect(i18n.resolvedLanguage).toBe('ja');
   selectLanguage('en');
+});
+
+it.each<[number, number, string]>([
+  [3600, 100, 'text-emerald-400'],
+  [1818, 50.5, 'text-emerald-400'],
+  [1800, 50, 'text-orange-400'],
+  [738, 20.5, 'text-orange-400'],
+  [720, 20, 'text-red-400'],
+  [0, 0, 'text-red-400'],
+])('shows %i remaining seconds as a proportional voice meter', async (remaining, percent, color) => {
+  jest.mocked(getVoiceBalance).mockResolvedValueOnce({ remainingSeconds: remaining, totalSeconds: 3600 });
+  render(<VoiceBalance token="member-token" />);
+  const meter = await screen.findByRole('meter');
+  expect(meter).toHaveAttribute('aria-valuenow', String(remaining));
+  expect(meter).toHaveAttribute('aria-valuemax', '3600');
+  expect(meter.firstElementChild).toHaveStyle({ width: `${percent}%` });
+  expect(meter.parentElement).toHaveClass(color);
 });

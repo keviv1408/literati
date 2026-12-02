@@ -426,7 +426,7 @@
   },
   "account": {
     "signedIn": "Signed in",
-    "voiceChat": "Voice chat",
+    "monthlyVoiceBalance": "Voice time left this month",
     "voiceBalance": "{{remaining}} of {{total}} left this month",
     "voiceBalanceUnavailable": "Voice balance is temporarily unavailable.",
     "playerProfile": "Player profile",
