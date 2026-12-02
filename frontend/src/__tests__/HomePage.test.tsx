@@ -7,6 +7,7 @@ import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import * as Account from '@/contexts/AccountContext';
 import type { Session } from '@supabase/supabase-js';
 import Home from '@/app/page';
+import * as cardDeck from '@/lib/cardDeck';
 
 const mockPush = jest.fn();
 const mockEnsureGuestName = jest.fn();
@@ -177,6 +178,20 @@ describe('Home entry points', () => {
       mockGuest = null;
       account.mockRestore();
       profile.mockRestore();
+    }
+  });
+
+  it('uses Impossible Hotel for the home fan and the animated guide', () => {
+    const faces = jest.spyOn(cardDeck, 'cardBackground');
+    try {
+      render(<Home />);
+      expect(faces).toHaveBeenCalledWith(13, 's', 'impossible-hotel');
+      expect(faces).toHaveBeenCalledWith(12, 'h', 'impossible-hotel');
+      for (const rank of [1, 2, 3, 4, 5, 6]) {
+        expect(faces).toHaveBeenCalledWith(rank, 'd', 'impossible-hotel');
+      }
+    } finally {
+      faces.mockRestore();
     }
   });
 
