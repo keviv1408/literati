@@ -50,6 +50,7 @@ describe('lobby socket lifecycle', () => {
   let hostToken, hostId, friendToken;
   let lookups = 0;
   let chain;
+  const rewardRpc = jest.fn();
   let memberProfile = null;
   let nextLookup = null;
   const sockets = [];
@@ -89,6 +90,7 @@ describe('lobby socket lifecycle', () => {
       return nextLookup ? nextLookup() : Promise.resolve({ data: ROOM_ROW, error: null });
     });
     const supabase = {
+      rpc: rewardRpc,
       from: jest.fn(table => table === 'user_profiles'
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: memberProfile }) }) }) }
         : chain),
@@ -124,6 +126,7 @@ describe('lobby socket lifecycle', () => {
 
   afterEach(async () => {
     memberProfile = null;
+    rewardRpc.mockReset();
     nextLookup = null;
     for (const ws of sockets.splice(0)) ws.terminate();
     await until(() => wss.clients.size === 0);
@@ -203,6 +206,23 @@ describe('lobby socket lifecycle', () => {
     host.ws.send(JSON.stringify({ type: 'set_voice_enabled', enabled: false }));
     expect(await received(late, 'voice_enabled_changed')).toBe(true);
     expect(late.messages).toContainEqual({ type: 'voice_enabled_changed', enabled: false });
+  });
+
+  it('lets two owners join with the same legendary avatar and select it again', async () => {
+    memberProfile = { display_name: 'First', avatar_id: 'avatar-13' };
+    rewardRpc.mockResolvedValue({ data: { owned: ['avatar-13'] } });
+    const first = connect(MEMBER_TWO_TOKEN);
+    await received(first, 'room_players');
+    memberProfile = { display_name: 'Second', avatar_id: 'avatar-13' };
+    const second = connect(MEMBER_TOKEN);
+    await received(second, 'room_players');
+    expect(players(second).map(player => player.avatarId)).toEqual(['avatar-13', 'avatar-13']);
+
+    for (const avatarId of ['avatar-2', 'avatar-13']) {
+      second.ws.send(JSON.stringify({ type: 'set_avatar', avatarId }));
+      expect(await until(() => players(first).find(player => player.userId === MEMBER_ID)?.avatarId === avatarId)).toBe(true);
+    }
+    expect(players(first).map(player => player.avatarId)).toEqual(['avatar-13', 'avatar-13']);
   });
 
   it('keeps the first pick and assigns an available avatar for this lobby only', async () => {

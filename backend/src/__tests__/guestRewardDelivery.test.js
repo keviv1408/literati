@@ -18,19 +18,26 @@ it('sends a receipt only on its guest seat connection', async () => {
   expect(send.mock.calls).toEqual([['guest socket', { type: 'reward_receipt', receipt: 'private' }]]);
 });
 
-it.each([
-  ['avatar-13', 'avatar-2'],
-  ['avatar-2', 'avatar-13'],
-])('keeps an occupied %s when another player requests it', async (occupied, previous) => {
+it('lets a player equip the same legendary avatar as another player for a rematch', async () => {
   const seats = [
-    { playerId: 'changing', avatarId: previous },
-    { playerId: 'owner', avatarId: occupied },
+    { playerId: 'changing', avatarId: 'avatar-2' },
+    { playerId: 'owner', avatarId: 'avatar-13' },
   ];
-  const db = _profilesForRound([{ id: 'changing', avatar_id: occupied }]);
+  const db = _profilesForRound([{ id: 'changing', avatar_id: 'avatar-13' }]);
   const result = await rematchPreferences(db, seats, 'round');
-  expect(result[1].avatarId).toBe(occupied);
-  expect(result[0].avatarId).not.toBe(occupied);
-  if (previous === 'avatar-13') expect(result[0].avatarId).not.toBe(previous);
+  expect(result.map(seat => seat.avatarId)).toEqual(['avatar-13', 'avatar-13']);
+});
+
+it('assigns a free starter when a player switches from a legendary to an occupied starter', async () => {
+  const seats = [
+    { playerId: 'changing', avatarId: 'avatar-13' },
+    { playerId: 'owner', avatarId: 'avatar-2' },
+  ];
+  const db = _profilesForRound([{ id: 'changing', avatar_id: 'avatar-2' }]);
+  const result = await rematchPreferences(db, seats, 'round');
+  expect(result[1]).toEqual(seats[1]);
+  expect(result[0].avatarId).toMatch(/^avatar-([1-9]|1[0-2])$/);
+  expect(result[0].avatarId).not.toBe('avatar-2');
 });
 
 function _profilesForRound(data) {
@@ -47,7 +54,7 @@ it('retains the room choice unless the owner equips an avatar for this rematch',
 });
 
 
-it('keeps both eligible legendary avatars and assigns starters to duplicate or ineligible seats', async () => {
+it('keeps a shared legendary avatar for each owner and assigns free starters to ineligible seats', async () => {
   const owned = { sly: ['avatar-13'], mango: ['avatar-14'], duplicate: ['avatar-14'], locked: [] };
   const seats = [
     { playerId: 'sly', avatarId: 'avatar-13' },
@@ -56,11 +63,14 @@ it('keeps both eligible legendary avatars and assigns starters to duplicate or i
     { playerId: 'locked', avatarId: 'avatar-14' },
     { playerId: 'guest', isGuest: true, avatarId: 'avatar-14' },
     { playerId: 'bot', isBot: true, avatarId: 'avatar-14' },
+    { playerId: 'starter', avatarId: 'avatar-2' },
   ];
   const rpc = jest.fn(async (_, { owner }) => ({ data: { owned: owned[owner] } }));
   const validated = await validateGameAvatars({ rpc }, seats);
-  expect(validated.slice(0, 2)).toEqual(seats.slice(0, 2));
-  expect(new Set(validated.map(seat => seat.avatarId)).size).toBe(seats.length);
-  for (const seat of validated.slice(2)) expect(seat.avatarId).toMatch(/^avatar-([1-9]|1[0-2])$/);
+  expect(validated.slice(0, 3)).toEqual(seats.slice(0, 3));
+  expect(validated[6]).toEqual(seats[6]);
+  const starters = validated.slice(3).map(seat => seat.avatarId);
+  expect(new Set(starters).size).toBe(starters.length);
+  for (const id of starters) expect(id).toMatch(/^avatar-([1-9]|1[0-2])$/);
   expect(rpc).toHaveBeenCalledTimes(4);
 });

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { RewardsProvider, useRewards } from '@/contexts/RewardsContext';
 import HomeRewards from '@/components/home/HomeRewards';
+import RewardCollection from '@/components/RewardCollection';
 import TranslationProvider from '@/components/TranslationProvider';
 import { i18n } from '@/lib/i18n';
 import * as legendaryVoice from '@/lib/legendaryVoice';
@@ -41,6 +42,29 @@ it('bounds progress reads and refreshes only for receipt storage changes', async
   expect(request).toHaveBeenCalledTimes(4);
   act(() => { notify(receiptKeyPrefix + 'new'); });
   expect(request).toHaveBeenCalledTimes(5);
+});
+
+it('lets a player equip an earned legendary avatar that another room member is wearing', async () => {
+  await i18n.changeLanguage('en');
+  jest.spyOn(legendaryVoice, 'playLegendaryVoice').mockImplementation(() => {});
+  const progress = {
+    equipped: { avatarId: 'avatar-1' }, unseen: [], owned: ['avatar-13'],
+    catalog: [{ id: 'avatar-13', kind: 'avatar', games: 5 }],
+  };
+  request.mockResolvedValueOnce(progress);
+  const select = jest.fn();
+  render(<RewardsProvider>
+    <RewardCollection roomAvatar="avatar-1" onAvatar={select} taken={['avatar-2', 'avatar-13']} />
+  </RewardsProvider>);
+  await advance(0);
+  fireEvent.click(screen.getByText('Collection'));
+  await advance(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Preview Fiddler crab' }));
+  expect(screen.getByRole('button', { name: 'Taken' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Preview Sly' }));
+  request.mockResolvedValueOnce({ ...progress, equipped: { avatarId: 'avatar-13' } });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Equip' })); });
+  expect(select).toHaveBeenCalledWith('avatar-13');
 });
 
 it('retains a pending receipt during backoff and settles it when the backend recovers', async () => {

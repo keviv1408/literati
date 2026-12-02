@@ -36,13 +36,8 @@ async function validateGameAvatars(db, seats) {
         isRewardAvatar(seat.avatarId) && !seat.isBot && !seat.isGuest && (await ownsRewardAvatar(db, seat.playerId, seat.avatarId)),
     ),
   );
-  const taken = new Set();
   return seats.map((seat, index) => {
-    if (!isRewardAvatar(seat.avatarId)) return seat;
-    if (valid[index] && !taken.has(seat.avatarId)) {
-      taken.add(seat.avatarId);
-      return seat;
-    }
+    if (!isRewardAvatar(seat.avatarId) || valid[index]) return seat;
     const replacement = { ...seat, avatarId: chooseLobbyAvatar(null, reserved) };
     reserved.push(replacement);
     return replacement;
@@ -61,7 +56,7 @@ async function rematchPreferences(db, seats, roundId) {
   const reserved = preferences.filter((preferred, index) => preferred.avatarId === seats[index].avatarId);
   return preferences.map((preferred, index) => {
     const current = seats[index];
-    if (current.avatarId === preferred.avatarId) return current;
+    if (current.avatarId === preferred.avatarId || isRewardAvatar(preferred.avatarId)) return preferred;
     const occupied = reserved.some((seat) => seat.avatarId === preferred.avatarId);
     const fallback = isRewardAvatar(current.avatarId) ? null : current.avatarId;
     const avatarId = chooseLobbyAvatar(occupied ? fallback : preferred.avatarId, reserved);

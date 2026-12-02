@@ -53,7 +53,7 @@ function Picker({ onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
   const required = catalog.find(row => row.id === id)?.games ?? 0;
   const owned = !!progress && (!required || progress.owned.includes(id));
   const wearing = equipped === id && (!avatar || !onAvatar || roomAvatar === id);
-  const unavailable = avatar && taken.includes(id);
+  const unavailable = avatar && !legendary && taken.includes(id);
 
   function _preview(choice: string) {
     stopLegendaryVoice('preview');

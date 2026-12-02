@@ -842,7 +842,7 @@ async function handleSetAvatar(ctx, message) {
 
   if (entry.avatarId === avatarId) return;
 
-  if (Array.from(clients.values()).some(player => player.avatarId === avatarId)) {
+  if (!entitled && Array.from(clients.values()).some(player => player.avatarId === avatarId)) {
     ws.send(JSON.stringify({ type: 'error', message: 'Avatar already taken' }));
     return;
   }
