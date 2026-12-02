@@ -123,7 +123,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
 
   const [room, setRoom] = useState<Room | null>(null);
   const [inviteLink, setInviteLink] = useState<string>();
-  const [lookup, setLookup] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
+  const [lookup, setLookup] = useState<'loading' | 'retrying' | 'ready' | 'missing' | 'error'>('loading');
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const invalidCode = !/^[A-Z0-9]{6}$/.test(roomCode);
 
@@ -368,7 +368,8 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
     }, {
       attemptTimeoutMs: 15_000,
       maxAttempts: 4,
-      onFailure: () => { if (!cached) setLookup('error'); },
+      onRetry: () => { if (!cached) setLookup('retrying'); },
+      onExhausted: () => { if (!cached) setLookup('error'); },
     });
   }, [roomCode, invalidCode, kickedOnEntry, isKicked, router, lookupAttempt]);
 
@@ -430,7 +431,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   // ── Reconnecting / session-validating spinner ───────────────────────────
   if (
     !kickedOnEntry && !isKicked &&
-    (reconnectStatus === 'loading' || reconnectStatus === 'reconnecting' || recovering || stopCode === 4007)
+    (lookup === 'retrying' || reconnectStatus === 'loading' || reconnectStatus === 'reconnecting' || recovering || stopCode === 4007)
   ) {
     return (
       <div

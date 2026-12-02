@@ -325,20 +325,27 @@ describe('room lobby invite link', () => {
     delete process.env.NEXT_PUBLIC_BUILD_TARGET;
   });
 
-  it('recovers the same guest and invite after a temporary room lookup failure', async () => {
+  it('offers manual retry after automatic room lookups are exhausted and keeps the guest and invite', async () => {
     const original = loadGuestSession();
     const membership = loadRoomMembership('ABC123');
-    mockGetRoomByCode.mockRejectedValueOnce(new ApiError(503, 'Unavailable'));
+    mockGetRoomByCode.mockRejectedValue(new ApiError(503, 'Unavailable'));
     _renderPage();
+    expect(await screen.findByTestId('reconnecting-screen')).toBeVisible();
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await waitFor(() => expect(mockGetRoomByCode).toHaveBeenCalledTimes(attempt));
+      expect(screen.queryByTestId('connection-error-screen')).toBeNull();
+      fireEvent.online(window);
+    }
     expect(await screen.findByTestId('connection-error-screen')).toBeVisible();
     expect(screen.queryByText('Room Not Found')).toBeNull();
     expect(screen.queryByTestId('join-name-input')).toBeNull();
     expect(mockSocketCalls.every(call => !call.roomCode)).toBe(true);
     expect(loadGuestSession()).toEqual(original);
     expect(loadRoomMembership('ABC123')).toEqual(membership);
+    mockGetRoomByCode.mockResolvedValue({ room: ROOM, inviteLink: LINK });
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('invite:' + LINK)).toBeVisible();
-    expect(mockGetRoomByCode).toHaveBeenCalledTimes(2);
+    expect(mockGetRoomByCode).toHaveBeenCalledTimes(5);
     expect(mockSocketCalls.at(-1)).toMatchObject({ roomCode: 'ABC123', bearerToken: 'token-1' });
   });
 
@@ -346,7 +353,8 @@ describe('room lobby invite link', () => {
     window.localStorage.clear();
     mockGetRoomByCode.mockRejectedValueOnce(new TypeError('offline'));
     _renderPage();
-    expect(await screen.findByTestId('connection-error-screen')).toBeVisible();
+    expect(await screen.findByTestId('reconnecting-screen')).toBeVisible();
+    expect(screen.queryByTestId('connection-error-screen')).toBeNull();
     expect(screen.queryByTestId('join-name-input')).toBeNull();
     expect(await screen.findByTestId('join-name-input', {}, { timeout: 3000 })).toBeVisible();
     expect(mockGetRoomByCode).toHaveBeenCalledTimes(2);

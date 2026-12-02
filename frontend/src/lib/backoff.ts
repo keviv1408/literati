@@ -7,7 +7,7 @@ export function backoffDelayMs(attempt: number): number {
 
 export function retryWithBackoff(
   run: (signal: AbortSignal) => Promise<boolean>,
-  options: { attemptTimeoutMs: number; maxAttempts?: number; onFailure?: () => void },
+  options: { attemptTimeoutMs: number; maxAttempts?: number; onRetry?: () => void; onExhausted?: () => void },
 ): () => void {
   let failures = 0;
   let current: AbortController | null = null;
@@ -38,14 +38,15 @@ export function retryWithBackoff(
       stop();
       return;
     }
-    options.onFailure?.();
     if (options.maxAttempts !== undefined && failures + 1 >= options.maxAttempts) {
       stop();
+      options.onExhausted?.();
       return;
     }
     clearTimeout(deadline);
     current = null;
     wait = setTimeout(attempt, backoffDelayMs(failures++));
+    options.onRetry?.();
   }
 
   function retryNow() {
