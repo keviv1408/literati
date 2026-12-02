@@ -6,6 +6,27 @@ const { Pool } = require('pg');
 const { performance } = require('node:perf_hooks');
 
 const GAME_SAVE_TIMEOUT_MS = 10_000;
+// A NULL room ID can never match the room locked by save_game_update.
+const WRITER_PROBE = Object.freeze({
+  p_room_id: null,
+  p_generation: '00000000-0000-4000-8000-000000000001',
+  p_sequence: 1,
+  p_write_id: '00000000-0000-4000-8000-000000000002',
+  p_event: {},
+  p_checkpoint: null,
+  p_status: 'in_progress',
+});
+// PostgreSQL checks write privileges and read-only mode even when these statements match no rows.
+const PROBE_WRITE_GRANTS = `with append_event as (
+  insert into public.game_updates (room_id, sequence, event)
+  select $1::uuid, $3::integer, $5::jsonb where false
+), clear_events as (
+  delete from public.game_updates where false
+), checkpoint as (
+  update public.rooms set status = $7::public.room_status, game_state = $6::jsonb,
+    game_generation = $2::uuid, game_start_id = null, game_sequence = $3::integer,
+    checkpoint_sequence = $3::integer, game_write_id = $4::uuid where false
+)`;
 let pool;
 
 function _logConnectionError(error) {
@@ -54,13 +75,17 @@ async function _savePooledGameUpdate(procedure, update, timing) {
     client.on('error', _logConnectionError);
     const remaining = Math.floor(GAME_SAVE_TIMEOUT_MS - (timing.acquired - timing.started));
     if (remaining < 1) throw new Error('Game save timed out waiting for Postgres');
+    const sql = `select public.${procedure}($1::uuid, $2::uuid, $3::integer, $4::uuid, $5::jsonb, $6::jsonb, $7::public.room_status)`;
     await client.query({
-      text: `select public.${procedure}($1::uuid, $2::uuid, $3::integer, $4::uuid, $5::jsonb, $6::jsonb, $7::public.room_status)`,
+      text: update === WRITER_PROBE ? `${PROBE_WRITE_GRANTS} ${sql}` : sql,
       values: [update.p_room_id, update.p_generation, update.p_sequence, update.p_write_id,
         update.p_event, update.p_checkpoint, update.p_status],
       query_timeout: remaining,
     });
     failed = false;
+  } catch (error) {
+    if (update === WRITER_PROBE && error.code === 'P0002') failed = false;
+    throw error;
   } finally {
     if (client) {
       client.removeListener('error', _logConnectionError);
@@ -88,18 +113,37 @@ async function _writeWithDeadline(request) {
   }
 }
 
+function _gameSaveTransport() {
+  return process.env.GAME_SAVE_DATABASE_URL ? 'pool' : 'https';
+}
+
+async function _sendGameUpdate(db, transport, procedure, update, timing) {
+  if (transport === 'pool') {
+    await _savePooledGameUpdate(procedure, update, timing);
+  } else {
+    const { error } = await _writeWithDeadline(db.rpc(procedure, update));
+    if (error) throw error;
+  }
+}
+
+async function probeGameWriter(db) {
+  const transport = _gameSaveTransport();
+  try {
+    await _sendGameUpdate(db, transport, 'save_game_update', WRITER_PROBE, { started: performance.now() });
+  } catch (error) {
+    if (error.code === 'P0002') return transport;
+    throw error;
+  }
+  throw new Error('Game writer accepted a missing room');
+}
+
 async function saveGameUpdate(db, update) {
-  const transport = process.env.GAME_SAVE_DATABASE_URL ? 'pool' : 'https';
+  const transport = _gameSaveTransport();
   const procedure = update.p_status === 'completed' ? 'complete_game_update' : 'save_game_update';
   const timing = { started: performance.now(), acquired: null };
   let failed = true;
   try {
-    if (transport === 'pool') {
-      await _savePooledGameUpdate(procedure, update, timing);
-    } else {
-      const { error } = await _writeWithDeadline(db.rpc(procedure, update));
-      if (error) throw error;
-    }
+    await _sendGameUpdate(db, transport, procedure, update, timing);
     failed = false;
   } finally {
     const ended = performance.now();
@@ -130,4 +174,4 @@ async function closeGameSavePool() {
   if (pool) await pool.end();
 }
 
-module.exports = { saveGameUpdate, probeGameSavePool, closeGameSavePool };
+module.exports = { saveGameUpdate, probeGameWriter, probeGameSavePool, closeGameSavePool };
