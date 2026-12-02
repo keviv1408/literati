@@ -142,8 +142,8 @@ describe('Daily voice window', () => {
   it('keeps a live call open when recovering missing events', async () => {
     _setSupabaseClient({ rpc });
     const now = Math.floor(Date.now() / 1000);
-    rpc.mockResolvedValueOnce({ data: [{ room_code: roomName, account_id: player.userId,
-      started_at: now - 122, expires_at: now + 1200 }] }).mockResolvedValueOnce({ data: null })
+    rpc.mockResolvedValueOnce({ data: [{ grant_id: claimId, room_code: roomName, account_id: player.userId,
+      started_at: now - 122, expires_at: now + 1200 }] }).mockResolvedValueOnce({ data: claimId })
       .mockResolvedValueOnce({ data: { remainingSeconds: 3480, totalSeconds: 3600 } });
     fetchMock.mockResolvedValueOnce(jsonResponse({ [roomName]: [{ userId: player.userId, id: claimId,
       duration: 120, joinTime: new Date((now - 120) * 1000).toISOString() }] }));
@@ -153,6 +153,24 @@ describe('Daily voice window', () => {
       p_observed_seconds: 120,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles an older grant when presence belongs to a newer call in the same room', async () => {
+    _setSupabaseClient({ rpc });
+    const now = Math.floor(Date.now() / 1000);
+    const older = { grant_id: 'older', room_code: roomName, account_id: player.userId,
+      started_at: now - 240, expires_at: now + 900 };
+    const newer = { ...older, grant_id: 'newer', started_at: now - 125 };
+    rpc.mockResolvedValueOnce({ data: [older, newer] }).mockResolvedValueOnce({ data: 'newer' })
+      .mockResolvedValueOnce({ data: null }).mockResolvedValueOnce({ data: 'newer' })
+      .mockResolvedValueOnce({ data: { remainingSeconds: 3480, totalSeconds: 3600 } });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ [roomName]: [{ userId: player.userId, id: claimId,
+      duration: 120, joinTime: new Date((now - 120) * 1000).toISOString() }] }))
+      .mockResolvedValueOnce(jsonResponse({ data: [] }));
+
+    await getVoiceBalance(player.userId);
+    expect(rpc).toHaveBeenCalledWith('reconcile_voice_history', { p_grant_id: 'older', p_calls: [] });
+    expect(rpc).not.toHaveBeenCalledWith('reconcile_voice_history', expect.objectContaining({ p_grant_id: 'newer' }));
   });
 
   it('upgrades an existing room to allow one connection per user', async () => {

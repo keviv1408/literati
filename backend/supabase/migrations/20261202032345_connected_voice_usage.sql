@@ -21,7 +21,7 @@ grant select, insert, update, delete on public.voice_call_sessions to service_ro
 create function public.record_voice_participation(
   p_account_id uuid, p_room_code text, p_session_id uuid, p_joined_at numeric, p_duration numeric,
   p_observed_seconds numeric default 0
-) returns void language sql security invoker set search_path = '' as $$
+) returns uuid language sql security invoker set search_path = '' as $$
   insert into public.voice_call_sessions as s (session_id, grant_id, joined_at, duration, observed_seconds)
   select p_session_id, w.grant_id, p_joined_at, p_duration, p_observed_seconds
   from public.voice_windows w
@@ -30,7 +30,8 @@ create function public.record_voice_participation(
   order by (w.expires_at - w.reserved_seconds) desc limit 1
   on conflict (session_id) do update set joined_at = excluded.joined_at,
     grant_id = excluded.grant_id, duration = coalesce(excluded.duration, s.duration),
-    observed_seconds = greatest(s.observed_seconds, excluded.observed_seconds);
+    observed_seconds = greatest(s.observed_seconds, excluded.observed_seconds)
+  returning s.grant_id;
 $$;
 
 create function public.voice_window_usage(p_month date, p_now numeric, p_account_id uuid)

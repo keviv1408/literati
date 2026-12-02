@@ -254,13 +254,13 @@ async function _reconcileVoiceWindows(userId, includeOthers, signal) {
         throw new DailyRequestError('Incomplete voice presence.', 503);
       }
       if (joinedAt >= window.started_at && joinedAt < window.expires_at) {
-        const { error: joinError } = await db.rpc('record_voice_participation', {
+        const { data: activeGrantId, error: joinError } = await db.rpc('record_voice_participation', {
           p_account_id: window.account_id, p_room_code: window.room_code,
           p_session_id: participant.id, p_joined_at: joinedAt, p_duration: null,
           p_observed_seconds: participant.duration,
         });
         if (joinError) throw new DailyRequestError('Could not record the active call.', 503, joinError);
-        continue;
+        if (activeGrantId === window.grant_id) continue;
       }
     }
     const calls = await _reportedCalls(window, providerRoom, signal);

@@ -220,4 +220,24 @@ begin
 end;
 $$;
 
+do $$
+declare
+  player uuid := gen_random_uuid();
+  older uuid := gen_random_uuid();
+  newer uuid := gen_random_uuid();
+  visit uuid := gen_random_uuid();
+  today date := date_trunc('month', now() at time zone 'UTC')::date;
+  started bigint := floor(extract(epoch from now())) - 180;
+begin
+  insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds, grant_id, admit_until)
+    values (today, player, 'REJOIN', started + 1220, 1220, older, started + 20),
+           (today, player, 'REJOIN', started + 1280, 1220, newer, started + 80);
+  assert public.record_voice_participation(player, 'REJOIN', visit, started + 65, null, 110) = newer;
+  perform public.reconcile_voice_history(older, '[]');
+  assert (select sum(committed) from public.voice_window_usage(today, extract(epoch from now()), player)) = 1220;
+  assert public.record_voice_participation(player, 'REJOIN', visit, started + 65, 115) = newer;
+  assert public.voice_balance(player)->>'remainingSeconds' = '3485';
+end;
+$$;
+
 rollback;
