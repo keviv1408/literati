@@ -8,7 +8,7 @@ async function run() {
   const room = 'RACE01';
 
   async function _reserve(roomCode = room) {
-    const { rows } = await pool.query('select public.reserve_voice_window($1, $2) as reservation', [account, roomCode]);
+    const { rows } = await pool.query('select public.reserve_metered_voice_window($1, $2) as reservation', [account, roomCode]);
     return rows[0].reservation;
   }
 

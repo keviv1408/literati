@@ -66,7 +66,7 @@ describe('Daily voice window', () => {
       expiresAt: new Date(expiry * 1000).toISOString(),
     });
 
-    expect(rpc).toHaveBeenCalledWith('reserve_voice_window', {
+    expect(rpc).toHaveBeenCalledWith('reserve_metered_voice_window', {
       p_account_id: player.userId,
       p_room_code: player.voiceRoomKey,
     });

@@ -179,7 +179,7 @@ async function ensureRoom(roomName) {
 }
 
 async function _reserveVoiceWindow(userId, roomCode) {
-  const { data, error } = await getSupabaseClient().rpc('reserve_voice_window', {
+  const { data, error } = await getSupabaseClient().rpc('reserve_metered_voice_window', {
     p_account_id: userId,
     p_room_code: roomCode,
   });

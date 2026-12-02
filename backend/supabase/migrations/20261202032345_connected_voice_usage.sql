@@ -67,7 +67,7 @@ language sql stable strict security invoker set search_path = '' as $$
   from public.voice_window_usage(date_trunc('month', now() at time zone 'UTC')::date, extract(epoch from now()), p_account_id);
 $$;
 
-create or replace function public.reserve_voice_window(p_account_id uuid, p_room_code text)
+create function public.reserve_metered_voice_window(p_account_id uuid, p_room_code text, p_legacy_token boolean default false)
 returns jsonb language plpgsql security invoker strict set search_path = '' as $$
 declare
   now_seconds bigint;
@@ -94,18 +94,23 @@ begin
     if existing.claim_id is not null or admission - now_seconds < 2 then
       return jsonb_build_object('retry', true);
     end if;
+    if p_legacy_token and admission < existing.expires_at then
+      -- Older servers eject at token expiry, so their rejoin must keep the full window funded.
+      update public.voice_windows set admit_until = existing.expires_at where grant_id = existing.grant_id;
+      return jsonb_build_object('expires_at', existing.expires_at, 'claim_id', null);
+    end if;
     return jsonb_build_object('expires_at', admission, 'claim_id', null)
       || jsonb_strip_nulls(jsonb_build_object('call_seconds', nullif(existing.expires_at - existing.admit_until, 0)));
   end if;
 
-  select least(1820, 540000 - ceil(coalesce(sum(app_committed), 0)),
+  select least(case when p_legacy_token then 1800 else 1820 end, 540000 - ceil(coalesce(sum(app_committed), 0)),
     3600 - ceil(coalesce(sum(committed) filter (where account_id = p_account_id), 0)),
     month_end - now_seconds)
   into grant_seconds from public.voice_window_usage(period_start, now_seconds, null);
   if grant_seconds <= 0 then return null; end if;
 
   -- A replay during the short admission period must still fit inside the same budget.
-  admission := case when grant_seconds <= 20 then now_seconds + grant_seconds
+  admission := case when p_legacy_token or grant_seconds <= 20 then now_seconds + grant_seconds
                     else now_seconds + 20 end;
   expiry := now_seconds + grant_seconds;
   insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds,
@@ -116,6 +121,14 @@ begin
     || jsonb_strip_nulls(jsonb_build_object('call_seconds', nullif(expiry - admission, 0)));
 end;
 $$;
+
+create or replace function public.reserve_voice_window(p_account_id uuid, p_room_code text)
+returns jsonb language sql security invoker strict set search_path = '' as $$
+  select public.reserve_metered_voice_window(p_account_id, p_room_code, true);
+$$;
+
+revoke all on function public.reserve_metered_voice_window(uuid,text,boolean) from public, anon, authenticated;
+grant execute on function public.reserve_metered_voice_window(uuid,text,boolean) to service_role;
 
 revoke all on function public.record_voice_participation(uuid,text,uuid,numeric,numeric,numeric),
   public.voice_window_usage(date,numeric,uuid), public.voice_balance(uuid) from public, anon, authenticated;
