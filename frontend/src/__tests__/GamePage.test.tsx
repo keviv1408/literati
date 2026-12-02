@@ -141,7 +141,7 @@ class MockWebSocket {
   onmessage: ((e: MessageEvent) => void) | null = null;
   readyState = 0; // CONNECTING
   close() { this.readyState = 3; }
-  send() {}
+  send = jest.fn<void, [string]>();
   constructor(public url: string) {
     MockWebSocket.latestInstance = this;
     lastMockWsInstance = MockWebSocket.latestInstance;
@@ -1517,6 +1517,7 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
+      const send = jest.spyOn(lastMockWsInstance!, 'send');
       fireEvent.click(screen.getByTestId('toggle-declare'));
 
       fireEvent.click(screen.getByRole('button', { name: 'Low Spades' }));
@@ -1543,6 +1544,20 @@ describe('GamePage — game controls always available', () => {
       fireEvent.click(within(secondSeat).getByRole('button', { name: /Unassign 2♠/ }));
       expect(within(tray).getByRole('img', { name: '2 of Spades' })).toBeInTheDocument();
       expect(within(tray).getByText(/1\/6 assigned/)).toBeInTheDocument();
+      expect(send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual([
+        { type: 'declare_selecting', halfSuitId: 'low_s' },
+      ]);
+      for (const card of cards) {
+        fireEvent.click(card);
+        fireEvent.click(teammateSeat!);
+      }
+      fireEvent.click(within(tray).getByTestId('inline-declare-confirm'));
+      expect(send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual([
+        { type: 'declare_selecting', halfSuitId: 'low_s' },
+        { type: 'declare_suit', halfSuitId: 'low_s', assignment: {
+          '1_s': MY_PLAYER_ID, '2_s': 'p2', '3_s': 'p2', '4_s': 'p2', '5_s': 'p2', '6_s': 'p2',
+        } },
+      ]);
     });
 
     it('keeps hints usable and cancels the declaration on an outside tap', async () => {
@@ -1555,6 +1570,7 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
+      const send = jest.spyOn(lastMockWsInstance!, 'send');
       fireEvent.click(screen.getByTestId('toggle-declare'));
 
       expect(screen.queryByRole('button', { name: 'Hints' })).toBeNull();
@@ -1572,6 +1588,10 @@ describe('GamePage — game controls always available', () => {
         expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
       });
 
+      expect(send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual([
+        { type: 'declare_selecting', halfSuitId: 'low_s' },
+        { type: 'declare_selecting' },
+      ]);
       const askBtn = screen.getByTestId('toggle-ask') as HTMLButtonElement;
       expect(askBtn.getAttribute('aria-checked')).toBe('true');
     });
@@ -2132,6 +2152,19 @@ describe('GamePage — declaration outcome broadcast', () => {
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
   });
 
+  it('shows only the declarer until the declaration is submitted or cancelled', async () => {
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => {
+      openWs();
+      sendWsMessage({ ...makeGameInit(MY_PLAYER_ID, players6), gameState: makeGameState({ currentTurnPlayerId: 'p2' }) });
+      sendWsMessage({ type: 'declaration_activity', declarerId: 'p2', active: true });
+    });
+    expect(screen.getByTestId('declaration-progress-banner')).toHaveTextContent(/^Alice is declaring$/);
+    act(() => sendWsMessage({ type: 'declaration_activity', declarerId: 'p2', active: false }));
+    expect(screen.queryByTestId('declaration-progress-banner')).toBeNull();
+  });
+
   it('1. declaration_result triggers lastMove display (correct declaration)', async () => {
     render(<GamePage params={makeParams('ABC123')} />);
     await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
@@ -2644,7 +2677,6 @@ describe('GamePage — while the game socket reconnects', () => {
         error: null,
         sendAsk: jest.fn(),
         sendDeclare: jest.fn(),
-        sendDeclareProgress: jest.fn(),
         sendRematchVote: jest.fn(),
         sendRematchInitiate: jest.fn(),
         sendPartialSelection: jest.fn(),
@@ -2955,13 +2987,13 @@ describe('GamePage — while the game socket reconnects', () => {
       openDeclareTray();
       update({ wsStatus: 'reconnecting' });
       jest.mocked(fake.state.sendDeclareSelecting).mockClear();
-      jest.mocked(fake.state.sendDeclareProgress).mockClear();
+      jest.mocked(fake.state.sendPartialSelection).mockClear();
 
       fireEvent.click(document.body);
 
       expect(screen.getByTestId('inline-declare-tray')).toBeTruthy();
       expect(fake.state.sendDeclareSelecting).not.toHaveBeenCalled();
-      expect(fake.state.sendDeclareProgress).not.toHaveBeenCalled();
+      expect(fake.state.sendPartialSelection).not.toHaveBeenCalled();
     });
 
     it('ignores a card toggle in an open ask tray and sends nothing', async () => {
@@ -2983,13 +3015,13 @@ describe('GamePage — while the game socket reconnects', () => {
       const update = await renderWithFake(fake, 'game-view');
       const tray = openDeclareTray();
       update({ wsStatus: 'reconnecting' });
-      jest.mocked(fake.state.sendDeclareProgress).mockClear();
+      jest.mocked(fake.state.sendPartialSelection).mockClear();
 
       fireEvent.click(within(tray).getAllByTestId('declare-draggable-card')[0]);
       fireEvent.click(teammateDropSeat('p2'));
 
       expect(within(tray).getByText(/1\/6 assigned/)).toBeTruthy();
-      expect(fake.state.sendDeclareProgress).not.toHaveBeenCalled();
+      expect(fake.state.sendPartialSelection).not.toHaveBeenCalled();
     });
 
     it('sends nothing and leaves the controls free when the declaration countdown runs out during the drop', async () => {
@@ -3033,22 +3065,22 @@ describe('GamePage — while the game socket reconnects', () => {
   });
 
   describe('kept trays after the reconnect', () => {
-    it('resends the declare tray\'s suit and assignment', async () => {
+    it('keeps the assignment local and resends the suit for timeout handling', async () => {
       const fake = fakeGameSocket();
       const update = await renderWithFake(fake, 'game-view');
       const tray = openDeclareTray();
       fireEvent.click(within(tray).getAllByTestId('declare-draggable-card')[0]);
       fireEvent.click(teammateDropSeat('p2'));
-      const [, assignment] = jest.mocked(fake.state.sendDeclareProgress).mock.lastCall!;
       update({ wsStatus: 'reconnecting' });
       jest.mocked(fake.state.sendDeclareSelecting).mockClear();
-      jest.mocked(fake.state.sendDeclareProgress).mockClear();
+      jest.mocked(fake.state.sendPartialSelection).mockClear();
 
       update({ wsStatus: 'connected', myHand: [...HAND], gameState: activeState(MY_PLAYER_ID) });
 
       expect(screen.getByTestId('inline-declare-tray')).toBeTruthy();
       expect(fake.state.sendDeclareSelecting).toHaveBeenCalledWith('low_s');
-      expect(fake.state.sendDeclareProgress).toHaveBeenCalledWith('low_s', assignment);
+      expect(within(tray).getByText(/2\/6 assigned/)).toBeInTheDocument();
+      expect(fake.state.sendPartialSelection).not.toHaveBeenCalled();
     });
 
     it('resends the ask tray\'s partial selection', async () => {

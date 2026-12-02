@@ -23,13 +23,7 @@
  * in Step 1 of DeclareModal (suit picker). PRIVATE — stored server-side
  * but NEVER broadcast to other players. halfSuitId === null clears the
  * stored selection when the player presses "Back" or dismisses the modal.
- * { type: 'declare_progress', halfSuitId: string|null,
- * assignment: { [cardId]: playerId } }
- * — fire-and-forget: active player streams in-progress card assignment
- * from Step 2 of the DeclareModal. Server broadcasts to all OTHER
- * connected clients (excluding the declarant) so they can show a live
- * "declaration in progress" banner. halfSuitId === null signals that
- * the declaration was cancelled (back-button or modal close).
+ * Legacy declare_progress messages are ignored.
  *
  * ── Card-request privacy guarantee ────────────────────────────────────────
  * The "in-progress selection" phase (player picks a card and selects a
@@ -78,12 +72,8 @@
  * partialState: { halfSuitId?: string, cardId?: string } | null }
  * — broadcast when a human player's turn timer expires; includes any
  * partial wizard state they reported via `partial_selection` messages.
- * { type: 'declare_progress', declarerId: string, halfSuitId: string|null,
- * assignedCount: number, totalCards: number,
- * assignment: { [cardId]: playerId } }
- * — broadcast to ALL EXCEPT the declarant while they are filling out
- * the card-assignment form. halfSuitId === null = cancelled.
- * Clients use this to render a live "X is declaring Low Spades (3/6)" banner.
+ * { type: 'declaration_activity', declarerId: string, active: boolean }
+ * — sent when a player starts or cancels a declaration.
  *
  * ── Disconnect / reconnect timer events ───────────────────────────────────
  * { type: 'player_disconnected', playerId: string }
@@ -1552,11 +1542,18 @@ function handleDeclareSelecting(roomCode, playerId, halfSuitId) {
   if (gs.currentTurnPlayerId !== playerId) return; // only active player
 
   const key = `${roomCode}:${playerId}`;
-  if (halfSuitId && typeof halfSuitId === 'string') {
+  const wasSelecting = _declarationSelections.has(key);
+  const active = typeof halfSuitId === 'string' && halfSuitId.length > 0;
+  if (active) {
     _declarationSelections.set(key, { halfSuitId });
   } else {
-    // Player went back or cancelled — clear the stored suit.
     _declarationSelections.delete(key);
+    if (getPartialSelection(roomCode, playerId)?.flow === 'declare') {
+      clearPartialSelection(roomCode, playerId);
+    }
+  }
+  if (active !== wasSelecting) {
+    broadcastToGame(roomCode, { type: 'declaration_activity', declarerId: playerId, active }, playerId);
   }
 }
 
@@ -2594,55 +2591,6 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
 }
 
 // ---------------------------------------------------------------------------
-// Declaration progress streaming
-// ---------------------------------------------------------------------------
-
-/**
- * Broadcast live card-assignment progress from the declarant to all other
- * connected clients (players + spectators).
- *
- * This is a fire-and-forget operation: no game state is mutated, no
- * persistence occurs, and no response is sent back to the sender.
- *
- * ── Why we broadcast to spectators ──────────────────────────────────────────
- * In physical Literature the declaration is announced aloud for everyone in
- * the room to hear. Spectators therefore have the same right to observe the
- * declaration in progress as the opposing team does. The assignment being
- * streamed here is the SAME information that will appear in the final
- * `declaration_result` broadcast, so no extra information is leaked.
- * ──────────────────────────────────────────────────────────────────────────
- *
- * @param {string} roomCode The room the game is running in.
- * @param {string} declarerId Player ID of the sender.
- * @param {string|null} halfSuitId Half-suit being declared, or null if cancelled.
- * @param {Object} assignment Partial { cardId: playerId } map.
- */
-function handleDeclareProgress(roomCode, declarerId, halfSuitId, assignment) {
-  const gs = getGame(roomCode);
-  if (!gs || gs.status !== 'active') return;
-  if (gs.askHandoff) return;
-
-  // Only the current-turn player may send declaration progress.
-  if (gs.currentTurnPlayerId !== declarerId) return;
-
-  const safeAssignment = assignment && typeof assignment === 'object' ? _assignmentsToPlayersWithCards(gs, assignment) : {};
-  const assignedCount  = Object.keys(safeAssignment).length;
-  const totalCards     = 6;
-
-  // Broadcast to every connection in the room EXCEPT the declarant.
-  // The declarant is driving the form; they don't need to receive their
-  // own progress back.
-  broadcastToGame(roomCode, {
-    type:          'declare_progress',
-    declarerId,
-    halfSuitId:    halfSuitId ?? null,
-    assignedCount,
-    totalCards,
-    assignment:    safeAssignment,
-  }, declarerId);
-}
-
-// ---------------------------------------------------------------------------
 // Rematch vote handling
 // ---------------------------------------------------------------------------
 
@@ -3673,6 +3621,10 @@ function attachGameSocketServer(httpServer) {
     }
 
     if (gs.status === 'active') {
+      const declarerId = gs.currentTurnPlayerId;
+      if (declarerId !== playerId && _declarationSelections.has(`${roomCode}:${declarerId}`)) {
+        sendJson(ws, { type: 'declaration_activity', declarerId, active: true });
+      }
       const live = _turnTimers.get(roomCode);
       const selection = _postDeclarationTimers.get(roomCode);
       const takeover = _botDeclarationTimers.get(roomCode);
@@ -3807,23 +3759,9 @@ function attachGameSocketServer(httpServer) {
           break;
         }
 
-        case 'declare_progress': {
-          // The active player streams their in-progress card assignment from
-          // Step 2 of DeclareModal. The server re-broadcasts to all OTHER
-          // connected clients (players + spectators) so they can show a live
-          // "declaration in progress" banner.
-          // halfSuitId === null means the player cancelled (went back to
-          // Step 1 or closed the modal) — clients clear their progress banner.
-          // No response is sent back — this is fire-and-forget.
-          const { halfSuitId: dpHalfSuit, assignment: dpAssignment } = msg;
-          handleDeclareProgress(
-            roomCode,
-            playerId,
-            typeof dpHalfSuit === 'string' ? dpHalfSuit : null,
-            dpAssignment && typeof dpAssignment === 'object' ? dpAssignment : {},
-          );
+        case 'declare_progress':
+          // Older clients still send their private assignments on every edit.
           break;
-        }
 
         case 'declare_selecting': {
           // ── Private half-suit selection ────────────────────────
@@ -3966,7 +3904,6 @@ module.exports = {
   _openRematchVote,
   handleRematchInitiate,
   handlePartialSelection,
-  handleDeclareProgress,
   /**
    * Store the declaring player's Step-1 suit selection privately.
    * Never broadcast to other players.

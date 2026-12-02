@@ -422,7 +422,7 @@ export default function SpectatorView({
        */}
       <LastMoveDisplay message={displayedMove} players={players} testId="spectator-last-move" concealed={!!declarationReveal} />
 
-      {declareProgress && declareProgress.halfSuitId && (
+      {declareProgress && (
         <div className="relative z-10 px-4 py-2 border-b border-amber-800/40">
           <DeclarationProgressBanner
             progress={declareProgress}

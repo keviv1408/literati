@@ -203,25 +203,9 @@ export interface UseGameSocketReturn {
    * with a countdown on the affected seat.
    */
   reconnectWindows: Record<string, { expiresAt: number; reconnectWindowMs: number }>;
-  /**
-   * Live card-assignment progress from another player's in-progress declaration.
-   * Non-null while someone else is filling out the DeclareModal Step 2 form.
-   * Cleared automatically when declaration_result or a cancel (halfSuitId: null)
-   * arrives. Components render a live "X is declaring Low Spades (3/6)" banner.
-   */
   declareProgress: DeclareProgressPayload | null;
   sendAsk: (targetPlayerId: string, cardId: CardId, batchCardIds?: CardId[]) => void;
   sendDeclare: (halfSuitId: HalfSuitId, assignment: Record<CardId, string>) => void;
-  /**
-   * Stream in-progress card assignment progress to all other connected clients
-   * while the DeclareModal Step 2 form is being filled out.
-   *
-   * Call this every time a card assignment changes in the DeclareModal.
-   * Pass `halfSuitId: null` when the player cancels (back button or close).
-   * The server re-broadcasts to all OTHER clients as a `declare_progress` event.
-   * This is fire-and-forget — no response is sent back.
-   */
-  sendDeclareProgress: (halfSuitId: HalfSuitId | null, assignment: Record<CardId, string>) => void;
   sendRematchVote: (vote: boolean) => void;
   /**
    * Host-only rematch initiation for private rooms.
@@ -671,6 +655,7 @@ export function useGameSocket({
           const payload = msg as unknown as AskResultPayload;
           setLastDeclareResult(null);
           setLastAskResult(payload);
+          setDeclareProgress(null);
           if (!document.hidden) {
             setLastVisibleAskResult(payload);
             // A new ask supersedes any earlier denial, while successful card transfers stay in order.
@@ -764,13 +749,10 @@ export function useGameSocket({
           break;
         }
 
-        case 'declare_progress': {
-          const payload = msg as unknown as DeclareProgressPayload;
-          if (payload.halfSuitId === null) {
-            // Declarant cancelled — clear the progress banner
-            setDeclareProgress(null);
-          } else {
-            setDeclareProgress(payload);
+        case 'declaration_activity': {
+          const { declarerId, active } = msg;
+          if (typeof declarerId === 'string' && typeof active === 'boolean') {
+            setDeclareProgress(active ? { type: 'declaration_activity', declarerId, active } : null);
           }
           break;
         }
@@ -778,6 +760,7 @@ export function useGameSocket({
         case 'bot_takeover': {
           const payload = msg as unknown as BotTakeoverPayload;
           setBotTakeover(payload);
+          setDeclareProgress(null);
           // Turn timer has already expired once takeover begins.
           setTurnTimer(null);
           // Bot is taking over — clear the declaration phase timer so the
@@ -1065,25 +1048,6 @@ export function useGameSocket({
   }, []);
 
   /**
-   * Stream declaration card-assignment progress to the server (fire-and-forget).
-   * The server re-broadcasts to all OTHER connected clients as `declare_progress`
-   * so they can show a live "X is declaring Low Spades (3/6)" banner.
-   *
-   * Call on every card assignment change in DeclareModal Step 2.
-   * Pass `halfSuitId: null` when cancelling (back button or modal close).
-   */
-  const sendDeclareProgress = useCallback((
-    halfSuitId: HalfSuitId | null,
-    assignment: Record<CardId, string>,
-  ) => {
-    socketRef.current?.send({
-      type:       'declare_progress',
-      halfSuitId: halfSuitId ?? null,
-      assignment,
-    });
-  }, []);
-
-  /**
    * Notify the server of the half-suit chosen in Step 1 of the DeclareModal
    * suit picker — fire-and-forget.
    *
@@ -1169,7 +1133,6 @@ export function useGameSocket({
     pendingTurnPassAck,
     sendAsk,
     sendDeclare,
-    sendDeclareProgress,
     sendRematchVote,
     sendRematchInitiate,
     sendPartialSelection,

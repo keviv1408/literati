@@ -384,38 +384,10 @@ export interface RoomDissolvedPayload {
   reason: 'timeout' | 'majority_no' | 'all_bots';
 }
 
-/**
- * Broadcast to all clients (except the declarant) while the declarant is
- * filling out the card-assignment form (Step 2 of the DeclareModal).
- *
- * Sent for every change in the in-progress assignment so all observers
- * see live updates. halfSuitId === null signals that the declaration
- * was cancelled (declarant went back or closed the modal) — clients
- * should clear the progress banner when they receive this.
- *
- * The server broadcasts this message as fire-and-forget: no state is
- * persisted. Clients that connect mid-declaration will not see earlier
- * progress, but will receive the next progress event when the declarant
- * makes the next assignment change.
- */
 export interface DeclareProgressPayload {
-  type: 'declare_progress';
-  /** The player who is making the declaration. */
+  type: 'declaration_activity';
   declarerId: string;
-  /**
-   * Which half-suit is being declared.
-   * null → declarant cancelled (went back to Step 1 or closed the modal).
-   */
-  halfSuitId: HalfSuitId | null;
-  /** Number of cards that have been assigned so far (0–6). */
-  assignedCount: number;
-  /** Always 6. */
-  totalCards: number;
-  /**
-   * Partial card → playerId assignment as submitted so far.
-   * Empty when declaration is cancelled (halfSuitId === null).
-   */
-  assignment: Record<CardId, string>;
+  active: boolean;
 }
 
 /**

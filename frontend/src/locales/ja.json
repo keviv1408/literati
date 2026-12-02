@@ -1048,7 +1048,6 @@
     "dropOn": "{{name}} に割り当て",
     "reassignCard": "{{card}}は{{name}}さんに割り当て済みです。選択またはドラッグして変更できます。",
     "inlineInstructions": "Enterキーまたはスペースキーでカードを選択します。Tabキーで味方に移動し、Enterキーまたはスペースキーで割り当てます。割り当てを変更するには、カードの列からもう一度選択します。自分の手札は変更できません。",
-    "progressLabel": "{{name}}が{{halfSuit}}を宣言中。{{total}}枚中{{assigned}}枚を割り当て済み",
     "timer": {
       "remaining": "宣言の締め切りまで残り{{count}}秒",
       "label": "宣言タイマー、残り{{count}}秒",
@@ -1081,7 +1080,7 @@
     "teamShort": "T{{team}}",
     "team": "チーム{{team}}",
     "declaringDots": "宣言中…",
-    "progress": "<name>{{name}}</name>が<halfSuit>{{halfSuit}}</halfSuit>を宣言中",
+    "progress": "{{name}}が宣言中",
     "heldBy": "<hint>持ち主：</hint>{{name}}",
     "guessedFor": "<hint>予想した持ち主：</hint><name>{{name}}</name>",
     "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit>・<progress>{{assigned}}/{{total}}枚を割り当て済み</progress>",

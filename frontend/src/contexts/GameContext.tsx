@@ -92,20 +92,7 @@ export interface GameContextValue {
    */
   eligibleNextTurnPlayerIds: string[];
 
-  /**
-   * Live declaration progress from another player's in-progress DeclareModal.
-   * Non-null while the declarant is assigning cards (Step 2).
-   * Cleared when declaration_result arrives or declarant cancels.
-   * Use this to render a "X is declaring Low Spades (3/6)" banner.
-   */
   declareProgress?: DeclareProgressPayload | null;
-
-  /**
-   * Stream declaration card-assignment progress to the server so all other
-   * clients see a live banner. Call on every assignment change in Step 2.
-   * Pass `halfSuitId: null` when the player cancels.
-   */
-  sendDeclareProgress?: (halfSuitId: HalfSuitId | null, assignment: Record<CardId, string>) => void;
 
   /** WebSocket error message, if any. */
   error: string | null;
