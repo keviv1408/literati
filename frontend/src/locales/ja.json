@@ -10,6 +10,7 @@
     "table": "テーブルで試す"
   },
   "rewards": {
+    "allUnlocked": "おめでとうございます！すべての報酬を獲得しました。",
     "trail": "報酬の道のり",
     "collected": "{{goal}}個中{{count}}個を獲得",
     "earned": "獲得済み",

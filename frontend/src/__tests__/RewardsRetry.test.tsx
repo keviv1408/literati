@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { RewardsProvider, useRewards } from '@/contexts/RewardsContext';
 import HomeRewards from '@/components/home/HomeRewards';
 import RewardCollection from '@/components/RewardCollection';
+import RewardResults from '@/components/RewardResults';
 import TranslationProvider from '@/components/TranslationProvider';
 import { i18n } from '@/lib/i18n';
 import * as legendaryVoice from '@/lib/legendaryVoice';
@@ -46,6 +47,24 @@ it('bounds progress reads and refreshes only for receipt storage changes', async
   expect(request).toHaveBeenCalledTimes(4);
   act(() => { notify(receiptKeyPrefix + 'new'); });
   expect(request).toHaveBeenCalledTimes(5);
+});
+
+it.each([60, 61])('shows the completed trail for a signed-in player after %i games', async total => {
+  const catalog = [
+    { id: 'avatar-15', kind: 'avatar', games: 40 },
+    { id: 'one-square-of-garden', kind: 'deck', games: 50 },
+    { id: 'avatar-16', kind: 'avatar', games: 60 },
+  ];
+  request.mockResolvedValue({
+    total, catalog, owned: catalog.map(reward => reward.id), unseen: [],
+    equipped: { avatarId: 'avatar-16', deckId: 'one-square-of-garden' },
+  });
+  render(<RewardsProvider><RewardResults token="token" guest={false} /></RewardsProvider>);
+  await advance(0);
+  expect(screen.getByText('Congratulations! You’ve unlocked every reward.')).toBeVisible();
+  const trail = screen.getByRole('list', { name: 'Reward trail' });
+  expect(within(trail).getAllByText('Collected')).toHaveLength(3);
+  expect(within(trail).queryByText('Next unlock')).toBeNull();
 });
 
 it('lets a player equip an earned legendary avatar that another room member is wearing', async () => {

@@ -309,8 +309,12 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
           ),
         )
         .toBe(n);
-      if (n === 1)
+      if (n === 1) {
         await expect(page.getByText('You earned Impossible Hotel for finishing your first game.')).toBeVisible({ timeout: 12000 });
+        const trail = page.getByRole('list', { name: 'Reward trail' });
+        await expect(trail.locator('small')).toHaveText(['1 game', '3 games', '5 games']);
+        await expect(trail.locator('strong')).toHaveText(['Impossible Hotel', 'Last Train Home', 'Sly']);
+      }
       if (n === 4) {
         await playRematch(socket, observer);
         await expect
@@ -321,8 +325,10 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
           )
           .toBe(5);
       }
-      if (n === 9)
+      if (n === 9) {
         await expect(page.getByText('One more game to unlock Monsoon Matchbox.')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByRole('list', { name: 'Reward trail' }).locator('small')).toHaveText(['5 games', '10 games', '15 games']);
+      }
       if (n === 10) {
         await expect(page.getByText('Monsoon Matchbox', { exact: true }).first()).toBeVisible({ timeout: 15000 });
         await expect(page.getByText('Sign in to equip', { exact: true })).toBeVisible();
@@ -894,8 +900,9 @@ for (const [name, rewardId, milestone, introCreature] of [
         const [socket] = await Promise.all([enter(guestPage, guestWire, hand.code), enter(ownerPage, ownerWire, hand.code)]);
         socket.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
           assignment: Object.fromEntries(hand.cards.map(card => [card, session.sessionId])) }));
-        const text = count < milestone ? `One more game to unlock ${name}.` : name;
-        await expect(guestPage.locator('strong').filter({ hasText: new RegExp('^' + text + '$') })).toBeVisible({ timeout: 15000 });
+        const headline = count < milestone ? `One more game to unlock ${name}.`
+          : milestone === 60 ? 'Congratulations! You’ve unlocked every reward.' : `Unlocked ${name}`;
+        await expect(guestPage.getByText(headline, { exact: true })).toBeVisible({ timeout: 15000 });
         await guestPage.getByText('Collection', { exact: true }).click();
         const item = await _previewReward(guestPage, name, kind);
         await expect(item.getByText(`${count} of ${milestone} games`)).toBeVisible();
