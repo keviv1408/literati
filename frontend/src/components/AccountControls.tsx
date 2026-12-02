@@ -12,6 +12,7 @@ import InAppSignInNotice from './InAppSignInNotice';
 import LegalNote from './LegalNote';
 
 interface AccountControlsProps {
+  showLegalNote?: boolean;
   signInOnly?: boolean;
   visible?: boolean;
   signInLabel?: string;
@@ -19,7 +20,7 @@ interface AccountControlsProps {
 }
 
 export default function AccountControls({
-  signInOnly = false, visible = true, signInLabel, onSignInFailure,
+  signInOnly = false, visible = true, showLegalNote = false, signInLabel, onSignInFailure,
 }: AccountControlsProps) {
   const { session, loading } = useAccount();
   const signedIn = !!session && !signInOnly;
@@ -81,7 +82,7 @@ export default function AccountControls({
           </button>
         )}
       </div>
-      {!signedIn && <LegalNote />}
+      {showLegalNote && hydrated && !loading && !session && <LegalNote />}
       {messageKey && <p role="alert">{t(messageKey)}</p>}
     </section>
   );

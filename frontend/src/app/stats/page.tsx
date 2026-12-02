@@ -18,7 +18,7 @@ export default function MyStatsPage() {
       ) : (
         <section className="space-y-4 text-center">
           <h1 className="text-2xl font-bold">{t('stats.signIn')}</h1>
-          <AccountControls />
+          <AccountControls showLegalNote />
         </section>
       )}
     </main>

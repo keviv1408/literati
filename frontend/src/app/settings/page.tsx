@@ -26,7 +26,7 @@ export default function PlayerSettingsPage() {
               </div>
               : <>
                   <p className="mb-3 text-paper-muted">{t('account.signInForSettings')}</p>
-                  <AccountControls />
+                  <AccountControls showLegalNote />
                 </>}
         </section>
       </div>

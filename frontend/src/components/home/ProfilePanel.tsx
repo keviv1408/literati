@@ -71,7 +71,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
           </div>
         )}
         {!session && <LanguageControl />}
-        {!isAndroidBuild() && <AccountControls visible={open} onSignInFailure={showSignInError} />}
+        {!isAndroidBuild() && <AccountControls showLegalNote visible={open} onSignInFailure={showSignInError} />}
       </div>
     </div>
   );

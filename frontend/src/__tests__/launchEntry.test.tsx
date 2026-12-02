@@ -9,7 +9,8 @@ const mockSignIn = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn } }),
 }));
-jest.mock('@/contexts/AccountContext', () => ({ useAccount: () => ({ session: null, loading: false }) }));
+const mockAccount: { session: object | null; loading: boolean } = { session: null, loading: false };
+jest.mock('@/contexts/AccountContext', () => ({ useAccount: () => mockAccount }));
 jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 
 const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
@@ -18,6 +19,8 @@ const instagram = ios + ' Instagram 332.0.0.26.90';
 const safari = ios + ' Version/17.5 Mobile/15E148 Safari/604.1';
 
 afterEach(() => {
+  mockAccount.session = null;
+  mockAccount.loading = false;
   jest.restoreAllMocks();
   jest.clearAllMocks();
   delete process.env.NEXT_PUBLIC_BUILD_TARGET;
@@ -69,7 +72,7 @@ it('starts Google OAuth in Safari and distinguishes both failure stages', async 
   jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(safari);
   mockSignIn.mockResolvedValue({ error: new Error('private provider error') });
   window.history.replaceState({}, '', '/?signin=failed&utm_source=friend');
-  render(<AccountControls />, { reactStrictMode: true });
+  render(<AccountControls showLegalNote />, { reactStrictMode: true });
   expect(window.location.search).toBe('?utm_source=friend');
   expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms.html');
   expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html');
@@ -81,6 +84,22 @@ it('starts Google OAuth in Safari and distinguishes both failure stages', async 
   expect(jest.mocked(trackEvent).mock.calls).toEqual([
     ['signin_failed', { stage: 'callback' }], ['signin_started'], ['signin_failed', { stage: 'start' }],
   ]);
+});
+
+it('shows legal links only at signed-out account entry after hydration', () => {
+  mockAccount.loading = true;
+  const view = render(<AccountControls showLegalNote />);
+  const terms = () => screen.queryByRole('link', { name: 'Terms of Service' });
+  expect(terms()).toBeNull();
+  mockAccount.loading = false;
+  mockAccount.session = {};
+  view.rerender(<AccountControls showLegalNote />);
+  expect(terms()).toBeNull();
+  mockAccount.session = null;
+  view.rerender(<AccountControls signInOnly />);
+  expect(terms()).toBeNull();
+  view.rerender(<AccountControls showLegalNote />);
+  expect(terms()).toBeVisible();
 });
 
 it.each([
