@@ -5,8 +5,7 @@
  *
  * After a rematch is agreed (host sends rematch_initiate), a 30-second window
  * opens for original human players to navigate back to the room lobby. On
- * expiry, any still-absent human slots are filled with bots and the new game
- * starts automatically.
+ * expiry, the new game starts with the original human seats.
  *
  * Coverage:
  * startRematchBotFillTimer:
@@ -23,8 +22,8 @@
  * 7. No pending rematch → skips and returns
  * 8. DB room not found → skips and clears pending rematch
  * 9. Room already in_progress → skips and clears pending rematch
- * 10. All humans absent → all seats filled with bots; lobby-starting broadcast
- * 11. Some humans present → present humans keep original seats; absent → bots
+ * 10. Absent humans keep their seats
+ * 11. Returning players and absent guests keep their identities
  * 12. All humans present → no bots added; botsAdded = []
  * 13. lobby-starting payload includes isRematch: true
  * 14. Supabase room status updated to 'in_progress'
@@ -291,7 +290,7 @@ describe('_executeRematchBotFill', () => {
     logSpy.mockRestore();
   });
 
-  test('10. all humans absent → all 6 seats filled with bots; startGame called', async () => {
+  test('10. absent humans keep their original seats while awaiting the normal seat hold', async () => {
     setPendingRematch('ROOM01', makePending6());
     setupSupabaseMock();
     // roomClients is empty — no humans have reconnected
@@ -300,11 +299,12 @@ describe('_executeRematchBotFill', () => {
     expect(mockCreateGame).toHaveBeenCalledTimes(1);
     const { seats } = mockCreateGame.mock.calls[0][0];
     expect(seats).toHaveLength(6);
-    expect(seats.every((s) => s.isBot)).toBe(true);
+    expect(seats).toEqual(makePending6().players);
   });
 
-  test('11. some humans present → present keep original seats; absent become bots', async () => {
+  test('11. returning players and absent guests keep their rematch seats', async () => {
     const pending = makePending6();
+    Object.assign(pending.players[1], { isGuest: true, guestRecoveryKey: 'saved-guest-key' });
     setPendingRematch('ROOM01', pending);
     setupSupabaseMock();
 
@@ -331,9 +331,8 @@ describe('_executeRematchBotFill', () => {
     expect(seat2.playerId).toBe('h3');
     expect(seat2.isBot).toBe(false);
 
-    // remaining 4 seats should be bots
-    const botSeats = seats.filter((s) => s.isBot);
-    expect(botSeats).toHaveLength(4);
+    expect(seats[1]).toEqual(pending.players[1]);
+    expect(seats.filter(seat => seat.isBot)).toHaveLength(0);
   });
 
   test('12. all humans present → no bots; botsAdded is empty', async () => {

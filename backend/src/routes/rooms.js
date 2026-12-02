@@ -302,13 +302,13 @@ router.get('/:code', async (req, res) => {
   const supabase = getSupabaseClient();
 
   try {
-    const { data: room, error } = await supabase
+    const { data: room, error } = await roomHost.readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
       .select(
         'id, code, host_user_id, player_count, card_removal_variant, status, is_matchmaking, created_at, updated_at'
       )
       .eq('code', code.toUpperCase())
-      .maybeSingle();
+      .maybeSingle());
 
     if (error) {
       console.error('Error fetching room:', error);
@@ -607,11 +607,11 @@ router.post('/:code/start', requireAuth, async (req, res) => {
   // ── Fetch room from Supabase ───────────────────────────────────────────────
   let room;
   try {
-    const { data, error } = await supabase
+    const { data, error } = await roomHost.readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
       .select('id, status, player_count, card_removal_variant, host_user_id, host_guest_id')
       .eq('code', roomCode)
-      .maybeSingle();
+      .maybeSingle());
 
     if (error) {
       console.error('[rooms/start] DB error:', error);

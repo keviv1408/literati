@@ -661,13 +661,19 @@ describe('Ask card privacy — server-side enforcement ', () => {
 
   it('closes the room for recovery without publishing a move when its save fails', async () => {
     const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
+    const other = await waitForInit(`token=${p2Token}`);
     blockPlayer(ROOM_CODE, 'kicked-seat');
     mockSupabase.rpc.mockResolvedValueOnce({ error: new Error('save failed') });
     try {
-      const closed = new Promise(resolve => player.ws.once('close', resolve));
+      const closed = Promise.all([player, other].map(({ ws }) => new Promise(resolve => ws.once('close', resolve))));
       player.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: p2Id, cardId: ASK_CARD }));
-      expect(await closed).toBe(1011);
-      expect(player.messages.find(msg => msg.type === 'error').code).toBe('SAVE_FAILED');
+      expect(await closed).toEqual([1011, 1011]);
+      for (const client of [player, other]) {
+        expect(client.messages.slice(-2)).toEqual([
+          expect.objectContaining({ type: 'error', code: 'SAVE_FAILED' }),
+          { type: 'closing', code: 1011, reason: 'Reload saved game' },
+        ]);
+      }
       expect(player.messages.some(msg => ['ask_result', 'hand_update', 'game_delta'].includes(msg.type))).toBe(false);
       expect(gs.hands.get(p1Id).has(ASK_CARD)).toBe(false);
       expect(getGame(ROOM_CODE)).toBeUndefined();

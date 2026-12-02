@@ -179,7 +179,8 @@ function PlayerGame({ params }: PageProps) {
         const { room: fetched } = await getRoomByCode(roomCode, signal);
         if (signal.aborted) return false;
         clearTimeout(unreachableTimer);
-        if (fetched.status === 'waiting' || fetched.status === 'starting') { router.replace(roomPath(fetched.code)); return true; }
+        if (fetched.status === 'starting') return false;
+        if (fetched.status === 'waiting') { router.replace(roomPath(fetched.code)); return true; }
         setRoom(fetched);
         setLoading(false);
         return true;

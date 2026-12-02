@@ -268,7 +268,7 @@ describe('connection-handler guards', () => {
 
   test('a returning player takes the seat back from a temporary bot with no reconnect window', async () => {
     player(p1Id).isBot = true;
-    expect(gameSocketServer._reconnectWindows.has(p1Id)).toBe(false);
+    expect(gameSocketServer._reconnectWindows.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
 
     const conn = await connect(`token=${p1Token}`);
     await waitFor(() => conn.messages.some((m) => m.type === 'game_init'));
@@ -290,6 +290,10 @@ describe('connection-handler guards', () => {
       expect(player(p1Id).isBot).toBe(true);
       expect(disconnectStore.isInReclaimQueue(ROOM_CODE, p1Id)).toBe(true);
       expect(conn.messages.some((m) => m.type === 'game_init')).toBe(true);
+      conn.ws.close();
+      await conn.closed;
+      await waitFor(() => !disconnectStore.isInReclaimQueue(ROOM_CODE, p1Id));
+      expect(player(p1Id).isBot).toBe(true);
     } finally {
       disconnectStore.removeFromReclaimQueue(ROOM_CODE, p1Id);
     }
@@ -297,7 +301,7 @@ describe('connection-handler guards', () => {
 
   test('a socket that closes while a seat reclaim persists is not registered, and the seat is held', async () => {
     gameSocketServer._startReconnectWindow(gs, player(p1Id));
-    expect(gameSocketServer._reconnectWindows.has(p1Id)).toBe(true);
+    expect(gameSocketServer._reconnectWindows.has(`${ROOM_CODE}:${p1Id}`)).toBe(true);
 
     await persistGameState(gs, supabaseMock);
     const persist = deferred();

@@ -128,8 +128,8 @@ beforeEach(() => {
 
 afterEach(() => {
   // Cancel any lingering reconnect windows
-  for (const [pid] of _reconnectWindows) {
-    _cancelReconnectWindow(pid);
+  for (const key of _reconnectWindows.keys()) {
+    _cancelReconnectWindow(key);
   }
   _reconnectWindows.clear();
 
@@ -153,14 +153,27 @@ describe('_startReconnectWindow', () => {
     const player = gs.players.find((p) => p.playerId === 'p1');
     _startReconnectWindow(gs, player);
 
-    expect(_reconnectWindows.has('p1')).toBe(true);
-    const entry = _reconnectWindows.get('p1');
+    expect(_reconnectWindows.has(`${ROOM}:p1`)).toBe(true);
+    const entry = _reconnectWindows.get(`${ROOM}:p1`);
     expect(entry.roomCode).toBe(ROOM);
     expect(entry.originalDisplayName).toBe('Player p1');
     expect(entry.originalAvatarId).toBe('avatar_p1');
     expect(entry.originalIsGuest).toBe(false);
     expect(typeof entry.timerId).toBe('object'); // setTimeout handle
     expect(entry.expiresAt).toBeGreaterThan(Date.now());
+  });
+
+  it('keeps independent reconnect windows for the same player at two tables', () => {
+    const first = makeGame({ currentPlayer: 'p2' });
+    const second = { ...makeGame({ currentPlayer: 'p2' }), roomCode: 'RECL02' };
+    setGame(ROOM, first);
+    setGame(second.roomCode, second);
+    _startReconnectWindow(first, first.players[0]);
+    _startReconnectWindow(second, second.players[0]);
+    _cancelReconnectWindow(`${second.roomCode}:p1`);
+    jest.advanceTimersByTime(RECONNECT_WINDOW_MS);
+    expect(first.players[0].botReplacedAt).toBe(Date.now());
+    expect(second.players[0].botReplacedAt).toBeUndefined();
   });
 
   it('2. marks the player as bot-controlled (isBot: true)', () => {
@@ -241,11 +254,11 @@ describe('_startReconnectWindow', () => {
 
     const player = gs.players.find((p) => p.playerId === 'p1');
     _startReconnectWindow(gs, player);
-    const firstTimer = _reconnectWindows.get('p1').timerId;
+    const firstTimer = _reconnectWindows.get(`${ROOM}:p1`).timerId;
 
     // Simulate rapid disconnect → reconnect → disconnect by calling again
     _startReconnectWindow(gs, player);
-    const secondTimer = _reconnectWindows.get('p1').timerId;
+    const secondTimer = _reconnectWindows.get(`${ROOM}:p1`).timerId;
 
     // Only one window should exist; the timer reference changed (old one cancelled)
     expect(_reconnectWindows.size).toBe(1);
@@ -268,7 +281,7 @@ describe('reconnect window expiry', () => {
     const player = gs.players.find((p) => p.playerId === 'p1');
     _startReconnectWindow(gs, player);
 
-    expect(_reconnectWindows.has('p1')).toBe(true);
+    expect(_reconnectWindows.has(`${ROOM}:p1`)).toBe(true);
 
     // Advance past the full reconnect window
     jest.advanceTimersByTime(RECONNECT_WINDOW_MS);
@@ -278,7 +291,7 @@ describe('reconnect window expiry', () => {
     expect(expiredMsg.playerId).toBe('p1');
 
     // Window entry is cleaned up
-    expect(_reconnectWindows.has('p1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:p1`)).toBe(false);
   });
 
   it('keeps the player as bot-controlled after window expires', () => {
@@ -310,11 +323,11 @@ describe('_cancelReconnectWindow', () => {
     const player = gs.players.find((p) => p.playerId === 'p1');
     _startReconnectWindow(gs, player);
 
-    expect(_reconnectWindows.has('p1')).toBe(true);
+    expect(_reconnectWindows.has(`${ROOM}:p1`)).toBe(true);
 
-    _cancelReconnectWindow('p1');
+    _cancelReconnectWindow(`${ROOM}:p1`);
 
-    expect(_reconnectWindows.has('p1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:p1`)).toBe(false);
 
     // Advance past window — timer was cancelled, so reconnect_expired must NOT fire
     const ws2 = makeMockWs();
@@ -324,7 +337,7 @@ describe('_cancelReconnectWindow', () => {
   });
 
   it('is safe to call when no window exists', () => {
-    expect(() => _cancelReconnectWindow('non_existent_player')).not.toThrow();
+    expect(() => _cancelReconnectWindow(`${ROOM}:non_existent_player`)).not.toThrow();
   });
 });
 
@@ -356,7 +369,7 @@ describe('window not started in invalid cases', () => {
       _startReconnectWindow(gs, player);
     }
 
-    expect(_reconnectWindows.has('p1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:p1`)).toBe(false);
   });
 
   it('11. does not start a window when the game status is not active', () => {
@@ -370,7 +383,7 @@ describe('window not started in invalid cases', () => {
       _startReconnectWindow(gs, player);
     }
 
-    expect(_reconnectWindows.has('p1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:p1`)).toBe(false);
   });
 });
 
@@ -389,10 +402,10 @@ describe('seat reclaim (player reconnects within window)', () => {
     expect(player.isBot).toBe(true);
 
     // Simulate what the connection handler does on reconnect
-    const entry = _reconnectWindows.get('p1');
+    const entry = _reconnectWindows.get(`${ROOM}:p1`);
     expect(entry).toBeDefined();
 
-    _cancelReconnectWindow('p1');
+    _cancelReconnectWindow(`${ROOM}:p1`);
 
     player.isBot        = false;
     player.displayName  = entry.originalDisplayName;
@@ -402,7 +415,7 @@ describe('seat reclaim (player reconnects within window)', () => {
     expect(player.isBot).toBe(false);
     expect(player.displayName).toBe('Player p1');
     expect(player.avatarId).toBe('avatar_p1');
-    expect(_reconnectWindows.has('p1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:p1`)).toBe(false);
   });
 
   it('window entry is absent after cancellation, preventing a late bot timer broadcast', () => {
@@ -416,7 +429,7 @@ describe('seat reclaim (player reconnects within window)', () => {
     _startReconnectWindow(gs, player);
 
     // Player reconnects within window — cancel window
-    _cancelReconnectWindow('p1');
+    _cancelReconnectWindow(`${ROOM}:p1`);
 
     // Advance past the original window duration
     jest.advanceTimersByTime(RECONNECT_WINDOW_MS);

@@ -76,7 +76,7 @@ const { buildGameSeats, toPublicSeat } = require('../game/gameInitService');
 const { hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
-const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
+const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
 const { getGame } = require('../game/gameStore');
 const { verifyAccountToken } = require('../sessions/verifyAccountToken');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
@@ -182,7 +182,7 @@ const hostTransferTimers = new Map();
  * Started by startRematchBotFillTimer() immediately after a rematch is agreed
  * (rematch_start broadcast). Fires after REMATCH_BOT_FILL_TIMEOUT_MS (30 s)
  * if not all original human players have rejoined the room lobby. On expiry,
- * _executeRematchBotFill() fills absent slots with bots and starts the game.
+ * _executeRematchBotFill() starts the game with the original human seats.
  *
  * Cancelled by cancelRematchBotFillTimer() if all original humans reconnect
  * before the window expires (in that case _executeRematchBotFill is invoked
@@ -190,13 +190,6 @@ const hostTransferTimers = new Map();
  */
 const _rematchBotFillTimers = new Map();
 
-/**
- * How long to wait for rematch players to reconnect to the lobby before
- * auto-filling absent slots with bots and starting the new game (30 s).
- *
- * "After the 30-second window, automatically fill any still-absent
- * player slots with bots at the inherited difficulty and start the new game."
- */
 const REMATCH_BOT_FILL_TIMEOUT_MS = 30_000;
 
 // A quiet lobby and a dead connection look the same to a browser; regular traffic lets the client tell them apart.
@@ -553,11 +546,11 @@ async function _setLobbySetting(ws, roomCode, userId, isGuest, { column, event, 
 async function fetchRoomMetaFull(roomCode, rethrow = false) {
   try {
     const supabase = getSupabase();
-    const { data: room, error } = await supabase
+    const { data: room, error } = await readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
       .select('id, host_user_id, host_guest_id, is_matchmaking, status, player_count, card_removal_variant')
       .eq('code', roomCode)
-      .maybeSingle();
+      .maybeSingle());
 
     if (error) throw error;
     return room;
@@ -1236,7 +1229,7 @@ async function handleStartGame(ctx) {
  * `rematch_start`. If all original human players reconnect before the window
  * expires the timer is cancelled and _executeRematchBotFill() runs immediately
  * via process.nextTick. Otherwise it fires after REMATCH_BOT_FILL_TIMEOUT_MS
- * and absent slots are replaced by bots.
+ * and the normal seat hold covers absent players in the new game.
  *
  * The pending rematch settings (players, variant, playerCount)
  * MUST already be stored in pendingRematchStore before calling this function.
@@ -1324,15 +1317,6 @@ function cancelRematchBotFillTimer(roomCode) {
 }
 
 /**
- * Execute the rematch bot-fill: check which original human players have
- * reconnected to the room lobby, fill absent slots with bots, and start the
- * new game.
- *
- * Bot difficulty is "inherited" from the previous game — since all bots
- * currently use the same default behaviour this is a no-op today, but the
- * architecture is designed so that a `difficulty` field on each bot seat can
- * be propagated here once difficulty tiers are introduced.
- *
  * @param {string} roomCode
  * @param {Map<string, Object>} [clientsOverride] - Optional clients Map (defaults to live roomClients).
  * @returns {Promise<void>}
@@ -1377,42 +1361,17 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     const roomId  = dbRoom.id;
     const clients = clientsOverride != null ? clientsOverride : getRoomClientMap(code);
 
-    // ── Build occupied-seats Map from reconnected human players ───────────────
-    // Only include clients that were part of the original game (by playerId).
-    // Bot slots from the previous game are left unoccupied so the bot filler
-    // can regenerate them with fresh IDs (same or different bot names).
-    const originalHumanIds = new Set(
-      originalPlayers.filter((p) => !p.isBot).map((p) => p.playerId)
-    );
-
     const occupiedSeats = new Map();
-    for (const [uid, clientEntry] of clients) {
-      if (!originalHumanIds.has(uid)) continue; // Not part of the original game
-
-      // Look up the player's original seat assignment (seatIndex + teamId).
-      const prev = originalPlayers.find((p) => p.playerId === uid);
-      if (!prev) continue;
-
-      occupiedSeats.set(prev.seatIndex, {
-        seatIndex:   prev.seatIndex,
-        playerId:    uid,
-        displayName: clientEntry.displayName,
-        avatarId:    clientEntry.avatarId ?? null,
-        teamId:      clientEntry.teamId ?? prev.teamId,
-        isBot:       false,
-        isGuest:     clientEntry.isGuest,
+    for (const player of originalPlayers) {
+      if (player.isBot) continue;
+      const client = clients.get(player.playerId);
+      occupiedSeats.set(player.seatIndex, {
+        ...player,
+        displayName: client?.displayName ?? player.displayName,
+        avatarId: client?.avatarId ?? player.avatarId,
       });
     }
-
-    // ── Fill absent slots with bots ───────────────────────────────────────────
-    const { allSeats, botSeats, emptySlots } = buildGameSeats(playerCount, occupiedSeats);
-
-    if (emptySlots.length > 0) {
-      console.log(
-        `[RoomWS] Rematch room ${code}: ${emptySlots.length} absent slot(s) ` +
-        `filled with bots at indices: ${emptySlots.join(', ')}`
-      );
-    }
+    const { allSeats, botSeats } = buildGameSeats(playerCount, occupiedSeats);
 
     let claimed;
     try {

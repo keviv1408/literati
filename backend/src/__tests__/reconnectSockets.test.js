@@ -154,7 +154,7 @@ describe('reconnect sockets', () => {
     await sleep(100); // let the stale socket's server-side close handler run
 
     expect(player(p1Id).isBot).toBe(false);
-    expect(gameSocketServer._reconnectWindows.has(p1Id)).toBe(false);
+    expect(gameSocketServer._reconnectWindows.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
     expect(gameStore.getConnection(ROOM_CODE, p1Id)).toBeDefined();
     expect(second.messages.some((m) => m.type === 'player_disconnected')).toBe(false);
     expect(second.ws.readyState).toBe(WebSocket.OPEN);

@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { createClient } = require('@supabase/supabase-js');
+const { checkpointRecoveredGame } = require('../game/gameJournal');
 const { startGame, recoverGame } = require('../game/gameSocketServer');
 const { getGame, setGame, deleteGame } = require('../game/gameStore');
 const { applyAsk, applyForcedFailedDeclaration } = require('../game/gameEngine');
@@ -108,6 +109,25 @@ test('upgrades a legacy row on its first changed save, using its room ID to fenc
     p_sequence: 1, p_generation: source.roomId, p_event: null,
     p_checkpoint: { botDelayMs: 7000, moveHistory: legacy.moveHistory },
   });
+});
+
+test.each(['legacy', 'journal'])('reserves the next %s sequence before publishing recovered hands', async format => {
+  const gs = _game();
+  const db = _db();
+  await persistGameState(gs, db);
+  const room = _room(_writes(db));
+  const snapshot = format === 'legacy' ? room.game_state : readGameSnapshot(room);
+  db.rpc.mockResolvedValueOnce({ error: new Error('late write won') });
+  await expect(checkpointRecoveredGame(db, gs.roomId, snapshot)).rejects.toThrow('late write won');
+  const confirmed = await checkpointRecoveredGame(db, gs.roomId, snapshot);
+  const generation = format === 'legacy' ? gs.roomId : room.game_generation;
+  expect(confirmed.gameCursor).toEqual({ generation, sequence: 1 });
+  expect(_writes(db).at(-1)).toMatchObject({ p_sequence: 1, p_generation: generation, p_checkpoint: room.game_state });
+  expect(_writes(db).at(-1).p_checkpoint).not.toHaveProperty('gameCursor');
+  const recovered = restoreGameState(confirmed, gs.roomCode, gs.roomId);
+  recovered.botDelayMs = 7000;
+  await persistGameState(recovered, db);
+  expect(_writes(db).at(-1)).toMatchObject({ p_sequence: 2, p_generation: generation, p_checkpoint: null });
 });
 
 test('an overlapping save retries a lost response with the same write ID and then appends its own captured change', async () => {

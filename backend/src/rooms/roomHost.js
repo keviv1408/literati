@@ -2,9 +2,11 @@
 
 const { randomUUID } = require('node:crypto');
 const { getGame } = require('../game/gameStore');
+const { REMATCH_VOTE_TIMEOUT_MS } = require('../game/rematchStore');
 const { withRoomVoiceColumn } = require('./roomVoiceColumn');
 const _startingRooms = new Set();
 const _pendingReleases = new Map();
+const START_CLAIM_TTL_MS = 60_000;
 
 function isRoomHost(room, playerId) {
   if (typeof playerId !== 'string' || playerId === '') return false;
@@ -48,6 +50,41 @@ async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId) {
     if (getGame(code)?.status !== 'active') await _releaseFailedStart(db, code, generation, previousStatus);
     throw err;
   }
+}
+
+async function readRoomWithStartRecovery(db, readRoom) {
+  const result = await readRoom();
+  if (result.error || result.data?.status !== 'starting') return result;
+
+  const { data: claim, error } = await db.from('rooms')
+    .select('id,status,updated_at,game_start_id,game_generation,game_state,is_matchmaking,legacy_public_code')
+    .eq('id', result.data.id).maybeSingle();
+  if (error) throw error;
+  if (claim?.status !== 'starting') return readRoom();
+  const age = Date.now() - Date.parse(claim.updated_at);
+  if (!claim.game_start_id || !(age >= START_CLAIM_TTL_MS)) return result;
+
+  await settleStartClaim(db, claim);
+  return readRoom();
+}
+
+async function settleStartClaim(db, claim) {
+  const sameDeal = claim.game_generation === claim.game_start_id;
+  const state = claim.game_state;
+  const changes = { status: claim.is_matchmaking || claim.legacy_public_code ? 'cancelled' : 'waiting', game_start_id: null };
+  if (sameDeal && state?.status === 'active') changes.status = 'in_progress';
+  if (state?.status === 'completed') {
+    changes.status = 'completed';
+    if (!sameDeal) {
+      changes.game_state = { ...state, rematchWindow: {
+        roundId: state.rematchWindow?.roundId ?? randomUUID(), expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS,
+      } };
+    }
+  }
+  // A late deal or a newer claim can win between the read and the release.
+  const { error } = await db.from('rooms').update(changes)
+    .eq('id', claim.id).eq('status', 'starting').eq('game_start_id', claim.game_start_id);
+  if (error) throw error;
 }
 
 function _forgetRelease(code) {
@@ -100,4 +137,4 @@ async function _releaseFailedStart(db, code, generation, previousStatus = 'waiti
   }
 }
 
-module.exports = { _startingRooms, _releaseFailedStart, _claimRoomStart, _cancelWaitingRoom, isRoomHost, hostColumns, storedHostId };
+module.exports = { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRoomStart, _cancelWaitingRoom, isRoomHost, hostColumns, storedHostId };

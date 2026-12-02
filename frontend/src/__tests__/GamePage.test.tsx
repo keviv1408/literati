@@ -548,14 +548,21 @@ describe('GamePage — lobby redirect for waiting/starting rooms', () => {
     });
   });
 
-  it('redirects to /room/<CODE> when room.status is "starting"', async () => {
-    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('starting') });
-
-    render(<GamePage params={makeParams('ABC123')} />);
-
-    await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/room/ABC123');
-    });
+  it.each(['waiting', 'in_progress'] as const)('follows the saved %s status after an interrupted opening', async status => {
+    jest.useFakeTimers();
+    try {
+      mockGetRoomByCode.mockResolvedValueOnce({ room: buildRoom('starting') })
+        .mockResolvedValueOnce({ room: buildRoom(status) });
+      render(<GamePage params={makeParams('ABC123')} />);
+      await _advanceTime(0);
+      expect(mockReplace).not.toHaveBeenCalled();
+      await _advanceTime(1000);
+      if (status === 'waiting') expect(mockReplace).toHaveBeenCalledWith('/room/ABC123');
+      else expect(screen.getByTestId('game-view')).toBeTruthy();
+    } finally {
+      cleanup();
+      jest.useRealTimers();
+    }
   });
 });
 

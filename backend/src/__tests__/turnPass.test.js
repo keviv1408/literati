@@ -225,9 +225,9 @@ describe('turn-pass logic (pass_turn socket message)', () => {
     gameSocketServer.cancelTurnTimer(ROOM_CODE);
     if (gameSocketServer.cancelBotTimer) gameSocketServer.cancelBotTimer(ROOM_CODE);
     if (gameSocketServer._cancelReconnectWindow) {
-      gameSocketServer._cancelReconnectWindow(p1Id);
-      gameSocketServer._cancelReconnectWindow(p2Id);
-      gameSocketServer._cancelReconnectWindow(p4Id);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p1Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p2Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p4Id}`);
     }
     if (gameSocketServer._clearAllReconnectWindows) {
       gameSocketServer._clearAllReconnectWindows();
