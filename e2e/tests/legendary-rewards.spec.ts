@@ -48,7 +48,6 @@ async function finalHand(
   const id = randomUUID(),
     generation = randomUUID(),
     code = id.slice(0, 6).toUpperCase();
-  const watch = randomUUID().replaceAll('-', '').toUpperCase();
   const seats = Array.from({ length: 6 }, (_, i) => ({
     playerId: i === 0 ? guest : i === 1 ? member : randomUUID(),
     seatIndex: i,
@@ -88,8 +87,8 @@ async function finalHand(
     gs.scores['team' + teamId]++;
   }
   await db.query(
-    "insert into rooms(id,code,invite_code,spectator_token,player_count,card_removal_variant,status,game_start_id) values($1,$2,$3,$4,6,$6,'starting',$5)",
-    [id, code, code, watch, generation, variant],
+    "insert into rooms(id,code,invite_code,player_count,card_removal_variant,status,game_start_id) values($1,$2,$3,6,$5,'starting',$4)",
+    [id, code, code, generation, variant],
   );
   await db.query("select save_game_update($1,$2,0,$3,null,$4,'in_progress')", [
     id,
@@ -97,7 +96,7 @@ async function finalHand(
     randomUUID(),
     buildPersistedSnapshot(gs),
   ]);
-  return { code, watch, cards };
+  return { code, cards };
 }
 
 async function enter(page: Page, wire: Wire, code: string) {
@@ -361,20 +360,14 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
       wire = await routeGameSocket(page);
     const opponent = await second.newPage(),
       other = await routeGameSocket(opponent);
-    const spectator = await browser.newPage({ baseURL: origin });
-    const spectatorWire = await routeGameSocket(spectator);
     for (const n of [1, 2, 3, 4, 6, 7, 8, 9, 10]) {
-      const { code, cards, watch } = await finalHand(db, session.sessionId, member.id, n === 1);
+      const { code, cards } = await finalHand(db, session.sessionId, member.id, n === 1);
       const [socket, observer] = await Promise.all([enter(page, wire, code), enter(opponent, other, code)]);
       if (n === 1) {
         for (const newcomer of [page, opponent]) {
           await expect(newcomer.locator('[style*="/cards/svg/"]:visible').first()).toBeVisible();
         }
         await page.route('**/api/rewards/guest', (route) => route.fulfill({ status: 401, body: '{}' }));
-        await spectator.goto('/game/' + code + '?spectatorToken=' + watch);
-        await expect
-          .poll(() => spectatorWire.sockets.some((socket) => findFrame(socket, 'spectator_init')))
-          .toBe(true);
       }
       socket.server!.send(
         JSON.stringify({
@@ -386,21 +379,11 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
       await expect.poll(() => !!findFrame(socket, 'reward_receipt')).toBe(true);
       expect(findFrame(observer, 'reward_receipt')).toBeUndefined();
       if (n === 1) {
-        const watching = spectatorWire.sockets.at(-1)!;
-        await expect.poll(() => !!findFrame(watching, 'game_over')).toBe(true);
-        expect(findFrame(watching, 'reward_receipt')).toBeUndefined();
-        expect(
-          await spectator.evaluate(() =>
-            Object.keys(localStorage).some((key) => key.startsWith('literati.reward.receipt.')),
-          ),
-        ).toBe(false);
-        await expect(spectator.getByRole('dialog')).toHaveCount(0);
         await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
         await expect(page.getByRole('button', { name: 'Sign in to claim Impossible Hotel' })).toBeVisible({
           timeout: 10000,
         });
         await page.unroute('**/api/rewards/guest');
-        await spectator.close();
       }
       await expect
         .poll(() =>
@@ -528,7 +511,6 @@ test('combines two account games with three guest games and deals the equipped i
   if (owner.error) throw owner.error;
   const host = await browser.newContext({ baseURL: origin });
   const guest = await browser.newContext({ baseURL: origin });
-  const spectator = await browser.newContext({ baseURL: origin });
   try {
     const token = await signIn(host, env.SUPABASE_ANON_KEY, email, password);
     const headers = { Authorization: 'Bearer ' + token };
@@ -549,19 +531,13 @@ test('combines two account games with three guest games and deals the equipped i
     });
     expect(equipment.ok()).toBeTruthy();
     const page = await host.newPage(),
-      opponent = await guest.newPage(),
-      watcher = await spectator.newPage();
+      opponent = await guest.newPage();
     const wire = await routeGameSocket(page),
-      other = await routeGameSocket(opponent),
-      watching = await routeGameSocket(watcher);
+      other = await routeGameSocket(opponent);
     await page.goto('/');
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: /Play now!/ }).click();
-    const creating = page.waitForResponse(
-      (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/rooms',
-    );
     await page.getByRole('button', { name: 'Create Room', exact: true }).click();
-    const { room } = await (await creating).json();
     await expect(page.getByTestId('lobby-player-count')).toHaveText(/^1\/6/);
     await opponent.goto(page.url());
     await opponent.getByTestId('join-name-input').fill('Second player');
@@ -589,17 +565,8 @@ test('combines two account games with three guest games and deals the equipped i
       await expect(player.locator('.speech-avatar[data-creature="sly"]').first()).toBeVisible();
     await expect(page.locator('[style*="last-train-home-48"]').first()).toBeVisible();
     await expect(opponent.locator('[style*="/cards/svg/"]').first()).toBeVisible();
-    await watcher.goto('/game/' + room.code + '?spectatorToken=' + room.spectator_token);
-    await expect
-      .poll(() => watching.sockets.some((socket) => findFrame(socket, 'spectator_init')))
-      .toBe(true);
-    expect(
-      await watcher.evaluate(() =>
-        Object.keys(localStorage).filter((key) => key.startsWith('literati.reward.receipt.')),
-      ),
-    ).toEqual([]);
   } finally {
-    await Promise.all([host.close(), guest.close(), spectator.close(), db.end()]);
+    await Promise.all([host.close(), guest.close(), db.end()]);
   }
 });
 

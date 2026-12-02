@@ -17,7 +17,7 @@
  *   tiebreakerWinner — 1 | 2 | null (non-null when 4-4 tie was broken by high_d)
  *   scores           — { team1: number; team2: number }
  *   declaredSuits    — array of DeclaredSuit from the final game state
- *   myTeamId         — local player's team (null for spectators)
+ *   myTeamId         — local player's team (null until the team is known)
  *   players          — array of GamePlayer from the final game state (for stats table)
  *   variant          — card-removal variant label string (optional, for display)
  *   roomCode         — room code string (optional, shown as subtitle)
@@ -114,7 +114,7 @@ export interface GameOverScreenProps {
   tiebreakerWinner: 1 | 2 | null;
   scores: { team1: number; team2: number };
   declaredSuits: DeclaredSuit[];
-  /** null = spectator; undefined = not yet known */
+  /** The local team may still be unknown at game end. */
   myTeamId?: 1 | 2 | null;
   /** Optional exact local-player id for row highlighting. */
   myPlayerId?: string | null;

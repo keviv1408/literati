@@ -10,7 +10,7 @@
  * - Bot filling: empty seats get bot players
  * - Game creation: gameSocketServer.startGame() is called with correct args
  * - Supabase update: room status transitions to 'starting'
- * - Broadcast: 'lobby-starting' sent to ALL connected clients (players + spectators)
+ * - Broadcast: 'lobby-starting' sent to ALL connected clients (seated players)
  * - buildOccupiedSeats: unit tests for the seat-building helper
  *
  * Strategy:
@@ -114,7 +114,6 @@ function buildMockGameServer(gameStateOverride = {}) {
 const ROOM_CODE   = 'ABCDEF';
 const HOST_ID     = 'host-user-id';
 const PLAYER_ID   = 'player-two-id';
-const SPECTATOR_ID = 'spectator-user-id';
 
 /** A valid waiting room returned by Supabase. */
 const waitingRoom = {
@@ -379,15 +378,13 @@ describe('handleStartGame — game creation and broadcast', () => {
     expect(mockDb._updateFn).toHaveBeenCalledWith({ status: 'starting', game_start_id: expect.any(String) });
   });
 
-  it('broadcasts "lobby-starting" to ALL connected clients including spectators', async () => {
+  it('broadcasts "lobby-starting" to ALL connected clients', async () => {
     const hostWs      = createMockWs();
     const playerWs    = createMockWs();
-    const spectatorWs = createMockWs();
 
     const clients = new Map([
       [HOST_ID,      { ws: hostWs,      userId: HOST_ID,      displayName: 'Host',      isGuest: false, isHost: true,  teamId: 1 }],
       [PLAYER_ID,    { ws: playerWs,    userId: PLAYER_ID,    displayName: 'Player',    isGuest: true,  isHost: false, teamId: 2 }],
-      [SPECTATOR_ID, { ws: spectatorWs, userId: SPECTATOR_ID, displayName: 'Spectator', isGuest: true,  isHost: false, teamId: 1 }],
     ]);
 
     const mockDb   = buildMockSupabase({ room: { ...waitingRoom, player_count: 6 } });
@@ -402,11 +399,9 @@ describe('handleStartGame — game creation and broadcast', () => {
     // All three clients must receive the lobby-starting message
     const hostMsg      = allSent(hostWs).find((m) => m.type === 'lobby-starting');
     const playerMsg    = allSent(playerWs).find((m) => m.type === 'lobby-starting');
-    const spectatorMsg = allSent(spectatorWs).find((m) => m.type === 'lobby-starting');
 
     expect(hostMsg).toBeDefined();
     expect(playerMsg).toBeDefined();
-    expect(spectatorMsg).toBeDefined();
   });
 
   it('"lobby-starting" broadcast includes seats and botsAdded arrays', async () => {

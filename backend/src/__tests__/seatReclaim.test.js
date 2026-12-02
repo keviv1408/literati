@@ -14,7 +14,6 @@
  * 8. After 60s without reconnect, `reconnect_expired` is broadcast and
  * the bot controls the seat permanently.
  * 9. Reconnect window does NOT start for bot players.
- * 10. Reconnect window does NOT start for spectators.
  * 11. Reconnect window does NOT start when the game is not active.
  * 12. A second disconnect by the same player before the window expires
  * replaces the existing timer (no duplicate windows).
@@ -51,13 +50,6 @@ jest.mock('../db/supabase', () => ({
 
 jest.mock('../sessions/guestSessionStore', () => ({
   getGuestSession: () => null,
-}));
-
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
 }));
 
 jest.mock('../game/botLogic', () => ({
@@ -347,7 +339,7 @@ describe('RECONNECT_WINDOW_MS', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 9–11. Windows are NOT started for bots/spectators/completed games
+// 9–11. Windows are NOT started for bots or completed games
 // ---------------------------------------------------------------------------
 
 describe('window not started in invalid cases', () => {

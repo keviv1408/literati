@@ -20,21 +20,14 @@
  * Strategy:
  * - No real DB or WebSocket ports are opened — everything is mocked.
  * - Supabase is injected via _setSupabaseClientFactory.
- * - cancelLobbyTimer is mocked via jest.mock.
  * - gameSocketServer is injected via _setGameServer.
  * - roomClients and roomMeta are populated directly.
  * - _startingRooms is cleared manually between tests.
  * - _resetRoomState() resets roomClients + roomMeta between tests.
  */
 
-// Mock cancelLobbyTimer before requiring the module under test.
-jest.mock('../matchmaking/lobbyTimer', () => ({
-  cancelLobbyTimer: jest.fn(),
-  startLobbyTimer:  jest.fn(),
-}));
 
 const { WebSocket } = require('ws');
-const { cancelLobbyTimer } = require('../matchmaking/lobbyTimer');
 const {
   handleStartGame,
   roomClients,
@@ -468,20 +461,5 @@ describe('handleStartGame ', () => {
     });
   });
 
-  // ── 13. cancelLobbyTimer called ─────────────────────────────────────────────
 
-  it('calls cancelLobbyTimer when starting the game', async () => {
-    const mockSupa = buildMockSupabase({ roomData: makeFakeRoomData() });
-    _setSupabaseClientFactory(() => mockSupa);
-    _setGameServer(buildMockGameServer());
-
-    const hostWs = createMockWs();
-    setupRoom(ROOM, 6, [
-      { userId: 'h1', displayName: 'Host', isHost: true, teamId: 1, ws: hostWs },
-    ]);
-
-    await handleStartGame({ ws: hostWs, userId: 'h1', isHost: true, roomCode: ROOM, clients: roomClients.get(ROOM) });
-
-    expect(cancelLobbyTimer).toHaveBeenCalledWith(ROOM);
-  });
 });

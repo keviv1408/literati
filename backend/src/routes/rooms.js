@@ -25,7 +25,6 @@ const { loadGameTaunts } = require('../services/customTaunts');
 const {
   generateUniqueRoomCode,
   generateInviteCode,
-  generateSpectatorToken,
 } = require('../utils/roomCode');
 const { findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
 const { getGame } = require('../game/gameStore');
@@ -126,11 +125,12 @@ router.post('/return', requireAuth, async (req, res) => {
     const candidates = [...new Set([...codes, ...hosted.map(room => room.code)])].filter(code => !isBlocked(code, playerId));
     if (!candidates.length) return res.json({ room: null, hosting });
 
-    const rooms = await db.from('rooms').select('code, status, player_count')
-      .in('code', candidates).in('status', [ROOM_STATUS.WAITING, ROOM_STATUS.STARTING, ROOM_STATUS.IN_PROGRESS])
-      .eq('is_matchmaking', false);
+    const rooms = await db.from('rooms').select('code, status, player_count, is_matchmaking')
+      .in('code', candidates).in('status', [ROOM_STATUS.WAITING, ROOM_STATUS.STARTING, ROOM_STATUS.IN_PROGRESS]);
     if (rooms.error) throw rooms.error;
-    const byCode = new Map(rooms.data.map(room => [room.code, _withLiveRoomStatus(room)]));
+    const byCode = new Map(rooms.data
+      .filter(room => !room.is_matchmaking || room.status === ROOM_STATUS.IN_PROGRESS)
+      .map(room => [room.code, _withLiveRoomStatus(room)]));
     const hostedLobby = hosted.map(room => byCode.get(room.code))
       .find(room => room && room.status !== ROOM_STATUS.IN_PROGRESS)?.code;
     const games = new Map();
@@ -171,73 +171,6 @@ router.post('/return', requireAuth, async (req, res) => {
 });
 
 /**
- * GET /api/rooms/spectate/:token
- *
- * Resolve a private spectator token to room details.
- *
- * Private room spectator links embed a 32-char hex spectator_token as their
- * path parameter (e.g. /spectate/<TOKEN>). This endpoint converts that token
- * back to the room code and public room metadata so the frontend can navigate
- * to the correct lobby or game page as a spectator.
- *
- * For matchmaking games the spectator URL is public (/room/<CODE>?spectate=1)
- * and does not need this resolution step — the room code is already in the URL.
- *
- * Response 200: { roomCode: string, room: { id, code, player_count, card_removal_variant, status, is_matchmaking, created_at, updated_at } }
- * Response 400: { error: 'Invalid spectator token format' }
- * Response 404: { error: 'Room not found' }
- * Response 500: internal error
- */
-router.get('/spectate/:token', async (req, res) => {
-  const { token } = req.params;
-
-  // ── Validate token format — must be exactly 32 hex chars ─────────────────
-  if (
-    !token ||
-    typeof token !== 'string' ||
-    !/^[0-9A-Fa-f]{32}$/.test(token)
-  ) {
-    return res.status(400).json({ error: 'Invalid spectator token format' });
-  }
-
-  const supabase = getSupabaseClient();
-
-  try {
-    const { data: room, error } = await supabase
-      .from('rooms')
-      .select(
-        'id, code, player_count, card_removal_variant, status, is_matchmaking, created_at, updated_at'
-      )
-      // Tokens are stored uppercase; normalise the input so both cases match.
-      .eq('spectator_token', token.toUpperCase())
-      .maybeSingle();
-
-    if (error) {
-      console.error('[spectate] Error validating spectator token:', error);
-      return res.status(500).json({ error: 'Failed to validate spectator token' });
-    }
-
-    if (!room) {
-      return res.status(404).json({ error: 'Room not found' });
-    }
-
-    // Return both a full room object AND individual flat fields so that
-    // clients can use whichever shape is more convenient.
-    return res.status(200).json({
-      roomCode:           room.code,
-      playerCount:        room.player_count,
-      cardRemovalVariant: room.card_removal_variant,
-      status:             room.status,
-      isMatchmaking:      !!room.is_matchmaking,
-      room,
-    });
-  } catch (err) {
-    console.error('[spectate] Unexpected error:', err);
-    return res.status(500).json({ error: 'Internal server error' });
-  }
-});
-
-/**
  * POST /api/rooms
  *
  * Create a new private game room.
@@ -250,20 +183,7 @@ router.get('/spectate/:token', async (req, res) => {
  * the validated JWT (req.user.id) rather than the request body to prevent
  * spoofing.
  *
- * Response 201:
- * {
- * room: {
- * id, code, invite_code, spectator_token,
- * host_user_id, host_guest_id, player_count, card_removal_variant,
- * status, created_at, updated_at
- * },
- * inviteLink: string — ready-made player join URL
- * spectatorLink: string — ready-made private spectator URL (token-based)
- * }
- *
- * invite_code — 16-char hex token for the player invite link (/join/:invite_code).
- * spectator_token — 32-char hex token for the spectator view link (/spectate/:spectator_token).
- * spectatorLink — full URL using the spectator_token (convenience field for the host).
+ * Response 201: { room, inviteLink }
  *
  * Errors:
  * 400 — invalid input
@@ -334,11 +254,9 @@ router.post('/', roomCreationLimiter, requireAuth, async (req, res) => {
   // ── Generate unique room code + secure tokens ────────────────────────────────
   let roomCode;
   let inviteCode;
-  let spectatorToken;
   try {
     roomCode = await generateUniqueRoomCode(supabase);
     inviteCode = generateInviteCode();
-    spectatorToken = generateSpectatorToken();
   } catch (err) {
     console.error('Error generating room code or tokens:', err);
     return res.status(500).json({ error: 'Failed to generate room code' });
@@ -351,13 +269,12 @@ router.post('/', roomCreationLimiter, requireAuth, async (req, res) => {
       .insert({
         code: roomCode,
         invite_code: inviteCode,
-        spectator_token: spectatorToken,
         ...hostIds,
         player_count: Number(playerCount),
         card_removal_variant: cardRemovalVariant,
         status: ROOM_STATUS.WAITING,
       })
-      .select()
+      .select('id, code, invite_code, host_user_id, host_guest_id, player_count, card_removal_variant, status, created_at, updated_at')
       .single();
 
     if (insertError) {
@@ -366,84 +283,15 @@ router.post('/', roomCreationLimiter, requireAuth, async (req, res) => {
     }
 
     // ── Build convenience URLs for the host ────────────────────────────────────
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-    const inviteLink = _inviteLink(room.code);
-    // Private rooms use the token-based spectator URL so the link is not
-    // guessable from the room code alone.
-    const spectatorLink = `${frontendUrl}/spectate/${room.spectator_token}`;
-
-    // Return room details plus convenience links so the host page can display
-    // them immediately without a second round-trip.
-    return res.status(201).json({ room, inviteLink, spectatorLink });
+    return res.status(201).json({ room, inviteLink: _inviteLink(room.code) });
   } catch (err) {
     console.error('Unexpected error creating room:', err);
     return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-/**
- * GET /api/rooms/active
- *
- * Returns up to 20 rooms currently in progress.
- * Public endpoint — no auth required.
- *
- * Each returned room includes a `spectatorUrl` field:
- * - Matchmaking rooms: `/room/<CODE>?spectate=1` (public, no token)
- * - Private rooms: `/spectate/<SPECTATOR_TOKEN>` (token-gated)
- *
- * Response 200: { rooms: [..., spectatorUrl: string] }
- * Response 500: { error: 'Failed to load active rooms' }
- */
-router.get('/active', async (req, res) => {
-  const supabase = getSupabaseClient();
+router.get('/active', (_req, res) => res.sendStatus(404));
 
-  try {
-    const { data: rooms, error } = await supabase
-      .from('rooms')
-      .select('id, code, player_count, card_removal_variant, status, is_matchmaking, spectator_token, created_at, updated_at')
-      .eq('status', ROOM_STATUS.IN_PROGRESS)
-      .order('created_at', { ascending: false })
-      .limit(20);
-
-    if (error) {
-      console.error('Error fetching active rooms:', error);
-      return res.status(500).json({ error: 'Failed to load active rooms' });
-    }
-
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-
-    // Attach per-room spectator URLs and strip the raw token from the response.
-    const enrichedRooms = (rooms || []).map(({ spectator_token, is_matchmaking, ...rest }) => ({
-      ...rest,
-      is_matchmaking: !!is_matchmaking,
-      // Matchmaking rooms are public → use the code-based URL.
-      // Private rooms use the token-based URL to keep the link unguessable.
-      spectatorUrl: is_matchmaking
-        ? `${frontendUrl}/room/${rest.code}?spectate=1`
-        : `${frontendUrl}/spectate/${spectator_token}`,
-    }));
-
-    return res.status(200).json({ rooms: enrichedRooms });
-  } catch (err) {
-    console.error('Unexpected error fetching active rooms:', err);
-    return res.status(500).json({ error: 'Failed to load active rooms' });
-  }
-});
-
-/**
- * GET /api/rooms/:code
- *
- * Fetch room details by room code.
- * Public endpoint — no auth required (spectators need to look up rooms).
- *
- * Note: spectator_token is intentionally excluded from this public response.
- * It is only returned to the host at room-creation time (POST 201).
- * invite_code is included so the host can copy the join link from the
- * lobby page after a browser refresh.
- *
- * Response 200: { room: { ... }, inviteLink: string }
- * Response 404: { error: 'Room not found' }
- */
 router.get('/:code', async (req, res) => {
   const { code } = req.params;
 
@@ -457,7 +305,7 @@ router.get('/:code', async (req, res) => {
     const { data: room, error } = await supabase
       .from('rooms')
       .select(
-        'id, code, invite_code, host_user_id, player_count, card_removal_variant, status, is_matchmaking, created_at, updated_at'
+        'id, code, host_user_id, player_count, card_removal_variant, status, is_matchmaking, created_at, updated_at'
       )
       .eq('code', code.toUpperCase())
       .maybeSingle();
@@ -467,13 +315,14 @@ router.get('/:code', async (req, res) => {
       return res.status(500).json({ error: 'Failed to fetch room' });
     }
 
-    if (!room) {
+    if (!room || (room.is_matchmaking && [ROOM_STATUS.WAITING, ROOM_STATUS.STARTING].includes(room.status))) {
       return res.status(404).json({ error: 'Room not found' });
     }
 
+    const { is_matchmaking, ...details } = room;
     const { getRoomPlayers } = require('../ws/roomSocketServer');
     return res.status(200).json({
-      room: { ..._withLiveRoomStatus(room), players: getRoomPlayers(room.code) },
+      room: { ..._withLiveRoomStatus(details), players: getRoomPlayers(room.code) },
       inviteLink: _inviteLink(room.code),
     });
   } catch (err) {
@@ -527,7 +376,7 @@ router.post('/:code/join', requireAuth, async (req, res) => {
   try {
     const { data: room, error } = await supabase
       .from('rooms')
-      .select('id, code, status, player_count')
+      .select('id, code, status, player_count, is_matchmaking')
       .eq('code', roomCode)
       .maybeSingle();
 
@@ -536,18 +385,24 @@ router.post('/:code/join', requireAuth, async (req, res) => {
       return res.status(500).json({ error: 'Failed to look up room' });
     }
 
-    if (!room) {
+    if (!room || (room.is_matchmaking && [ROOM_STATUS.WAITING, ROOM_STATUS.STARTING].includes(room.status))) {
       return res.status(404).json({ error: 'Room not found' });
     }
 
-    // Rooms that are completed or cancelled no longer accept new players.
-    if (
-      room.status === ROOM_STATUS.COMPLETED ||
-      room.status === ROOM_STATUS.CANCELLED
-    ) {
-      return res.status(410).json({
-        error: 'This room is no longer accepting players',
-      });
+    if (room.status === ROOM_STATUS.IN_PROGRESS) {
+      let game = getGame(roomCode);
+      if (!game) {
+        const { data, error } = await supabase.from('rooms').select(GAME_SNAPSHOT_FIELDS)
+          .eq('code', roomCode).eq('status', ROOM_STATUS.IN_PROGRESS).maybeSingle();
+        if (error) throw error;
+        game = data?.game_state && readGameSnapshot(data);
+      }
+      const recoveryKey = req.user.isGuest && getGuestSession(extractBearerToken(req))?.recoveryKey;
+      if (!game || !findReturningSeat(game.players, playerId, recoveryKey)) {
+        return res.status(403).json({ error: 'You are not a player in this game' });
+      }
+    } else if (room.status !== ROOM_STATUS.WAITING && room.status !== ROOM_STATUS.STARTING) {
+      return res.status(410).json({ error: 'This room is no longer accepting players' });
     }
 
     return res.status(200).json({ allowed: true, roomCode: room.code });

@@ -256,7 +256,7 @@ describe('GameOverScreen', () => {
   });
 
   // 10. Spectator (myTeamId null) sees 🏆 for a non-tie
-  it('shows 🏆 emoji for spectator on non-tie games', () => {
+  it('shows 🏆 emoji before the local team is known on non-tie games', () => {
     render(<GameOverScreen {...makeProps({ winner: 1, myTeamId: null, scores: { team1: 5, team2: 3 } })} />);
     const hero = screen.getByTestId('game-over-hero');
     expect(hero.textContent).toContain('🏆');

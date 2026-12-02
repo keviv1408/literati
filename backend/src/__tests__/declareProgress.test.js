@@ -6,7 +6,6 @@
  * Coverage:
  * handleDeclareProgress:
  * 1. Broadcasts declare_progress to all OTHER connections (excludes declarant)
- * 2. Broadcasts to spectator connections too
  * 3. Does nothing if game not found for roomCode
  * 4. Does nothing if game status is not 'active'
  * 5. Does nothing if sender is not the current-turn player
@@ -61,24 +60,20 @@ function mockWs() {
 
 const ROOM = 'DECPG1';
 let gs;
-let wsP1, wsP2, wsP3, wsSpectator;
+let wsP1, wsP2, wsP3;
 
 beforeEach(() => {
   _clearAll();
   gs = makeGame(ROOM);
   setGame(ROOM, gs);
 
-  // Register connections for all 6 players + 1 spectator
   wsP1        = mockWs();
   wsP2        = mockWs();
   wsP3        = mockWs();
-  wsSpectator = mockWs();
 
   registerConnection(ROOM, 'p1', wsP1);
   registerConnection(ROOM, 'p2', wsP2);
   registerConnection(ROOM, 'p3', wsP3);
-  // Spectator uses a synthetic spectator_ prefixed id (mirrors gameSocketServer.js)
-  registerConnection(ROOM, 'spectator_abc123', wsSpectator);
 });
 
 afterEach(() => {
@@ -103,12 +98,6 @@ describe('handleDeclareProgress', () => {
     // p2 and p3 should each receive exactly one declare_progress message
     expect(wsP2._sent.filter(m => m.type === 'declare_progress')).toHaveLength(1);
     expect(wsP3._sent.filter(m => m.type === 'declare_progress')).toHaveLength(1);
-  });
-
-  test('2. broadcasts to spectator connections too', () => {
-    handleDeclareProgress(ROOM, 'p1', 'low_s', { '1_s': 'p1' });
-    const spectatorMsgs = wsSpectator._sent.filter(m => m.type === 'declare_progress');
-    expect(spectatorMsgs).toHaveLength(1);
   });
 
   test('3. does nothing if game not found for roomCode', () => {
@@ -196,6 +185,5 @@ describe('handleDeclareProgress', () => {
     // All other registered connections should receive exactly 1
     expect(wsP2._sent.filter(m => m.type === 'declare_progress')).toHaveLength(1);
     expect(wsP3._sent.filter(m => m.type === 'declare_progress')).toHaveLength(1);
-    expect(wsSpectator._sent.filter(m => m.type === 'declare_progress')).toHaveLength(1);
   });
 });

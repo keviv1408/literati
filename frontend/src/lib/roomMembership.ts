@@ -10,7 +10,7 @@ export const MEMBERSHIP_TTL_MS = 12 * 60 * 60 * 1000;
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 /** The role the client holds in the room. */
-export type RoomRole = 'host' | 'player' | 'spectator';
+export type RoomRole = 'host' | 'player';
 
 /** What we persist about the client's membership in a room. */
 export interface RoomMembership {
@@ -42,7 +42,7 @@ function loadRaw(roomCode: string): RoomMembership | null {
     if (
       typeof parsed.roomCode === 'string' &&
       typeof parsed.playerId === 'string' &&
-      typeof parsed.role === 'string' &&
+      (parsed.role === 'player' || parsed.role === 'host') &&
       typeof parsed.expiresAt === 'number'
     ) {
       return parsed;
@@ -138,7 +138,7 @@ export function recentPlayerRoomCodes(): string[] {
     return Object.keys(window.localStorage)
       .filter(key => key.startsWith(PREFIX))
       .map(key => loadRoomMembership(key.slice(PREFIX.length)))
-      .filter((room): room is RoomMembership => !!room && room.role !== 'spectator' && /^[A-Z0-9]{6}$/.test(room.roomCode))
+      .filter((room): room is RoomMembership => !!room && /^[A-Z0-9]{6}$/.test(room.roomCode))
       .sort((a, b) => b.expiresAt - a.expiresAt)
       .slice(0, 20)
       .map(room => room.roomCode);

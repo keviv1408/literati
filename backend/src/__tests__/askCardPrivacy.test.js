@@ -1,42 +1,5 @@
 'use strict';
 
-/**
- * askCardPrivacy.test.js
- *
- * Tests for Server-side privacy of the card request flow.
- *
- * The "in-progress selection" phase covers the period when an active player
- * opens the AskCardModal, selects a card, and picks a target opponent.
- * During this phase NO WebSocket events are emitted by the client until the
- * player clicks "Ask", which sends a single `ask_card` message.
- *
- * The server MUST enforce the following privacy guarantees:
- *
- * 1. No data about an in-progress selection is broadcast to non-active
- * players or spectators before the `ask_card` message is submitted.
- * Selection state is purely local to the active player's browser.
- *
- * 2. An `ask_card` attempt from a non-active player (wrong turn) returns
- * an error ONLY to the sender — it is NOT broadcast to other clients.
- *
- * 3. A game-action message from a spectator returns a SPECTATOR error ONLY
- * to the spectator — it is NOT broadcast to player connections.
- *
- * 4. Any unrecognised message type (e.g. a hypothetical "ask_preview"
- * snooping event) is rejected with UNKNOWN_TYPE ONLY to the sender.
- *
- * 5. ONLY after a valid `ask_card` is fully validated and applied do
- * `ask_result`, `game_state`, and `game_players` get broadcast to ALL
- * connected clients (active player, non-active players, and spectators).
- *
- * 6. `spectator_init` and subsequent broadcast events sent to spectators
- * contain NO player hands, NO move history, and NO pending-selection
- * fields.
- *
- * 7. `game_init` for a non-active (but authenticated) player contains NO
- * other players' hands, NO move history, and NO selection-state fields.
- */
-
 const { blockPlayer, isBlocked, clearRoom: clearBlocklist } = require('../rooms/roomBlocklist');
 const { startGameJournal } = require('../game/gameJournal');
 const { getGame, setGame } = require('../game/gameStore');
@@ -47,8 +10,6 @@ const WebSocket = require('ws');
 // ── Test constants ─────────────────────────────────────────────────────────
 
 const ROOM_CODE     = 'PRVACY';
-/** Valid 32-char uppercase hex spectator token */
-const SPECTATOR_HEX = 'AABBCCDDEEFF00112233445566778899';
 
 /**
  * Card ask setup (remove_7s variant, low_s half-suit):
@@ -62,8 +23,7 @@ const ASK_CARD = '4_s'; // p1 requests from p2 — valid ask (p1 holds low_s car
 /**
  * Build a minimal Supabase mock that:
  * - auth.getUser: always returns "no user" (forces guest-session path)
- * - from().select().eq().maybeSingle(): returns the room row for spectator
- * token lookup AND for the crash-recovery path (if triggered)
+ * - from().select().eq().maybeSingle(): returns the room row for crash recovery (if triggered)
  * - from().update().eq(): resolves silently (for persistGameState)
  * - rpc(): resolves silently (for increment_user_stats — won't be called
  * during asks, but included for completeness)
@@ -112,6 +72,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
   let p2Token;
   /** Stable player ID for p2 (sessionId). */
   let p2Id;
+  let teammate;
 
   // ── beforeAll: set up server, sessions, and game ─────────────────────────
   beforeAll((done) => {
@@ -130,6 +91,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
     const sess2 = guestSessionStore.createGuestSession('Bob');
     p2Token = sess2.token;
     p2Id    = sess2.session.sessionId;
+    teammate = guestSessionStore.createGuestSession('Carol');
 
     gameSocketServer              = require('../game/gameSocketServer');
     ({ _clearAll: clearGameStore } = require('../game/gameStore'));
@@ -137,13 +99,13 @@ describe('Ask card privacy — server-side enforcement ', () => {
     // Build game with deterministic 6-player seating:
     // Seat 0: p1 (Team 1, human — will be the current-turn player)
     // Seat 1: p2 (Team 2, human — non-active)
-    // Seats 2-5: bots
+    // Seat 4 belongs to an uninvolved teammate.
     const seats = [
       { seatIndex: 0, playerId: p1Id,    displayName: 'Alice', avatarId: null, teamId: 1, isBot: false, isGuest: true  },
       { seatIndex: 1, playerId: p2Id,    displayName: 'Bob',   avatarId: null, teamId: 2, isBot: false, isGuest: true  },
       { seatIndex: 2, playerId: 'bot-1', displayName: 'Bot1',  avatarId: null, teamId: 1, isBot: true,  isGuest: false },
       { seatIndex: 3, playerId: 'bot-2', displayName: 'Bot2',  avatarId: null, teamId: 2, isBot: true,  isGuest: false },
-      { seatIndex: 4, playerId: 'bot-3', displayName: 'Bot3',  avatarId: null, teamId: 1, isBot: true,  isGuest: false },
+      { seatIndex: 4, playerId: teammate.session.sessionId, displayName: 'Carol', avatarId: null, teamId: 1, isBot: false, isGuest: true },
       { seatIndex: 5, playerId: 'bot-4', displayName: 'Bot4',  avatarId: null, teamId: 2, isBot: true,  isGuest: false },
     ];
 
@@ -162,7 +124,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
     gs.hands.set(p2Id,    new Set(['4_s', '5_s', '6_s']));
     gs.hands.set('bot-1', new Set(['1_h', '2_h', '3_h']));
     gs.hands.set('bot-2', new Set(['4_h', '5_h', '6_h']));
-    gs.hands.set('bot-3', new Set(['1_d', '2_d', '3_d']));
+    gs.hands.set(teammate.session.sessionId, new Set(['1_d', '2_d', '3_d']));
     gs.hands.set('bot-4', new Set(['4_d', '5_d', '6_d']));
     gs.currentTurnPlayerId = p1Id;
     gs.status              = 'active';
@@ -186,7 +148,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
     gs.hands.set(p2Id,    new Set(['4_s', '5_s', '6_s']));
     gs.hands.set('bot-1', new Set(['1_h', '2_h', '3_h']));
     gs.hands.set('bot-2', new Set(['4_h', '5_h', '6_h']));
-    gs.hands.set('bot-3', new Set(['1_d', '2_d', '3_d']));
+    gs.hands.set(teammate.session.sessionId, new Set(['1_d', '2_d', '3_d']));
     gs.hands.set('bot-4', new Set(['4_d', '5_d', '6_d']));
     gs.currentTurnPlayerId = p1Id;
     gs.status              = 'active';
@@ -223,8 +185,8 @@ describe('Ask card privacy — server-side enforcement ', () => {
    * Open a WebSocket to the game endpoint and resolve once the expected init
    * message type is received. Returns { ws, initMsg }.
    *
-   * @param {string} queryString e.g. "token=<bearer>" or "spectatorToken=<hex>"
-   * @param {string} initType 'game_init' | 'spectator_init'
+   * @param {string} queryString e.g. "token=<bearer>"
+   * @param {string} initType 'game_init'
    * @param {number} [timeoutMs]
    * @returns {Promise<{ws: WebSocket, initMsg: Object}>}
    */
@@ -394,71 +356,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
   });
 
   // ─────────────────────────────────────────────────────────────────────────
-  // 2. SPECTATOR PRIVACY
   // ─────────────────────────────────────────────────────────────────────────
-
-  it('spectator ask_card attempt returns SPECTATOR error ONLY to spectator', async () => {
-    const { ws: spectWs } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
-    const { ws: ws1 } = await waitForInit(`token=${p1Token}`, 'game_init');
-
-    try {
-      // Observe p1's messages for the window period.
-      const [spectError, p1Observed] = await Promise.all([
-        waitForMessage(spectWs, (m) => m.type === 'error', 3000),
-        sendAndObserve(
-          spectWs,
-          { type: 'ask_card', targetPlayerId: p2Id, cardId: ASK_CARD },
-          ws1,
-          300,
-        ),
-      ]);
-
-      // Spectator receives the SPECTATOR error.
-      expect(spectError.type).toBe('error');
-      expect(spectError.code).toBe('SPECTATOR');
-
-      // p1 must NOT have received any error from the spectator's attempt.
-      const leaks = p1Observed.filter((m) => m.type === 'error');
-      expect(leaks).toHaveLength(0);
-    } finally {
-      spectWs.close();
-      ws1.close();
-    }
-  });
-
-  it('spectator declare_suit attempt returns SPECTATOR error ONLY to spectator', async () => {
-    const { ws: spectWs } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
-    const { ws: ws1 } = await waitForInit(`token=${p1Token}`, 'game_init');
-
-    try {
-      const [spectError, p1Observed] = await Promise.all([
-        waitForMessage(spectWs, (m) => m.type === 'error', 3000),
-        sendAndObserve(
-          spectWs,
-          {
-            type:       'declare_suit',
-            halfSuitId: 'low_s',
-            assignment: { '1_s': p1Id, '2_s': p1Id, '3_s': p1Id, '4_s': p2Id, '5_s': p2Id, '6_s': p2Id },
-          },
-          ws1,
-          300,
-        ),
-      ]);
-
-      expect(spectError.code).toBe('SPECTATOR');
-      const leaks = p1Observed.filter((m) => m.type === 'error');
-      expect(leaks).toHaveLength(0);
-    } finally {
-      spectWs.close();
-      ws1.close();
-    }
-  });
 
   // ─────────────────────────────────────────────────────────────────────────
   // 3. UNKNOWN / PREVIEW MESSAGE TYPE PRIVACY
@@ -557,16 +455,11 @@ describe('Ask card privacy — server-side enforcement ', () => {
   it('valid ask_card by active player broadcasts ask_result to all connected clients', async () => {
     const { ws: ws1 }    = await waitForInit(`token=${p1Token}`, 'game_init');
     const { ws: ws2 }    = await waitForInit(`token=${p2Token}`, 'game_init');
-    const { ws: spectWs } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
 
     try {
-      const [result1, result2, resultSpect] = await Promise.all([
+      const [result1, result2] = await Promise.all([
         waitForMessage(ws1,    (m) => m.type === 'ask_result', 5000),
         waitForMessage(ws2,    (m) => m.type === 'ask_result', 5000),
-        waitForMessage(spectWs, (m) => m.type === 'ask_result', 5000),
         // Send the ask slightly after all listeners are registered.
         new Promise((resolve) => {
           setTimeout(() => {
@@ -581,8 +474,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
         }),
       ]);
 
-      // All three clients must receive the same ask_result broadcast.
-      for (const result of [result1, result2, resultSpect]) {
+      for (const result of [result1, result2]) {
         expect(result.type).toBe('ask_result');
         expect(result.askerId).toBe(p1Id);
         expect(result.targetId).toBe(p2Id);
@@ -597,24 +489,18 @@ describe('Ask card privacy — server-side enforcement ', () => {
       gameSocketServer.cancelTurnTimer(ROOM_CODE);
       ws1.close();
       ws2.close();
-      spectWs.close();
     }
   });
 
   it('valid ask_card broadcasts game_state and game_players to all clients', async () => {
     const { ws: ws1 }    = await waitForInit(`token=${p1Token}`, 'game_init');
     const { ws: ws2 }    = await waitForInit(`token=${p2Token}`, 'game_init');
-    const { ws: spectWs } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
 
     try {
       // After a valid ask, each client receives ask_result + game_state + game_players.
-      const [gs1, gs2, gsSpect] = await Promise.all([
+      const [gs1, gs2] = await Promise.all([
         waitForMessage(ws1,     (m) => m.type === 'game_state', 5000),
         waitForMessage(ws2,     (m) => m.type === 'game_state', 5000),
-        waitForMessage(spectWs, (m) => m.type === 'game_state', 5000),
         new Promise((resolve) => {
           setTimeout(() => {
             ws1.send(JSON.stringify({
@@ -628,7 +514,7 @@ describe('Ask card privacy — server-side enforcement ', () => {
       ]);
 
       // All clients receive the same public state (no private data).
-      for (const gsMsg of [gs1, gs2, gsSpect]) {
+      for (const gsMsg of [gs1, gs2]) {
         expect(gsMsg.type).toBe('game_state');
         expect(gsMsg.state).toBeDefined();
         expect(gsMsg.state.currentTurnPlayerId).toBeDefined();
@@ -642,105 +528,11 @@ describe('Ask card privacy — server-side enforcement ', () => {
       gameSocketServer.cancelTurnTimer(ROOM_CODE);
       ws1.close();
       ws2.close();
-      spectWs.close();
     }
   });
 
   // ─────────────────────────────────────────────────────────────────────────
-  // 5. SPECTATOR_INIT EXCLUDES PRIVATE STATE BUT INCLUDES GOD-MODE HAND MAP
   // ─────────────────────────────────────────────────────────────────────────
-
-  it('spectator_init.gameState contains no player hands, no move history, no selection state', async () => {
-    const { ws: spectWs, initMsg } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
-
-    try {
-      const { gameState } = initMsg;
-      expect(gameState).toBeDefined();
-
-      // Required public fields.
-      expect(gameState.status).toBeDefined();
-      expect(gameState.currentTurnPlayerId).toBeDefined();
-      expect(gameState.scores).toBeDefined();
-      expect(Array.isArray(gameState.declaredSuits)).toBe(true);
-
-      // Private fields MUST be absent.
-      expect(gameState.hands).toBeUndefined();
-      expect(gameState.botKnowledge).toBeUndefined();
-      expect(gameState.moveHistory).toBeUndefined();
-
-      // Selection-state fields MUST NOT exist (would be a privacy leak).
-      expect(gameState.pendingAsk).toBeUndefined();
-      expect(gameState.activeSelection).toBeUndefined();
-      expect(gameState.currentSelection).toBeUndefined();
-      expect(initMsg.pendingAsk).toBeUndefined();
-      expect(initMsg.activeSelection).toBeUndefined();
-    } finally {
-      spectWs.close();
-    }
-  });
-
-  it('spectator_init.players has cardCount but no actual hand data', async () => {
-    const { ws: spectWs, initMsg } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
-
-    try {
-      expect(Array.isArray(initMsg.players)).toBe(true);
-      expect(initMsg.players.length).toBeGreaterThan(0);
-
-      for (const player of initMsg.players) {
-        // Card count (public info) must be present.
-        expect(typeof player.cardCount).toBe('number');
-        // Actual card data (private) must be absent.
-        expect(player.hand).toBeUndefined();
-        expect(player.cards).toBeUndefined();
-        expect(player.handData).toBeUndefined();
-      }
-    } finally {
-      spectWs.close();
-    }
-  });
-
-  it('spectator_init includes a spectator-only hand map for God mode', async () => {
-    const { ws: spectWs, initMsg } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
-
-    try {
-      expect(initMsg.hands).toBeDefined();
-      expect(typeof initMsg.hands).toBe('object');
-
-      for (const player of initMsg.players) {
-        expect(Array.isArray(initMsg.hands[player.playerId])).toBe(true);
-        expect(initMsg.hands[player.playerId].length).toBe(player.cardCount);
-      }
-    } finally {
-      spectWs.close();
-    }
-  });
-
-  it('spectator_init includes a spectator-only formatted move log for God mode', async () => {
-    const { ws: spectWs, initMsg } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
-
-    try {
-      expect(Array.isArray(initMsg.moveHistory)).toBe(true);
-      for (const move of initMsg.moveHistory) {
-        expect(typeof move.type).toBe('string');
-        expect(typeof move.ts).toBe('number');
-        expect(typeof move.message).toBe('string');
-      }
-    } finally {
-      spectWs.close();
-    }
-  });
 
   // ─────────────────────────────────────────────────────────────────────────
   // 6. GAME_INIT FOR NON-ACTIVE PLAYER CONTAINS NO SELECTION STATE
@@ -887,25 +679,24 @@ describe('Ask card privacy — server-side enforcement ', () => {
     }
   });
 
-  it('negotiates compact updates per socket and keeps spectator cards and history private', async () => {
+  it('negotiates compact updates per socket for players on current and older clients', async () => {
     const player = await waitForInit(`token=${p1Token}&updates=delta-v1`);
     const legacy = await waitForInit(`token=${p2Token}`);
-    const spectator = await waitForInit(`spectatorToken=${SPECTATOR_HEX}&updates=delta-v1`, 'spectator_init');
+    const other = await waitForInit(`token=${teammate.token}&updates=delta-v1`);
     try {
       await waitForMessage(legacy.ws, msg => msg.type === 'timer_tick');
-      const deadline = player.messages.find(msg => msg.type === 'turn_timer').expiresAt;
-      expect(spectator.messages.find(msg => msg.type === 'turn_timer').expiresAt).toBe(deadline);
-      for (const client of [player, spectator]) {
-        expect(client.messages.some(msg => ['timer_start', 'timer_tick'].includes(msg.type))).toBe(false);
-      }
+      expect(player.messages.find(msg => msg.type === 'turn_timer').expiresAt).toEqual(expect.any(Number));
+      expect(player.messages.some(msg => ['timer_start', 'timer_tick'].includes(msg.type))).toBe(false);
 
       const applied = Promise.all([
         waitForMessage(player.ws, msg => msg.type === 'hand_update'),
         waitForMessage(legacy.ws, msg => msg.type === 'game_players'),
-        waitForMessage(spectator.ws, msg => msg.type === 'spectator_delta'),
+        waitForMessage(other.ws, msg => msg.type === 'game_delta'),
       ]);
       player.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: p2Id, cardId: ASK_CARD }));
-      const [hand, roster, privateUpdate] = await applied;
+      const [hand, roster] = await applied;
+      expect(other.messages.some(msg => msg.type === 'hand_update')).toBe(false);
+      expect(other.messages.find(msg => msg.type === 'game_delta')).not.toHaveProperty('hands');
       expect(hand.hand).toEqual([...player.initMsg.myHand, ASK_CARD]);
       expect(roster.players).toHaveLength(6);
       expect(legacy.messages.some(msg => msg.type === 'game_delta')).toBe(false);
@@ -914,75 +705,10 @@ describe('Ask card privacy — server-side enforcement ', () => {
       expect(delta.state.askHandoffFrom).toBe(p1Id);
       expect(delta.state.scores).toBeUndefined();
       expect(player.messages.some(msg => ['spectator_delta', 'spectator_hands', 'game_state', 'game_players'].includes(msg.type))).toBe(false);
-      expect(privateUpdate.hands).toEqual({ [p1Id]: hand.hand, [p2Id]: ['5_s', '6_s'] });
-      expect(privateUpdate.moveHistory.map(entry => entry.move.cardId)).toEqual([ASK_CARD]);
 
-      const reconnect = await waitForInit(`spectatorToken=${SPECTATOR_HEX}&updates=delta-v1`, 'spectator_init');
-      try {
-        expect(reconnect.initMsg.hands).toEqual({ ...spectator.initMsg.hands, ...privateUpdate.hands });
-        expect(reconnect.initMsg.moveHistory).toEqual(privateUpdate.moveHistory);
-      } finally {
-        reconnect.ws.close();
-      }
     } finally {
       gameSocketServer.cancelTurnTimer(ROOM_CODE);
-      for (const client of [player, legacy, spectator]) client.ws.close();
-    }
-  });
-
-  it('hand_update is sent only to players whose hand changed (not to uninvolved players)', async () => {
-    const { ws: ws1 }    = await waitForInit(`token=${p1Token}`, 'game_init');
-    const { ws: ws2 }    = await waitForInit(`token=${p2Token}`, 'game_init');
-    const { ws: spectWs } = await waitForInit(
-      `spectatorToken=${SPECTATOR_HEX}`,
-      'spectator_init',
-    );
-
-    // In our hand layout:
-    // bot-1 (Team 1) has cards; bot-3 (Team 1) also has cards
-    // p1 asks p2 → hands that change: p1 and p2
-    // bot-1, bot-3 (team-mates of p1) should NOT receive hand_update
-    // spectator should NOT receive hand_update
-
-    // We cannot directly test bot connections (they are not WebSocket clients),
-    // so we verify that the spectator does NOT receive a hand_update.
-    const spectHandUpdates = [];
-    const spectObserver = (raw) => {
-      try {
-        const m = JSON.parse(raw.toString());
-        if (m.type === 'hand_update') spectHandUpdates.push(m);
-      } catch { /* ignore */ }
-    };
-    spectWs.on('message', spectObserver);
-
-    try {
-      // Trigger a valid ask to cause hand_update messages.
-      await Promise.all([
-        waitForMessage(ws1, (m) => m.type === 'ask_result', 5000),
-        new Promise((resolve) => {
-          setTimeout(() => {
-            ws1.send(JSON.stringify({
-              type:           'ask_card',
-              targetPlayerId: p2Id,
-              cardId:         ASK_CARD,
-            }));
-            resolve();
-          }, 50);
-        }),
-      ]);
-
-      // Wait a short window for any stray hand_update to the spectator.
-      await new Promise((r) => setTimeout(r, 200));
-
-      spectWs.off('message', spectObserver);
-
-      // Spectator must NOT receive hand_update (hand data is private).
-      expect(spectHandUpdates).toHaveLength(0);
-    } finally {
-      gameSocketServer.cancelTurnTimer(ROOM_CODE);
-      ws1.close();
-      ws2.close();
-      spectWs.close();
+      for (const client of [player, legacy, other]) client.ws.close();
     }
   });
 

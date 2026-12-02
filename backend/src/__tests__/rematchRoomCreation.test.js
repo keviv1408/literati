@@ -20,7 +20,6 @@
  * 9. createGame called with same seats, variant, playerCount on majority yes
  * 10. rematch_starting is broadcast after game creation
  * 11. game_init is sent to each connected player
- * 12. spectator_init is sent to spectators
  * 13. scheduleBotTurnIfNeeded called for the new game
  * 14. scheduleTurnTimerIfNeeded called for the new game
  * 15. Supabase room updated to in_progress

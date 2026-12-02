@@ -111,9 +111,7 @@ literati/
 | `/auth/register` | `app/auth/register/page.tsx` |
 | `/room/[roomCode]` | `app/room/[roomCode]/page.tsx` |
 | `/game/[room-id]` | `app/game/[room-id]/page.tsx` |
-| `/matchmaking` | `app/matchmaking/page.tsx` |
 | `/leaderboard` | `app/leaderboard/page.tsx` |
-| `/live-games` | `app/live-games/page.tsx` |
 | `/profile/[userId]` | `app/profile/[userId]/page.tsx` |
 
 ### Key Files
@@ -128,8 +126,6 @@ literati/
 | `src/lib/teamTheme.ts` | Team color theming |
 | `src/hooks/useGameSocket.ts` | Main game WebSocket hook |
 | `src/hooks/useRoomSocket.ts` | Room lobby WebSocket hook |
-| `src/hooks/useMatchmakingSocket.ts` | Matchmaking WebSocket hook |
-| `src/hooks/useLiveGamesSocket.ts` | Live games feed WebSocket hook |
 | `src/hooks/useReconnect.ts` | Auto-reconnect logic |
 | `src/hooks/useAuth.ts` | Auth state (Supabase + guest) |
 | `src/hooks/useTurnIndicator.ts` | Whose turn it is |
@@ -148,7 +144,6 @@ literati/
 | `DeclareModal.tsx` | Half-suit declaration UI |
 | `AskCardModal.tsx` | Ask card from opponent |
 | `TurnTimerStrip.tsx` | Turn countdown timer |
-| `SpectatorView.tsx` | Read-only game view |
 | `DraggableLobbyTeamColumns.tsx` | Drag-to-assign teams in lobby |
 | `CreateRoomModal.tsx` | New private room form |
 | `RematchVotePanel.tsx` | Post-game rematch voting |
@@ -161,18 +156,13 @@ literati/
 |-------|------|
 | `/api/auth/*` | `routes/auth.js` |
 | `/api/rooms/*` | `routes/rooms.js` |
-| `/api/matchmaking/*` | `routes/matchmaking.js` |
 | `/api/stats/*` | `routes/stats.js` |
-| `/api/live-games/*` | `routes/liveGames.js` |
 
 ### WebSocket Servers
 | File | Handles |
 |------|---------|
 | `ws/roomSocketServer.js` | Room lobby WS (`/ws/room/:code`) |
 | `game/gameSocketServer.js` | Game WS (`/ws/game/:roomId`) |
-| `ws/liveGamesSocketServer.js` | Live games feed WS |
-| `ws/wsServer.js` | WS routing/upgrade handler |
-| `ws/lobbyManager.js` | Lobby state broadcasting |
 
 ### Game Engine
 | File | Purpose |
@@ -191,9 +181,7 @@ literati/
 | File | Purpose |
 |------|---------|
 | `middleware/auth.js` | JWT/bearer auth middleware |
-| `matchmaking/matchmakingQueue.js` | Player queue management |
-| `matchmaking/botFiller.js` | Fill empty slots with bots |
-| `lobby/lobbyStore.js` | Lobby state store |
+| `game/botFiller.js` | Fill empty seats with bots |
 | `sessions/guestSessionStore.js` | Guest session storage |
 | `db/supabase.js` | Supabase client |
 

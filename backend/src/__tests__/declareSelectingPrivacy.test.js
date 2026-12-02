@@ -20,7 +20,6 @@
  * 6. Use `_declarationSelections` as fallback in bot-takeover logic so
  * the bot can continue the same declaration the player started.
  * 7. NOT broadcast `declare_selecting` to other connected players.
- * 8. NOT broadcast `declare_selecting` to spectators.
  */
 
 const http      = require('http');
@@ -30,7 +29,6 @@ const WebSocket = require('ws');
 // ── Test constants ─────────────────────────────────────────────────────────
 
 const ROOM_CODE     = 'PRIVDS';
-const SPECTATOR_HEX = 'AABBCCDDEEFF00112233445566778800';
 
 /**
  * Card layout (remove_7s, low_s half-suit):
@@ -51,7 +49,7 @@ function buildSupabaseMock() {
   chain.upsert      = jest.fn().mockResolvedValue({ data: null, error: null });
   chain.insert      = jest.fn().mockReturnValue(chain);
   chain.maybeSingle = jest.fn().mockResolvedValue({
-    data:  { id: 'room-id-ds', code: ROOM_CODE, status: 'in_progress', spectator_token: SPECTATOR_HEX },
+    data:  { id: 'room-id-ds', code: ROOM_CODE, status: 'in_progress' },
     error: null,
   });
 
@@ -168,7 +166,7 @@ describe('declare_selecting — private suit selection ', () => {
     gameSocketServer.cancelTurnTimer(ROOM_CODE);
 
     mockSupabase._chain.maybeSingle.mockResolvedValue({
-      data:  { id: 'room-id-ds', code: ROOM_CODE, status: 'in_progress', spectator_token: SPECTATOR_HEX },
+      data:  { id: 'room-id-ds', code: ROOM_CODE, status: 'in_progress' },
       error: null,
     });
   });
@@ -309,30 +307,6 @@ describe('declare_selecting — private suit selection ', () => {
     } finally {
       ws1.close();
       ws2.close();
-    }
-  });
-
-  it('declare_selecting is NOT broadcast to spectators', async () => {
-    const { ws: ws1 }    = await waitForInit(`token=${p1Token}`, 'game_init');
-    const { ws: spectWs } = await waitForInit(`spectatorToken=${SPECTATOR_HEX}`, 'spectator_init');
-
-    try {
-      const spectMessages = collectMessages(spectWs, 400);
-
-      ws1.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_s' }));
-
-      const received = await spectMessages;
-
-      // Spectator must receive NO message exposing the suit selection
-      const leaks = received.filter(
-        (m) => m.type === 'declare_selecting'
-          || m.type === 'declare_suit_selected'
-          || (typeof m.halfSuitId === 'string' && m.halfSuitId === 'low_s')
-      );
-      expect(leaks).toHaveLength(0);
-    } finally {
-      ws1.close();
-      spectWs.close();
     }
   });
 
@@ -499,19 +473,6 @@ describe('declare_selecting — private suit selection ', () => {
       expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p2Id}`)).toBe(false);
     } finally {
       ws2.close();
-    }
-  });
-
-  it('declare_selecting from spectator returns SPECTATOR error (spectator cannot send any messages)', async () => {
-    const { ws: spectWs } = await waitForInit(`spectatorToken=${SPECTATOR_HEX}`, 'spectator_init');
-
-    try {
-      spectWs.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_s' }));
-
-      const error = await waitForMessage(spectWs, (m) => m.type === 'error', 3000);
-      expect(error.code).toBe('SPECTATOR');
-    } finally {
-      spectWs.close();
     }
   });
 

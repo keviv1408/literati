@@ -60,13 +60,6 @@ jest.mock('../db/supabase', () => ({
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
 
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
-}));
-
 jest.mock('../game/rematchStore', () => ({
   initRematch:    jest.fn().mockReturnValue({ yesCount: 0, noCount: 0, totalCount: 0 }),
   castVote:       jest.fn(),

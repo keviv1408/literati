@@ -330,25 +330,6 @@ function serializeAskHistory(gs) {
     .map(({ askerId, targetId, cardId, success }) => ({ askerId, targetId, cardId, success }));
 }
 
-/**
- * Build the full hand map for God-mode spectators.
- *
- * Unlike `serializePlayers()`, this includes every player's exact cards and is
- * intended ONLY for spectator-targeted payloads (`spectator_init`,
- * `spectator_hands`). Never include this in shared player broadcasts.
- *
- * @param {Object} gs
- * @returns {Record<string, string[]>}
- */
-function serializeSpectatorHands(gs) {
-  return Object.fromEntries(
-    gs.players.map((player) => [
-      player.playerId,
-      Array.from(getHand(gs, player.playerId)),
-    ])
-  );
-}
-
 function _publicMove(move) {
   if (move?.type === 'ask' && typeof move.askerId === 'string' &&
       typeof move.targetId === 'string' && typeof move.cardId === 'string' &&
@@ -387,11 +368,6 @@ function _latestPublicMove(gs) {
   const entry = _serializeMove(gs, record);
   // Exceptional messages can supersede history without recording a game action.
   return entry.message === gs.lastMove ? entry.move : null;
-}
-
-function serializeSpectatorMoveHistory(gs, from = 0) {
-  const history = gs.moveHistory ?? [];
-  return (from ? history.slice(from) : history).map(move => _serializeMove(gs, move));
 }
 
 function _serializeNestedMap(entries) {
@@ -519,7 +495,7 @@ function restoreGameState(snapshot, roomCode, roomId) {
     playerCount:         snapshot.playerCount,
     status:              snapshot.status,
     currentTurnPlayerId: snapshot.currentTurnPlayerId,
-    players:             snapshot.players,
+    players:             snapshot.players.filter(_isPlayerSeat),
     hands:               new Map(
       Object.entries(snapshot.hands).map(([pid, cards]) => [pid, new Set(cards)])
     ),
@@ -543,9 +519,15 @@ function restoreGameState(snapshot, roomCode, roomId) {
   return gs;
 }
 
+function _isPlayerSeat(seat) {
+  return typeof seat?.playerId === 'string' && seat.role !== 'spectator' &&
+    seat.isSpectator !== true && !seat.playerId.startsWith('spectator_');
+}
+
 function findReturningSeat(players, playerId, recoveryKey) {
-  return players.find(player => player.playerId === playerId)
-    ?? (recoveryKey ? players.find(player => player.guestRecoveryKey === recoveryKey) : undefined);
+  const seats = players.filter(_isPlayerSeat);
+  return seats.find(player => player.playerId === playerId)
+    ?? (recoveryKey ? seats.find(player => player.guestRecoveryKey === recoveryKey) : undefined);
 }
 
 function _voiceRoomKey(roomCode, roomId, seats) {
@@ -571,8 +553,6 @@ module.exports = {
   serializePublicState,
   serializePlayers,
   serializeForPlayer,
-  serializeSpectatorHands,
-  serializeSpectatorMoveHistory,
   buildPersistedSnapshot,
   persistGameState,
   restoreGameState,

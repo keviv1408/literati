@@ -69,7 +69,7 @@ function getProgressMsgs(ws) {
 // ---------------------------------------------------------------------------
 
 const ROOM = 'REVTEST';
-let gs, wsP1, wsP2, wsP3, wsSpectator;
+let gs, wsP1, wsP2, wsP3;
 
 beforeEach(() => {
   _clearAll();
@@ -79,12 +79,10 @@ beforeEach(() => {
   wsP1        = mockWs();
   wsP2        = mockWs();
   wsP3        = mockWs();
-  wsSpectator = mockWs();
 
   registerConnection(ROOM, 'p1', wsP1);
   registerConnection(ROOM, 'p2', wsP2);
   registerConnection(ROOM, 'p3', wsP3);
-  registerConnection(ROOM, 'spectator_rev01', wsSpectator);
 });
 
 afterEach(() => {
@@ -185,7 +183,6 @@ describe('declare_progress revision broadcast ', () => {
     // Each call produces one broadcast per connected non-declarant
     expect(getProgressMsgs(wsP2)).toHaveLength(4);
     expect(getProgressMsgs(wsP3)).toHaveLength(4);
-    expect(getProgressMsgs(wsSpectator)).toHaveLength(4);
     // Declarant (p1) never receives any
     expect(getProgressMsgs(wsP1)).toHaveLength(0);
   });

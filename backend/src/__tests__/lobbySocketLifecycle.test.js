@@ -8,7 +8,6 @@
  *    lobby the same player has since rejoined.
  * 2. A socket that closes while the handler awaits the room row is not
  *    registered, and does not evict the player's live socket.
- * 3. A spectator's earlier socket closing does not unsubscribe their newer one.
  * 4. Every join and leave is logged with the room size.
  * 5. The host flag comes from the room row, and a reconnecting player keeps
  *    the crown they hold in the lobby.
@@ -25,7 +24,7 @@ const MEMBER_ID    = 'registered-member-id';
 const MEMBER_TWO_TOKEN = 'second-registered-member-token';
 const ROOM_ROW  = {
   id: 'room-id-lobby1', code: ROOM_CODE, host_user_id: null, status: 'waiting',
-  player_count: 6, is_matchmaking: false, spectator_token: 'SPECTOK', voice_enabled: false,
+  player_count: 6, is_matchmaking: false, voice_enabled: false,
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -149,7 +148,7 @@ describe('lobby socket lifecycle', () => {
     expect(players(member)).toEqual([expect.objectContaining({ displayName: 'Renamed', avatarId: 'avatar-6' })]);
   });
 
-  it.each(['', '&role=spectator&spectator_token=SPECTOK'])('admits a legacy lobby connection %s without offering voice', async query => {
+  it('admits a player to a lobby without a voice column', async () => {
     const { voice_enabled, ...legacyRow } = ROOM_ROW;
     const before = chain.select.mock.calls.length;
     nextLookup = () => {
@@ -158,13 +157,12 @@ describe('lobby socket lifecycle', () => {
         ? { error: { code: '42703', message: 'column rooms.voice_enabled does not exist' } }
         : { data: legacyRow };
     };
-    const client = connect(hostToken, query);
+    const client = connect(hostToken);
     expect(await received(client, 'connected')).toBe(true);
     expect(client.messages.find(m => m.type === 'connected')).not.toHaveProperty('voiceEnabled');
     const queries = chain.select.mock.calls.slice(before).map(([fields]) => fields);
     expect(queries).toHaveLength(2);
     expect(queries[1]).not.toContain('voice_enabled');
-    if (query) expect(queries[1]).toContain('spectator_token');
   });
 
   it('lets a guest host enable voice once two signed-in players are seated and sends the choice to late arrivals', async () => {
@@ -173,8 +171,6 @@ describe('lobby socket lifecycle', () => {
     expect(host.messages.find(m => m.type === 'connected').voiceEnabled).toBe(false);
     const toggle = JSON.stringify({ type: 'set_voice_enabled', enabled: true });
 
-    const spectator = connect(MEMBER_TWO_TOKEN, '&role=spectator&spectator_token=SPECTOK');
-    await received(spectator, 'connected');
     const member = connect(MEMBER_TOKEN);
     await received(member, 'connected');
     host.ws.send(toggle);
@@ -190,7 +186,7 @@ describe('lobby socket lifecycle', () => {
 
     serveRow({ ...ROOM_ROW, voice_enabled: true });
     host.ws.send(toggle);
-    for (const client of [host, member, spectator]) {
+    for (const client of [host, member, secondMember]) {
       expect(await received(client, 'voice_enabled_changed')).toBe(true);
       expect(client.messages).toContainEqual({ type: 'voice_enabled_changed', enabled: true });
     }
@@ -271,14 +267,11 @@ describe('lobby socket lifecycle', () => {
     expect(roster(third)).toEqual(['Host', 'Friend']);
   });
 
-  it.each([
-    ['player', ''],
-    ['spectator', '&role=spectator&spectator_token=SPECTOK'],
-  ])('closes a pending %s join when the waiting-room read returns after abandonment', async (_, query) => {
+  it('closes a pending player join when the waiting-room read returns after abandonment', async () => {
     const gate = deferred();
     nextLookup = () => gate.promise;
     const before = lookups;
-    const pending = connect(friendToken, query);
+    const pending = connect(friendToken);
     expect(await until(() => lookups === before + 1)).toBe(true);
     room.closeCancelledLobby(ROOM_CODE);
     gate.resolve({ data: ROOM_ROW, error: null });
@@ -287,7 +280,6 @@ describe('lobby socket lifecycle', () => {
     expect(has(pending, 'connected')).toBe(false);
     expect(room.roomMeta.has(ROOM_CODE)).toBe(false);
     expect(room.roomClients.has(ROOM_CODE)).toBe(false);
-    expect(room.roomSpectators.has(ROOM_CODE)).toBe(false);
   });
 
   it('does not register a socket that closed during the room lookup', async () => {
@@ -328,22 +320,6 @@ describe('lobby socket lifecycle', () => {
     expect(has(live, 'closing')).toBe(false);
     await until(() => roster(live).length === 2, 300);
     expect(roster(live)).toEqual(['Host', 'Friend']);
-  });
-
-  it('keeps a spectator subscribed when their earlier socket closes', async () => {
-    const watch = '&role=spectator&spectator_token=SPECTOK';
-    const first = connect(friendToken, watch);
-    await received(first, 'connected');
-    const second = connect(friendToken, watch);
-    await received(second, 'connected');
-    first.ws.close();
-    await until(() => wss.clients.size === 1);
-
-    const host = connect(hostToken);
-    await received(host, 'connected');
-
-    await until(() => roster(second).length === 1, 300);
-    expect(roster(second)).toEqual(['Host']);
   });
 
   it('logs each join and leave with the room size', async () => {
@@ -489,29 +465,6 @@ describe('lobby socket lifecycle', () => {
       expect(has(friend, 'host_reconnected')).toBe(true);
       expect(room.hostTransferTimers.has(ROOM_CODE)).toBe(false);
       expect(hostFlags(host)).toEqual({ Friend: false, Host: true });
-    });
-
-    it('starts no timer in a matchmaking room', async () => {
-      serveRow({ ...ROOM_ROW, is_matchmaking: true });
-      const friend = connect(friendToken);
-      await received(friend, 'room_players');
-      await sleep(30);
-
-      expect(room.hostTransferTimers.has(ROOM_CODE)).toBe(false);
-      expect(has(friend, 'host_disconnected')).toBe(false);
-    });
-
-    it('starts no timer on a spectator join, and starts one on the next player join', async () => {
-      const watcher = connect(friendToken, '&role=spectator&spectator_token=SPECTOK');
-      await received(watcher, 'room_players');
-      await sleep(30);
-      expect(room.hostTransferTimers.has(ROOM_CODE)).toBe(false);
-
-      const member = connect(MEMBER_TOKEN);
-      await received(member, 'host_disconnected');
-      await sleep(30);
-
-      expect(count(watcher, 'host_disconnected')).toBe(1);
     });
 
     it('does not restart the timer when a second non-host joins', async () => {

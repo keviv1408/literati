@@ -421,8 +421,6 @@ describe('connection-handler guards', () => {
     };
     supabaseMock.chain.maybeSingle.mockResolvedValue({ data: row, error: null });
     try {
-      const spectator = await connect('spectatorToken=' + 'A'.repeat(32));
-      await waitFor(() => spectator.messages.some(m => m.type === 'spectator_init'));
       expect(rematches.hasRematch(ROOM_CODE)).toBe(false);
 
       const first = await connect(`token=${p1Token}`);

@@ -40,6 +40,11 @@ describe('Android entry', () => {
     ['room=ABC123', 'lobby:ABC123'],
     ['game=ABC123', 'game:ABC123'],
     ['room=ABC123&game=XYZ789', 'game:XYZ789'],
+    ['room=ABC123&spectate=1', '404'],
+    ['game=ABC123&spectatorToken=old', '404'],
+    ['room=ABC123&spectator_token=old', '404'],
+    ['game=ABC123&role=player&role=spectator', '404'],
+    ['room=ABC123&ref=invite', 'lobby:ABC123'],
     ['room=', 'home'],
     ['', 'home'],
   ])('renders %s as %s', async (query, expected) => {

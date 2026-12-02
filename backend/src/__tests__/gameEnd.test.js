@@ -18,7 +18,6 @@ const { startGameJournal } = require('../game/gameJournal');
  * declarations may be accepted; both return GAME_NOT_ACTIVE.
  * - The socket server must broadcast a `game_over` event to all connected
  * clients immediately after the 8th declaration resolves.
- * - The game is removed from the live games store on game-over.
  *
  * Coverage:
  *
@@ -43,7 +42,6 @@ const { startGameJournal } = require('../game/gameJournal');
  * 12. game_over includes correct winner, tiebreakerWinner, and scores
  * 13. handleAskCard sends GAME_NOT_ACTIVE error when game is completed
  * 14. handleDeclare sends GAME_NOT_ACTIVE error when game is already completed
- * 15. liveGamesStore.removeGame is called after 8th declaration
  */
 
 // ---------------------------------------------------------------------------
@@ -64,14 +62,6 @@ jest.mock('../db/supabase', () => ({
 }));
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
-
-const mockLiveGamesStore = {
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue({ scores: { team1: 0, team2: 0 } }),
-};
-jest.mock('../liveGames/liveGamesStore', () => mockLiveGamesStore);
 
 jest.mock('../game/rematchStore', () => ({
   initRematch:    jest.fn().mockReturnValue({ yesCount: 0, noCount: 0, totalCount: 0 }),
@@ -472,7 +462,6 @@ describe('Socket server game-end integration ', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockLiveGamesStore.get.mockReturnValue({ scores: { team1: 0, team2: 0 } });
   });
 
   afterEach(() => {
@@ -602,36 +591,4 @@ describe('Socket server game-end integration ', () => {
     removeConnection(ROOM, 'p1');
   });
 
-  it('15. liveGamesStore.removeGame is called after the 8th declaration', async () => {
-    const halfSuits = buildHalfSuitMap(VARIANT);
-    const nonLowS = allHalfSuitIds().filter((id) => id !== 'low_s');
-
-    const gs = buildGame({ currentTurnPlayerId: 'p1' });
-    preDeclare(gs, nonLowS, 1);
-    gs.scores = { team1: 7, team2: 0 };
-
-    const lowSCards = halfSuits.get('low_s');
-    for (const hand of gs.hands.values()) {
-      for (const c of lowSCards) hand.delete(c);
-    }
-    gs.hands.set('p1', new Set(lowSCards.slice(0, 3)));
-    gs.hands.set('p2', new Set(lowSCards.slice(3, 6)));
-    gs.currentTurnPlayerId = 'p1';
-
-    setGame(ROOM, gs);
-
-    const messages = [];
-    const mockWs = makeWs(messages);
-    registerConnection(ROOM, 'p1', mockWs);
-
-    const assignment = {};
-    for (const c of lowSCards.slice(0, 3)) assignment[c] = 'p1';
-    for (const c of lowSCards.slice(3, 6)) assignment[c] = 'p2';
-
-    await handleDeclare(ROOM, 'p1', 'low_s', assignment, mockWs);
-
-    expect(mockLiveGamesStore.removeGame).toHaveBeenCalledWith(ROOM);
-
-    removeConnection(ROOM, 'p1');
-  });
 });

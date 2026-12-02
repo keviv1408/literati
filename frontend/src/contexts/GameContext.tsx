@@ -56,7 +56,7 @@ export interface GameContextValue {
   /** This client's own player ID (null until game_init is received). */
   myPlayerId: string | null;
 
-  /** Cards in this player's hand (empty for spectators). */
+  /** Cards in this player's hand. */
   myHand: CardId[];
 
   /** All players in the game, ordered by seatIndex. */

@@ -142,9 +142,6 @@ async function requireAuth(req, res, next) {
  * Resolves the session if one is present but does NOT reject unauthenticated
  * requests. Sets `req.user` to `null` when no valid session exists.
  *
- * Useful for endpoints that behave differently for authenticated vs. anonymous
- * visitors (e.g. spectator views, public game listings).
- *
  * @type {import('express').RequestHandler}
  */
 async function optionalAuth(req, res, next) {

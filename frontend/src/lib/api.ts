@@ -374,36 +374,6 @@ export async function joinRoomVoice(
   });
 }
 
-// ── Matchmaking ───────────────────────────────────────────────────────────────
-
-export interface MatchmakingQueueEntry {
-  /** "{playerCount}:{cardRemovalVariant}" */
-  filterKey: string;
-  playerCount: number;
-  cardRemovalVariant: string;
-  /** Current number of players waiting in this WebSocket queue. */
-  queueSize: number;
-}
-
-export interface MatchmakingQueuesResponse {
-  queues: MatchmakingQueueEntry[];
-  totalWaiting: number;
-}
-
-/**
- * GET /api/matchmaking/queues
- *
- * Returns live WebSocket queue sizes per filter group.
- * Public endpoint — call before connecting to WebSocket to show "X waiting".
- *
- * @throws ApiError on server error.
- */
-export async function getMatchmakingQueues(): Promise<MatchmakingQueuesResponse> {
-  return apiFetch<MatchmakingQueuesResponse>('/api/matchmaking/queues', {
-    method: 'GET',
-  });
-}
-
 // ── Session validation ────────────────────────────────────────────────────────
 
 /**
@@ -516,65 +486,6 @@ export async function getProfileByUsername(username: string): Promise<ProfileRes
     `/api/stats/profile/by-username/${encodeURIComponent(username)}`,
     { method: 'GET' }
   );
-}
-
-export interface ActiveRoom {
-  id: string;
-  code: string;
-  player_count: 6 | 8;
-  card_removal_variant: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ActiveRoomsResponse {
-  rooms: ActiveRoom[];
-}
-
-export async function getActiveRooms(): Promise<ActiveRoomsResponse> {
-  return apiFetch<ActiveRoomsResponse>('/api/rooms/active', { method: 'GET' });
-}
-
-// ── Live Games ──────────────────────────────────────────────────────────────
-
-/**
- * A live game entry returned by GET /api/live-games and the /ws/live-games
- * WebSocket feed.
- */
-export interface LiveGame {
-  roomCode: string;
-  playerCount: number;
-  currentPlayers: number;
-  /** 'remove_2s' | 'remove_7s' | 'remove_8s' */
-  cardVariant: string;
-  /** Frontend path to open this game in spectator mode. */
-  spectatorUrl?: string;
-  scores: { team1: number; team2: number };
-  /** 'waiting' | 'in_progress' */
-  status: string;
-  /** Unix ms when the room was created */
-  createdAt: number;
-  /** Unix ms when the game went in_progress (null if still waiting) */
-  startedAt: number | null;
-  /** Milliseconds since startedAt (in_progress) or createdAt (waiting) */
-  elapsedMs: number;
-}
-
-export interface LiveGamesResponse {
-  games: LiveGame[];
-  total: number;
-}
-
-/**
- * GET /api/live-games
- *
- * Returns a snapshot of all currently active games with computed elapsedMs.
- * Public endpoint — no auth required.
- * Use the /ws/live-games WebSocket for real-time updates.
- */
-export async function getLiveGames(): Promise<LiveGamesResponse> {
-  return apiFetch<LiveGamesResponse>('/api/live-games', { method: 'GET' });
 }
 
 export interface ReturningRoom {

@@ -123,29 +123,6 @@ export interface GameInitPayload {
   askHistory?: AskRecord[];
 }
 
-/** Full hand map sent only to God-mode spectators. */
-export type SpectatorHands = Record<string, CardId[]>;
-
-/** Formatted move-log entry sent only to God-mode spectators. */
-export interface SpectatorMoveEntry {
-  type: string;
-  ts: number;
-  message: string;
-  move?: PublicMove | null;
-}
-
-/** Read-only init payload sent to spectator connections on connect/rematch. */
-export interface SpectatorInitPayload {
-  type: 'spectator_init';
-  roomCode: string;
-  variant: 'remove_2s' | 'remove_7s' | 'remove_8s';
-  playerCount: 6 | 8;
-  players: GamePlayer[];
-  hands: SpectatorHands;
-  moveHistory: SpectatorMoveEntry[];
-  gameState: PublicGameState;
-}
-
 export type BotAskNarrationReason =
   | 'known_holder'
   | 'teammate_signal_followup'

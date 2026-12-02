@@ -8,13 +8,10 @@ const {
   serializeForPlayer,
   serializePlayers,
   serializePublicState,
-  serializeSpectatorHands,
-  serializeSpectatorMoveHistory,
 } = require('./gameState');
 
 const _compactViews = new WeakMap();
 const _lastView = new WeakMap();
-const _spectatorAccess = new WeakMap();
 const _legacyTimerEvents = new Set([
   'timer_start', 'timer_tick', 'timer_threshold', 'bot_declaration_timer_tick', 'reconnect_tick',
 ]);
@@ -47,7 +44,7 @@ function broadcastToGame(roomCode, data, excludePlayerId, legacyOnly = _legacyTi
 
 function _initView(gs, ws, payload) {
   if (_compactViews.has(ws)) {
-    const view = { state: payload.gameState, players: payload.players, historyLength: gs.moveHistory?.length ?? 0 };
+    const view = { state: payload.gameState, players: payload.players };
     const previous = _lastView.get(gs);
     // Clients initialized between broadcasts may have seen different versions of the room.
     const shared = previous && isDeepStrictEqual(previous, view) ? previous : view;
@@ -58,26 +55,7 @@ function _initView(gs, ws, payload) {
 }
 
 function sendGameInit(gs, playerId, ws) {
-  _spectatorAccess.set(ws, false);
   _initView(gs, ws, serializeForPlayer(gs, playerId));
-}
-
-function sendSpectatorInit(gs, ws) {
-  _spectatorAccess.set(ws, true);
-  _initView(gs, ws, {
-    type: 'spectator_init',
-    roomCode: gs.roomCode,
-    variant: gs.variant,
-    playerCount: gs.playerCount,
-    players: serializePlayers(gs),
-    hands: serializeSpectatorHands(gs),
-    moveHistory: serializeSpectatorMoveHistory(gs),
-    gameState: serializePublicState(gs),
-  });
-}
-
-function isSpectatorConnection(gs, pid, ws) {
-  return _spectatorAccess.get(ws) ?? !gs.players.some(player => player.playerId === pid);
 }
 
 function _changedFields(previous, next) {
@@ -107,43 +85,24 @@ function _publicDelta(previous, next) {
   });
 }
 
-function _spectatorDelta(gs, changedHands, from) {
-  const moveHistory = serializeSpectatorMoveHistory(gs, from);
-  if (!moveHistory.length && !changedHands.size) return null;
-  const hands = Object.fromEntries(Array.from(changedHands, id => [id, Array.from(getHand(gs, id))]));
-  return JSON.stringify({
-    type: 'spectator_delta',
-    ...(changedHands.size && { hands }),
-    ...(moveHistory.length && { moveHistory }),
-  });
-}
-
 function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
   const connections = getRoomConnections(gs.roomCode);
   if (!connections.size) return;
   const next = {
     state: serializePublicState(gs),
     players: serializePlayers(gs),
-    historyLength: gs.moveHistory?.length ?? 0,
   };
   const publicDeltas = new Map();
-  const spectatorDeltas = new Map();
-  let legacyState, legacyPlayers, legacySpectator;
+  let legacyState, legacyPlayers;
 
   for (const [pid, ws] of connections) {
     if (ws.readyState !== WebSocket.OPEN) continue;
-    const spectator = isSpectatorConnection(gs, pid, ws);
+    if (!gs.players.some(player => player.playerId === pid)) continue;
     const previous = _compactViews.get(ws);
     if (previous) {
       if (!publicDeltas.has(previous)) publicDeltas.set(previous, _publicDelta(previous, next));
       const frame = publicDeltas.get(previous);
       if (frame) sendFrame(ws, frame);
-      if (spectator) {
-        const from = previous.historyLength;
-        if (!spectatorDeltas.has(from)) spectatorDeltas.set(from, _spectatorDelta(gs, changedHands, from));
-        const privateFrame = spectatorDeltas.get(from);
-        if (privateFrame) sendFrame(ws, privateFrame);
-      }
       _compactViews.set(ws, next);
     } else {
       if (singleLegacyFrame !== 'game_players') {
@@ -154,16 +113,8 @@ function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
         legacyPlayers ??= JSON.stringify({ type: 'game_players', players: next.players });
         sendFrame(ws, legacyPlayers);
       }
-      if (spectator && !singleLegacyFrame) {
-        legacySpectator ??= JSON.stringify({
-          type: 'spectator_hands',
-          hands: serializeSpectatorHands(gs),
-          moveHistory: serializeSpectatorMoveHistory(gs),
-        });
-        sendFrame(ws, legacySpectator);
-      }
     }
-    if (!spectator && changedHands.has(pid)) {
+    if (changedHands.has(pid)) {
       sendJson(ws, { type: 'hand_update', hand: Array.from(getHand(gs, pid)) });
     }
   }
@@ -172,5 +123,5 @@ function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
 
 module.exports = {
   enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
-  sendGameInit, sendSpectatorInit, isSpectatorConnection,
+  sendGameInit,
 };

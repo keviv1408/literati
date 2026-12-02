@@ -1,6 +1,6 @@
 const { createGameState, serializePlayers, buildPersistedSnapshot, restoreGameState } = require('../game/gameState');
 
-it('persists one authoritative taunt snapshot for players, spectators, and reconnects', () => {
+it('persists one authoritative taunt snapshot for players and reconnects', () => {
   const customTaunts = {
     given: [{ text: 'You got me!', avatarId: 'avatar-3', audioUrl: 'https://media.example/custom-taunts/ready.wav' }],
     denied: [],
