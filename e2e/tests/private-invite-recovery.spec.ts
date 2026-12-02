@@ -50,10 +50,23 @@ test('an invited player returns to their own seat and hand after closing the gam
     await guest.close();
     const returning = await invitee.newPage();
     const code = new URL(inviteUrl).pathname.split('/').pop();
-    await returning.route('**/api/rooms/' + code, route => route.fulfill({ status: 503 }), { times: 1 });
-    await returning.goto(inviteUrl, { waitUntil: 'domcontentloaded' });
-    await expect(returning.getByTestId('connection-error-screen')).toBeVisible();
-    await expect(returning.getByTestId('join-name-input')).toHaveCount(0);
+    const roomLookup = '**/api/rooms/' + code;
+    const retry = Promise.withResolvers<void>();
+    await returning.route(roomLookup, async route => {
+      await retry.promise;
+      await route.continue();
+    });
+    await returning.route(roomLookup, route => route.fulfill({ status: 503 }), { times: 1 });
+    try {
+      const firstFailure = returning.waitForResponse(response => response.url().endsWith('/api/rooms/' + code) && response.status() === 503);
+      await returning.goto(inviteUrl, { waitUntil: 'domcontentloaded' });
+      await firstFailure;
+      await expect(returning.getByTestId('reconnecting-screen')).toBeVisible();
+      await expect(returning.getByTestId('connection-error-screen')).toHaveCount(0);
+      await expect(returning.getByTestId('join-name-input')).toHaveCount(0);
+    } finally {
+      retry.resolve();
+    }
     await expect.poll(() => _playerState(returning), { timeout: 30_000 }).toEqual(guestState);
     await returning.reload({ waitUntil: 'domcontentloaded' });
     await expect.poll(() => _playerState(returning), { timeout: 30_000 }).toEqual(guestState);
