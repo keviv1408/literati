@@ -1,7 +1,9 @@
 'use client';
 
+import { isRetiredRoomLink } from '@/lib/roomJoinInput';
 import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
+import NotFoundPage from '@/components/NotFoundPage';
 import CardFan from '@/components/CardFan';
 import { Suspense, useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -16,6 +18,7 @@ function Entry() {
   // The page components take their code as a params promise and re-run on a new one.
   const roomParams = useMemo(() => Promise.resolve({ roomCode: room ?? '' }), [room]);
   const gameParams = useMemo(() => Promise.resolve({ 'room-id': game ?? '' }), [game]);
+  if ((room || game) && isRetiredRoomLink(query)) return <NotFoundPage />;
   if (game) return <GamePage key={game} params={gameParams} />;
   if (room) return <RoomLobbyPage key={room} params={roomParams} />;
   return <Home />;

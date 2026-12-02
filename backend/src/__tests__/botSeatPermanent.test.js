@@ -66,13 +66,6 @@ jest.mock('../sessions/guestSessionStore', () => ({
   getGuestSession: () => null,
 }));
 
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
-}));
-
 const mockDecideBotMove = jest.fn();
 jest.mock('../game/botLogic', () => ({
   decideBotMove:                   (...args) => mockDecideBotMove(...args),

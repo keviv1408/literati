@@ -26,7 +26,6 @@ const WebSocket = require('ws');
 // ── Test constants ──────────────────────────────────────────────────────────
 
 const ROOM_CODE     = 'FLTST1';
-const SPECTATOR_HEX = 'CCDDEEFF00112233445566778899AABB';
 
 // ── Supabase mock factory ───────────────────────────────────────────────────
 

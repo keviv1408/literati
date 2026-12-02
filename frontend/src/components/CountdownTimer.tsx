@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n';
  * CountdownTimer — generic server-clock countdown with a red warning state.
  *
  * This is the canonical countdown primitive shared across all timer contexts
- * (turn timer, declaration timer, spectator view).
+ * (turn timer, declaration timer).
  *
  * ### Visual states
  * | Remaining time | Bar colour           | Label colour |

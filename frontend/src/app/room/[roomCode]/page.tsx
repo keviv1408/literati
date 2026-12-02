@@ -31,13 +31,15 @@
  */
 
 import { useVoiceBalance } from '@/hooks/useVoiceBalance';
+import { isRetiredRoomLink } from '@/lib/roomJoinInput';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState, useCallback, useRef, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import NotFoundPage from '@/components/NotFoundPage';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import { abandonLobby, getRoomByCode, ApiError } from '@/lib/api';
 import { gamePath, isAndroidBuild } from '@/lib/appPaths';
@@ -61,7 +63,7 @@ import Avatar from '@/components/Avatar';
 import type { Room, Team } from '@/types/room';
 import { hasEnoughVoicePlayers } from '@/types/game';
 import DraggableLobbyTeamColumns from '@/components/DraggableLobbyTeamColumns';
-import { LobbyStartControl, showStartPanel } from '@/components/LobbyStartControl';
+import { LobbyStartControl } from '@/components/LobbyStartControl';
 import RewardCollection from '@/components/RewardCollection';
 import AvatarPicker from '@/components/AvatarPicker';
 import LobbyHeading from '@/components/LobbyHeading';
@@ -79,6 +81,12 @@ interface PageProps {
 }
 
 export default function RoomLobbyPage({ params }: PageProps) {
+  const query = useSearchParams();
+  if (isRetiredRoomLink(query)) return <NotFoundPage />;
+  return <PlayerLobby params={params} />;
+}
+
+function PlayerLobby({ params }: PageProps) {
   useLanguage();
   useCardDeck();
   const router = useRouter();
@@ -107,9 +115,6 @@ export default function RoomLobbyPage({ params }: PageProps) {
   const [inviteLink, setInviteLink] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-
-  /** True when viewer arrives via ?spectate=1 URL param. */
-  const [isSpectator, setIsSpectator] = useState(false);
 
   /**
    * Lobby seats derived from the live WebSocket player list.
@@ -140,13 +145,6 @@ export default function RoomLobbyPage({ params }: PageProps) {
       setRoomCode(code.toUpperCase());
     });
   }, [params]);
-
-  // ── Detect spectator mode from URL query params ────────────────────────────
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    setIsSpectator(params.get('spectate') === '1');
-  }, []);
 
   // ── Check whether already kicked (persisted from a previous session) ──────
   useEffect(() => {
@@ -217,7 +215,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
   const amIHostLive = myWsPlayer?.isHost ?? false;
   const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
   const canUseLobbyVoice = room?.status === 'waiting' && wsStatus === 'connected' && voiceEnabled &&
-    hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isSpectator && !isKicked;
+    hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isKicked;
   const { balance: myVoiceBalance } = useVoiceBalance(canUseLobbyVoice ? bearerToken : null);
   let voiceHelp = t('voice.lobbyHelp');
   if (myVoiceBalance?.poolStatus === 'exhausted') voiceHelp = t('voice.poolExhausted');
@@ -273,23 +271,22 @@ export default function RoomLobbyPage({ params }: PageProps) {
   }, [wsStatus]);
 
   // ── Navigate to game board when the server triggers lobby-starting ──────────
-  // Fires for ALL connected clients (host + players + spectators) when the
+  // Fires for ALL connected clients (host + players) when the
   // host starts the game. The redirect goes to /game/<CODE> which is the
   // main game board page.
   useEffect(() => {
     if (!lobbyStarting || !roomCode) return;
-    if (!isSpectator) queueOpeningDeal(roomCode);
+    queueOpeningDeal(roomCode);
     router.push(gamePath(roomCode));
-  }, [lobbyStarting, roomCode, router, isSpectator]);
+  }, [lobbyStarting, roomCode, router]);
 
   useEffect(() => {
     if (!roomCode || !bearerToken || !myPlayerId) return;
     if (isKicked || kickedOnEntry) return;  // Don't save after being kicked.
 
-    if (isSpectator) return;
     const role: RoomRole = amIHostLive ? 'host' : 'player';
     saveRoomMembership(roomCode, myPlayerId, role);
-  }, [roomCode, bearerToken, myPlayerId, amIHostLive, isKicked, kickedOnEntry, isSpectator]);
+  }, [roomCode, bearerToken, myPlayerId, amIHostLive, isKicked, kickedOnEntry]);
 
   // ── Convert live wsPlayers to the seats array used by the team UI ─────────
   // Runs whenever the server broadcasts a room_players snapshot, keeping the
@@ -680,12 +677,8 @@ export default function RoomLobbyPage({ params }: PageProps) {
   const startLabel = openSeats === 0
     ? t('lobby.startGame')
     : t('lobby.startWithBots', { count: openSeats });
-  const hasStartPanel = showStartPanel({
-    isSpectator,
-    amIHost: amIHostLive,
-    isCancelled,
-    isMatchmaking: Boolean(room.is_matchmaking),
-  });
+
+  const hasStartPanel = !isCancelled;
 
   async function _confirmAbandon() {
     if (!room || !bearerToken || closing) return;
@@ -713,38 +706,6 @@ export default function RoomLobbyPage({ params }: PageProps) {
       </div>
 
       <main className="relative z-10 w-full max-w-md flex flex-col gap-4">
-
-        {/* ── Spectator banner ────────────────────────────────────────────── */}
-        {isSpectator && (
-          <div
-            className="
-              flex items-center gap-2 px-4 py-2.5 rounded-xl
-              bg-amber-900/30 border border-amber-700/50
-              text-amber-300 text-sm font-medium
-            "
-            role="status"
-            data-testid="spectator-banner"
-          >
-            <span aria-hidden="true">👁</span>
-            {t('lobby.youAreWatchingAsASpectator')}
-          </div>
-        )}
-
-        {/* ── Matchmaking banner ───────────────────────────────────────────── */}
-        {room.is_matchmaking && (
-          <div
-            className="
-              flex items-center gap-2 px-4 py-2.5 rounded-xl
-              bg-blue-900/30 border border-blue-700/50
-              text-blue-300 text-sm font-medium
-            "
-            role="status"
-            data-testid="matchmaking-banner"
-          >
-            <span aria-hidden="true">🎮</span>
-            {t('lobby.matchmakingGameTeamsAreAutoAssigned')}
-          </div>
-        )}
 
         {/* ── Reconnecting banner (roster is kept while the socket is re-established) ── */}
         {wsPlayers.length > 0 && (wsStatus === 'connecting' || wsStatus === 'disconnected') && (
@@ -790,8 +751,8 @@ export default function RoomLobbyPage({ params }: PageProps) {
         )}
 
         <header className="flex flex-col gap-4">
-          <LobbyHeading roomCode={hasStartPanel && !isSpectator ? room.code : undefined} />
-          {room.status === 'waiting' && wsStatus === 'connected' && myWsPlayer?.isGuest && !isSpectator && !isStarting && !lobbyStarting && (
+          <LobbyHeading roomCode={hasStartPanel ? room.code : undefined} />
+          {room.status === 'waiting' && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
             <LobbyGuestBanner key={room.code} />
           )}
           {room.status === 'waiting' && wsStatus === 'connected' && (
@@ -800,7 +761,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
               description={t('lobby.reviewCluesFromEarlierAsksDuringPlay')}
               enabled={memoryHintsEnabled}
               disabled={savingSetting || isStarting || lobbyStarting}
-              onChange={amIHostLive && !isSpectator && !room.is_matchmaking ? changeMemoryHints : undefined}
+              onChange={amIHostLive ? changeMemoryHints : undefined}
             />
           )}
           {room.status === 'waiting' && wsPlayers.length > 0 && voiceEnabled != null && (
@@ -808,14 +769,14 @@ export default function RoomLobbyPage({ params }: PageProps) {
               label={t('voice.lobbyToggle')}
               description={hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
               enabled={hasVoicePlayers && voiceEnabled}
-              disabled={!hasVoicePlayers || savingSetting || wsStatus !== 'connected' || !!room.is_matchmaking || isStarting || lobbyStarting}
-              onChange={amIHostLive && !isSpectator ? changeVoiceEnabled : undefined}
+              disabled={!hasVoicePlayers || savingSetting || wsStatus !== 'connected' || isStarting || lobbyStarting}
+              onChange={amIHostLive ? changeVoiceEnabled : undefined}
             />
           )}
           {hasStartPanel && (
             <div className="flex flex-col gap-3" data-testid="start-game-panel">
               <div className={amIHostLive ? 'grid grid-cols-2 items-start gap-2' : 'flex flex-col gap-3'}>
-                {!isSpectator && <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />}
+                <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
                 {myWsPlayer && (amIHostLive || !lobbyStarting) && (
                   <LobbyStartControl
                     isHost={amIHostLive}
@@ -841,7 +802,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
               )}
             </div>
           )}
-          {myWsPlayer && !isSpectator && room.status === 'waiting' && !isStarting && !lobbyStarting && (
+          {myWsPlayer && room.status === 'waiting' && !isStarting && !lobbyStarting && (
             <LobbyTutorial />
           )}
         </header>
@@ -877,11 +838,11 @@ export default function RoomLobbyPage({ params }: PageProps) {
                 playerCount={room.player_count}
                 seats={seats}
                 isHost={amIHostLive}
-                readOnly={isSpectator || !!room.is_matchmaking || !myWsPlayer || wsStatus !== 'connected' || isStarting || lobbyStarting}
+                readOnly={!myWsPlayer || wsStatus !== 'connected' || isStarting || lobbyStarting}
                 onReassign={handleReassign}
               />
 
-              {myWsPlayer && !isSpectator && (
+              {myWsPlayer && (
                 <div className="mt-4 flex flex-col items-center gap-2">
                   <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
                     {t('lobby.yourAvatar')}
@@ -896,9 +857,8 @@ export default function RoomLobbyPage({ params }: PageProps) {
                   Visible ONLY when the current user is the room host AND
                   at least one player is connected via WebSocket.
                   Kick button is rendered next to every non-host player.
-                  Spectators never see this panel.
                   ────────────────────────────────────────────────────── */}
-              {!isSpectator && amIHostLive && wsPlayers.length > 0 && (
+              {amIHostLive && wsPlayers.length > 0 && (
                 <div
                   className="mt-4 pt-4 border-t border-sage/30"
                   data-testid="host-kick-panel"
@@ -963,59 +923,6 @@ export default function RoomLobbyPage({ params }: PageProps) {
           )}
         </div>
 
-        {/* ── Matchmaking waiting panel ─────────────────────────────────────
-            For matchmaking rooms (no host), show player count progress and
-            the auto-start timer notice until the game starts.
-            ─────────────────────────────────────────────────────────────── */}
-        {room.is_matchmaking && !isSpectator && !lobbyStarting && (
-          <div
-            className="
-              bg-felt-panel border border-sage/30
-              rounded-2xl p-5 flex flex-col gap-3
-            "
-            data-testid="matchmaking-waiting-panel"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-paper-muted uppercase tracking-widest">
-                {t('lobby.waitingForPlayers')}
-              </span>
-              <span
-                className={`
-                  text-xs font-semibold px-2.5 py-1 rounded-lg
-                  ${wsPlayers.length >= room.player_count
-                    ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-700/40'
-                    : 'bg-felt-inset text-paper border border-sage/30'}
-                `}
-                aria-label={t('lobby.joinedProgress', { joined: wsPlayers.length, total: room.player_count })}
-                data-testid="matchmaking-player-count"
-              >
-                {t('lobby.joinedCount', { joined: wsPlayers.length, total: room.player_count })}
-              </span>
-            </div>
-
-            {wsPlayers.length < room.player_count && (
-              <p
-                className="text-xs text-paper-muted flex items-center gap-1.5"
-                role="note"
-                data-testid="matchmaking-auto-start-notice"
-              >
-                <span aria-hidden="true">⏳</span>
-                {t('lobby.gameWillStartAutomaticallyWhenAllPlayers')}
-              </p>
-            )}
-
-            {wsPlayers.length >= room.player_count && (
-              <p
-                className="text-xs text-emerald-400 flex items-center gap-1.5"
-                role="note"
-                data-testid="matchmaking-all-joined-notice"
-              >
-                <span aria-hidden="true">✅</span>
-                {t('lobby.allJoined', { count: room.player_count })}
-              </p>
-            )}
-          </div>
-        )}
 
         {/* ── "Game is starting" overlay for non-host players ──────────────
             Once the host starts, non-host connected players also see a
@@ -1035,15 +942,11 @@ export default function RoomLobbyPage({ params }: PageProps) {
             <p className="text-sm font-semibold text-emerald-300">
               {t('lobby.gameIsStarting')}
             </p>
-            <p className="text-xs text-paper-muted">
-              {room.is_matchmaking
-                ? t('lobby.allPlayersMatchedRedirectingToTheGame')
-                : t('lobby.theHostHasStartedTheGameRedirecting')}
-            </p>
+            <p className="text-xs text-paper-muted">{t('lobby.theHostHasStartedTheGameRedirecting')}</p>
           </div>
         )}
 
-        {amIHostLive && !isSpectator && !room.is_matchmaking && room.status === 'waiting' && (
+        {amIHostLive && room.status === 'waiting' && (
           <>
             <button type="button" onClick={() => abandonDialog.current?.showModal()}
               className="min-h-11 rounded-xl border border-red-600 bg-red-950 px-5 py-2 text-sm font-semibold text-red-100 hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-red-300">

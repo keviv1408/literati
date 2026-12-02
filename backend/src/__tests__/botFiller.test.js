@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Unit tests for matchmaking/botFiller.js — balanced bot team assignment.
+ * Unit tests for game/botFiller.js — balanced bot team assignment.
  *
  * Balanced bot team assignment algorithm.
  *
@@ -19,7 +19,7 @@
  * indices don't match the even=T1 / odd=T2 convention (robustness)
  */
 
-const { fillWithBots, _keyToDisplayName } = require('../matchmaking/botFiller');
+const { fillWithBots, _keyToDisplayName } = require('../game/botFiller');
 
 // ---------------------------------------------------------------------------
 // Test helpers

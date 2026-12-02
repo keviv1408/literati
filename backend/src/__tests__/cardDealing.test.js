@@ -37,15 +37,7 @@ const {
 const { _clearAll, setGame, registerConnection, getRoomConnections } = require('../game/gameStore');
 
 // ---------------------------------------------------------------------------
-// Mock liveGamesStore (used by createGame)
 // ---------------------------------------------------------------------------
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame: jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get: jest.fn(() => null),
-}));
-
 // ---------------------------------------------------------------------------
 // Mock Supabase
 // ---------------------------------------------------------------------------

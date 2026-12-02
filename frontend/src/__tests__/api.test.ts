@@ -77,7 +77,6 @@ describe('createRoom', () => {
             id: 'room-1',
             code: 'ABC123',
             invite_code: 'invite-code',
-            spectator_token: 'spectator-token',
             host_user_id: null,
             player_count: 6,
             card_removal_variant: 'remove_7s',

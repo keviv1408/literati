@@ -10,4 +10,13 @@ function closeWithNotice(ws, code, reason) {
   ws.close?.(code, reason);
 }
 
-module.exports = { closeWithNotice };
+function rejectSpectatorConnection(ws, query) {
+  const roles = Array.isArray(query.role) ? query.role : [query.role];
+  if (!roles.includes('spectator') && !['spectate', 'spectatorToken', 'spectator_token'].some(key => Object.hasOwn(query, key))) {
+    return false;
+  }
+  closeWithNotice(ws, 4003, 'Player connections only');
+  return true;
+}
+
+module.exports = { closeWithNotice, rejectSpectatorConnection };

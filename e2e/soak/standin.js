@@ -4,12 +4,12 @@ const { randomUUID } = require('node:crypto');
 const PORT = 54321;
 const ROOM_COLUMNS = [
   'id', 'code', 'invite_code', 'spectator_token', 'host_user_id', 'host_guest_id', 'player_count',
-  'card_removal_variant', 'memory_hints_enabled', 'voice_enabled', 'status', 'game_state', 'is_matchmaking', 'created_at', 'updated_at',
+  'card_removal_variant', 'memory_hints_enabled', 'voice_enabled', 'status', 'game_state', 'is_matchmaking', 'legacy_public_code', 'created_at', 'updated_at',
   'game_start_id', 'game_generation', 'game_sequence', 'checkpoint_sequence', 'game_write_id',
 ];
 const STATUSES = ['waiting', 'starting', 'in_progress', 'completed', 'cancelled', 'abandoned'];
 const VARIANTS = ['remove_2s', 'remove_7s', 'remove_8s'];
-const NULLABLE = ['host_user_id', 'host_guest_id', 'game_state', 'game_start_id', 'game_generation', 'game_write_id'];
+const NULLABLE = ['spectator_token', 'host_user_id', 'host_guest_id', 'game_state', 'game_start_id', 'game_generation', 'game_write_id'];
 const NOT_NULL = ROOM_COLUMNS.filter((c) => !NULLABLE.includes(c));
 const UPDATES = 'game_updates(sequence,event)';
 const UNIQUE = ['id', 'code', 'invite_code', 'spectator_token'];
@@ -121,7 +121,7 @@ function createStandin() {
       throw _error(400, '23514', 'new row for relation "rooms" violates check constraint "rooms_one_host_kind"');
     }
     for (const c of UNIQUE) {
-      if (others.some((o) => o[c] === row[c])) {
+      if (row[c] !== null && others.some((o) => o[c] === row[c])) {
         throw _error(409, '23505', `duplicate key value violates unique constraint on rooms.${c}`, `Key (${c}) already exists.`);
       }
     }
@@ -135,7 +135,7 @@ function createStandin() {
       const row = {
         ...Object.fromEntries(ROOM_COLUMNS.map((c) => [c, null])),
         id: randomUUID(), status: 'waiting', game_sequence: 0, checkpoint_sequence: 0,
-        is_matchmaking: false, memory_hints_enabled: true, voice_enabled: false, created_at: stamp, updated_at: stamp,
+        is_matchmaking: false, legacy_public_code: false, memory_hints_enabled: true, voice_enabled: false, created_at: stamp, updated_at: stamp,
         ...values,
       };
       _checkRow(row, [...rows, ...created]);
@@ -318,7 +318,7 @@ function createStandin() {
       reply = _route(req, url, Buffer.concat(chunks).toString('utf8'));
     } catch (err) {
       const status = err.status ?? 500;
-      // The path only: query strings can hold spectator tokens.
+      // The path only: query strings can hold credentials.
       const line = `${req.method} ${url.pathname}: ${err.message}`;
       if (status === 501) unknown.push(line);
       else if (status === 400 || status === 500) refused.push(line);

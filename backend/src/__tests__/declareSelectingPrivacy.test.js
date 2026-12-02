@@ -9,7 +9,7 @@
  * (the suit picker), the client sends a `declare_selecting` message to the
  * server. The server MUST:
  *
- * 1. Accept `declare_selecting` silently (no response, no broadcast).
+ * 1. Send only the declarer identity and active flag to other seats.
  * 2. Store the selected half-suit ONLY in `_declarationSelections` — a
  * private server-side map that is NEVER forwarded to other players.
  * 3. Ignore `declare_selecting` from non-active players.
@@ -20,7 +20,6 @@
  * 6. Use `_declarationSelections` as fallback in bot-takeover logic so
  * the bot can continue the same declaration the player started.
  * 7. NOT broadcast `declare_selecting` to other connected players.
- * 8. NOT broadcast `declare_selecting` to spectators.
  */
 
 const http      = require('http');
@@ -30,7 +29,6 @@ const WebSocket = require('ws');
 // ── Test constants ─────────────────────────────────────────────────────────
 
 const ROOM_CODE     = 'PRIVDS';
-const SPECTATOR_HEX = 'AABBCCDDEEFF00112233445566778800';
 
 /**
  * Card layout (remove_7s, low_s half-suit):
@@ -51,7 +49,7 @@ function buildSupabaseMock() {
   chain.upsert      = jest.fn().mockResolvedValue({ data: null, error: null });
   chain.insert      = jest.fn().mockReturnValue(chain);
   chain.maybeSingle = jest.fn().mockResolvedValue({
-    data:  { id: 'room-id-ds', code: ROOM_CODE, status: 'in_progress', spectator_token: SPECTATOR_HEX },
+    data:  { id: 'room-id-ds', code: ROOM_CODE, status: 'in_progress' },
     error: null,
   });
 
@@ -168,7 +166,7 @@ describe('declare_selecting — private suit selection ', () => {
     gameSocketServer.cancelTurnTimer(ROOM_CODE);
 
     mockSupabase._chain.maybeSingle.mockResolvedValue({
-      data:  { id: 'room-id-ds', code: ROOM_CODE, status: 'in_progress', spectator_token: SPECTATOR_HEX },
+      data:  { id: 'room-id-ds', code: ROOM_CODE, status: 'in_progress' },
       error: null,
     });
   });
@@ -309,30 +307,6 @@ describe('declare_selecting — private suit selection ', () => {
     } finally {
       ws1.close();
       ws2.close();
-    }
-  });
-
-  it('declare_selecting is NOT broadcast to spectators', async () => {
-    const { ws: ws1 }    = await waitForInit(`token=${p1Token}`, 'game_init');
-    const { ws: spectWs } = await waitForInit(`spectatorToken=${SPECTATOR_HEX}`, 'spectator_init');
-
-    try {
-      const spectMessages = collectMessages(spectWs, 400);
-
-      ws1.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_s' }));
-
-      const received = await spectMessages;
-
-      // Spectator must receive NO message exposing the suit selection
-      const leaks = received.filter(
-        (m) => m.type === 'declare_selecting'
-          || m.type === 'declare_suit_selected'
-          || (typeof m.halfSuitId === 'string' && m.halfSuitId === 'low_s')
-      );
-      expect(leaks).toHaveLength(0);
-    } finally {
-      ws1.close();
-      spectWs.close();
     }
   });
 
@@ -502,19 +476,6 @@ describe('declare_selecting — private suit selection ', () => {
     }
   });
 
-  it('declare_selecting from spectator returns SPECTATOR error (spectator cannot send any messages)', async () => {
-    const { ws: spectWs } = await waitForInit(`spectatorToken=${SPECTATOR_HEX}`, 'spectator_init');
-
-    try {
-      spectWs.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_s' }));
-
-      const error = await waitForMessage(spectWs, (m) => m.type === 'error', 3000);
-      expect(error.code).toBe('SPECTATOR');
-    } finally {
-      spectWs.close();
-    }
-  });
-
   // ═══════════════════════════════════════════════════════════════════════════
   // 5. WS INTEGRATION — declare_selecting via WebSocket
   // ═══════════════════════════════════════════════════════════════════════════
@@ -555,42 +516,52 @@ describe('declare_selecting — private suit selection ', () => {
     }
   });
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 6. DECLARE_SELECTING vs DECLARE_PROGRESS — different privacy levels
-  // ═══════════════════════════════════════════════════════════════════════════
+  it('restores only the declarer notice when another seat reconnects mid-draft', async () => {
+    gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, 'low_s');
+    const { ws, initMsg } = await waitForInit(`token=${p2Token}&updates=delta-v1`, 'declaration_activity');
+    try {
+      expect(initMsg).toEqual({ type: 'declaration_activity', declarerId: p1Id, active: true });
+    } finally {
+      ws.close();
+    }
+  });
 
-  it('declare_selecting (Step 1) is private — NOT broadcast; declare_progress (Step 2) IS broadcast', async () => {
-    const { ws: ws1 } = await waitForInit(`token=${p1Token}`, 'game_init');
-    const { ws: ws2 } = await waitForInit(`token=${p2Token}`, 'game_init');
+  it('keeps edits from older clients private through cancel and reveals the final submitted assignment', async () => {
+    const { ws: declarer } = await waitForInit(`token=${p1Token}`, 'game_init');
+    const { ws: opponent } = await waitForInit(`token=${p2Token}&updates=delta-v1`, 'game_init');
+    const frames = [];
+    opponent.on('message', raw => frames.push(JSON.parse(raw.toString())));
+    const send = message => declarer.send(JSON.stringify(message));
+    const selected = { type: 'declare_selecting', halfSuitId: 'low_s' };
+    const assignments = { '1_s': p1Id, '2_s': p1Id, '3_s': p1Id };
+    const final = { ...assignments, '4_s': 'bot-1', '5_s': 'bot-1', '6_s': 'bot-1' };
 
     try {
-      const p2Messages = collectMessages(ws2, 500);
+      const cancelled = waitForMessage(opponent, msg => msg.type === 'declaration_activity' && !msg.active);
+      send(selected);
+      send({ type: 'declare_progress', halfSuitId: 'low_s', assignment: assignments });
+      send({ type: 'declare_progress', halfSuitId: 'low_s', assignment: final });
+      send({ type: 'declare_progress', halfSuitId: null, assignment: {} });
+      send({ type: 'declare_selecting' });
+      await cancelled;
 
-      // Step 1: suit selection — private
-      ws1.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_s' }));
+      expect(frames).toEqual([
+        { type: 'declaration_activity', declarerId: p1Id, active: true },
+        { type: 'declaration_activity', declarerId: p1Id, active: false },
+      ]);
 
-      // Step 2: assignment progress — broadcast
-      ws1.send(JSON.stringify({
-        type:       'declare_progress',
-        halfSuitId: 'low_s',
-        assignment: { '1_s': p1Id, '2_s': p1Id, '3_s': p1Id },
-      }));
-
-      const received = await p2Messages;
-
-      // p2 should see declare_progress (Step 2) but NOT declare_selecting (Step 1)
-      const declareSelectingMsgs = received.filter((m) => m.type === 'declare_selecting');
-      const declareProgressMsgs  = received.filter((m) => m.type === 'declare_progress');
-
-      expect(declareSelectingMsgs).toHaveLength(0);  // Step 1: private ✓
-      expect(declareProgressMsgs).toHaveLength(1);   // Step 2: broadcast ✓
-
-      // Verify the declare_progress content is correct
-      expect(declareProgressMsgs[0].halfSuitId).toBe('low_s');
-      expect(declareProgressMsgs[0].declarerId).toBe(p1Id);
+      const reveal = waitForMessage(opponent, msg => msg.type === 'declarationFailed');
+      send(selected);
+      send({ type: 'declare_suit', halfSuitId: 'low_s', assignment: final });
+      const failed = await reveal;
+      expect(frames[2]).toEqual({ type: 'declaration_activity', declarerId: p1Id, active: true });
+      expect(frames[3]).toMatchObject({ type: 'declaration_result', correct: false, halfSuitId: 'low_s', assignment: final });
+      expect(failed.actualHolders).toEqual({ ...assignments, '4_s': p2Id, '5_s': p2Id, '6_s': p2Id });
     } finally {
-      ws1.close();
-      ws2.close();
+      await Promise.all([declarer, opponent].map(ws => new Promise(resolve => {
+        ws.once('close', resolve);
+        ws.close();
+      })));
     }
   });
 });

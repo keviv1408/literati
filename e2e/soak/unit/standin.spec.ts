@@ -30,7 +30,6 @@ function _room(code: string, extra: Record<string, unknown> = {}) {
   return {
     code,
     invite_code: `INV${code}`,
-    spectator_token: `SPEC${code}`,
     host_user_id: null,
     host_guest_id: randomUUID(),
     player_count: 6,
@@ -76,7 +75,7 @@ test('voice defaults off and can be enabled in a waiting room', async () => {
   await _insert(_room('VOICE1'));
   const lookup = await db.from('rooms').select('voice_enabled, spectator_token').eq('code', 'VOICE1').single();
   expect(lookup.error).toBeNull();
-  expect(lookup.data).toEqual({ voice_enabled: false, spectator_token: 'SPECVOICE1' });
+  expect(lookup.data).toEqual({ voice_enabled: false, spectator_token: null });
   const enabled = await db.from('rooms').update({ voice_enabled: true })
     .eq('code', 'VOICE1').eq('status', 'waiting').select('voice_enabled').single();
   expect(enabled.error).toBeNull();
@@ -189,7 +188,7 @@ test('duplicate code is refused', async () => {
   await _insert(_room('TWICEE'));
   const { error } = await db
     .from('rooms')
-    .insert(_room('TWICEE', { invite_code: 'OTHERINVITE', spectator_token: 'OTHERSPECTATOR' }));
+    .insert(_room('TWICEE', { invite_code: 'OTHERINVITE' }));
   expect(error?.code).toBe('23505');
   const { data } = await db.from('rooms').select('code');
   expect(data).toEqual([{ code: 'TWICEE' }]);

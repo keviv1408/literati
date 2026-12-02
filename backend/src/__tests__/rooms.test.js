@@ -22,7 +22,7 @@ describe('returning while the first game snapshot is pending', () => {
     const chain = db._chain;
     chain.order.mockResolvedValue({ data: [room] });
     chain.maybeSingle.mockResolvedValue({ data: room });
-    chain.eq.mockImplementation(column => column === 'is_matchmaking' ? Promise.resolve({ data: [room] }) : chain);
+    chain.then = resolve => resolve({ data: [room] });
     const returnFromHome = () => request(roomsApp).post('/api/rooms/return').set('Authorization', 'Bearer valid-token').send({ codes: [code] });
     const loadPage = () => request(roomsApp).get(`/api/rooms/${code}`);
 
@@ -106,7 +106,7 @@ describe('POST /api/rooms', () => {
     const lobby = { code: 'ABC123', status: 'waiting' };
     const chain = mockSupabase._chain;
     chain.order.mockResolvedValue({ data: [lobby] });
-    chain.eq.mockImplementation(column => column === 'is_matchmaking' ? Promise.resolve({ data: [lobby] }) : chain);
+    chain.then = resolve => resolve({ data: [lobby] });
 
     const response = await request(app).post('/api/rooms/return').set('Authorization', 'Bearer valid-token').send({ codes: [] });
 
@@ -115,12 +115,12 @@ describe('POST /api/rooms', () => {
     expect(mockSupabase._chain.eq).toHaveBeenCalledWith('host_user_id', 'owner');
   });
 
-  it('returns a saved bot-covered seat only to its original player', async () => {
+  it.each([false, true])('returns a saved bot-covered seat only to its original player (historical matchmaking %s)', async (matchmaking) => {
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'owner' } } });
     const chain = mockSupabase._chain;
     chain.order.mockResolvedValue({ data: [] });
+    chain.then = resolve => resolve({ data: [{ code: 'ABC123', status: 'in_progress', is_matchmaking: matchmaking }] });
     chain.eq.mockImplementation((column) => {
-      if (column === 'is_matchmaking') return Promise.resolve({ data: [{ code: 'ABC123', status: 'in_progress' }] });
       if (column === 'status') return Promise.resolve({ data: [{ code: 'ABC123', game_state: {
         status: 'active', players: [{ playerId: 'owner', isBot: true }], hands: { owner: ['secret'] },
       } }] });
@@ -144,8 +144,8 @@ describe('POST /api/rooms', () => {
     const joined = { code: 'JOIN02', status: 'in_progress' };
     const chain = mockSupabase._chain;
     chain.order.mockResolvedValue({ data: [hosted] });
+    chain.then = resolve => resolve({ data: [hosted, joined] });
     chain.eq.mockImplementation((column) => {
-      if (column === 'is_matchmaking') return Promise.resolve({ data: [hosted, joined] });
       if (column === 'status') return Promise.resolve({ data: [
         { code: hosted.code, game_state: { status: 'active', players: [{ playerId: 'other' }] } },
         { code: joined.code, game_state: { status: 'active', players: [{ playerId: 'owner' }] } },
@@ -167,8 +167,8 @@ describe('POST /api/rooms', () => {
     const lobby = { code: 'LOBBY2', status: 'waiting' };
     const chain = mockSupabase._chain;
     chain.order.mockResolvedValue({ data: [game, lobby] });
+    chain.then = resolve => resolve({ data: [lobby, game] });
     chain.eq.mockImplementation((column) => {
-      if (column === 'is_matchmaking') return Promise.resolve({ data: [lobby, game] });
       if (column === 'status') return Promise.resolve({ data: [
         { code: game.code, game_state: { status: 'active', players: [{ playerId: 'owner' }] } },
       ] });
@@ -185,9 +185,7 @@ describe('POST /api/rooms', () => {
     mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'spectator' } } });
     const chain = mockSupabase._chain;
     chain.order.mockResolvedValue({ data: [] });
-    chain.eq.mockImplementation((column) => column === 'is_matchmaking'
-      ? Promise.resolve({ data: [{ code: 'ABC123', status: 'waiting', player_count: 6 }] })
-      : chain);
+    chain.then = resolve => resolve({ data: [{ code: 'ABC123', status: 'waiting', player_count: 6 }] });
     const response = await request(app).post('/api/rooms/return').set('Authorization', 'Bearer valid-token').send({ codes: ['ABC123'] });
 
     expect(response.body).toEqual({ room: null, hosting: false });
@@ -196,13 +194,12 @@ describe('POST /api/rooms', () => {
 
   // ── Happy path ──────────────────────────────────────────────────────────────
 
-  it('creates a room and returns 201 with room details including invite_code and spectator_token', async () => {
+  it('creates a room and returns 201 with room details and a player invite', async () => {
     const fakeUserId = 'user-uuid-123';
     const fakeRoom = {
       id: 'room-uuid-456',
       code: 'ABC123',
       invite_code: 'A3F2C91E7B046D52',
-      spectator_token: 'A3F2C91E7B046D52C91E7B046D52A3F2',
       host_user_id: fakeUserId,
       player_count: 6,
       card_removal_variant: 'remove_7s',
@@ -251,13 +248,11 @@ describe('POST /api/rooms', () => {
     // invite_code: 16-char hex token
     expect(res.body.room.invite_code).toHaveLength(16);
     expect(res.body.room.invite_code).toMatch(/^[0-9A-F]{16}$/i);
-    // spectator_token: 32-char hex token
-    expect(res.body.room.spectator_token).toHaveLength(32);
-    expect(res.body.room.spectator_token).toMatch(/^[0-9A-F]{32}$/i);
+    expect(res.body.room).not.toHaveProperty('spectator_token');
     expect(res.body.inviteLink).toBe('https://literationline.com/room/ABC123');
   });
 
-  it('insert payload includes invite_code and spectator_token', async () => {
+  it('insert payload includes only the player invite code', async () => {
     const fakeUserId = 'user-insert-check';
     mockSupabase.auth.getUser.mockResolvedValue({
       data: { user: { id: fakeUserId } },
@@ -269,7 +264,6 @@ describe('POST /api/rooms', () => {
         id: 'room-id',
         code: 'AABBCC',
         invite_code: 'B4E3D20F9C158A71',
-        spectator_token: 'B4E3D20F9C158A71B4E3D20F9C158A71',
         host_user_id: fakeUserId,
         player_count: 6,
         card_removal_variant: 'remove_7s',
@@ -286,13 +280,10 @@ describe('POST /api/rooms', () => {
       .send({ playerCount: 6, cardRemovalVariant: 'remove_7s' });
 
     expect(res.status).toBe(201);
-
-    // Verify the insert() was called with invite_code and spectator_token
     const insertCall = mockSupabase._chain.insert.mock.calls[0][0];
     expect(insertCall).toHaveProperty('invite_code');
-    expect(insertCall).toHaveProperty('spectator_token');
+    expect(insertCall).not.toHaveProperty('spectator_token');
     expect(insertCall.invite_code).toMatch(/^[0-9A-F]{16}$/i);
-    expect(insertCall.spectator_token).toMatch(/^[0-9A-F]{32}$/i);
   });
 
   // ── Validation errors ──────────────────────────────────────────────────────
@@ -548,7 +539,6 @@ describe('POST /api/rooms', () => {
           id: 'room-id',
           code: 'AABBCC',
           invite_code: 'C5D4E3F2A1B0987F',
-          spectator_token: 'C5D4E3F2A1B0987FC5D4E3F2A1B0987F',
           host_user_id: 'user-' + variant,
           player_count: 6,
           card_removal_variant: variant,
@@ -583,7 +573,6 @@ describe('POST /api/rooms', () => {
         id: 'room-id',
         code: 'ABCDEF',
         invite_code: 'D6E5F4A3B2C19087',
-        spectator_token: 'D6E5F4A3B2C19087D6E5F4A3B2C19087',
         host_user_id: userId,
         player_count: count,
         card_removal_variant: 'remove_7s',

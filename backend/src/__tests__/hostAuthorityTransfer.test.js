@@ -15,7 +15,6 @@
  * 5. Persists the new host to host_user_id or host_guest_id
  * 6. No-op when room has no remaining clients
  * 7. Handles Supabase errors gracefully (does not throw)
- * 8. Broadcasts to spectators as well as players
  *
  * _startHostTransferTimer(roomCode, currentHostId)
  * 9. Adds an entry to hostTransferTimers with previousHostId
@@ -38,7 +37,6 @@
 
 const {
   roomClients,
-  roomSpectators,
   roomMeta,
   hostTransferTimers,
   HOST_RECONNECT_WINDOW_MS,
@@ -88,20 +86,13 @@ function buildMockSupabase({ updateError = null } = {}) {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function populateRoom(roomCode, players, spectators = []) {
+function populateRoom(roomCode, players) {
   const clients = new Map();
   for (const p of players) {
     clients.set(p.userId, { ws: makeFakeWs(), ...p });
   }
   roomClients.set(roomCode, clients);
 
-  if (spectators.length > 0) {
-    const specMap = new Map();
-    for (const s of spectators) {
-      specMap.set(s.userId, { ws: makeFakeWs(), ...s });
-    }
-    roomSpectators.set(roomCode, specMap);
-  }
 
   roomMeta.set(roomCode, { playerCount: 6, isMatchmaking: false });
 }
@@ -139,12 +130,6 @@ function getAllSentMessages(roomCode) {
   const clients = roomClients.get(roomCode);
   if (clients) {
     for (const entry of clients.values()) {
-      msgs.push(...sentMessages(entry.ws));
-    }
-  }
-  const specs = roomSpectators.get(roomCode);
-  if (specs) {
-    for (const entry of specs.values()) {
       msgs.push(...sentMessages(entry.ws));
     }
   }
@@ -287,21 +272,6 @@ describe('_executeHostTransfer', () => {
     expect(roomClients.get(ROOM).get('surviving').isHost).toBe(true);
   });
 
-  it('8. broadcasts to spectators as well as players', async () => {
-    populateRoom(
-      ROOM,
-      [{ userId: 'p1', displayName: 'P1', isHost: false, isGuest: false, teamId: 1 }],
-      [{ userId: 's1', displayName: 'Spec', role: 'spectator' }],
-    );
-
-    await _executeHostTransfer(ROOM);
-
-    // Spectator ws should have received the host_changed broadcast
-    const specWs = roomSpectators.get(ROOM).get('s1').ws;
-    const specMsgs = sentMessages(specWs);
-    const hostChangedMsg = specMsgs.find((m) => m.type === 'host_changed');
-    expect(hostChangedMsg).toBeDefined();
-  });
 });
 
 // ---------------------------------------------------------------------------

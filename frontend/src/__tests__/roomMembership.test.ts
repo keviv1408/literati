@@ -13,7 +13,7 @@
  *   • Expiry: expired record is evicted on read and null is returned
  *   • Storage key format: `literati_room_<CODE>`
  *   • Keys for other prefixes are NOT touched by clearAllRoomMemberships
- *   • RoomRole type: 'host', 'player', 'spectator' all accepted
+ *   • RoomRole type: 'host', 'player' all accepted
  */
 
 import {
@@ -82,10 +82,6 @@ describe('saveRoomMembership', () => {
     expect(result.role).toBe('host');
   });
 
-  it('accepts "spectator" role', () => {
-    const result = saveRoomMembership('ROOM01', 'pid', 'spectator');
-    expect(result.role).toBe('spectator');
-  });
 
   it('stores data under the key literati_room_<CODE>', () => {
     saveRoomMembership('XYZ999', 'pid');
@@ -254,7 +250,14 @@ describe('clearAllRoomMemberships', () => {
 // ── RoomRole type ─────────────────────────────────────────────────────────────
 
 describe('RoomRole values', () => {
-  const roles: RoomRole[] = ['host', 'player', 'spectator'];
+  it('ignores a spectator record saved by an older client', () => {
+    window.localStorage.setItem('literati_room_ROOM01', JSON.stringify({
+      roomCode: 'ROOM01', playerId: 'pid', role: 'spectator', expiresAt: Date.now() + 60000,
+    }));
+    expect(loadRoomMembership('ROOM01')).toBeNull();
+  });
+
+  const roles: RoomRole[] = ['host', 'player'];
 
   roles.forEach((role) => {
     it(`saves and restores role "${role}" correctly`, () => {

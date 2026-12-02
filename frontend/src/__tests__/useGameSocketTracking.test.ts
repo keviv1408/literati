@@ -77,11 +77,6 @@ function _renderPlayer() {
   return renderHook(() => useGameSocket({ roomCode: 'ABCDEF', bearerToken: 't' }));
 }
 
-function _renderSpectator() {
-  return renderHook(() =>
-    useGameSocket({ roomCode: 'ABCDEF', bearerToken: null, spectatorToken: 's' }),
-  );
-}
 
 function _open(ws: MockWsInstance) {
   act(() => {
@@ -119,15 +114,6 @@ const GAME_INIT = {
   playerCount: 6,
 };
 
-const SPECTATOR_INIT = {
-  type: 'spectator_init',
-  players: [],
-  hands: {},
-  moveHistory: [],
-  gameState: { status: 'active' },
-  variant: 'remove_7s',
-  playerCount: 6,
-};
 
 const GAME_OVER = {
   type: 'game_over',
@@ -213,15 +199,6 @@ describe('useGameSocket tracking', () => {
     expect(trackSocketDropped).not.toHaveBeenCalled();
   });
 
-  it('ignores a spectator socket drop', () => {
-    _renderSpectator();
-    const ws = _latestWs();
-    _open(ws);
-    _message(ws, SPECTATOR_INIT);
-    _serverClose(ws, 1006);
-    _outliveDrop();
-    expect(trackSocketDropped).not.toHaveBeenCalled();
-  });
 
   it('reports an ask, a declaration, and a rematch vote once each is sent', () => {
     const { result } = _renderPlayer();
@@ -264,11 +241,4 @@ describe('useGameSocket tracking', () => {
     expect(trackEvent).not.toHaveBeenCalled();
   });
 
-  it('ignores game_over for a spectator', () => {
-    _renderSpectator();
-    const ws = _latestWs();
-    _open(ws);
-    _message(ws, GAME_OVER);
-    expect(trackGameOver).not.toHaveBeenCalled();
-  });
 });

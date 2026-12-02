@@ -4,14 +4,14 @@
  * Tests for declaration outcome broadcasting.
  *
  * Verifies that when a declaration is processed by handleDeclare in
- * gameSocketServer.js, ALL connected clients (players + spectators) receive:
+ * gameSocketServer.js, ALL connected clients (seated players) receive:
  * 1. A `declaration_result` event with: correct, winningTeam, declarerId,
  * halfSuitId, assignment, newTurnPlayerId, lastMove
  * 2. A `game_state` event with updated scores reflecting the outcome
  * 3. A `game_players` event with updated card counts (all 6 cards removed)
  *
  * Coverage:
- * 1. Correct declaration → declaration_result broadcast to all 6 connections (5 players + spectator)
+ * 1. Correct declaration → declaration_result broadcast to all 6 connections (6 players)
  * 2. Correct declaration → declaration_result.correct === true
  * 3. Correct declaration → declaration_result.winningTeam === declarant's team (1)
  * 4. Correct declaration → game_state.scores.team1 incremented to 1
@@ -20,7 +20,6 @@
  * 7. Incorrect declaration → game_state.scores.team2 incremented to 1
  * 8. Both correct and incorrect → all 6 half-suit cards removed (game_players card counts drop)
  * 9. declaration_result includes declarerId, halfSuitId, assignment, newTurnPlayerId, lastMove
- * 10. Spectator connection receives declaration_result broadcast
  * 11. game_state scores broadcast reflects the updated team score (not 0-0)
  * 12. Multiple declarations accumulate scores correctly across broadcasts
  */
@@ -42,13 +41,6 @@ jest.mock('../db/supabase', () => ({
 }));
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
-
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
-}));
 
 jest.mock('../game/rematchStore', () => ({
   initRematch:    jest.fn().mockReturnValue({ yesCount: 0, noCount: 0, totalCount: 0 }),
@@ -121,7 +113,7 @@ function mockWs() {
 
 const ROOM = 'DECBRD1';
 let gs;
-let wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator;
+let wsP1, wsP2, wsP3, wsP4, wsP5, wsP6;
 
 beforeEach(() => {
   _clearAll();
@@ -134,7 +126,6 @@ beforeEach(() => {
   wsP4        = mockWs();
   wsP5        = mockWs();
   wsP6        = mockWs();
-  wsSpectator = mockWs();
 
   registerConnection(ROOM, 'p1',             wsP1);
   registerConnection(ROOM, 'p2',             wsP2);
@@ -142,7 +133,6 @@ beforeEach(() => {
   registerConnection(ROOM, 'p4',             wsP4);
   registerConnection(ROOM, 'p5',             wsP5);
   registerConnection(ROOM, 'p6',             wsP6);
-  registerConnection(ROOM, 'spectator_xyz',  wsSpectator);
 });
 
 afterEach(() => {
@@ -211,15 +201,6 @@ describe('declaration_result broadcast — correct declaration', () => {
     expect(msg.lastMove.length).toBeGreaterThan(0);
   });
 
-  test('10. spectator connection receives declaration_result broadcast', async () => {
-    await handleDeclare(ROOM, 'p1', 'low_s', correctAssignment, wsP1);
-
-    const msgs = wsSpectator._sent.filter(m => m.type === 'declaration_result');
-    expect(msgs).toHaveLength(1);
-    expect(msgs[0].correct).toBe(true);
-    expect(msgs[0].winningTeam).toBe(1);
-  });
-
   test('11. game_state scores are non-zero after correct declaration (not 0-0)', async () => {
     await handleDeclare(ROOM, 'p1', 'low_s', correctAssignment, wsP1);
 
@@ -274,14 +255,6 @@ describe('declaration_result broadcast — incorrect declaration', () => {
     expect(last.state.scores.team1).toBe(0);
   });
 
-  test('incorrect declaration: spectator also receives declaration_result with correct === false', async () => {
-    await handleDeclare(ROOM, 'p1', 'low_s', incorrectAssignment, wsP1);
-
-    const msgs = wsSpectator._sent.filter(m => m.type === 'declaration_result');
-    expect(msgs).toHaveLength(1);
-    expect(msgs[0].correct).toBe(false);
-    expect(msgs[0].winningTeam).toBe(2);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -359,13 +332,6 @@ describe('declarationFailed event — incorrect declaration', () => {
     }
   });
 
-  test('declarationFailed is broadcast to the spectator connection', async () => {
-    await handleDeclare(ROOM, 'p1', 'low_s', incorrectAssignment, wsP1);
-
-    const msgs = wsSpectator._sent.filter(m => m.type === 'declarationFailed');
-    expect(msgs).toHaveLength(1);
-  });
-
   test('declarationFailed contains correct top-level fields', async () => {
     await handleDeclare(ROOM, 'p1', 'low_s', incorrectAssignment, wsP1);
 
@@ -427,7 +393,7 @@ describe('declarationFailed event — incorrect declaration', () => {
     };
     await handleDeclare(ROOM, 'p1', 'low_s', correctAssignment, wsP1);
 
-    for (const ws of [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator]) {
+    for (const ws of [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6]) {
       const msgs = ws._sent.filter(m => m.type === 'declarationFailed');
       expect(msgs).toHaveLength(0);
     }
@@ -466,9 +432,9 @@ describe('declarationFailed event — incorrect declaration', () => {
     const { setGame: sg, _clearAll: ca } = require('../game/gameStore');
     sg('DECBRD_MULTI', freshGs);
 
-    const wsList = Array.from({ length: 7 }, () => mockWs());
+    const wsList = Array.from({ length: 6 }, () => mockWs());
     const { registerConnection: rc } = require('../game/gameStore');
-    ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'spec'].forEach((id, i) =>
+    ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].forEach((id, i) =>
       rc('DECBRD_MULTI', id, wsList[i])
     );
 

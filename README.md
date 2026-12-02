@@ -1,14 +1,13 @@
 # Literati
 
-Literati is an online, real-time version of the classic Literature card game. It supports private rooms, public matchmaking, spectators, bots for empty seats, guest play, registered accounts, live game recovery, and optional voice chat.
+Literati is an online, real-time version of the classic Literature card game. It supports private rooms, bots for empty seats, guest play, registered accounts, live game recovery, and optional voice chat.
 
 ## What It Includes
 
-- Real-time private rooms and matchmaking
+- Private rooms with shareable player invites
 - 6-player and 8-player games
 - Guest sessions and registered-user auth
 - Bot filling for incomplete lobbies and rematches
-- Spectator links and live-games feed
 - Persistent profiles and game stats via Supabase
 - Optional Daily-powered voice rooms
 
@@ -160,14 +159,16 @@ Main backend entrypoint: `backend/src/index.js`
 
 Highlights:
 
-- REST routes under `/api/auth`, `/api/rooms`, `/api/matchmaking`, and `/api/live-games`
-- WebSocket endpoints for room, game, and live-games updates
+- Host and join private rooms under `/api/rooms`
+- Lobby and game WebSockets for private rooms
 - Health endpoint at `/health`
 - Startup recovery for stale in-progress games
 
 ## Database
 
 Supabase migrations live in `backend/supabase/migrations`.
+
+When upgrading to private games only, drain the old backend, apply `20261202040000_private_games_only.sql`, then start the new backend before accepting traffic. The migration clears spectator tokens and keeps saved games and ordinary waiting-room invites. It closes waiting matchmaking rooms and waiting lobbies with a previous game generation. Players in a game whose room code appeared in the old directory can still return and vote for a rematch. To invite new players after such a game, the host creates a fresh room.
 
 The backend uses:
 

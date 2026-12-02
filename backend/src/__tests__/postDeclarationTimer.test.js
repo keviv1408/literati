@@ -42,13 +42,6 @@ jest.mock('../db/supabase', () => ({
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
 
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
-}));
-
 jest.mock('../game/rematchStore', () => ({
   initRematch:    jest.fn().mockReturnValue({ yesCount: 0, noCount: 0, totalCount: 0 }),
   castVote:       jest.fn(),
@@ -161,7 +154,7 @@ const WRONG_ASSIGNMENT = {
 
 const ROOM = 'PDTST1';
 let gs;
-let wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator;
+let wsP1, wsP2, wsP3, wsP4, wsP5, wsP6;
 
 beforeEach(() => {
   _clearAll();
@@ -177,7 +170,6 @@ beforeEach(() => {
   wsP4        = mockWs();
   wsP5        = mockWs();
   wsP6        = mockWs();
-  wsSpectator = mockWs();
 
   registerConnection(ROOM, 'p1',            wsP1);
   registerConnection(ROOM, 'p2',            wsP2);
@@ -185,7 +177,6 @@ beforeEach(() => {
   registerConnection(ROOM, 'p4',            wsP4);
   registerConnection(ROOM, 'p5',            wsP5);
   registerConnection(ROOM, 'p6',            wsP6);
-  registerConnection(ROOM, 'spectator_abc', wsSpectator);
 });
 
 afterEach(() => {
@@ -212,7 +203,7 @@ describe('post_declaration_timer — broadcast', () => {
 
     await handleDeclare(ROOM, 'p1', 'low_s', CORRECT_ASSIGNMENT, wsP1, false);
 
-    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator];
+    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6];
     for (const ws of allWs) {
       const timerMsg = ws._sent.find((m) => m.type === 'post_declaration_timer');
       expect(timerMsg).toBeDefined();
@@ -228,7 +219,7 @@ describe('post_declaration_timer — broadcast', () => {
 
     await handleDeclare(ROOM, 'p1', 'low_s', WRONG_ASSIGNMENT, wsP1, false);
 
-    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator];
+    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6];
     for (const ws of allWs) {
       const timerMsg = ws._sent.find((m) => m.type === 'post_declaration_timer');
       expect(timerMsg).toBeUndefined();
@@ -242,7 +233,7 @@ describe('post_declaration_timer — broadcast', () => {
     gs.players.find((p) => p.playerId === 'p1').isBot = true;
     await handleDeclare(ROOM, 'p1', 'low_s', CORRECT_ASSIGNMENT, null, true);
 
-    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator];
+    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6];
     for (const ws of allWs) {
       const timerMsg = ws._sent.find((m) => m.type === 'post_declaration_timer');
       expect(timerMsg).toBeDefined();
@@ -273,11 +264,10 @@ describe('post_declaration_timer — broadcast', () => {
     registerConnection(ROOM, 'p4', wsP4);
     registerConnection(ROOM, 'p5', wsP5);
     registerConnection(ROOM, 'p6', wsP6);
-    registerConnection(ROOM, '__spectator__', wsSpectator);
 
     await handleDeclare(ROOM, 'p1', 'low_s', CORRECT_ASSIGNMENT, null, true);
 
-    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator];
+    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6];
     for (const ws of allWs) {
       const timerMsg = ws._sent.find((m) => m.type === 'post_declaration_timer');
       expect(timerMsg).toBeUndefined();
@@ -339,7 +329,7 @@ describe('post_declaration_timer — broadcast', () => {
 
     await handleDeclare(ROOM, 'p1', 'low_s', CORRECT_ASSIGNMENT, wsP1, false);
 
-    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator];
+    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6];
     for (const ws of allWs) {
       const timerMsg = ws._sent.find((m) => m.type === 'post_declaration_timer');
       expect(timerMsg).toBeUndefined();
@@ -365,7 +355,7 @@ describe('post_declaration_timer — expiry (bot auto-selection)', () => {
     // Advance timers to trigger expiry
     await jest.advanceTimersByTimeAsync(POST_DECLARATION_TURN_SELECTION_MS);
 
-    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator];
+    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6];
     for (const ws of allWs) {
       const selMsg = ws._sent.find((m) => m.type === 'post_declaration_turn_selected');
       expect(selMsg).toBeDefined();
@@ -430,7 +420,7 @@ describe('handleChooseNextTurn — manual selection', () => {
     expect(_postDeclarationTimers.has(ROOM)).toBe(false);
 
     // post_declaration_turn_selected should be broadcast to all
-    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6, wsSpectator];
+    const allWs = [wsP1, wsP2, wsP3, wsP4, wsP5, wsP6];
     for (const ws of allWs) {
       const selMsg = ws._sent.find((m) => m.type === 'post_declaration_turn_selected');
       expect(selMsg).toBeDefined();
