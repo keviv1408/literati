@@ -43,7 +43,7 @@ it('opens the Android share sheet with the public invite link', async () => {
 
   await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
   expect(jest.mocked(trackEvent).mock.calls).toEqual([['invite_shared', { method: 'share_sheet' }]]);
-  expect(mockShare).toHaveBeenCalledWith({ title: 'Play Literati', url: LINK });
+  expect(mockShare).toHaveBeenCalledWith({ title: 'Play Literati', url: LINK + '?invite=1' });
   expect(mockWriteText).not.toHaveBeenCalled();
 });
 
@@ -74,14 +74,14 @@ it('copies the public invite link when the Android share sheet fails', async () 
   mockShare.mockRejectedValue(new Error('Unsupported url'));
   await _renderInvite(LINK)();
 
-  await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith(LINK));
+  await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith(LINK + '?invite=1'));
 });
 
 it('copies the public invite link when native sharing is unavailable', async () => {
   mockCanShare.mockResolvedValue({ value: false });
   await _renderInvite(LINK)();
 
-  await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith(LINK));
+  await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith(LINK + '?invite=1'));
   expect(mockShare).not.toHaveBeenCalled();
 });
 
@@ -89,7 +89,7 @@ it('copies the public invite link when the Android build runs in a browser', asy
   mockIsNative.mockReturnValue(false);
   await _renderInvite(LINK)();
 
-  await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith(LINK));
+  await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith(LINK + '?invite=1'));
   expect(mockShare).not.toHaveBeenCalled();
 });
 
@@ -97,7 +97,7 @@ it('copies a link from the current browser origin in the web build', async () =>
   delete process.env.NEXT_PUBLIC_BUILD_TARGET;
   await _renderInvite(LINK)();
 
-  await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith('http://localhost/room/ABC123'));
+  await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith('http://localhost/room/ABC123?invite=1'));
   expect(mockIsNative).not.toHaveBeenCalled();
   expect(jest.mocked(trackEvent).mock.calls).toEqual([['invite_shared', { method: 'clipboard' }]]);
 });

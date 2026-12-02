@@ -4,6 +4,7 @@ import { trackEvent } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { isAndroidBuild } from '@/lib/appPaths';
+import { markSharedInvite } from '@/lib/roomJoinInput';
 
 export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: string; inviteLink?: string }) {
   const [copied, setCopied] = useState(false);
@@ -28,7 +29,7 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
         setShowUnavailable(true);
         return;
       }
-      url = inviteLink;
+      url = markSharedInvite(inviteLink);
       try {
         const { Capacitor } = await import('@capacitor/core');
         if (Capacitor.isNativePlatform()) {
@@ -45,7 +46,7 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
         return _copyInvite(url);
       }
     } else {
-      url = new URL(`/room/${roomCode}`, window.location.origin).href;
+      url = markSharedInvite(new URL(`/room/${roomCode}`, window.location.origin).href);
     }
 
     if (navigator.share) {

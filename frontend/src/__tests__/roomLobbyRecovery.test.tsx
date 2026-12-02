@@ -479,6 +479,7 @@ describe('room lobby controls', () => {
 
   it('counts a submitted invite only on admission and leaves the start event to the host', async () => {
     window.localStorage.clear();
+    window.history.replaceState({}, '', '/room/ABC123?invite=1');
     _renderPage('ABC123', true);
     fireEvent.change(await screen.findByTestId('join-name-input'), { target: { value: 'Invitee' } });
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html');
@@ -491,6 +492,16 @@ describe('room lobby controls', () => {
     _drive({ wsStatus: 'connected', stopCode: null });
     expect(jest.mocked(trackEvent).mock.calls).toEqual([['invite_joined', { player_count: 6 }]]);
   });
+
+  it.each([['?invite=1', 'new', 1], ['', 'new', 0], ['?invite=1', 'sid-0', 0]])(
+    'attributes a saved guest admitted with query %s and seat %s', async (query, id, count) => {
+      window.history.replaceState({}, '', '/room/ABC123' + query);
+      await _renderConnecting();
+      // The cached sid-0 seat represents a refresh or reconnect of an admitted player.
+      mockRoster = { players: [_player(String(id), 'Ada', false)], myPlayerId: String(id) };
+      _drive({ wsStatus: 'connected', stopCode: null });
+      expect(jest.mocked(trackEvent).mock.calls.filter(([event]) => event === 'invite_joined')).toHaveLength(count);
+    });
 
   afterEach(() => {
     window.history.replaceState({}, '', '/');

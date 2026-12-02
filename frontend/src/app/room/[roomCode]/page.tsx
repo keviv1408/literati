@@ -51,6 +51,7 @@ import { trackLobbyGameStarted } from '@/lib/trackLobbyGameStarted';
 import { isKickedFromRoom } from '@/lib/kickedRooms';
 import {
   saveRoomMembership,
+  loadRoomMembership,
   clearRoomMembership,
   type RoomRole,
 } from '@/lib/roomMembership';
@@ -129,7 +130,9 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   const [closeError, setCloseError] = useLocalizedMessage();
   const [joinName, setJoinName] = useState('');
   const [joinAttempted, setJoinAttempted] = useState(false);
-  const pendingInviteJoin = useRef(false);
+  const sharedInvite = useSearchParams().get('invite') === '1';
+  const [previousSeat] = useState(() => loadRoomMembership(roomCode)?.playerId);
+  const inviteCounted = useRef(false);
   const joinError = joinAttempted ? validateDisplayName(joinName) : null;
 
   const [room, setRoom] = useState<Room | null>(null);
@@ -209,10 +212,11 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   // Admission can succeed after the opening claim seen by the initial HTTP lookup expires.
   const lobbyWaiting = room?.status === 'waiting' || (room?.status === 'starting' && !!myWsPlayer);
   useEffect(() => {
-    if (!pendingInviteJoin.current || !myWsPlayer || !room) return;
-    pendingInviteJoin.current = false;
-    if (!myWsPlayer.isHost) trackEvent('invite_joined', { player_count: room.player_count });
-  }, [myWsPlayer, room]);
+    if (!sharedInvite || inviteCounted.current || !room || !myWsPlayer || myWsPlayer.isHost ||
+        myWsPlayer.playerId === previousSeat || isKicked || kickedOnEntry || wsStatus !== 'connected') return;
+    inviteCounted.current = true;
+    trackEvent('invite_joined', { player_count: room.player_count });
+  }, [sharedInvite, myWsPlayer, previousSeat, room, isKicked, kickedOnEntry, wsStatus]);
 
   const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
   const canUseLobbyVoice = lobbyWaiting && wsStatus === 'connected' && voiceEnabled &&
@@ -559,7 +563,6 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
         setJoinAttempted(true);
         return;
       }
-      pendingInviteJoin.current = true;
       setGuestName(joinName);
     };
 
