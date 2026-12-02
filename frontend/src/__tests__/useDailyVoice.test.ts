@@ -8,7 +8,7 @@ import { ApiError } from '@/lib/api';
 
 const mockJoinRoomVoice = jest.fn();
 const mockGetUserMedia = jest.fn();
-const microphone = Object.assign(new EventTarget(), { stop: jest.fn(), readyState: 'live' });
+const microphone = Object.assign(new EventTarget(), { stop: jest.fn(), readyState: 'live', enabled: true });
 const stream = { getTracks: () => [microphone], getAudioTracks: () => [microphone] };
 const mockListeners = new Map<string, (event?: object) => void>();
 const mockCall = {
@@ -39,6 +39,8 @@ function _participants(state: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  microphone.enabled = true;
+  microphone.readyState = 'live';
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: mockGetUserMedia } });
   mockGetUserMedia.mockResolvedValue(stream);
   mockListeners.clear();
@@ -82,12 +84,14 @@ it('joins once on tap with the mic on, reflects track changes, and destroys the 
   expect(result.current.isMicOn).toBe(true);
   act(() => result.current.toggleMic());
   expect(mockCall.setLocalAudio).toHaveBeenCalledWith(false);
+  expect(microphone.enabled).toBe(false);
   mockCall.participants.mockReturnValue(_participants('off'));
   act(() => mockListeners.get('participant-updated')?.());
   expect(result.current.getSeatState('me')?.muted).toBe(true);
   act(() => result.current.toggleMic());
   expect(mockCall.setLocalAudio).toHaveBeenCalledWith(true);
-  expect(result.current.isMicOn).toBe(false);
+  expect(microphone.enabled).toBe(true);
+  expect(result.current.isMicOn).toBe(true);
   mockCall.participants.mockReturnValue(_participants('playable'));
   act(() => mockListeners.get('participant-updated')?.());
   expect(result.current.isMicOn).toBe(true);
@@ -95,6 +99,57 @@ it('joins once on tap with the mic on, reflects track changes, and destroys the 
   expect(mockCall.destroy).toHaveBeenCalledTimes(1);
   expect(microphone.stop).toHaveBeenCalledTimes(1);
   expect(result.current.getSeatState('me')).toBeNull();
+  expect(result.current.isJoined).toBe(false);
+});
+
+it.each(['loading', 'interrupted'])('can mute during %s and keeps the choice across delayed transport events', async state => {
+  mockCall.participants.mockReturnValue(_participants(state));
+  const { result } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  expect(result.current.isMicOn).toBe(true);
+  mockCall.participants.mockReturnValue({});
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(result.current.isMicOn).toBe(true);
+  act(() => result.current.toggleMic());
+  expect(mockCall.setLocalAudio).toHaveBeenLastCalledWith(false);
+  expect(microphone.enabled).toBe(false);
+  mockCall.participants.mockReturnValue(_participants('playable'));
+  microphone.enabled = true;
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(microphone.enabled).toBe(false);
+  expect(result.current.isMicOn).toBe(false);
+  expect(result.current.getSeatState('me')?.muted).toBe(true);
+  act(() => result.current.toggleMic());
+  expect(mockCall.setLocalAudio).toHaveBeenLastCalledWith(true);
+  mockCall.participants.mockReturnValue(_participants('off'));
+  microphone.enabled = false;
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(microphone.enabled).toBe(true);
+  expect(result.current.isMicOn).toBe(true);
+  expect(result.current.getSeatState('me')?.muted).toBe(false);
+  expect(mockGetUserMedia).toHaveBeenCalledTimes(1);
+});
+
+it('starts the local seat muted when Daily joins with the microphone off', async () => {
+  mockCall.participants.mockReturnValue(_participants('off'));
+  const { result } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  expect(result.current.isMicOn).toBe(false);
+  expect(microphone.enabled).toBe(false);
+  act(() => result.current.toggleMic());
+  expect(microphone.enabled).toBe(true);
+  expect(mockCall.setLocalAudio).toHaveBeenLastCalledWith(true);
+});
+
+it('ends the call if the owned microphone was stopped while muted', async () => {
+  const { result } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  act(() => result.current.toggleMic());
+  microphone.readyState = 'ended';
+  await act(async () => result.current.toggleMic());
+  expect(mockCall.setLocalAudio).toHaveBeenCalledTimes(1);
+  expect(mockCall.destroy).toHaveBeenCalledTimes(1);
+  expect(result.current.error).toMatch(/microphone/i);
   expect(result.current.isJoined).toBe(false);
 });
 

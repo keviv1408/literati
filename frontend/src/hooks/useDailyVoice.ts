@@ -66,13 +66,9 @@ function _getAudioTrack(participant: DailyParticipant): MediaStreamTrack | null 
   );
 }
 
-function _isParticipantMuted(participant: DailyParticipant): boolean {
-  const state = participant.tracks?.audio?.state;
-  return state !== 'playable' && !(participant.local && state === 'sendable');
-}
-
 function _normalizeParticipants(
-  participantsObject: DailyParticipantsObject | undefined | null
+  participantsObject: DailyParticipantsObject | undefined | null,
+  localMicEnabled: boolean,
 ): Record<string, VoiceParticipantState> {
   const next: Record<string, VoiceParticipantState> = {};
 
@@ -90,7 +86,7 @@ function _normalizeParticipants(
       get displayName() { return participant.user_name || t('shared.player'); },
       local: Boolean(participant.local),
       connected: true,
-      muted: _isParticipantMuted(participant),
+      muted: participant.local ? !localMicEnabled : participant.tracks?.audio?.state !== 'playable',
       audioTrack: _getAudioTrack(participant),
     };
   }
@@ -110,20 +106,23 @@ export function useDailyVoice({
   const eligible = Boolean(roomCode && bearerToken && !isGuest && canJoin);
   const session = useRef<AbortController | null>(null);
   const callObjectRef = useRef<DailyCall | null>(null);
+  const microphoneRef = useRef<{ track: MediaStreamTrack; enabled: boolean } | null>(null);
   const [participants, setParticipants] = useState<Record<string, VoiceParticipantState>>({});
   const [activeSpeakerSessionId, setActiveSpeakerSessionId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'joining' | 'joined' | 'leaving'>('idle');
+  const [isMicOn, setIsMicOn] = useState(false);
   const [error, setError] = useLocalizedMessage();
-  const isMicOn = Object.values(participants).some(participant => participant.local && !participant.muted);
 
   const endCall = useCallback(async () => {
     if (!session.current) return;
     session.current.abort();
     session.current = null;
+    microphoneRef.current = null;
     const call = callObjectRef.current;
     callObjectRef.current = null;
     setParticipants({});
     setActiveSpeakerSessionId(null);
+    setIsMicOn(false);
     if (call) {
       setStatus('leaving');
       _destroyingCall = call.destroy().catch(() => {});
@@ -168,6 +167,8 @@ export function useDailyVoice({
         microphoneFailed();
         return;
       }
+      const input = { track: microphone, enabled: true };
+      microphoneRef.current = input;
       microphone.addEventListener('ended', microphoneFailed, { once: true, signal: attempt.signal });
       const { default: Daily } = await import('@daily-co/daily-js');
       await _destroyingCall;
@@ -184,11 +185,16 @@ export function useDailyVoice({
       const sync = () => {
         if (attempt.signal.aborted) return;
         const source = call.participants();
-        if (source.local?.tracks.audio.state === 'blocked') {
+        const audio = source.local?.tracks.audio;
+        if (audio?.state === 'blocked') {
           microphoneFailed();
           return;
         }
-        setParticipants(_normalizeParticipants(source));
+        if (audio?.off?.byRemoteRequest || audio?.off?.byCanSendPermission) input.enabled = false;
+        // A delayed SDK update must preserve the latest choice on the caller-owned track.
+        input.track.enabled = input.enabled;
+        setIsMicOn(input.enabled);
+        setParticipants(_normalizeParticipants(source, input.enabled));
       };
       call.on('participant-joined', sync);
       call.on('participant-updated', sync);
@@ -215,6 +221,7 @@ export function useDailyVoice({
       if (attempt.signal.aborted) return;
       await call.join({ url: credentials.roomUrl, token: credentials.meetingToken });
       if (attempt.signal.aborted) return;
+      if (call.participants().local?.tracks.audio.state === 'off') input.enabled = false;
       sync();
       if (!attempt.signal.aborted) setStatus('joined');
     } catch (cause) {
@@ -232,10 +239,25 @@ export function useDailyVoice({
 
   const toggleMic = useCallback(() => {
     const call = callObjectRef.current;
-    if (!call || status !== 'joined') return;
+    const input = microphoneRef.current;
+    if (!call || !input || status !== 'joined') return;
+    if (input.track.readyState === 'ended') {
+      setError(() => t('voice.microphoneUnavailable'));
+      void endCall();
+      return;
+    }
     setError(null);
-    call.setLocalAudio(!isMicOn);
-  }, [isMicOn, status, setError]);
+    input.enabled = !input.enabled;
+    input.track.enabled = input.enabled;
+    try {
+      call.setLocalAudio(input.enabled);
+      setIsMicOn(input.enabled);
+      setParticipants(_normalizeParticipants(call.participants(), input.enabled));
+    } catch {
+      setError(() => t('voice.microphoneUnavailable'));
+      void endCall();
+    }
+  }, [status, setError, endCall]);
 
   useEffect(() => {
     const disconnect = () => { void endCall(); };
