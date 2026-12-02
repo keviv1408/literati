@@ -30,6 +30,7 @@
  *
  */
 
+import { useVoiceBalance } from '@/hooks/useVoiceBalance';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
@@ -214,6 +215,11 @@ export default function RoomLobbyPage({ params }: PageProps) {
   // transfer), so no client-side spoofing is possible.
   const myWsPlayer = wsPlayers.find((p) => p.playerId === myPlayerId);
   const amIHostLive = myWsPlayer?.isHost ?? false;
+  const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
+  const canUseLobbyVoice = room?.status === 'waiting' && wsStatus === 'connected' && voiceEnabled &&
+    hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isSpectator && !isKicked;
+  const { balance: myVoiceBalance } = useVoiceBalance(canUseLobbyVoice ? bearerToken : null);
+  const voiceHelp = myVoiceBalance?.remainingSeconds === 0 ? t('voice.lobbyOutOfMinutes') : t('voice.lobbyHelp');
 
   // ── Host-transfer notification ─────────────────────────────────────────────
   // When the server broadcasts `host_changed`, display a dismissable banner
@@ -666,7 +672,6 @@ export default function RoomLobbyPage({ params }: PageProps) {
 
   // ── Room lobby ───────────────────────────────────────────────────────────
   const isCancelled = room.status === 'completed';
-  const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
   const savingSetting = hintsSaving || voiceSaving;
   const openSeats = Math.max(0, room.player_count - wsPlayers.length);
   const startLabel = openSeats === 0
@@ -798,7 +803,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
           {room.status === 'waiting' && wsPlayers.length > 0 && voiceEnabled != null && (
             <LobbySetting
               label={t('voice.lobbyToggle')}
-              description={hasVoicePlayers ? t('voice.lobbyHelp') : t('voice.needsPlayers')}
+              description={hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
               enabled={hasVoicePlayers && voiceEnabled}
               disabled={!hasVoicePlayers || savingSetting || wsStatus !== 'connected' || !!room.is_matchmaking || isStarting || lobbyStarting}
               onChange={amIHostLive && !isSpectator ? changeVoiceEnabled : undefined}

@@ -1,11 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useLanguage } from '@/hooks/useLanguage';
-import { getVoiceBalance, type VoiceAllowance } from '@/lib/api';
+import { useVoiceBalance } from '@/hooks/useVoiceBalance';
 import { t } from '@/lib/i18n';
-
-const BALANCE_REFRESH_MS = 60_000;
 
 function _formatTime(seconds: number, language: string) {
   const minutes = Math.floor(seconds / 60);
@@ -18,43 +15,7 @@ function _formatTime(seconds: number, language: string) {
 
 export default function VoiceBalance({ token }: { token: string }) {
   const language = useLanguage();
-  const [balance, setBalance] = useState<VoiceAllowance | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let pending: AbortController | null = null;
-    let lastStarted = -Infinity;
-    async function refresh() {
-      if (pending || document.hidden || performance.now() - lastStarted < BALANCE_REFRESH_MS) return;
-      lastStarted = performance.now();
-      const request = new AbortController();
-      pending = request;
-      const timeout = window.setTimeout(() => request.abort(), 8000);
-      try {
-        const result = await getVoiceBalance(token, request.signal);
-        if (pending === request) {
-          setBalance(result);
-          setFailed(false);
-        }
-      } catch {
-        if (pending === request) setFailed(true);
-      } finally {
-        window.clearTimeout(timeout);
-        pending = null;
-      }
-    }
-    void refresh();
-    const timer = window.setInterval(refresh, BALANCE_REFRESH_MS);
-    document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('focus', refresh);
-    return () => {
-      pending?.abort();
-      pending = null;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [token]);
+  const { balance, failed } = useVoiceBalance(token);
 
   const label = t('account.monthlyVoiceBalance');
   let content;

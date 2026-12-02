@@ -29,6 +29,7 @@ jest.mock('@/components/LobbyInviteButton', () => ({
 }));
 
 const mockGetRoomByCode = jest.fn();
+const mockGetVoiceBalance = jest.fn();
 const mockGetGuestBearerToken = jest.fn();
 const mockValidateSession = jest.fn();
 const mockSignInWithOAuth = jest.fn();
@@ -39,6 +40,7 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual('@/lib/api');
   return {
     ApiError: actual.ApiError,
+    getVoiceBalance: (...args: unknown[]) => mockGetVoiceBalance(...args),
     invalidateGuestToken: actual.invalidateGuestToken,
     getRoomByCode: (...args: unknown[]) => mockGetRoomByCode(...args),
     getGuestBearerToken: (...args: unknown[]) => mockGetGuestBearerToken(...args),
@@ -213,6 +215,7 @@ beforeEach(() => {
   mockRefusedTokens.clear();
   mockRoster = { players: mockNoPlayers, myPlayerId: null };
   mockLobbyStarting = false;
+  mockGetVoiceBalance.mockReset().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 });
   mockVoice.voiceEnabled = false;
   mockVoice.voiceSaving = false;
   window.localStorage.clear();
@@ -389,6 +392,7 @@ describe('room lobby controls', () => {
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
     expect(mockVoice.changeVoiceEnabled).toHaveBeenCalledWith(false);
+    expect(mockGetVoiceBalance).not.toHaveBeenCalled();
 
     mockVoice.voiceSaving = true;
     _drive({ wsStatus: 'connected', stopCode: null });
@@ -401,6 +405,38 @@ describe('room lobby controls', () => {
     _drive({ wsStatus: 'connected', stopCode: null });
     fireEvent.click(screen.getByTestId('start-game-btn'));
     expect(toggle).toBeDisabled();
+  });
+
+  it('shows an exhausted host their own limit and keeps the room voice switch on', async () => {
+    mockVoice.voiceEnabled = true;
+    mockGetVoiceBalance.mockResolvedValue({ remainingSeconds: 0, totalSeconds: 3600 });
+    const members = [_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]
+      .map(player => ({ ...player, isGuest: false }));
+    await _renderLobby(members);
+    const toggle = screen.getByRole('switch', { name: 'Voice chat' });
+    await waitFor(() => expect(toggle).toHaveAccessibleDescription(/You’ve used all 60 voice minutes this month/));
+    expect(mockGetVoiceBalance).toHaveBeenCalledWith('token-1', expect.any(AbortSignal));
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeEnabled();
+    expect(screen.getByTestId('start-game-btn')).toBeEnabled();
+  });
+
+  it.each(['positive', 'unavailable'])('shows connected-time guidance when the balance is %s', async state => {
+    mockVoice.voiceEnabled = true;
+    if (state === 'unavailable') mockGetVoiceBalance.mockRejectedValue(new Error('offline'));
+    await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]
+      .map(player => ({ ...player, isGuest: false })));
+    await waitFor(() => expect(mockGetVoiceBalance).toHaveBeenCalled());
+    expect(screen.getByText(/Only time in the call counts/)).toBeVisible();
+    expect(screen.queryByText(/You’ve used all 60/)).toBeNull();
+  });
+
+  it('skips personal balance requests for spectators', async () => {
+    mockVoice.voiceEnabled = true;
+    await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]
+      .map(player => ({ ...player, isGuest: false })), '?spectate=1');
+    expect(screen.getByText(/Only time in the call counts/)).toBeVisible();
+    expect(mockGetVoiceBalance).not.toHaveBeenCalled();
   });
 
   it('shows a read-only voice setting to a non-host', async () => {
