@@ -446,7 +446,16 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   justify-content: flex-end;
 }
 .header-actions { justify-self: end; }
-.header-voice-actions { min-width: 5.5rem; }
+.header-voice-actions { position: relative; min-width: 5.5rem; }
+.voice-time-ring {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.75rem;
+  height: 2.75rem;
+  pointer-events: none;
+}
 .header-voice-hint {
   max-width: 6rem;
   color: #b7c6d1;

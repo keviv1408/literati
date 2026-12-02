@@ -2,9 +2,10 @@
 import { t } from '@/lib/i18n';
 
 import Translate from '@/components/Translate';
+import VoiceTimeRing from '@/components/VoiceTimeRing';
 import { useVoice } from '@/contexts/VoiceContext';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { GameWsStatus } from '@/hooks/useGameSocket';
 import { DEFAULT_BOT_DELAY_MS, MAX_BOT_DELAY_MS, MIN_BOT_DELAY_MS, type PublicGameState } from '@/types/game';
 import MuteToggle from './MuteToggle';
@@ -19,6 +20,7 @@ interface GameHeaderProps {
   onGoHome: () => void;
   onBotSpeed: (delayMs: number) => void;
   guestVoiceSeat: boolean;
+  voiceToken: string | null;
 }
 
 export function TableScore({ scores, myTeamId }: {
@@ -37,7 +39,8 @@ export function TableScore({ scores, myTeamId }: {
   );
 }
 
-function _VoiceButtons({ voice }: { voice: ReturnType<typeof useVoice> }) {
+function VoiceButtons({ voice, token }: { voice: ReturnType<typeof useVoice>; token: string }) {
+  const balanceId = useId();
   const inCall = voice.isJoined || voice.isLeaving;
   const micLabel = t(voice.isMicOn ? 'voice.mute' : 'voice.unmute');
   const joinLabel = t(voice.isJoining ? 'voice.joining' : 'voice.join');
@@ -50,7 +53,7 @@ function _VoiceButtons({ voice }: { voice: ReturnType<typeof useVoice> }) {
         </button>
       ) : (
         <button type="button" className="header-button voice-button" disabled={voice.isJoining}
-          aria-busy={voice.isJoining} title={joinLabel} aria-label={joinLabel} onClick={voice.joinVoice}>
+          aria-busy={voice.isJoining} aria-describedby={voice.isJoining ? undefined : balanceId} title={joinLabel} aria-label={joinLabel} onClick={voice.joinVoice}>
           <svg aria-hidden="true" viewBox="0 0 32 32">
             <path fill="#65e676" d="M7.4 3.9c.9-.6 1.9-.4 2.4.5l3.4 5.4c.5.8.4 1.6-.3 2.2l-2.4 2.2a19.5 19.5 0 0 0 7.5 7.5l2.2-2.5c.6-.6 1.4-.8 2.2-.3l5.3 3.5c.9.5 1.1 1.5.6 2.4l-1.5 2.5c-.8 1.3-2.2 1.8-3.9 1.4C13 26.4 5.4 18.4 3.5 8.9c-.3-1.5.2-2.7 1.4-3.4z" />
             <path fill="none" stroke="#86f598" strokeWidth="2.4" strokeLinecap="round" d="M19.6 8.5l.5-3.2m3.8 5.3 2.7-2.8m-.7 7 3.1-.5" />
@@ -59,19 +62,20 @@ function _VoiceButtons({ voice }: { voice: ReturnType<typeof useVoice> }) {
       )}
       {(inCall || voice.isJoining) && (
         <button type="button" className="header-button voice-button" disabled={voice.isLeaving}
-          title={t('voice.leave')} aria-label={t('voice.leave')} onClick={voice.leaveVoice}>
+          aria-describedby={balanceId} title={t('voice.leave')} aria-label={t('voice.leave')} onClick={voice.leaveVoice}>
           <svg aria-hidden="true" viewBox="0 0 32 32">
             <circle cx="16" cy="16" r="15" fill="#ed4545" />
             <path fill="#fff" d="M4.7 18.3c0-4.4 5.2-7 11.3-7s11.3 2.6 11.3 7v1.1c0 .7-.6 1.2-1.3 1.1l-4.3-.7c-.6-.1-1-.6-1-1.2v-2c-2.4-1.3-7-1.3-9.4 0v2c0 .6-.4 1.1-1 1.2l-4.3.7c-.7.1-1.3-.4-1.3-1.1z" />
           </svg>
         </button>
       )}
+      <VoiceTimeRing key={token} token={token} connected={voice.isJoined} descriptionId={balanceId} />
     </div>
   );
 }
 
 export default function GameHeader({
-  gameState, myTeamId, wsStatus, muted, onToggleMute, onGoHome, onBotSpeed, guestVoiceSeat,
+  gameState, myTeamId, wsStatus, muted, onToggleMute, onGoHome, onBotSpeed, guestVoiceSeat, voiceToken,
 }: GameHeaderProps) {
   const voice = useVoice();
   const [panel, setPanel] = useState(false);
@@ -107,7 +111,7 @@ export default function GameHeader({
       <TableScore scores={gameState?.scores} myTeamId={myTeamId} />
       <div className="header-actions">
         {guestVoiceSeat && <small className="header-voice-hint">{t('voice.guestHint')}</small>}
-        {voice.canJoin && <_VoiceButtons voice={voice} />}
+        {voice.canJoin && voiceToken && <VoiceButtons voice={voice} token={voiceToken} />}
         <div className="header-menu" ref={menu} onBlur={(event) => {
           if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setPanel(false);
         }}>

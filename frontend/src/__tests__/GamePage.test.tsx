@@ -91,6 +91,7 @@ const mockFetch = jest.fn().mockResolvedValue({
 jest.mock('@/lib/api', () => ({
   getRoomByCode: (...args: unknown[]) => mockGetRoomByCode(...args),
   joinRoomVoice: (...args: unknown[]) => mockJoinRoomVoice(...args),
+  getVoiceBalance: jest.fn().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 }),
   getGameSummary: (...args: unknown[]) => mockGetGameSummary(...args),
   getGuestBearerToken: jest.fn().mockResolvedValue('mock-bearer-token'),
   ApiError: class ApiError extends Error {
@@ -709,11 +710,15 @@ describe('GamePage — in_progress game view', () => {
     expect(header.queryByRole('button', { name: /join voice/i })).toBeNull();
     act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }));
     const join = header.getByRole('button', { name: 'Join voice with microphone on' });
+    expect(await header.findByRole('meter')).toHaveClass('text-emerald-400');
+    expect(join).toHaveAccessibleDescription('56 min of 60 min left this month');
     expect(header.getByTestId('game-menu-toggle')).toHaveAttribute('aria-expanded', 'false');
     expect(mockJoinRoomVoice).not.toHaveBeenCalled();
     expect(getUserMedia).not.toHaveBeenCalled();
     fireEvent.click(join);
     const mute = await header.findByRole('button', { name: 'Mute microphone' });
+    expect(header.getByRole('button', { name: 'Leave voice' })).toHaveAccessibleDescription('56 min of 60 min left this month');
+    expect(mute).not.toHaveAttribute('aria-describedby');
     expect(screen.getByTestId('voice-audio-layer')).toBeInTheDocument();
     expect(screen.getByTestId('voice-seat-indicators')).toBeVisible();
     fireEvent.click(mute);

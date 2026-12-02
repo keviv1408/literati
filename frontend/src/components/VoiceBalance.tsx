@@ -2,16 +2,8 @@
 
 import { useLanguage } from '@/hooks/useLanguage';
 import { useVoiceBalance } from '@/hooks/useVoiceBalance';
+import { formatVoiceTime, voiceBalanceColor } from '@/lib/voiceAllowance';
 import { t } from '@/lib/i18n';
-
-function _formatTime(seconds: number, language: string) {
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  const unit = (number: number, name: 'minute' | 'second') =>
-    new Intl.NumberFormat(language, { style: 'unit', unit: name, unitDisplay: 'short' }).format(number);
-  return [minutes || !remainder ? unit(minutes, 'minute') : '', remainder ? unit(remainder, 'second') : '']
-    .filter(Boolean).join(' ');
-}
 
 export default function VoiceBalance({ token }: { token: string }) {
   const language = useLanguage();
@@ -24,9 +16,9 @@ export default function VoiceBalance({ token }: { token: string }) {
   } else {
     const { remainingSeconds, totalSeconds } = balance;
     const fraction = remainingSeconds / totalSeconds;
-    const color = fraction <= 0.2 ? 'text-red-400' : fraction <= 0.5 ? 'text-orange-400' : 'text-emerald-400';
-    const remaining = _formatTime(remainingSeconds, language);
-    const description = t('account.voiceBalance', { remaining, total: _formatTime(totalSeconds, language) });
+    const color = voiceBalanceColor(fraction);
+    const remaining = formatVoiceTime(remainingSeconds, language);
+    const description = t('account.voiceBalance', { remaining, total: formatVoiceTime(totalSeconds, language) });
 
     content = (
       <div className={`mt-1 flex items-center gap-3 ${color}`} title={description}>
