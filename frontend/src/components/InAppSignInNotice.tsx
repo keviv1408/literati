@@ -1,19 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
+'use client';
+
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { trackEvent } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 
-export default function InAppSignInNotice({ visible }: { visible: boolean }) {
+const NoticeVisit = createContext<RefObject<boolean> | null>(null);
+
+export function SignInNoticeVisit({ children }: { children: ReactNode }) {
   const counted = useRef(false);
+  return <NoticeVisit.Provider value={counted}>{children}</NoticeVisit.Provider>;
+}
+
+export default function InAppSignInNotice({ visible }: { visible: boolean }) {
+  const countedRef = useContext(NoticeVisit);
   const [copied, setCopied] = useState(false);
   const [manualLink, setManualLink] = useState('');
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (visible && !counted.current) {
-      counted.current = true;
-      trackEvent('signin_blocked_in_app_browser');
+    if (visible && countedRef && !countedRef.current) {
+      countedRef.current = true;
+      trackEvent('signin_in_app_notice_shown');
     }
-  }, [visible]);
+  }, [visible, countedRef]);
 
   useEffect(() => {
     if (manualLink) input.current?.select();

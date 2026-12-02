@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AccountControls from '@/components/AccountControls';
+import { SignInNoticeVisit } from '@/components/InAppSignInNotice';
 import { trackEvent } from '@/lib/analytics';
 import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { supportMail } from '@/lib/supportMail';
@@ -46,7 +47,7 @@ it('counts a visible notice once and copies the current link without starting OA
   const user = userEvent.setup();
   jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(instagram);
   window.history.replaceState({}, '', '/room/ABC123?utm_source=friend');
-  const view = render(<AccountControls visible={false} />, { reactStrictMode: true });
+  const view = render(<AccountControls visible={false} />, { reactStrictMode: true, wrapper: SignInNoticeVisit });
   expect(trackEvent).not.toHaveBeenCalled();
   view.rerender(<AccountControls visible />);
   await user.click(screen.getByRole('button', { name: 'Copy current link' }));
@@ -54,7 +55,11 @@ it('counts a visible notice once and copies the current link without starting OA
   expect(screen.getByRole('button', { name: 'Link copied' })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
   expect(mockSignIn).not.toHaveBeenCalled();
-  expect(jest.mocked(trackEvent).mock.calls).toEqual([['signin_blocked_in_app_browser']]);
+  view.rerender(<><AccountControls visible /><AccountControls visible /></>);
+  expect(jest.mocked(trackEvent).mock.calls).toEqual([['signin_in_app_notice_shown']]);
+  view.unmount();
+  render(<AccountControls visible />, { wrapper: SignInNoticeVisit });
+  expect(jest.mocked(trackEvent).mock.calls).toEqual([['signin_in_app_notice_shown'], ['signin_in_app_notice_shown']]);
 });
 
 it('offers the selected link when clipboard access is denied', async () => {
