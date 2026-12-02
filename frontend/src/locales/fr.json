@@ -11,6 +11,8 @@
   },
   "rewards": {
     "allUnlocked": "Félicitations ! Tu as débloqué toutes les récompenses.",
+    "mysteryDeck": "Jeu de cartes mystère",
+    "mysteryAvatar": "Avatar mystère",
     "trail": "Parcours des récompenses",
     "collected": "{{count}} récompenses sur {{goal}} obtenues",
     "earned": "Obtenu",
@@ -29,8 +31,8 @@
     "unlocked": "Récompenses débloquées : {{names}}",
     "signButton": "Se connecter et enregistrer",
     "equipNamed": "Équiper {{name}}",
-    "towardReward": "{{count}} parties sur {{goal}} pour débloquer {{name}}",
-    "oneMoreReward": "Encore une partie pour débloquer {{name}}.",
+    "towardReward": "{{count}} parties sur {{goal}} pour débloquer la prochaine récompense",
+    "oneMoreReward": "Encore une partie pour débloquer la prochaine récompense.",
     "sly": {
       "preview": "Bonjour, mes chéris. Attention à ma queue.",
       "unlock": "Pssst. Moi, c’est Sly. Tu as gagné ta place dans mes anneaux."

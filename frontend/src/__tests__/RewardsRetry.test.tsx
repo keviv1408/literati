@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { RewardsProvider, useRewards } from '@/contexts/RewardsContext';
 import HomeRewards from '@/components/home/HomeRewards';
@@ -67,6 +68,49 @@ it.each([60, 61])('shows the completed trail for a signed-in player after %i gam
   expect(within(trail).queryByText('Next unlock')).toBeNull();
 });
 
+it.each([3, 4])('uses the finished game’s total of %i to decide whether to show a gift', async total => {
+  const catalog = [
+    { id: 'impossible-hotel', kind: 'deck', games: 1 },
+    { id: 'last-train-home', kind: 'deck', games: 3 },
+  ];
+  const cached = {
+    total: 1, catalog, owned: ['impossible-hotel'], unseen: ['impossible-hotel'],
+    equipped: { deckId: 'classic', avatarId: 'avatar-1' },
+  };
+  function Match() {
+    const { refresh } = useRewards();
+    const [finish, setFinish] = useState<number>();
+    return finish === undefined ? <button onClick={() => setFinish(refresh())}>Finish game</button>
+      : <RewardResults token="token" guest={false} rewardRevision={finish} />;
+  }
+  request.mockResolvedValueOnce(cached);
+  const tree = render(<RewardsProvider><Match /></RewardsProvider>);
+  await advance(0);
+  let finishRead!: (progress: typeof cached) => void;
+  request.mockReturnValueOnce(new Promise(resolve => { finishRead = resolve; }));
+  fireEvent.click(screen.getByRole('button', { name: 'Finish game' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const trail = within(screen.getByRole('list', { name: 'Reward trail' }));
+  expect(trail.getByText('Impossible Hotel')).toBeVisible();
+  expect(trail.getByText('Mystery deck')).toBeVisible();
+  expect(trail.queryByText('Last Train Home')).toBeNull();
+  const owned = catalog.map(row => row.id);
+  const result = { ...cached, total, owned, unseen: owned };
+  await act(async () => { finishRead(result); });
+  if (total === 3) {
+    expect(within(screen.getByRole('dialog')).getByText('3 games')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(request).toHaveBeenLastCalledWith('seen/last-train-home', 'token', 'POST');
+  }
+  expect(screen.queryByRole('dialog')).toBeNull();
+  tree.unmount();
+  request.mockResolvedValue(result);
+  render(<RewardsProvider><RewardResults token="token" guest={false} /></RewardsProvider>);
+  await advance(0);
+  expect(screen.getByRole('list', { name: 'Reward trail' })).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 it('lets a player equip an earned legendary avatar that another room member is wearing', async () => {
   await i18n.changeLanguage('en');
   jest.spyOn(legendaryVoice, 'playLegendaryVoice').mockImplementation(() => {});
@@ -124,7 +168,7 @@ it('bounds guest catalog retries with receipts pending and restores rewards on r
   expect(localStorage.getItem(receiptKeyPrefix + 'guest')).toBe('1');
 });
 
-it('keeps gifts unseen outside home and plays a translated introduction on request', async () => {
+it('keeps gifts unseen during play and plays a translated introduction on request', async () => {
   void i18n.changeLanguage('en');
   mockProfile = { profile: null, failed: false };
   localStorage.setItem(receiptKeyPrefix + 'first', '1');

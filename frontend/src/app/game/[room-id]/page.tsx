@@ -32,6 +32,7 @@ import { roomPath } from '@/lib/appPaths';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { saveRoomMembership } from '@/lib/roomMembership';
+import { useRewards } from '@/contexts/RewardsContext';
 import { useGuest } from '@/contexts/GuestContext';
 import { useCardDeck } from '@/hooks/useCardDeck';
 import { useReconnect } from '@/hooks/useReconnect';
@@ -112,6 +113,7 @@ export default function GamePage({ params }: PageProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { guestSession } = useGuest();
+  const { refresh: refreshRewards } = useRewards();
   const { status: reconnectStatus, sessionId, bearerToken: reconnectBearerToken, isGuest, retry: retrySession } = useReconnect();
   const sessionRetriesRef = useRef(0);
 
@@ -148,7 +150,7 @@ export default function GamePage({ params }: PageProps) {
   const [pendingAskBatch, setPendingAskBatch] = useState<PendingAskBatch | null>(null);
   const pendingAskBatchRef = useRef<PendingAskBatch | null>(null);
   const processedAskResultKeyRef = useRef<string | null>(null);
-  const [gameOver, setGameOver]           = useState<GameOverPayload | null>(null);
+  const [gameOver, setGameOver]           = useState<(GameOverPayload & { rewardRevision?: number }) | null>(null);
   const [gameSummary, setGameSummary]     = useState<GameSummaryResponse | null>(null);
   const [rematchStarted, setRematchStarted] = useState(false);
   const [voteStartedAt, setVoteStartedAt]   = useState<number | undefined>(undefined);
@@ -244,7 +246,7 @@ export default function GamePage({ params }: PageProps) {
     guestRecoveryKey: isGuest ? guestSession?.sessionId ?? null : null,
     spectatorToken,
     onGameOver: (payload) => {
-      setGameOver(payload);
+      setGameOver({ ...payload, rewardRevision: myPlayerId && !spectatorToken ? refreshRewards() : undefined });
       setVoteStartedAt(Date.now());
     },
     onRematchStart: () => {
@@ -891,7 +893,13 @@ export default function GamePage({ params }: PageProps) {
 
     const resultActions = (
       <div className="flex w-full max-w-sm flex-col items-center gap-2">
-        {myPlayerId && !spectatorToken && <RewardResults rematchRoundId={rematchVote?.roundId} receiptStored={receiptStored} token={reconnectBearerToken} guest={!!isGuest}/>}
+        {myPlayerId && !spectatorToken && <RewardResults
+          token={reconnectBearerToken}
+          guest={!!isGuest}
+          receiptStored={receiptStored}
+          rematchRoundId={rematchVote?.roundId}
+          rewardRevision={gameOver?.rewardRevision}
+        />}
         {roomDissolved ? (
           <div
             className="flex flex-col items-center gap-3 px-4 py-4 rounded-2xl border border-slate-700/60 bg-slate-800/70 backdrop-blur-sm w-full max-w-sm text-center"

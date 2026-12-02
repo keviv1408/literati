@@ -11,6 +11,8 @@
   },
   "rewards": {
     "allUnlocked": "Congratulations! You’ve unlocked every reward.",
+    "mysteryDeck": "Mystery deck",
+    "mysteryAvatar": "Mystery avatar",
     "trail": "Reward trail",
     "collected": "{{count}} of {{goal}} rewards collected",
     "earned": "Collected",
@@ -28,8 +30,8 @@
     "unlocked": "Unlocked {{names}}",
     "signButton": "Sign in and save progress",
     "equipNamed": "Equip {{name}}",
-    "towardReward": "{{count}} of {{goal}} games toward {{name}}",
-    "oneMoreReward": "One more game to unlock {{name}}.",
+    "towardReward": "{{count}} of {{goal}} games toward your next reward",
+    "oneMoreReward": "One more game to unlock your next reward.",
     "sly": {
       "preview": "Hello, darlings. Mind the tail.",
       "unlock": "Pssst. I’m Sly. You’ve earned a place in my coil."
