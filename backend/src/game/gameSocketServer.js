@@ -441,6 +441,9 @@ async function resolveUser(token) {
     };
   }
 
+  // Lost guest sessions recover through the room's saved key after a restart.
+  if (/^[0-9a-f]{64}$/.test(token)) return null;
+
   // 2. Supabase JWT
   try {
     const supabase = getSupabaseClient();

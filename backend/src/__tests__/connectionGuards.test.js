@@ -424,6 +424,7 @@ describe('connection-handler guards', () => {
       expect(setGameSpy).toHaveBeenCalledTimes(1);
       const recoveredLogs = logSpy.mock.calls.filter(([line]) => String(line).includes('Recovered game state'));
       expect(recoveredLogs).toHaveLength(1);
+      expect(supabaseMock.auth.getUser).not.toHaveBeenCalled();
 
       const aInit = a.messages.find((m) => m.type === 'game_init');
       const bInit = b.messages.find((m) => m.type === 'game_init');
