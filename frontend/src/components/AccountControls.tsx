@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useAccount } from '@/contexts/AccountContext';
 import { trackEvent } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
@@ -24,11 +25,8 @@ export default function AccountControls({
   const signedIn = !!session && !signInOnly;
   const [busy, setBusy] = useState(false);
   const [messageKey, setMessageKey] = useState('');
-  const [embedded, setEmbedded] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    setEmbedded(isInAppBrowser(navigator.userAgent));
-  }, []);
+  const hydrated = useHydrated();
+  const embedded = hydrated && isInAppBrowser(navigator.userAgent);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -75,7 +73,7 @@ export default function AccountControls({
         {embedded && !signedIn && !loading ? (
           <InAppSignInNotice visible={visible} />
         ) : (
-          <button type="button" onClick={_changeAccount} disabled={busy || loading || embedded === null}
+          <button type="button" onClick={_changeAccount} disabled={busy || loading || !hydrated}
             className={signedIn
               ? 'mt-1 min-h-11 border-t border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60'
               : 'min-h-11 rounded-lg border border-sage px-4 py-2 hover:bg-felt-hover disabled:opacity-60'}>

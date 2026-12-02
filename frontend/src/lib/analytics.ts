@@ -16,6 +16,11 @@ function _markerKey(roomCode: string): string {
 
 function _capture(event: string, props: Properties): void {
   if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
+  if (event === 'signin_started') {
+    // OAuth leaves the page before the next batched upload.
+    posthog.capture(event, props, { send_instantly: true, transport: 'sendBeacon' });
+    return;
+  }
   posthog.capture(event, props);
 }
 

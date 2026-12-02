@@ -134,6 +134,11 @@ it('sends a named event with its properties', () => {
   expect(capture).toHaveBeenCalledWith('rematch_vote_submitted', { vote: 'yes' });
 });
 
+it('dispatches sign-in before the OAuth redirect unloads the page', () => {
+  trackEvent('signin_started');
+  expect(capture).toHaveBeenCalledWith('signin_started', {}, { send_instantly: true, transport: 'sendBeacon' });
+});
+
 it('reports an exception', () => {
   const error = new Error('boom');
   trackException(error);
