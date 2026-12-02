@@ -6,6 +6,7 @@ import RewardCollection from '@/components/RewardCollection';
 import RewardResults from '@/components/RewardResults';
 import TranslationProvider from '@/components/TranslationProvider';
 import { i18n } from '@/lib/i18n';
+import * as gameAudio from '@/lib/audio';
 import * as legendaryVoice from '@/lib/legendaryVoice';
 import { rewardRequest } from '@/lib/api';
 import { receiptKeyPrefix } from '@/lib/rewardReceipts';
@@ -205,6 +206,7 @@ it('keeps gifts unseen during play and plays a translated introduction on reques
 });
 
 it.each(['Close', 'Unwrap the deck'])('remembers the first deck on %s while its save is offline', async action => {
+  const cue = jest.spyOn(gameAudio, 'playRewardSound');
   const id = 'impossible-hotel';
   const firstGame = {
     total: 1, catalog: [{ id, kind: 'deck', games: 1 }], owned: [id], unseen: [id],
@@ -214,7 +216,10 @@ it.each(['Close', 'Unwrap the deck'])('remembers the first deck on %s while its 
   request.mockResolvedValueOnce(firstGame);
   const first = render(home);
   await advance(0);
+  expect(cue.mock.calls.map(([sound]) => sound)).toEqual(['popup']);
   fireEvent.click(screen.getByRole('button', { name: action }));
+  const expected = action === 'Close' ? ['popup'] : ['popup', 'unwrap'];
+  expect(cue.mock.calls.map(([sound]) => sound)).toEqual(expected);
   expect(request).toHaveBeenLastCalledWith('seen/' + id, 'token', 'POST');
   if (action === 'Unwrap the deck') {
     expect(screen.getByRole('heading', { name: 'Impossible Hotel' })).toBeVisible();
@@ -229,6 +234,7 @@ it.each(['Close', 'Unwrap the deck'])('remembers the first deck on %s while its 
   expect(screen.getByRole('button', { name: 'Reward trail' })).toBeVisible();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(request).toHaveBeenLastCalledWith('seen/' + id, 'token', 'POST');
+  expect(cue.mock.calls.map(([sound]) => sound)).toEqual(expected);
   refreshed.unmount();
 
   mockAccountId = 'another-player';

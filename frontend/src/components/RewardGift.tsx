@@ -1,9 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RewardProgress } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { playRewardSound } from '@/lib/audio';
+import { soundManager } from '@/lib/soundManager';
 import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
 import { rewardName } from '@/lib/rewardNames';
 import { getLegendaryCreature } from '@/utils/avatar';
@@ -19,9 +21,18 @@ export default function RewardGift({ reward, title, onOpen, onNext, onCollection
   const creature = getLegendaryCreature(reward.id);
   const deck = reward.kind === 'deck';
   const name = rewardName(reward.id);
-  useEffect(() => () => stopLegendaryVoice('unlock'), []);
+  const stopSound = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => {
+    stopSound.current = playRewardSound('popup', () => soundManager.volume);
+    return () => {
+      stopSound.current?.();
+      stopLegendaryVoice('unlock');
+    };
+  }, [reward.id]);
 
   function _unwrap() {
+    stopSound.current?.();
+    stopSound.current = playRewardSound('unwrap', () => soundManager.volume * (creature ? 0.3 : 1));
     onOpen();
     setOpened(true);
     if (creature) playLegendaryVoice(creature, 'unlock');
