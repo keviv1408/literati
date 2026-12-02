@@ -26,7 +26,10 @@ beforeEach(() => {
   app.use('/api/taunts', require('../routes/taunts'));
 });
 
-afterEach(() => require('../sessions/guestSessionStore').stopCleanupTimer());
+afterEach(() => {
+  require('../sessions/guestSessionStore').stopCleanupTimer();
+  jest.restoreAllMocks();
+});
 
 it.each(['get', 'put'])('requires registered auth for %s', async (method) => {
   const path = method === 'get' ? '/api/taunts/me' : '/api/taunts/me/given/0';
@@ -73,11 +76,14 @@ it.each([['busy', 409], ['quota', 429]])('maps %s reservation to HTTP %i', async
 });
 
 it('limits PUT to 12 attempts per account per hour, leaving reads and other accounts available', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   const save = (token) => request(app).put('/api/taunts/me/given/0').set('Authorization', `Bearer ${token}`).send({ text: '', avatarId: 'avatar-1' });
   for (let attempt = 0; attempt < 12; attempt++) expect((await save('registered')).status).toBe(200);
   const limited = await save('registered');
   expect(limited.status).toBe(429);
-  expect(limited.body.code).toBe('save_rate_limited');
+  expect(limited.headers['ratelimit-policy']).toBe('12;w=3600');
+  expect(limited.body).toEqual({ error: 'Too many save attempts. Please try again in an hour.', code: 'save_rate_limited' });
+  expect(warn.mock.calls).toEqual([['[rate-limit] taunt-save PUT /api/taunts/me/:outcome/:slot']]);
   expect((await request(app).get('/api/taunts/me').set('Authorization', 'Bearer registered')).status).toBe(200);
   expect((await save('registered-other')).status).toBe(200);
 });
