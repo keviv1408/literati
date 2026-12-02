@@ -32,7 +32,7 @@ export default function RewardCollection(props: Props) {
     if (initialRewardId) summary.current?.focus();
   }, [initialRewardId]);
   return (
-    <details id="collection" open={open} className={styles.collection} onToggle={event => setOpen(event.currentTarget.open)}>
+    <details id="collection" open={open} className="settings-disclosure @container" onToggle={event => setOpen(event.currentTarget.open)}>
       <summary ref={summary}>{t('rewards.collection')}</summary>
       {confirmed > 0 && <p role="status">{t('rewards.saved', { count: confirmed })}</p>}
       {open && <Picker {...props} />}
