@@ -490,7 +490,6 @@ async function resolveUserFromToken(token) {
 // Room DB lookup
 // ---------------------------------------------------------------------------
 
-const JOINABLE_STATUSES = ['waiting', 'starting'];
 const pendingRoomLookups = new Map();
 const _closureChecks = new Map();
 
@@ -502,10 +501,10 @@ const _closureChecks = new Map();
 async function fetchRoomMeta(roomCode) {
   const supabase = getSupabase();
   const columns = 'id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled';
-  const { data: room, error } = await withRoomVoiceColumn(includeVoice =>
+  const { data: room, error } = await readRoomWithStartRecovery(supabase, () => withRoomVoiceColumn(includeVoice =>
     supabase.from('rooms')
       .select(columns + (includeVoice ? ', voice_enabled' : ''))
-      .eq('code', roomCode).maybeSingle());
+      .eq('code', roomCode).maybeSingle()));
   if (error) throw error;
   return room;
 }
@@ -1528,7 +1527,7 @@ function attachRoomSocketServer(httpServer) {
       return;
     }
     // The opening roster may have been frozen while this socket awaited the room row.
-    if (_startingRooms.has(roomCode)) {
+    if (_startingRooms.has(roomCode) || dbRoom.status === 'starting') {
       closeWithNotice(ws, 4500, 'Game start is pending');
       return;
     }
@@ -1536,7 +1535,7 @@ function attachRoomSocketServer(httpServer) {
       closeWithNotice(ws, 4007, 'Game already started');
       return;
     }
-    if (!JOINABLE_STATUSES.includes(dbRoom.status)) {
+    if (dbRoom.status !== 'waiting') {
       closeWithNotice(ws, 4005, dbRoom.status === 'cancelled' ? 'Lobby closed' : 'Room not accepting connections');
       return;
     }

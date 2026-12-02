@@ -211,6 +211,27 @@ describe('lobby socket lifecycle', () => {
     }
   });
 
+  it('waits for a persisted opening claim and admits the same guest after it expires', async () => {
+    let row = { ...ROOM_ROW, status: 'starting', game_start_id: 'opening-deal', updated_at: new Date().toISOString() };
+    nextLookup = () => Promise.resolve({ data: row, error: null });
+
+    const joining = connect(friendToken);
+    expect(await received(joining, 'closing')).toBe(true);
+    expect(joining.messages).toContainEqual({ type: 'closing', code: 4500, reason: 'Game start is pending' });
+    expect(room.getRoomPlayers(ROOM_CODE)).toHaveLength(0);
+
+    row.updated_at = new Date(Date.now() - 65_000).toISOString();
+    chain.update.mockImplementationOnce(changes => {
+      row = { ...row, ...changes };
+      return chain;
+    });
+    const returning = connect(friendToken);
+    expect(await received(returning, 'room_players')).toBe(true);
+    expect(row).toMatchObject({ status: 'waiting', game_start_id: null });
+    expect(roster(returning)).toEqual(['Friend']);
+  });
+
+
   it('assigns the saved avatar and name on entry', async () => {
     memberProfile = { display_name: 'Renamed', avatar_id: 'avatar-6' };
     const member = connect(MEMBER_TOKEN);

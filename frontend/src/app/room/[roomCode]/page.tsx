@@ -195,8 +195,10 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   // transfer), so no client-side spoofing is possible.
   const myWsPlayer = wsPlayers.find((p) => p.playerId === myPlayerId);
   const amIHostLive = myWsPlayer?.isHost ?? false;
+  // Admission can succeed after the opening claim seen by the initial HTTP lookup expires.
+  const lobbyWaiting = room?.status === 'waiting' || (room?.status === 'starting' && !!myWsPlayer);
   const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
-  const canUseLobbyVoice = room?.status === 'waiting' && wsStatus === 'connected' && voiceEnabled &&
+  const canUseLobbyVoice = lobbyWaiting && wsStatus === 'connected' && voiceEnabled &&
     hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isKicked;
   const { balance: myVoiceBalance } = useVoiceBalance(canUseLobbyVoice ? bearerToken : null);
   let voiceHelp = t('voice.lobbyHelp');
@@ -238,8 +240,8 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   useEffect(() => {
     if (!room || botStartRoom.current !== room.code || !myWsPlayer || wsStatus !== 'connected') return;
     botStartRoom.current = null;
-    if (amIHostLive && wsPlayers.length === 1 && room.status === 'waiting' && !lobbyStarting) _startLobbyGame();
-  }, [room, myWsPlayer, wsStatus, amIHostLive, wsPlayers.length, lobbyStarting, _startLobbyGame]);
+    if (amIHostLive && wsPlayers.length === 1 && lobbyWaiting && !lobbyStarting) _startLobbyGame();
+  }, [room, myWsPlayer, wsStatus, lobbyWaiting, amIHostLive, wsPlayers.length, lobbyStarting, _startLobbyGame]);
 
   // Reset isStarting on every server error frame (e.g. start_game rejected),
   // including a repeat of the same message.
@@ -731,10 +733,10 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
 
         <header className="flex flex-col gap-4">
           <LobbyHeading roomCode={hasStartPanel ? room.code : undefined} />
-          {room.status === 'waiting' && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
+          {lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
             <LobbyGuestBanner key={room.code} />
           )}
-          {room.status === 'waiting' && wsStatus === 'connected' && (
+          {lobbyWaiting && wsStatus === 'connected' && (
             <LobbySetting
               label={t('lobby.memoryHints')}
               description={t('lobby.reviewCluesFromEarlierAsksDuringPlay')}
@@ -743,7 +745,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
               onChange={amIHostLive ? changeMemoryHints : undefined}
             />
           )}
-          {room.status === 'waiting' && wsPlayers.length > 0 && voiceEnabled != null && (
+          {lobbyWaiting && wsPlayers.length > 0 && voiceEnabled != null && (
             <LobbySetting
               label={t('voice.lobbyToggle')}
               description={hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
@@ -781,7 +783,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
               )}
             </div>
           )}
-          {myWsPlayer && room.status === 'waiting' && !isStarting && !lobbyStarting && (
+          {myWsPlayer && lobbyWaiting && !isStarting && !lobbyStarting && (
             <LobbyTutorial />
           )}
         </header>
@@ -925,7 +927,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
           </div>
         )}
 
-        {amIHostLive && room.status === 'waiting' && (
+        {amIHostLive && lobbyWaiting && (
           <>
             <button type="button" onClick={() => abandonDialog.current?.showModal()}
               className="min-h-11 rounded-xl border border-red-600 bg-red-950 px-5 py-2 text-sm font-semibold text-red-100 hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-red-300">

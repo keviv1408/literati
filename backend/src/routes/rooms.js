@@ -375,11 +375,11 @@ router.post('/:code/join', requireAuth, async (req, res) => {
   const supabase = getSupabaseClient();
 
   try {
-    const { data: room, error } = await supabase
+    const { data: room, error } = await roomHost.readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
       .select('id, code, status, player_count, is_matchmaking')
       .eq('code', roomCode)
-      .maybeSingle();
+      .maybeSingle());
 
     if (error) {
       console.error('Error fetching room for join:', error);
@@ -402,7 +402,9 @@ router.post('/:code/join', requireAuth, async (req, res) => {
       if (!game || !findReturningSeat(game.players, playerId, recoveryKey)) {
         return res.status(403).json({ error: 'You are not a player in this game' });
       }
-    } else if (room.status !== ROOM_STATUS.WAITING && room.status !== ROOM_STATUS.STARTING) {
+    } else if (room.status === ROOM_STATUS.STARTING) {
+      return res.status(503).json({ error: 'Game start is pending' });
+    } else if (room.status !== ROOM_STATUS.WAITING) {
       return res.status(410).json({ error: 'This room is no longer accepting players' });
     } else if (isLobbyFullFor(roomCode, room.player_count, playerId)) {
       return res.status(409).json({ error: 'Room is full' });
