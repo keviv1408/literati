@@ -21,9 +21,9 @@ export default function AccountPreferences() {
   return <>
     <PreferencesForm profile={account.profile} save={account.save} />
     <Suspense><SettingsCollection /></Suspense>
-    <details className="border-t border-sage/40 pt-2"
+    <details className="settings-disclosure"
       onToggle={event => { if (event.currentTarget.open) setOpenedTaunts(true); }}>
-      <summary className="min-h-11 py-3 font-semibold">{t('taunts.title')}</summary>
+      <summary>{t('taunts.title')}</summary>
       {openedTaunts && <Suspense fallback={<p role="status">{t('shared.loading')}</p>}>
         <CustomTaunts avatarId={account.profile.avatar_id} />
       </Suspense>}
