@@ -1,7 +1,5 @@
 alter table public.voice_windows
   drop constraint voice_windows_pkey,
-  drop constraint voice_windows_reserved_seconds_check,
-  add check (reserved_seconds between 1 and 1820),
   add column grant_id uuid primary key default gen_random_uuid(),
   add column admit_until bigint,
   add column history_checked_at bigint;
@@ -74,6 +72,7 @@ declare
   period_start date;
   month_end bigint;
   existing public.voice_windows%rowtype;
+  call_limit_seconds constant integer := 20 * 60;
   admission_seconds constant integer := 20;
   final_window_seconds constant integer := 60;
   grant_seconds integer;
@@ -98,14 +97,15 @@ begin
     end if;
     if p_legacy_token and admission < existing.expires_at then
       -- Older servers eject at token expiry, so their rejoin must keep the full window funded.
-      update public.voice_windows set admit_until = existing.expires_at where grant_id = existing.grant_id;
-      return jsonb_build_object('expires_at', existing.expires_at, 'claim_id', null);
+      admission := existing.expires_at;
+      update public.voice_windows set admit_until = admission where grant_id = existing.grant_id;
     end if;
-    return jsonb_build_object('expires_at', admission, 'claim_id', null)
-      || jsonb_strip_nulls(jsonb_build_object('call_seconds', nullif(existing.expires_at - existing.admit_until, 0)));
+    return jsonb_build_object('expires_at', least(admission, now_seconds + call_limit_seconds), 'claim_id', null)
+      || jsonb_strip_nulls(jsonb_build_object('call_seconds', nullif(existing.expires_at - admission, 0)));
   end if;
 
-  select least(case when p_legacy_token then 1800 else 1820 end, 540000 - ceil(coalesce(sum(app_committed), 0)),
+  select least(call_limit_seconds + case when p_legacy_token then 0 else admission_seconds end,
+    540000 - ceil(coalesce(sum(app_committed), 0)),
     3600 - ceil(coalesce(sum(committed) filter (where account_id = p_account_id), 0)),
     month_end - now_seconds)
   into grant_seconds from public.voice_window_usage(period_start, now_seconds, null);

@@ -149,14 +149,14 @@ declare
   totals record;
 begin
   insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds, grant_id, admit_until)
-    values (today, player, 'MISSED', started + 1820, 1820, grant_key, started + 20);
+    values (today, player, 'MISSED', started + 1220, 1220, grant_key, started + 20);
   perform public.record_voice_participation(player, 'MISSED', visit, started + 1, null);
   perform public.reconcile_voice_history(grant_key, '[]');
   assert public.voice_balance(player)->>'remainingSeconds' = '3600';
   perform public.record_voice_participation(player, 'MISSED', visit, started + 1, null, 90);
   perform public.reconcile_voice_history(grant_key, '[]');
   select * into totals from public.voice_window_usage(today, extract(epoch from now()), player);
-  assert totals.used = 90 and totals.committed = 90 and totals.app_committed = 1820;
+  assert totals.used = 90 and totals.committed = 90 and totals.app_committed = 1220;
   assert not exists (select from public.unsettled_voice_windows(player, false) where grant_id = grant_key);
   perform public.record_voice_participation(player, 'MISSED', visit, started + 1, 120);
   select * into totals from public.voice_window_usage(today, extract(epoch from now()), player);
@@ -174,19 +174,20 @@ begin
   delete from public.voice_windows;
   started := floor(extract(epoch from clock_timestamp()));
   legacy := public.reserve_voice_window(player, 'OLDNEW');
-  assert (legacy->>'expires_at')::bigint >= started + 1799 and not (legacy ? 'call_seconds');
+  assert (legacy->>'expires_at')::bigint between started + 1200 and started + 1201 and not (legacy ? 'call_seconds');
   assert public.finish_voice_window((legacy->>'claim_id')::uuid, true);
   metered := public.reserve_metered_voice_window(player, 'OLDNEW');
   assert metered = jsonb_set(legacy, '{claim_id}', 'null'::jsonb);
 
   player := gen_random_uuid();
   metered := public.reserve_metered_voice_window(player, 'NEWOLD');
-  assert metered->>'call_seconds' = '1800' and (metered->>'expires_at')::bigint <= started + 21;
+  assert metered->>'call_seconds' = '1200' and (metered->>'expires_at')::bigint <= started + 21;
   assert public.reserve_voice_window(player, 'NEWOLD') = '{"retry":true}'::jsonb;
   assert public.finish_voice_window((metered->>'claim_id')::uuid, true);
   legacy := public.reserve_voice_window(player, 'NEWOLD');
-  assert not (legacy ? 'call_seconds') and (legacy->>'expires_at')::bigint >= started + 1799;
-  assert public.reserve_metered_voice_window(player, 'NEWOLD') = legacy;
+  assert not (legacy ? 'call_seconds') and (legacy->>'expires_at')::bigint between started + 1200 and started + 1201;
+  metered := public.reserve_metered_voice_window(player, 'NEWOLD');
+  assert not (metered ? 'call_seconds') and (metered->>'expires_at')::bigint between started + 1200 and started + 1201;
   assert (select count(*) from public.voice_windows where account_id = player) = 1;
   assert not has_function_privilege('anon', 'public.reserve_voice_window(uuid,text)', 'EXECUTE');
 end;
