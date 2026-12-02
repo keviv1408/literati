@@ -56,6 +56,7 @@ async function waitFor(check) {
 
 describe('connection-handler guards', () => {
   let httpServer;
+  let gameWebSockets;
   let port;
   let supabaseMock;
   let gameSocketServer;
@@ -89,7 +90,7 @@ describe('connection-handler guards', () => {
 
     const app = express();
     httpServer = http.createServer(app);
-    gameSocketServer.attachGameSocketServer(httpServer);
+    gameWebSockets = gameSocketServer.attachGameSocketServer(httpServer);
     httpServer.listen(0, () => {
       port = httpServer.address().port;
       done();
@@ -156,9 +157,9 @@ describe('connection-handler guards', () => {
   });
 
   /** Open a socket and resolve once it is open, recording every frame except heartbeats. */
-  function connect(query) {
+  function connect(query, roomCode = ROOM_CODE) {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?${query}`);
+      const ws = new WebSocket(`ws://localhost:${port}/ws/game/${roomCode}?${query}`);
       const messages = [];
       const closed = new Promise((r) => ws.on('close', (code) => r(code)));
       openSockets.push(ws);
@@ -189,6 +190,40 @@ describe('connection-handler guards', () => {
       ws.send(JSON.stringify({ type: 'set_bot_speed', delayMs }));
       await waitFor(() => messages.slice(start).some(m => m.code === 'INVALID_BOT_SPEED'));
       expect(gs.botDelayMs).toBe(6_000);
+    }
+  });
+
+  test('a connection error during auth leaves the other room able to play a turn', async () => {
+    gs.currentTurnPlayerId = p1Id;
+    const firstRoom = 'OTHER1';
+    const other = gameSocketServer.createGame({
+      roomCode: firstRoom, roomId: 'room-id-other', variant: 'remove_7s',
+      playerCount: 6, seats: gs.players.map(p => ({ ...p })),
+    });
+
+    const auth = deferred();
+    try {
+      const active = await connect(`token=${p1Token}`);
+      await waitFor(() => active.messages.some(m => m.type === 'game_init'));
+      const seated = await connect(`token=${p2Token}`, firstRoom);
+      await waitFor(() => seated.messages.some(m => m.type === 'game_init'));
+
+      supabaseMock.auth.getUser.mockImplementationOnce(() => auth.promise);
+      const accepted = new Promise(resolve => gameWebSockets.once('connection', resolve));
+      const joining = await connect('token=pending-auth', firstRoom);
+      await waitFor(() => supabaseMock.auth.getUser.mock.calls.length > 0);
+      (await accepted).emit('error', new Error('synthetic connection failure'));
+      await joining.closed;
+
+      active.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: p2Id, cardId: '4_s' }));
+      await waitFor(() => active.messages.some(m => m.type === 'ask_result' && m.success));
+      expect(gs.hands.get(p1Id).has('4_s')).toBe(true);
+      expect(gameStore.getGame(firstRoom)).toBe(other);
+    } finally {
+      auth.resolve({ data: { user: null }, error: 'no-user' });
+      gameSocketServer.cancelTurnTimer(firstRoom);
+      gameSocketServer.cancelBotTimer(firstRoom);
+      gameStore.deleteGame(firstRoom);
     }
   });
 

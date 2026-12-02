@@ -1,7 +1,7 @@
 require('dotenv').config();
 
 const http = require('http');
-const url = require('node:url');
+const { guardUpgradeSocket } = require('./ws/socketRoute');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -134,10 +134,11 @@ app.use((err, _req, res, _next) => {
 });
 
 function attachPlayerSockets(server) {
+  server.on('upgrade', guardUpgradeSocket);
   const game = attachGameSocketServer(server);
   const lobby = attachRoomSocketServer(server);
   server.on('upgrade', (req, socket) => {
-    const path = url.parse(req.url || '').pathname;
+    const path = (req.url || '').split('?', 1)[0];
     if (!GAME_SOCKET_PATH.test(path) && !ROOM_SOCKET_PATH.test(path)) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     }

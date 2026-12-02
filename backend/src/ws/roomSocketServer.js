@@ -62,7 +62,7 @@
 const { ownsRewardAvatar, isRewardAvatar } = require('../services/rewards');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
 const { getSocketProfile } = require('../sessions/accountProfile');
-const { WebSocketServer } = require('ws');
+const { attachSocketRoute } = require('./socketRoute');
 const url = require('url');
 const ROOM_SOCKET_PATH = /^\/ws\/room\/([A-Za-z0-9]{6})$/;
 const { getGuestSession, updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
@@ -1491,31 +1491,17 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
  * dynamic room codes can be captured without pre-configuring paths.
  *
  * @param {import('http').Server} httpServer
- * @returns {WebSocketServer}
+ * @returns {import('ws').WebSocketServer}
  */
 function attachRoomSocketServer(httpServer) {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = attachSocketRoute(httpServer, ROOM_SOCKET_PATH, _connect);
 
-  // ── Heartbeat: once on connect, then on the interval ─────────────────────
-  wss.on('connection', (ws) => ws.send(HEARTBEAT_PAYLOAD));
   const heartbeatTimer = setInterval(() => _broadcastHeartbeat(wss), HEARTBEAT_INTERVAL_MS);
   if (heartbeatTimer.unref) heartbeatTimer.unref();
   wss.on('close', () => clearInterval(heartbeatTimer));
 
-  // ── Route HTTP upgrade requests to this WS server ────────────────────────
-  httpServer.on('upgrade', (req, socket, head) => {
-    const parsed = url.parse(req.url || '', true);
-    const match = parsed.pathname.match(ROOM_SOCKET_PATH);
-
-    if (!match) return;
-
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit('connection', ws, req);
-    });
-  });
-
-  // ── Handle each WebSocket connection ─────────────────────────────────────
-  wss.on('connection', async (ws, req) => {
+  async function _connect(ws, req) {
+    ws.send(HEARTBEAT_PAYLOAD);
     const parsed = url.parse(req.url || '', true);
 
     // Extract room code from URL path
@@ -1536,6 +1522,7 @@ function attachRoomSocketServer(httpServer) {
 
     // ── Resolve identity from bearer token ─────────────────────────────────
     const userInfo = await resolveUserFromToken(token);
+    if (ws.readyState !== 1) return;
     if (!userInfo) {
       closeWithNotice(ws, 4001, 'Unauthorized');
       return;
@@ -1619,6 +1606,7 @@ function attachRoomSocketServer(httpServer) {
       teamId,
       ...(guestRecoveryKey ? { guestRecoveryKey } : {}),
     });
+    ws.once('close', _onClose);
     console.log(`[RoomWS] join room=${roomCode} user=${userId} players=${clients.size}`);
 
     // ── Cancel any pending host-transfer timer for this room ─────────────────
@@ -1748,7 +1736,7 @@ function attachRoomSocketServer(httpServer) {
     });
 
     // ── Disconnect handler ──────────────────────────────────────────────────
-    ws.on('close', () => {
+    function _onClose() {
       rateLimiter.cleanup(ws);
 
       // Capture host status from in-memory entry before deleting it so that the
@@ -1784,14 +1772,14 @@ function attachRoomSocketServer(httpServer) {
         roomClients.delete(roomCode);
         roomMeta.delete(roomCode);
       }
-    });
+    }
 
     ws.on('error', (err) => {
       console.error(
         `[RoomWS] Error for user="${userId}" room="${roomCode}": ${err.message}`,
       );
     });
-  });
+  }
 
   return wss;
 }
