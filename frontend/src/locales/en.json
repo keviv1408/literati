@@ -984,7 +984,6 @@
     "dropOn": "Drop on {{name}}",
     "reassignCard": "{{card}}, assigned to {{name}}. Select or drag to change the holder.",
     "inlineInstructions": "Press Enter or Space to select a card. Tab to a teammate and press Enter or Space to assign it. Select an assigned card in the tray to change its holder. Your own cards are fixed.",
-    "progressLabel": "{{name}} is declaring {{halfSuit}}, {{assigned}} of {{total}} cards assigned",
     "timer": {
       "remaining": "{{count}} seconds remaining to complete declaration",
       "label": "Declaration timer: {{count}} seconds remaining",
@@ -1017,7 +1016,7 @@
     "teamShort": "T{{team}}",
     "team": "Team {{team}}",
     "declaringDots": "Declaring...",
-    "progress": "<name>{{name}}</name> is declaring <halfSuit>{{halfSuit}}</halfSuit>",
+    "progress": "{{name}} is declaring",
     "heldBy": "<hint>Held by </hint>{{name}}",
     "guessedFor": "<hint>Guessed for </hint><name>{{name}}</name>",
     "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit> · <progress>{{assigned}}/{{total}} assigned</progress>",

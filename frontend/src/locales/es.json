@@ -1013,7 +1013,6 @@
     "dropOn": "Soltar en {{name}}",
     "reassignCard": "{{card}}, asignada a {{name}}. Selecciónala o arrástrala para cambiar de jugador.",
     "inlineInstructions": "Pulsa Intro o Espacio para seleccionar una carta. Ve a un compañero con Tab y pulsa Intro o Espacio para asignársela. Para cambiar una asignación, selecciona la carta en la fila. Tus cartas son fijas.",
-    "progressLabel": "{{name}} está declarando {{halfSuit}}, {{assigned}} de {{total}} cartas asignadas",
     "timer": {
       "remaining": "Quedan {{count}} segundos para completar la declaración",
       "label": "Tiempo para declarar: quedan {{count}} segundos",
@@ -1048,7 +1047,7 @@
     "teamShort": "E{{team}}",
     "team": "Equipo {{team}}",
     "declaringDots": "Declarando…",
-    "progress": "<name>{{name}}</name> está declarando <halfSuit>{{halfSuit}}</halfSuit>",
+    "progress": "{{name}} está declarando",
     "heldBy": "<hint>La tiene </hint>{{name}}",
     "guessedFor": "<hint>Crees que la tiene </hint><name>{{name}}</name>",
     "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit> · <progress>{{assigned}}/{{total}} asignadas</progress>",

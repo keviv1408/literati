@@ -219,7 +219,7 @@ function PlayerGame({ params }: PageProps) {
     lastAskResult, lastVisibleAskResult, nextAskAnimation, finishAskAnimation, lastDeclareResult, declarationReveal, turnTimer, declarationTimer,
     botTakeover, reclaimQueued, rematchVote, rematchDeclined, roomDissolved,
     sendAsk, sendDeclare, sendRematchVote, sendRematchInitiate,
-    sendPartialSelection, sendDeclareProgress, sendDeclareSelecting,
+    sendPartialSelection, sendDeclareSelecting,
     declareProgress,
     eligibleNextTurnPlayerIds,
     postDeclarationHighlight, sendChooseNextTurn, sendBotSpeed,
@@ -515,13 +515,12 @@ function PlayerGame({ params }: PageProps) {
   const resetDeclareMode = useCallback(() => {
     if (declareSelectedSuit) {
       sendDeclareSelecting(undefined);
-      sendDeclareProgress(null, {});
     }
     setDeclareMode(false);
     setDeclareSelectedSuit(null);
     setDeclareAssignment({});
     setDeclareSelectedCard(null);
-  }, [declareSelectedSuit, sendDeclareSelecting, sendDeclareProgress]);
+  }, [declareSelectedSuit, sendDeclareSelecting]);
 
   const handKey = [...myHand].sort().join(',');
   const declaredKey = declaredSuits.map((d) => d.halfSuitId).sort().join(',');
@@ -550,7 +549,6 @@ function PlayerGame({ params }: PageProps) {
       if (selectedAskHalfSuit) sendPartialSelection(_askPartial(selectedAskHalfSuit, selectedAskCardIds));
       if (declareSelectedSuit) {
         sendDeclareSelecting(declareSelectedSuit);
-        sendDeclareProgress(declareSelectedSuit, declareAssignment);
       }
       return;
     }
@@ -558,8 +556,8 @@ function PlayerGame({ params }: PageProps) {
     resetDeclareMode();
   }, [
     wsStatus, isMyTurn, handKey, declaredKey, resetAskMode, resetDeclareMode, updatePendingAskBatch,
-    selectedAskHalfSuit, selectedAskCardIds, declareSelectedSuit, declareAssignment,
-    sendPartialSelection, sendDeclareSelecting, sendDeclareProgress,
+    selectedAskHalfSuit, selectedAskCardIds, declareSelectedSuit,
+    sendPartialSelection, sendDeclareSelecting,
   ]);
 
   const handleAskHalfSuitSelect = useCallback((halfSuitId: HalfSuitId) => {
@@ -594,8 +592,7 @@ function PlayerGame({ params }: PageProps) {
     setDeclareSelectedCard(null);
 
     sendDeclareSelecting(halfSuitId);
-    sendDeclareProgress(halfSuitId, initial);
-  }, [resolvedVariant, declaredSuits, myHand, myPlayerId, sendDeclareSelecting, sendDeclareProgress]);
+  }, [resolvedVariant, declaredSuits, myHand, myPlayerId, sendDeclareSelecting]);
 
   // ── Inline declare: DnD sensors ──────────────────────────────
   const declareSensors = useSensors(
@@ -609,10 +606,9 @@ function PlayerGame({ params }: PageProps) {
     if (declareAssignment[cardId] !== playerId) {
       const next = { ...declareAssignment, [cardId]: playerId };
       setDeclareAssignment(next);
-      sendDeclareProgress(declareSelectedSuit, next);
     }
     setDeclareSelectedCard(null);
-  }, [canSend, actionLoading, declareSelectedSuit, myHand, declareTeammateIds, declareAssignment, sendDeclareProgress]);
+  }, [canSend, actionLoading, declareSelectedSuit, myHand, declareTeammateIds, declareAssignment]);
 
   const handleDeclareDragEnd = useCallback(({ active, over }: DragEndEvent) => {
     if (over) assignDeclareCard(active.data.current?.cardId, String(over.id));
@@ -628,8 +624,7 @@ function PlayerGame({ params }: PageProps) {
     const next = { ...declareAssignment };
     delete next[cardId];
     setDeclareAssignment(next);
-    sendDeclareProgress(declareSelectedSuit, next);
-  }, [canSend, actionLoading, declareSelectedSuit, myHand, declareAssignment, sendDeclareProgress]);
+  }, [canSend, actionLoading, declareSelectedSuit, myHand, declareAssignment]);
 
   const handleDeclareConfirm = useCallback(() => {
     if (!canSend || !declareSelectedSuit || actionLoading) return;
@@ -1059,7 +1054,7 @@ function PlayerGame({ params }: PageProps) {
 
       <LastMoveDisplay message={currentLastMoveMessage} players={players} concealed={!!declarationReveal} />
 
-      {declareProgress && declareProgress.halfSuitId && declareProgress.declarerId !== myPlayerId && (
+      {declareProgress && declareProgress.declarerId !== myPlayerId && (
         <div className="relative z-10 px-4 py-2 border-b border-amber-800/40">
           <DeclarationProgressBanner
             progress={declareProgress}

@@ -1013,7 +1013,6 @@
     "dropOn": "Déposer sur {{name}}",
     "reassignCard": "{{card}}, carte attribuée à {{name}}. Sélectionne-la ou fais-la glisser pour changer de joueur.",
     "inlineInstructions": "Appuie sur Entrée ou Espace pour sélectionner une carte. Va jusqu’à un partenaire avec Tab, puis appuie sur Entrée ou Espace pour lui attribuer la carte. Pour modifier une attribution, sélectionne la carte dans la rangée. Tes propres cartes sont fixes.",
-    "progressLabel": "{{name}} déclare la demi-couleur {{halfSuit}}, {{assigned}} cartes attribuées sur {{total}}",
     "timer": {
       "remaining": "{{count}} secondes restantes pour terminer la déclaration",
       "label": "Chronomètre de déclaration : {{count}} secondes restantes",
@@ -1050,7 +1049,7 @@
     "teamShort": "É{{team}}",
     "team": "Équipe {{team}}",
     "declaringDots": "Déclaration…",
-    "progress": "<name>{{name}}</name> déclare <halfSuit>{{halfSuit}}</halfSuit>",
+    "progress": "{{name}} prépare une déclaration",
     "heldBy": "<hint>En main : </hint>{{name}}",
     "guessedFor": "<hint>Attribution supposée à </hint><name>{{name}}</name>",
     "trayProgress": "<halfSuit>{{halfSuit}}</halfSuit> · <progress>{{assigned}}/{{total}} attribuées</progress>",
