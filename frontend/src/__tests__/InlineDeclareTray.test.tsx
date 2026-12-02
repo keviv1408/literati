@@ -43,15 +43,25 @@ describe('InlineDeclareTray', () => {
     expect(Array.from(tray.querySelectorAll('.declare-slot'))).toEqual(slots);
   });
 
-  it('keeps Confirm disabled until all six cards have a holder and provides explicit cancellation', () => {
+  it('keeps Confirm disabled until all six cards have a holder', () => {
     const { rerender, props } = _renderTray();
     const confirm = screen.getByTestId('inline-declare-confirm');
     expect(confirm).toBeDisabled();
-    fireEvent.click(screen.getByTestId('inline-declare-cancel'));
-    expect(props.onCancel).toHaveBeenCalledTimes(1);
     rerender(<InlineDeclareTray {...props} assignment={Object.fromEntries(props.cards.map(card => [card, 'me']))} />);
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
     expect(props.onConfirm).toHaveBeenCalledTimes(1);
+    expect(props.onCancel).not.toHaveBeenCalled();
+  });
+
+  it('offers outside-tap and keyboard cancellation', () => {
+    const { props } = _renderTray();
+    expect(screen.queryByRole('button', { name: 'Cancel Declaration' })).toBeNull();
+    fireEvent.click(screen.getByText('Tap outside to cancel.'));
+    expect(props.onCancel).not.toHaveBeenCalled();
+    fireEvent.click(document.body);
+    expect(props.onCancel).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(props.onCancel).toHaveBeenCalledTimes(2);
   });
 });

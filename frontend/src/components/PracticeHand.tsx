@@ -239,11 +239,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           <TableScore scores={table.scores} myTeamId={1} />
           <span className={styles.practiceLabel}>{t('practice.label')}</span>
         </header>
-        {stage === 'play' && declarationResult ? (
-          <DeclarationCardReveal reveal={declarationResult} players={players} variant={TUTORIAL_VARIANT} viewerId="you" />
-        ) : (
-          <LastMoveDisplay message={lastMove} players={players} />
-        )}
+        <LastMoveDisplay message={lastMove} players={players} concealed={stage === 'play' && !!declarationResult} />
         <DeclarationDndContext sensors={sensors} collisionDetection={declarationSeatCollision} autoScroll={false}
           onDragStart={() => setSelected(null)}
           onDragEnd={({ active, over }) => {
@@ -251,6 +247,9 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           }}>
           <div className="relative flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 lg:px-5">
             <div className="game-table-space h-full w-full">
+              {stage === 'play' && declarationResult && (
+                <DeclarationCardReveal reveal={declarationResult} players={players} variant={TUTORIAL_VARIANT} viewerId="you" />
+              )}
               <CircularGameTable players={players} myPlayerId="you" playerCount={6} currentTurnPlayerId={table.turn}
                 indicatorActive={table.turn === 'you'} renderSeatWrapper={renderSeat} tableAsk={tableAsk}
                 presentingAskerId={askResult?.askerId} pendingAskTargetId={askResult?.targetId}

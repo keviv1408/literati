@@ -139,6 +139,7 @@ test('English and Japanese clients keep the same move facts across language chan
     const log = spectator.getByTestId('spectator-move-log-list');
     await expect(log).toContainText(await banner.innerText());
     await expect(log).toContainText(cardLabel(finalAsk.cardId));
+    await expect(japaneseBanner).toBeVisible({ timeout: 10_000 });
     await expect(japaneseBanner).toContainText(`不正解！チーム${declaration.winningTeam}に1点`);
     const japaneseDeclaration = await japaneseBanner.innerText();
     const spectatorUrl = spectator.url();

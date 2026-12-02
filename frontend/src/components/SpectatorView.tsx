@@ -420,11 +420,7 @@ export default function SpectatorView({
        * Shows only the single most-recent move (no history log per spec).
        * Uses the shared LastMoveDisplay component.
        */}
-      {declarationReveal ? (
-        <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} />
-      ) : (
-        <LastMoveDisplay message={displayedMove} players={players} testId="spectator-last-move" />
-      )}
+      <LastMoveDisplay message={displayedMove} players={players} testId="spectator-last-move" concealed={!!declarationReveal} />
 
       {declareProgress && declareProgress.halfSuitId && (
         <div className="relative z-10 px-4 py-2 border-b border-amber-800/40">
@@ -441,6 +437,9 @@ export default function SpectatorView({
         aria-label={t('spectator.SpectatorView.spectatorGameTable')}
       >
         <div className="game-table-space h-full w-full">
+          {declarationReveal && (
+            <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} />
+          )}
           <CircularGameTable
             tableAsk={tableAsk}
             presentingAskerId={presentingAskerId}

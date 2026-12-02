@@ -1068,6 +1068,7 @@
     "suitCount_many": "{{suit}} - {{count}} cartas"
   },
   "declarations": {
+    "tapOutsideToCancel": "Toque fora do painel para cancelar.",
     "result": {
       "countCorrect": "{{correct}} de {{total}} acertos",
       "point": "A equipe {{team}} ganha 1 ponto",

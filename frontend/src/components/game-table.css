@@ -275,7 +275,7 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   line-height: 1.2;
   text-align: center;
 }
-.declare-instruction { color: #d7dce3; font-size: .8125rem; text-align: center; }
+.declare-instruction { color: #d7dce3; font-size: .8125rem; }
 
 .declare-actions { display: flex; gap: .5rem; justify-content: space-between; align-items: center; }
 .declare-actions button { flex: none; }
@@ -559,12 +559,15 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .ask-result-mark[data-ask-result='denied']::after { content: '×'; color: #be123c; }
 
 .declaration-reveal {
-  position: relative;
-  flex: none;
+  position: absolute;
+  z-index: 20;
+  top: .25rem;
+  left: 50%;
+  translate: -50% 0;
   width: min(calc(100% - 1rem), 40rem);
-  max-height: 52dvh;
+  max-height: calc(100% - .5rem);
   overflow: auto;
-  margin: .35rem auto;
+  overscroll-behavior: contain;
   padding: .5rem clamp(.6rem, 2vw, 1.25rem);
   border: 1px solid #48586b;
   border-radius: .85rem;

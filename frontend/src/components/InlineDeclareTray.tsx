@@ -49,13 +49,20 @@ export default function InlineDeclareTray({
       if (target.closest('button.declare-chip') || (selectedCard && target.closest('.declare-seat:not([data-self])'))) return;
       onCancel();
     }
+    function _escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || active || tray.current?.querySelector('[data-memory-hints] [aria-expanded="true"]')) return;
+      event.preventDefault();
+      onCancel();
+    }
     document.addEventListener('pointerdown', _pointerDown, true);
     document.addEventListener('click', _outsideClick, true);
+    document.addEventListener('keydown', _escape);
     return () => {
       document.removeEventListener('pointerdown', _pointerDown, true);
       document.removeEventListener('click', _outsideClick, true);
+      document.removeEventListener('keydown', _escape);
     };
-  }, [selectedCard, isLoading, disabled, onCancel]);
+  }, [active, selectedCard, isLoading, disabled, onCancel]);
 
   const draggedCard = active?.data.current?.cardId;
   const targetName = over?.data.current?.name;
@@ -104,9 +111,10 @@ export default function InlineDeclareTray({
         })}
       </div>
       <div className="declare-actions">
-        <button type="button" className="declare-action" onClick={onCancel} disabled={isLoading || disabled}
-          data-testid="inline-declare-cancel">{t('declarations.InlineDeclare.cancelDeclaration')}</button>
-        <p className="declare-instruction" role="status" data-testid="declare-card-prompt">{prompt}</p>
+        <div className="declare-instruction">
+          <p role="status" data-testid="declare-card-prompt">{prompt}</p>
+          <p className="text-slate-400">{t('declarations.tapOutsideToCancel')}</p>
+        </div>
         <button type="button" className="declare-action declare-confirm" onClick={onConfirm}
           disabled={!isComplete || isLoading || disabled} data-testid="inline-declare-confirm">
           {t(isLoading ? 'declarations.declaringDots' : 'game.labels.confirm')}
