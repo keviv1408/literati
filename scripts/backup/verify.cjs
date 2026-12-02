@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const { createRequire } = require('node:module');
 const backend = createRequire(require.resolve('../../backend/package.json'));
 const { Client } = backend('pg');
@@ -122,11 +123,44 @@ async function _taunt(sql, api) {
   return true;
 }
 
+function _databaseClient(env = process.env) {
+  assert.ok(env.PGDATABASE);
+  const uri = /^postgres(ql)?:\/\//.test(env.PGDATABASE) ? new URL(env.PGDATABASE) : null;
+  const params = uri?.searchParams;
+  const queryHost = params?.get('host');
+  if (params?.has('hostaddr') || (uri?.hostname && (params.has('host') || params.has('port'))) ||
+      (queryHost != null && (!queryHost.startsWith('/') || params.getAll('host').length !== 1))) {
+    throw new Error('Unexpected database host override');
+  }
+  const authorityHost = uri?.hostname && decodeURIComponent(uri.hostname).replace(/^\[(.+)\]$/, '$1');
+  const host = authorityHost || queryHost || env.PGHOST || 'localhost';
+  const config = { host, database: env.PGDATABASE, connectionTimeoutMillis: 15000, statement_timeout: 30000 };
+  const name = host.toLowerCase().replace(/\.$/, '');
+  if (host.startsWith('/') || ['localhost', '127.0.0.1', '::1'].includes(name)) {
+    if (uri) config.connectionString = uri.href;
+    return new Client(config);
+  }
+  const supabase = name.endsWith('.pooler.supabase.com') || /^db\.[a-z0-9-]+\.supabase\.co$/.test(name);
+  const root = supabase ? backend.resolve('./src/db/prod-ca-2021.crt') : params?.get('sslrootcert') || env.PGSSLROOTCERT;
+  config.ssl = { rejectUnauthorized: true };
+  if (root && root !== 'system') config.ssl.ca = readFileSync(root, 'utf8');
+  const cert = params?.get('sslcert') || env.PGSSLCERT;
+  const key = params?.get('sslkey') || env.PGSSLKEY;
+  if (cert) config.ssl.cert = readFileSync(cert);
+  if (key) config.ssl.key = readFileSync(key);
+  if (uri) {
+    // pg gives URI options precedence over the verified TLS settings.
+    for (const key of new Set(params.keys())) {
+      if (!['application_name', 'connect_timeout', 'channel_binding'].includes(key)) params.delete(key);
+    }
+    if (!uri.hostname) params.set('host', host);
+    config.connectionString = uri.href;
+  }
+  return new Client(config);
+}
+
 async function _main() {
-  assert.ok(process.env.PGDATABASE);
-  const connection = /^postgres(ql)?:\/\//.test(process.env.PGDATABASE)
-    ? { connectionString: process.env.PGDATABASE } : {};
-  const sql = new Client({ ...connection, connectionTimeoutMillis: 15000, statement_timeout: 30000 });
+  const sql = _databaseClient();
   const api = getSupabaseClient();
   await sql.connect();
   try {
@@ -154,7 +188,11 @@ async function _main() {
   }
 }
 
-_main().catch(() => {
-  console.error('Could not connect to the restore target. Check database and API settings.');
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  _main().catch(() => {
+    console.error('Could not connect to the restore target. Check database and API settings.');
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { _databaseClient };

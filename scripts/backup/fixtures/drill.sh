@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../../.."
+node --test scripts/backup/test_verify_tls.cjs
 work=$(mktemp -d)
 export R2_ENDPOINT=http://127.0.0.1:55773 R2_BUCKET=literati-fixture
 export AWS_ACCESS_KEY_ID=testing AWS_SECRET_ACCESS_KEY=testing
