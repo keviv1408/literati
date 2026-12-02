@@ -104,7 +104,7 @@ begin
   assert not has_function_privilege('authenticated', 'public.voice_balance(uuid)', 'EXECUTE');
   assert not has_table_privilege('anon', 'public.voice_call_sessions', 'SELECT');
   assert not has_function_privilege('authenticated',
-    'public.record_voice_participation(uuid,text,uuid,numeric,numeric)', 'EXECUTE');
+    'public.record_voice_participation(uuid,text,uuid,numeric,numeric,numeric)', 'EXECUTE');
   assert public.voice_balance(player)->>'remainingSeconds' = '3600';
 
   foreach room in array array['ROOM01','ROOM02'] loop
@@ -136,6 +136,31 @@ begin
   perform public.reconcile_voice_history(visit, report);
   perform public.reconcile_voice_history(visit, report);
   assert public.voice_balance(other_player)->>'remainingSeconds' = '3570';
+end;
+$$;
+
+do $$
+declare
+  player uuid := gen_random_uuid();
+  visit uuid := gen_random_uuid();
+  grant_key uuid := gen_random_uuid();
+  today date := date_trunc('month', now() at time zone 'UTC')::date;
+  started bigint := floor(extract(epoch from now())) - 2400;
+  totals record;
+begin
+  insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds, grant_id, admit_until)
+    values (today, player, 'MISSED', started + 1820, 1820, grant_key, started + 20);
+  perform public.record_voice_participation(player, 'MISSED', visit, started + 1, null);
+  perform public.reconcile_voice_history(grant_key, '[]');
+  assert public.voice_balance(player)->>'remainingSeconds' = '3600';
+  perform public.record_voice_participation(player, 'MISSED', visit, started + 1, null, 90);
+  perform public.reconcile_voice_history(grant_key, '[]');
+  select * into totals from public.voice_window_usage(today, extract(epoch from now()), player);
+  assert totals.used = 90 and totals.committed = 90 and totals.app_committed = 1820;
+  assert not exists (select from public.unsettled_voice_windows(player, false) where grant_id = grant_key);
+  perform public.record_voice_participation(player, 'MISSED', visit, started + 1, 120);
+  select * into totals from public.voice_window_usage(today, extract(epoch from now()), player);
+  assert totals.used = 120 and totals.committed = 120 and totals.app_committed = 120;
 end;
 $$;
 

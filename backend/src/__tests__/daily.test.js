@@ -132,10 +132,11 @@ describe('Daily voice window', () => {
       started_at: now - 122, expires_at: now + 1200 }] }).mockResolvedValueOnce({ data: null })
       .mockResolvedValueOnce({ data: { remainingSeconds: 3480, totalSeconds: 3600 } });
     fetchMock.mockResolvedValueOnce(jsonResponse({ [roomName]: [{ userId: player.userId, id: claimId,
-      joinTime: new Date((now - 120) * 1000).toISOString() }] }));
+      duration: 120, joinTime: new Date((now - 120) * 1000).toISOString() }] }));
     await getVoiceBalance(player.userId);
     expect(rpc).toHaveBeenCalledWith('record_voice_participation', {
       p_account_id: player.userId, p_session_id: claimId, p_room_code: roomName, p_joined_at: now - 120, p_duration: null,
+      p_observed_seconds: 120,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

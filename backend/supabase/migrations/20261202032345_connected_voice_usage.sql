@@ -12,7 +12,8 @@ create table public.voice_call_sessions (
   grant_id uuid not null references public.voice_windows(grant_id) on delete cascade,
   joined_at numeric not null,
   duration numeric check (duration >= 0),
-  reported_duration numeric check (reported_duration >= 0)
+  reported_duration numeric check (reported_duration >= 0),
+  observed_seconds numeric not null default 0 check (observed_seconds >= 0)
 );
 create index on public.voice_call_sessions(grant_id);
 alter table public.voice_call_sessions enable row level security;
@@ -20,29 +21,34 @@ revoke all on public.voice_call_sessions from public, anon, authenticated;
 grant select, insert, update, delete on public.voice_call_sessions to service_role;
 
 create function public.record_voice_participation(
-  p_account_id uuid, p_room_code text, p_session_id uuid, p_joined_at numeric, p_duration numeric
+  p_account_id uuid, p_room_code text, p_session_id uuid, p_joined_at numeric, p_duration numeric,
+  p_observed_seconds numeric default 0
 ) returns void language sql security invoker set search_path = '' as $$
-  insert into public.voice_call_sessions as s (session_id, grant_id, joined_at, duration)
-  select p_session_id, w.grant_id, p_joined_at, p_duration
+  insert into public.voice_call_sessions as s (session_id, grant_id, joined_at, duration, observed_seconds)
+  select p_session_id, w.grant_id, p_joined_at, p_duration, p_observed_seconds
   from public.voice_windows w
   where w.account_id = p_account_id and w.room_code = p_room_code
     and p_joined_at >= w.expires_at - w.reserved_seconds and p_joined_at < w.expires_at
   order by (w.expires_at - w.reserved_seconds) desc limit 1
   on conflict (session_id) do update set joined_at = excluded.joined_at,
-    grant_id = excluded.grant_id, duration = coalesce(excluded.duration, s.duration);
+    grant_id = excluded.grant_id, duration = coalesce(excluded.duration, s.duration),
+    observed_seconds = greatest(s.observed_seconds, excluded.observed_seconds);
 $$;
 
 create function public.voice_window_usage(p_month date, p_now numeric, p_account_id uuid)
-returns table (account_id uuid, used numeric, committed numeric)
+returns table (account_id uuid, used numeric, committed numeric, app_committed numeric)
 language sql stable security invoker set search_path = '' as $$
   select w.account_id, usage.seconds,
     case when coalesce(w.admit_until, w.expires_at) >= p_now
-      or calls.missing_leave or (w.history_checked_at is null and (w.admit_until is null or calls.n = 0))
+      or (w.history_checked_at is null and (w.admit_until is null or calls.n = 0 or calls.missing_leave))
+      then w.reserved_seconds else usage.seconds end,
+    -- Unverified usage stays inside the app budget even after the player can join again.
+    case when coalesce(w.admit_until, w.expires_at) >= p_now or calls.missing_leave or calls.n = 0
       then w.reserved_seconds else usage.seconds end
   from public.voice_windows w
   cross join lateral (
     select count(*) as n, bool_or(s.duration is null and s.reported_duration is null) as missing_leave,
-      sum(coalesce(s.duration, s.reported_duration, greatest(0, least(w.expires_at, p_now) - s.joined_at))) as seconds
+      sum(coalesce(s.duration, greatest(s.reported_duration, s.observed_seconds))) as seconds
     from public.voice_call_sessions s where s.grant_id = w.grant_id
   ) calls
   cross join lateral (
@@ -92,7 +98,7 @@ begin
       || jsonb_strip_nulls(jsonb_build_object('call_seconds', nullif(existing.expires_at - existing.admit_until, 0)));
   end if;
 
-  select least(1820, 540000 - ceil(coalesce(sum(committed), 0)),
+  select least(1820, 540000 - ceil(coalesce(sum(app_committed), 0)),
     3600 - ceil(coalesce(sum(committed) filter (where account_id = p_account_id), 0)),
     month_end - now_seconds)
   into grant_seconds from public.voice_window_usage(period_start, now_seconds, null);
@@ -111,9 +117,9 @@ begin
 end;
 $$;
 
-revoke all on function public.record_voice_participation(uuid,text,uuid,numeric,numeric),
+revoke all on function public.record_voice_participation(uuid,text,uuid,numeric,numeric,numeric),
   public.voice_window_usage(date,numeric,uuid), public.voice_balance(uuid) from public, anon, authenticated;
-grant execute on function public.record_voice_participation(uuid,text,uuid,numeric,numeric),
+grant execute on function public.record_voice_participation(uuid,text,uuid,numeric,numeric,numeric),
   public.voice_window_usage(date,numeric,uuid), public.voice_balance(uuid) to service_role;
 
 create function public.unsettled_voice_windows(p_account_id uuid, p_include_others boolean)
@@ -158,9 +164,7 @@ begin
   on conflict (session_id) do update set reported_duration = greatest(s.reported_duration, excluded.reported_duration)
     where s.duration is null;
   update public.voice_windows set history_checked_at = floor(extract(epoch from clock_timestamp()))
-  where grant_id = target.grant_id and not exists (
-    select from public.voice_call_sessions where grant_id = target.grant_id and duration is null and reported_duration is null
-  );
+  where grant_id = target.grant_id;
 end;
 $$;
 revoke all on function public.reconcile_voice_history(uuid,jsonb) from public, anon, authenticated;
