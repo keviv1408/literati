@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAccount, useAccountProfile } from './AccountContext';
 import { rewardRequest, type RewardProgress } from '@/lib/api';
-import { pendingReceipts, receiptKeyPrefix, settleReceipts } from '@/lib/rewardReceipts';
+import { guestGiftsSeen, pendingReceipts, receiptKeyPrefix, settleReceipts } from '@/lib/rewardReceipts';
 
 const Rewards = createContext<{
   catalog: RewardProgress['catalog'];
@@ -10,7 +10,8 @@ const Rewards = createContext<{
   total: number;
   confirmed: number;
   acknowledge: (id: string) => void;
-  refresh: () => void;
+  refresh: () => number;
+  loadedRevision: number;
   equip: (changes: { avatarId?: string; deckId?: string; rematchRoundId?: string }) => Promise<void>;
 }>({
   catalog: [],
@@ -18,7 +19,8 @@ const Rewards = createContext<{
   total: 0,
   confirmed: 0,
   acknowledge: () => {},
-  refresh: () => {},
+  refresh: () => 0,
+  loadedRevision: -1,
   equip: async () => {},
 });
 export const useRewards = () => useContext(Rewards);
@@ -65,7 +67,13 @@ function RewardsState({ children, accountId, token }: { children: ReactNode; acc
     setProgress(current => current && { ...current, unseen: current.unseen.filter(item => item !== id) });
   }, []);
   const [attempt, setAttempt] = useState(0);
-  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
+  const requestedRevision = useRef(0);
+  const [loadedRevision, setLoadedRevision] = useState(-1);
+  const refresh = useCallback(() => {
+    const revision = ++requestedRevision.current;
+    setAttempt(revision);
+    return revision;
+  }, []);
   useEffect(() => {
     if (token && waitingForProfile) return;
     let active = true;
@@ -77,24 +85,33 @@ function RewardsState({ children, accountId, token }: { children: ReactNode; acc
         if (!token) {
           setCount(pending.length);
           const rows = await rewardRequest<RewardProgress['catalog']>('catalog', '');
-          if (active) setCatalog(rows);
+          if (active) {
+            setCatalog(rows);
+            setLoadedRevision(attempt);
+          }
           return;
         }
         let next: RewardProgress;
         if (pending.length) {
+          const receipts = pending.slice(0, 200);
+          const seen = Object.fromEntries([...guestGiftsSeen()].filter(([, receipt]) => receipts.includes(receipt)));
           const claim = await rewardRequest<{
             settled: string[];
             confirmed: number;
             progress: RewardProgress;
-          }>('claim', token, 'POST', { receipts: pending.slice(0, 200) });
+          }>('claim', token, 'POST', { receipts, seen });
           if (!active) return;
           settleReceipts(claim.settled);
           next = claim.progress;
           if (claim.confirmed) setConfirmed(count => count + claim.confirmed);
-          if (pending.length > 200 && claim.settled.length) timer = setTimeout(refresh, 0);
+          if (pending.length > receipts.length && claim.settled.length) {
+            timer = setTimeout(refresh, 0);
+            return;
+          }
         } else next = await rewardRequest<RewardProgress>('me', token);
         if (!active) return;
         _applyProgress(next);
+        setLoadedRevision(attempt);
       } catch {
         if (active && (failures < 3 || (token && pendingReceipts().length))) {
           const delay = Math.min(5000 * 2 ** failures, 60000);
@@ -138,7 +155,7 @@ function RewardsState({ children, accountId, token }: { children: ReactNode; acc
       catalog: progress?.catalog ?? catalog,
       progress,
       total: progress?.total ?? count,
-      confirmed, acknowledge, equip, refresh,
+      confirmed, acknowledge, equip, refresh, loadedRevision,
     }}>
       {children}
     </Rewards.Provider>

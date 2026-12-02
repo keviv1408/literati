@@ -170,6 +170,35 @@ async function playRematch(first: GameSocket, second: GameSocket) {
     .toBe(true);
 }
 
+test.describe('Reward trail on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('conceals future rewards and dismisses only a click or tap on the backdrop', async ({ page }) => {
+    await page.route('**/api/rewards/catalog', route => route.fulfill({ json: [
+      { id: 'last-train-home', games: 3, kind: 'deck' },
+      { id: 'avatar-13', games: 5, kind: 'avatar' },
+    ] }));
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Reward trail' });
+    const trail = page.getByRole('dialog', { name: 'Reward trail' });
+    for (const touch of [false, true]) {
+      await trigger.click();
+      const rows = trail.getByRole('listitem');
+      await expect(rows.locator('strong')).toHaveText(['Mystery deck', 'Mystery avatar']);
+      await expect(rows.locator('[data-mode="locked"] > svg')).toHaveCount(2);
+      await expect(trail.getByRole('progressbar', { name: 'Mystery deck' })).toBeVisible();
+      await trail.getByText('Mystery avatar', { exact: true }).tap();
+      await expect(trail).toBeVisible();
+      const bounds = (await trail.boundingBox())!;
+      const y = bounds.y + bounds.height / 2;
+      if (touch) await page.touchscreen.tap(2, y);
+      else await page.mouse.click(2, y);
+      await expect(trail).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+  });
+});
+
 test('remembers closed and unwrapped gifts across refreshes and opens the earned deck in Collection', async ({ page, context }) => {
   const file = path.resolve(__dirname, '../../backend/.env');
   test.skip(!existsSync(file), 'Requires local Supabase');
@@ -225,6 +254,75 @@ test('remembers closed and unwrapped gifts across refreshes and opens the earned
   }
 });
 
+for (const action of ['Close', 'Unwrap the deck', 'Leave unopened'] as const) {
+  test(`claims the first guest deck after choosing to ${action.toLowerCase()}`, async ({ page, context, browser, request }) => {
+    const file = path.resolve(__dirname, '../../backend/.env');
+    test.skip(!existsSync(file), 'Requires local Supabase');
+    const env = parse(readFileSync(file));
+    test.skip(env.SUPABASE_URL !== localAuth, 'Requires local Supabase');
+    const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
+    const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
+    const rival = await browser.newContext({ baseURL: origin });
+    const password = randomUUID() + 'X1!';
+    const users: string[] = [];
+    async function newAccount() {
+      const email = randomUUID() + '@example.test';
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error) throw error;
+      users.push(data.user!.id);
+      return { email, id: data.user!.id };
+    }
+    try {
+      const member = await newAccount(), claimant = await newAccount();
+      await signIn(rival, env.SUPABASE_ANON_KEY, member.email, password);
+      const key = randomUUID();
+      const login = await request.post(api + '/auth/guest', { data: { displayName: 'Guest', recoveryKey: key } });
+      expect(login.ok()).toBeTruthy();
+      const { session } = await login.json();
+      await context.addInitScript(key => {
+        localStorage.setItem('literati_guest_session', JSON.stringify({ type: 'guest', displayName: 'Guest', sessionId: key, createdAt: Date.now() }));
+      }, key);
+      const opponent = await rival.newPage();
+      const wire = await routeGameSocket(page), other = await routeGameSocket(opponent);
+      const hand = await finalHand(db, session.sessionId, member.id, false);
+      const [socket] = await Promise.all([enter(page, wire, hand.code), enter(opponent, other, hand.code)]);
+      socket.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
+        assignment: Object.fromEntries(hand.cards.map(card => [card, session.sessionId])) }));
+      const gift = page.getByRole('dialog');
+      await expect(gift.getByText('1 game', { exact: true })).toBeVisible({ timeout: 15000 });
+      if (action !== 'Leave unopened') await gift.getByRole('button', { name: action }).click();
+      if (action === 'Unwrap the deck') await expect(gift.getByRole('heading', { name: 'Impossible Hotel' })).toBeVisible();
+
+      if (action === 'Unwrap the deck') {
+        await page.route('**/api/rewards/claim', async route => {
+          await route.fetch();
+          await route.abort();
+        }, { times: 1 });
+      }
+      await signIn(context, env.SUPABASE_ANON_KEY, claimant.email, password);
+      const claim = page.waitForResponse(response => response.url().endsWith('/rewards/claim') && response.ok());
+      await page.goto('/');
+      const { progress } = await (await claim).json();
+      expect(progress.owned).toEqual(['impossible-hotel']);
+      expect(progress.unseen).toEqual(action === 'Leave unopened' ? ['impossible-hotel'] : []);
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Reward trail' })).toBeVisible();
+      if (action === 'Leave unopened') await expect(gift.getByRole('button', { name: 'Unwrap the deck' })).toBeVisible();
+      else await expect(gift).toHaveCount(0);
+
+      await page.goto('/settings');
+      await page.getByText('Collection', { exact: true }).click();
+      const deck = await _previewReward(page, 'Impossible Hotel', 'Decks');
+      await deck.getByRole('button', { name: 'Equip', exact: true }).click();
+      await expect(deck.getByText('Equipped', { exact: true })).toBeVisible();
+    } finally {
+      await rival.close();
+      await db.end();
+      for (const id of users) await admin.auth.admin.deleteUser(id);
+    }
+  });
+}
+
 test('saves ten guest finishes and equips earned rewards across two browsers', async ({ browser, request }) => {
   test.setTimeout(600000);
   const envFile = path.resolve(__dirname, '../../backend/.env');
@@ -270,7 +368,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
       const [socket, observer] = await Promise.all([enter(page, wire, code), enter(opponent, other, code)]);
       if (n === 1) {
         for (const newcomer of [page, opponent]) {
-          await expect(newcomer.locator('[style*="/cards/svg/"]').first()).toBeVisible();
+          await expect(newcomer.locator('[style*="/cards/svg/"]:visible').first()).toBeVisible();
         }
         await page.route('**/api/rewards/guest', (route) => route.fulfill({ status: 401, body: '{}' }));
         await spectator.goto('/game/' + code + '?spectatorToken=' + watch);
@@ -296,6 +394,8 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
             Object.keys(localStorage).some((key) => key.startsWith('literati.reward.receipt.')),
           ),
         ).toBe(false);
+        await expect(spectator.getByRole('dialog')).toHaveCount(0);
+        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
         await expect(page.getByRole('button', { name: 'Sign in to claim Impossible Hotel' })).toBeVisible({
           timeout: 10000,
         });
@@ -313,7 +413,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
         await expect(page.getByText('You earned Impossible Hotel for finishing your first game.')).toBeVisible({ timeout: 12000 });
         const trail = page.getByRole('list', { name: 'Reward trail' });
         await expect(trail.locator('small')).toHaveText(['1 game', '3 games', '5 games']);
-        await expect(trail.locator('strong')).toHaveText(['Impossible Hotel', 'Last Train Home', 'Sly']);
+        await expect(trail.locator('strong')).toHaveText(['Impossible Hotel', 'Mystery deck', 'Mystery avatar']);
       }
       if (n === 4) {
         await playRematch(socket, observer);
@@ -326,10 +426,11 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
           .toBe(5);
       }
       if (n === 9) {
-        await expect(page.getByText('One more game to unlock Monsoon Matchbox.')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByText('One more game to unlock your next reward.')).toBeVisible({ timeout: 15000 });
         await expect(page.getByRole('list', { name: 'Reward trail' }).locator('small')).toHaveText(['5 games', '10 games', '15 games']);
       }
       if (n === 10) {
+        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
         await expect(page.getByText('Monsoon Matchbox', { exact: true }).first()).toBeVisible({ timeout: 15000 });
         await expect(page.getByText('Sign in to equip', { exact: true })).toBeVisible();
       }
@@ -377,7 +478,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
     });
     expect(await again.json()).toMatchObject({
       added: 0,
-      progress: { total: 10, equipped: { avatarId: 'avatar-13', deckId: 'last-train-home' } },
+      progress: { total: 10, unseen: ['last-train-home', 'avatar-13'], equipped: { avatarId: 'avatar-13', deckId: 'last-train-home' } },
     });
     const fresh = await browser.newContext({ baseURL: origin });
     try {
@@ -640,11 +741,21 @@ test('unlocks Monsoon at ten and renders the same seven in each player’s equip
       socket.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
         assignment: Object.fromEntries(hand.cards.map(card => [card, owner.id])) }));
       if (total === 9) {
-        await expect(owner.page.getByText('One more game to unlock Monsoon Matchbox.')).toBeVisible({ timeout: 15000 });
+        await expect(owner.page.getByText('One more game to unlock your next reward.')).toBeVisible({ timeout: 15000 });
+        await expect(owner.page.getByRole('dialog')).toHaveCount(0);
+        const trail = owner.page.getByRole('list', { name: 'Reward trail' });
+        await expect(trail.locator('strong')).toHaveText(['Sly', 'Mystery deck', 'Mystery avatar']);
+        await expect(trail.locator('[data-mode="locked"] > svg')).toHaveCount(2);
+        await expect(trail.locator('[data-mode="thumbnail"]')).toHaveCount(1);
       } else {
-        const equip = owner.page.getByRole('button', { name: 'Equip Monsoon Matchbox', exact: true });
-        await equip.click();
-        await expect(equip).toHaveCount(0);
+        const gift = owner.page.getByRole('dialog');
+        await gift.getByRole('button', { name: 'Unwrap the deck' }).click();
+        await expect(gift.getByRole('heading', { name: 'Monsoon Matchbox' })).toBeVisible();
+        await gift.getByRole('button', { name: 'Collection' }).click();
+        const preview = owner.page.getByRole('region', { name: 'Preview Monsoon Matchbox' });
+        await preview.getByRole('button', { name: 'Equip', exact: true }).click();
+        await expect(preview.getByText('Equipped', { exact: true })).toBeVisible();
+        await expect(owner.page).toHaveURL(new RegExp('/game/' + hand.code + '$'));
       }
     }
     const hand = await finalHand(db, owner.id, opponent.id, false, 'avatar-1', 'remove_2s', false);
@@ -900,11 +1011,19 @@ for (const [name, rewardId, milestone, introCreature] of [
         const [socket] = await Promise.all([enter(guestPage, guestWire, hand.code), enter(ownerPage, ownerWire, hand.code)]);
         socket.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
           assignment: Object.fromEntries(hand.cards.map(card => [card, session.sessionId])) }));
-        const headline = count < milestone ? `One more game to unlock ${name}.`
+        const headline = count < milestone ? 'One more game to unlock your next reward.'
           : milestone === 60 ? 'Congratulations! You’ve unlocked every reward.' : `Unlocked ${name}`;
+        if (count === milestone) {
+          const gift = guestPage.getByRole('dialog');
+          await gift.getByRole('button', { name: kind === 'Decks' ? 'Unwrap the deck' : 'Meet your avatar' }).click();
+          await expect(gift.getByRole('heading', { name, exact: true })).toBeVisible();
+          await gift.getByRole('button', { name: 'Collection' }).click();
+        } else {
+          await guestPage.getByText('Collection', { exact: true }).click();
+          await _previewReward(guestPage, name, kind);
+        }
         await expect(guestPage.getByText(headline, { exact: true })).toBeVisible({ timeout: 15000 });
-        await guestPage.getByText('Collection', { exact: true }).click();
-        const item = await _previewReward(guestPage, name, kind);
+        const item = guestPage.getByRole('region', { name: 'Preview ' + name, exact: true });
         await expect(item.getByText(`${count} of ${milestone} games`)).toBeVisible();
         if (rewardId.startsWith('avatar-')) {
           await expect(item.getByText(messages[introCreature + '/preview'], { exact: true })).toBeVisible();

@@ -11,6 +11,8 @@
   },
   "rewards": {
     "allUnlocked": "¡Felicidades! Has desbloqueado todas las recompensas.",
+    "mysteryDeck": "Baraja misteriosa",
+    "mysteryAvatar": "Avatar misterioso",
     "trail": "Ruta de recompensas",
     "collected": "{{count}} de {{goal}} recompensas conseguidas",
     "earned": "Conseguido",
@@ -29,8 +31,8 @@
     "unlocked": "Has desbloqueado {{names}}",
     "signButton": "Iniciar sesión y guardar",
     "equipNamed": "Equipar {{name}}",
-    "towardReward": "{{count}} de {{goal}} partidas para desbloquear {{name}}",
-    "oneMoreReward": "Una partida más para desbloquear {{name}}.",
+    "towardReward": "{{count}} de {{goal}} partidas para desbloquear la próxima recompensa",
+    "oneMoreReward": "Una partida más para desbloquear la próxima recompensa.",
     "sly": {
       "preview": "Hola, tesoros. Cuidado con la cola.",
       "unlock": "Pssst. Soy Sly. Te has ganado un sitio entre mis anillos."

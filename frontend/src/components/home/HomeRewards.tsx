@@ -1,20 +1,16 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
 import { useLanguage } from '@/hooks/useLanguage';
-import type { RewardProgress } from '@/lib/api';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
-import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
-import { rewardName } from '@/lib/rewardNames';
-import { getLegendaryCreature } from '@/utils/avatar';
+import { trailRewardName } from '@/lib/rewardNames';
 import AccountControls from '../AccountControls';
-import RewardArt, { LockIcon } from '../RewardArt';
+import RewardArt from '../RewardArt';
+import RewardDialog from '../RewardDialog';
+import RewardGift, { type Reward } from '../RewardGift';
 import styles from './HomeRewards.module.css';
-
-type Reward = RewardProgress['catalog'][number];
 
 export default function HomeRewards() {
   useLanguage();
@@ -22,7 +18,6 @@ export default function HomeRewards() {
   const [trail, setTrail] = useState(false);
   const [later, setLater] = useState(false);
   const [selected, setSelected] = useState<Reward | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = useId();
   const pending = catalog.filter(row => progress?.unseen.includes(row.id));
@@ -31,14 +26,6 @@ export default function HomeRewards() {
   const open = !!gift || trail;
   const collected = catalog.filter(row => progress?.owned.includes(row.id)).length;
   const next = catalog.find(row => row.games > total);
-
-  useEffect(() => {
-    const modal = dialog.current;
-    if (!open || !modal) return;
-    modal.showModal();
-    const button = trigger.current;
-    return () => { modal.close(); button?.focus({ preventScroll: true }); };
-  }, [open]);
 
   function _markSeen() {
     if (gift && progress?.unseen.includes(gift.id)) acknowledge(gift.id);
@@ -57,10 +44,8 @@ export default function HomeRewards() {
       onClick={() => { setLater(true); setTrail(true); }}>
       <span aria-hidden="true" className={styles.medal}>♦</span>{t('rewards.trail')}
     </button>
-    {open && <dialog ref={dialog} className={styles.dialog} aria-labelledby={title}
-      onCancel={event => { event.preventDefault(); _close(); }}>
-      <button type="button" className={styles.close} aria-label={t('rewards.close')} onClick={_close}>×</button>
-      {gift ? <Gift key={gift.id} reward={gift} title={title} onOpen={() => {
+    {open && <RewardDialog title={title} onClose={_close} returnFocus={trigger} dismissOnBackdrop={!gift}>
+      {gift ? <RewardGift key={gift.id} reward={gift} title={title} onOpen={() => {
         setSelected(gift);
         _markSeen();
       }} onNext={!later && nextGift ? () => setSelected(nextGift) : undefined} /> : <>
@@ -75,12 +60,13 @@ export default function HomeRewards() {
             const earned = !!progress?.owned.includes(row.id);
             const claimable = !progress && total >= row.games;
             const current = next?.id === row.id;
-            const name = rewardName(row.id);
-            return <li key={row.id} data-state={earned || claimable ? 'earned' : current ? 'next' : 'locked'}>
+            const reached = earned || claimable;
+            const name = trailRewardName(row, reached);
+            return <li key={row.id} data-state={reached ? 'earned' : current ? 'next' : 'locked'}>
               <span className={styles.node} aria-label={t(claimable ? 'rewards.claimable' : earned ? 'rewards.earned' : current ? 'rewards.next' : 'rewards.locked')}>
-                {earned || claimable ? '✓' : current ? '♦' : <LockIcon />}
+                {reached ? '✓' : current ? '♦' : null}
               </span>
-              <div className={styles.rowArt}><RewardArt kind={row.kind} id={row.id} /></div>
+              <div className={styles.rowArt}><RewardArt kind={row.kind} id={row.id} mode={reached ? 'thumbnail' : 'locked'} /></div>
               <div className={styles.rowText}>
                 <small>{t('rewards.milestone', { count: row.games })}</small>
                 <strong>{name}</strong>
@@ -98,46 +84,6 @@ export default function HomeRewards() {
         </ol>
       </>}
       {confirmed > 0 && <p role="status" className={styles.saved}>{t('rewards.saved', { count: confirmed })}</p>}
-    </dialog>}
+    </RewardDialog>}
   </>;
-}
-
-function Gift({ reward, title, onOpen, onNext }: {
-  reward: Reward; title: string; onOpen: () => void; onNext?: () => void;
-}) {
-  const [opened, setOpened] = useState(false);
-  const creature = getLegendaryCreature(reward.id);
-  const deck = reward.kind === 'deck';
-  const name = rewardName(reward.id);
-  useEffect(() => () => stopLegendaryVoice('unlock'), []);
-
-  function _unwrap() {
-    onOpen();
-    setOpened(true);
-    if (creature) playLegendaryVoice(creature, 'unlock');
-  }
-
-  return <div className={styles.gift} data-open={opened} data-kind={reward.kind}>
-    <p className={styles.milestone}>{t('rewards.milestone', { count: reward.games })}</p>
-    <h2 id={title} aria-live="polite">{opened ? name : t(deck ? 'rewards.newDeck' : 'rewards.newAvatar')}</h2>
-    <div className={styles.giftBody}>
-      <div className={styles.stage}>
-        <div className={styles.halo} />
-        <div className={styles.prize}>
-          <RewardArt id={reward.id} kind={reward.kind} mode={opened ? 'unlock' : deck ? 'preview' : 'thumbnail'} />
-        </div>
-        {deck && <div className={styles.parcel} aria-hidden="true">
-          <div className={styles.wrapLeft} /><div className={styles.wrapRight} />
-          <div className={styles.seal}>♦</div>
-        </div>}
-      </div>
-      {opened && creature && <p className={styles.line} role="status">{t(`rewards.${creature}.unlock`)}</p>}
-      {opened ? <>
-        <Link className={styles.action} href={`/settings?reward=${encodeURIComponent(reward.id)}#collection`}>
-          {t('rewards.collection')}</Link>
-        {onNext && <button type="button" className={styles.nextGift} onClick={onNext}>{t('rewards.nextGift')}</button>}
-      </> : <button autoFocus type="button" className={styles.action} onClick={_unwrap}>
-        {t(deck ? 'rewards.unwrap' : 'rewards.meet')}</button>}
-    </div>
-  </div>;
 }

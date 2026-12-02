@@ -1,4 +1,4 @@
-import { getLegendaryCreature } from '@/utils/avatar';
+import { getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
 import { rewardName } from '@/lib/rewardNames';
 import Avatar from './Avatar';
 import PlayingCard from './PlayingCard';
@@ -8,10 +8,17 @@ import styles from './RewardArt.module.css';
 type Props = {
   id: string;
   kind: 'avatar' | 'deck';
-  mode?: 'thumbnail' | 'preview' | 'unlock';
+  mode?: 'thumbnail' | 'preview' | 'unlock' | 'locked';
 };
 
 export default function RewardArt({ id, kind, mode = 'thumbnail' }: Props) {
+  if (mode === 'locked') {
+    const mask = kind === 'avatar' ? `url("/creatures/platform/${getAvatarCreature(id, '')}.webp")` : undefined;
+    return <div className={styles.art} data-kind={kind} data-mode="locked" aria-hidden="true">
+      <span className={styles.silhouette} style={{ maskImage: mask }} />
+      <LockIcon />
+    </div>;
+  }
   const legendary = getLegendaryCreature(id);
   return (
     <div aria-hidden="true" className={styles.art} data-kind={kind} data-mode={mode}>

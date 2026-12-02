@@ -11,6 +11,8 @@
   },
   "rewards": {
     "allUnlocked": "おめでとうございます！すべての報酬を獲得しました。",
+    "mysteryDeck": "謎のデッキ",
+    "mysteryAvatar": "謎のアバター",
     "trail": "報酬の道のり",
     "collected": "{{goal}}個中{{count}}個を獲得",
     "earned": "獲得済み",
@@ -28,8 +30,8 @@
     "unlocked": "{{names}}を獲得しました",
     "signButton": "ログインして保存",
     "equipNamed": "{{name}}を装備",
-    "towardReward": "{{name}}まで {{count}} / {{goal}}戦",
-    "oneMoreReward": "あと1戦で{{name}}を獲得できます。",
+    "towardReward": "次の報酬まで {{count}} / {{goal}}戦",
+    "oneMoreReward": "あと1戦で次の報酬を獲得できます。",
     "sly": {
       "preview": "ごきげんよう、皆さま。しっぽにお気をつけて。",
       "unlock": "シーッ。わたくしはスライ。あなたなら、とぐろの中も特等席よ。"

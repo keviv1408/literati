@@ -6,6 +6,16 @@
   pointer-events: none;
 }
 .art[data-kind='avatar'] > :is(div, span) { width: auto; height: 100%; aspect-ratio: 1; max-width: 100%; }
+.art[data-mode='locked'] > * { grid-area: 1 / 1; }
+.silhouette { background-color: #77978a; }
+.art[data-kind='avatar'] > .silhouette { mask-size: contain; mask-position: center; mask-repeat: no-repeat; }
+.art[data-kind='deck'] > .silhouette {
+  height: 80%; aspect-ratio: 2 / 3; border-radius: .2rem; transform: rotate(-7deg);
+}
+.art[data-mode='locked'] > svg {
+  z-index: 1; width: 1.3rem; height: 1.3rem; padding: .17rem; border-radius: 50%;
+  color: #f6dfae; background-color: #15342b; box-shadow: 0 0 0 1px #aec1a9;
+}
 .fan { display: grid; place-items: center; width: 100%; height: 100%; }
 .fan > div {
   grid-area: 1 / 1;

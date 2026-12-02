@@ -20,3 +20,7 @@ export function rewardName(id: string) {
   if (AVATAR_IDS.includes(id)) return CREATURE_NAMES[getAvatarCreature(id, '')];
   return names[id] ?? id;
 }
+
+export function trailRewardName(reward: { id: string; kind: 'avatar' | 'deck' }, reached: boolean) {
+  return reached ? rewardName(reward.id) : t(reward.kind === 'deck' ? 'rewards.mysteryDeck' : 'rewards.mysteryAvatar');
+}
