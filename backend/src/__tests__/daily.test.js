@@ -88,6 +88,20 @@ describe('Daily voice window', () => {
     });
   });
 
+  it('uses one absolute cutoff when the player has 21 seconds left', async () => {
+    const expiry = Math.floor(Date.now() / 1000) + 21;
+    rpc.mockResolvedValueOnce({ data: { expires_at: expiry, claim_id: claimId } })
+      .mockResolvedValueOnce({ data: true });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room))
+      .mockResolvedValueOnce(jsonResponse({ token: 'final-seconds' }));
+
+    await joinRoom(player);
+    const properties = JSON.parse(fetchMock.mock.calls[1][1].body).properties;
+    expect(properties.exp).toBe(expiry);
+    expect(properties.eject_at_token_exp).toBe(true);
+    expect(properties.eject_after_elapsed).toBeUndefined();
+  });
+
   it('reuses the call on rejoin and switches both room and reservation when the roster changes', async () => {
     const changedKey = 'ABC123-abcdef0123456789abcdef0123456789';
     rpc.mockResolvedValue({ data: _window(), error: null });

@@ -74,6 +74,8 @@ declare
   period_start date;
   month_end bigint;
   existing public.voice_windows%rowtype;
+  admission_seconds constant integer := 20;
+  final_window_seconds constant integer := 60;
   grant_seconds integer;
   admission bigint;
   expiry bigint;
@@ -91,7 +93,7 @@ begin
   order by expires_at desc limit 1;
   if found then
     admission := coalesce(existing.admit_until, existing.expires_at);
-    if existing.claim_id is not null or admission - now_seconds < 2 then
+    if existing.claim_id is not null or (admission < existing.expires_at and admission - now_seconds < 2) then
       return jsonb_build_object('retry', true);
     end if;
     if p_legacy_token and admission < existing.expires_at then
@@ -109,9 +111,15 @@ begin
   into grant_seconds from public.voice_window_usage(period_start, now_seconds, null);
   if grant_seconds <= 0 then return null; end if;
 
-  -- A replay during the short admission period must still fit inside the same budget.
-  admission := case when p_legacy_token or grant_seconds <= 20 then now_seconds + grant_seconds
-                    else now_seconds + 20 end;
+  if p_legacy_token then
+    admission := now_seconds + grant_seconds;
+  elsif grant_seconds < final_window_seconds + admission_seconds then
+    -- An absolute cutoff makes the last minute usable without reserving another admission period.
+    grant_seconds := least(grant_seconds, final_window_seconds);
+    admission := now_seconds + grant_seconds;
+  else
+    admission := now_seconds + admission_seconds;
+  end if;
   expiry := now_seconds + grant_seconds;
   insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds,
     grant_id, admit_until, claim_id, claim_until)

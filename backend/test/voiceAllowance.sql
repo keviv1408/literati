@@ -50,7 +50,7 @@ begin
   insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds, claim_id, claim_until) values
     ((current_month - interval '1 month')::date, player, 'ABC123', 1, 1800, null, null),
     (current_month, player, 'ABC123', 1, 1800, null, null),
-    (current_month, player, 'ABC123', 2, 1723, null, null),
+    (current_month, player, 'ABC123', 2, 1740, null, null),
     (current_month, player, 'ABC123', next_month_epoch, 1800, abandoned_claim, 1);
 
   set local role service_role;
@@ -60,7 +60,7 @@ begin
   assert public.reserve_metered_voice_window(player, 'ABC123') = '{"retry":true}'::jsonb;
   assert not public.finish_voice_window(abandoned_claim, true);
   assert public.finish_voice_window(failed_claim, false);
-  assert (select sum(reserved_seconds) from public.voice_windows where account_id = player) = 3523;
+  assert (select sum(reserved_seconds) from public.voice_windows where account_id = player) = 3540;
 
   reservation := public.reserve_metered_voice_window(player, 'ABC123');
   retry_claim := (reservation->>'claim_id')::uuid;
@@ -78,10 +78,10 @@ begin
   insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds)
     values (current_month, filler, 'ABC125', 1, 1800);
   assert public.reserve_metered_voice_window(rival, 'ABC123') is null;
-  update public.voice_windows set reserved_seconds = 1723 where account_id = filler;
+  update public.voice_windows set reserved_seconds = 1740 where account_id = filler;
 
   assert public.reserve_metered_voice_window(rival, 'ABC123') is not null;
-  assert (select reserved_seconds from public.voice_windows where account_id = rival) = 77;
+  assert (select reserved_seconds from public.voice_windows where account_id = rival) = 60;
   assert (select sum(reserved_seconds) from public.voice_windows) = 540000;
   assert public.reserve_metered_voice_window(rival, 'ABC124') is null;
   assert public.reserve_metered_voice_window(player, 'ABC123') = jsonb_set(reservation, '{claim_id}', 'null'::jsonb);
@@ -189,6 +189,33 @@ begin
   assert public.reserve_metered_voice_window(player, 'NEWOLD') = legacy;
   assert (select count(*) from public.voice_windows where account_id = player) = 1;
   assert not has_function_privilege('anon', 'public.reserve_voice_window(uuid,text)', 'EXECUTE');
+end;
+$$;
+
+do $$
+declare
+  player uuid := gen_random_uuid();
+  today date := date_trunc('month', now() at time zone 'UTC')::date;
+  balance integer;
+  grant_data jsonb;
+  funded integer;
+begin
+  foreach balance in array array[1, 20, 21, 59, 60, 61, 79, 80, 81] loop
+    delete from public.voice_windows;
+    insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds)
+      values (today, player, 'SPENT1', 1, 1800), (today, player, 'SPENT2', 1, 1800 - balance);
+    grant_data := public.reserve_metered_voice_window(player, 'FINAL1');
+    select reserved_seconds into strict funded from public.voice_windows
+      where grant_id = (grant_data->>'claim_id')::uuid;
+    if balance < 80 then
+      assert not (grant_data ? 'call_seconds') and funded = least(balance, 60);
+      assert (grant_data->>'expires_at')::bigint =
+        (select expires_at from public.voice_windows where grant_id = (grant_data->>'claim_id')::uuid);
+    else
+      assert (grant_data->>'call_seconds')::integer = balance - 20 and funded = balance;
+    end if;
+    assert (public.voice_balance(player)->>'remainingSeconds')::integer = balance;
+  end loop;
 end;
 $$;
 
