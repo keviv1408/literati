@@ -146,6 +146,7 @@
     "leave": "Quitter le chat vocal",
     "guestHint": "Connecte-toi pour utiliser le chat vocal",
     "microphoneUnavailable": "Le micro est indisponible. Vérifie ton micro et les autorisations du navigateur, puis réessaie.",
+    "poolExhausted": "Literati a utilisé toutes ses minutes de chat vocal ce mois-ci. Tu peux quand même jouer. Le chat vocal sera de retour le mois prochain.",
     "allowanceExhausted": "Il ne reste plus assez de minutes de chat vocal ce mois-ci.",
     "retryJoin": "Attends un instant, puis essaie de rejoindre le chat vocal à nouveau.",
     "playersOnly": "Le chat vocal est réservé aux joueurs de ce salon.",

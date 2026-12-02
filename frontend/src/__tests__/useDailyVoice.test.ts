@@ -51,6 +51,7 @@ beforeEach(() => {
 });
 
 it.each([
+  [429, 'Voice allowance exhausted', 'Literati has used all its voice minutes for this month. You can still play. Voice chat returns next month.'],
   [403, 'Forbidden', 'Voice is only available to players in this room.'],
   [409, 'Voice unavailable', 'Voice is only available while this game is active.'],
   [500, 'Failed to join voice', 'Could not create a voice session right now.'],

@@ -431,6 +431,18 @@ describe('room lobby controls', () => {
     expect(screen.queryByText(/You’ve used all 60/)).toBeNull();
   });
 
+  it.each([
+    ['reserved', 'There aren’t enough voice minutes left this month.'],
+    ['exhausted', 'Literati has used all its voice minutes for this month. You can still play. Voice chat returns next month.'],
+  ])('shows the shared pool message when the pool is %s', async (poolStatus, message) => {
+    mockVoice.voiceEnabled = true;
+    mockGetVoiceBalance.mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600, poolStatus });
+    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]
+      .map(player => ({ ...player, isGuest: false })));
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.getByTestId('start-game-btn')).toBeEnabled();
+  });
+
   it('skips personal balance requests for spectators', async () => {
     mockVoice.voiceEnabled = true;
     await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]

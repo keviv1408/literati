@@ -7,6 +7,9 @@ const request = require('supertest');
 let mockUser = null;
 const mockGetGame = jest.fn();
 const mockJoinRoom = jest.fn();
+const mockRpc = jest.fn();
+
+jest.mock('../db/supabase', () => ({ getSupabaseClient: () => ({ rpc: mockRpc }) }));
 
 jest.mock('../middleware/auth', () => ({
   requireRegisteredUser: (req, res, next) => {
@@ -170,7 +173,13 @@ describe('voice route', () => {
     expect(mockJoinRoom).not.toHaveBeenCalled();
   });
 
-  it('returns 429 when the monthly voice allowance is exhausted', async () => {
+  it.each([
+    ['available', 'There is not enough time left in the monthly voice allowance.'],
+    ['reserved', 'There is not enough time left in the monthly voice allowance.'],
+    ['exhausted', 'Literati has used all its voice minutes for this month. You can still play. Voice chat returns next month.'],
+    [null, 'There is not enough time left in the monthly voice allowance.'],
+  ])('explains a denied voice join with pool status %s', async (status, message) => {
+    mockRpc.mockResolvedValue({ data: status });
     mockGetGame.mockReturnValue(buildGame());
     mockJoinRoom.mockResolvedValue(null);
 
@@ -180,6 +189,7 @@ describe('voice route', () => {
 
     expect(response.status).toBe(429);
     expect(response.body.error).toBe('Voice allowance exhausted');
+    expect(response.body.message).toBe(message);
     expect(response.body).not.toHaveProperty('meetingToken');
   });
 

@@ -147,6 +147,7 @@
     "leave": "Sair do chat de voz",
     "guestHint": "Entre na sua conta para usar o chat de voz",
     "microphoneUnavailable": "Microfone indisponível. Confira o microfone e as permissões do navegador e tente de novo.",
+    "poolExhausted": "O Literati já usou todos os minutos de voz deste mês. Você pode continuar jogando. O chat de voz volta no mês que vem.",
     "allowanceExhausted": "Não há minutos de voz suficientes neste mês.",
     "retryJoin": "Aguarde um momento e tente entrar no chat de voz de novo.",
     "playersOnly": "O chat de voz só está disponível para quem joga nesta sala.",

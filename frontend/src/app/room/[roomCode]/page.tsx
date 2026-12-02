@@ -219,7 +219,10 @@ export default function RoomLobbyPage({ params }: PageProps) {
   const canUseLobbyVoice = room?.status === 'waiting' && wsStatus === 'connected' && voiceEnabled &&
     hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isSpectator && !isKicked;
   const { balance: myVoiceBalance } = useVoiceBalance(canUseLobbyVoice ? bearerToken : null);
-  const voiceHelp = myVoiceBalance?.remainingSeconds === 0 ? t('voice.lobbyOutOfMinutes') : t('voice.lobbyHelp');
+  let voiceHelp = t('voice.lobbyHelp');
+  if (myVoiceBalance?.poolStatus === 'exhausted') voiceHelp = t('voice.poolExhausted');
+  else if (myVoiceBalance?.remainingSeconds === 0) voiceHelp = t('voice.lobbyOutOfMinutes');
+  else if (myVoiceBalance?.poolStatus === 'reserved') voiceHelp = t('voice.allowanceExhausted');
 
   // ── Host-transfer notification ─────────────────────────────────────────────
   // When the server broadcasts `host_changed`, display a dismissable banner
