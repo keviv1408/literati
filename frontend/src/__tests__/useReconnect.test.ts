@@ -147,7 +147,7 @@ describe('useReconnect', () => {
     rerender();
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current).toMatchObject({ sessionId: 'account', bearerToken: 'current-jwt', isGuest: false });
-    expect(mockValidateSession).toHaveBeenCalledWith('current-jwt');
+    expect(mockValidateSession).toHaveBeenCalledWith('current-jwt', expect.any(Function));
     expect(mockGetGuestBearerToken).not.toHaveBeenCalled();
   });
 
@@ -312,7 +312,7 @@ describe('useReconnect', () => {
       const { result } = renderHook(() => useReconnect());
 
       await waitFor(() => expect(result.current.status).toBe('ready'));
-      expect(mockGetGuestBearerToken).toHaveBeenCalledWith('GuestPlayer', 'client-sid');
+      expect(mockGetGuestBearerToken).toHaveBeenCalledWith('GuestPlayer', 'client-sid', expect.any(Function));
     });
 
     it('returns status="ready" after transparently re-creating the guest session', async () => {
@@ -377,7 +377,7 @@ describe('useReconnect', () => {
       renderHook(() => useReconnect());
 
       await waitFor(() =>
-        expect(mockGetGuestBearerToken).toHaveBeenCalledWith('GuestPlayer', 'client-sid')
+        expect(mockGetGuestBearerToken).toHaveBeenCalledWith('GuestPlayer', 'client-sid', expect.any(Function))
       );
     });
 
@@ -508,7 +508,7 @@ describe('useReconnect', () => {
       await waitFor(() => expect(result.current.status).toBe('ready'));
       expect(result.current.sessionId).toBe('server-sid');
       expect(result.current.bearerToken).toBe('new-token');
-      expect(mockValidateSession).toHaveBeenCalledWith('new-token');
+      expect(mockValidateSession).toHaveBeenCalledWith('new-token', expect.any(Function));
       expect(mockValidateSession).not.toHaveBeenCalledWith('old-token');
     });
 

@@ -143,6 +143,7 @@ describe('retryWithBackoff', () => {
 
     await jest.advanceTimersByTimeAsync(1);
     expect(signals[0].aborted).toBe(true);
+    expect(signals[0].reason.name).toBe('TimeoutError');
 
     await jest.advanceTimersByTimeAsync(60_000);
     expect(times).toEqual([0, ATTEMPT_TIMEOUT_MS + 1000]);

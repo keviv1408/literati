@@ -16,7 +16,9 @@ export function useVoiceBalance(token: string | null) {
       lastStarted = performance.now();
       const request = new AbortController();
       pending = request;
-      const timeout = window.setTimeout(() => request.abort(), 8000);
+      const timeout = window.setTimeout(() => {
+        request.abort(new DOMException('Request timed out', 'TimeoutError'));
+      }, 8000);
       try {
         const result = await getVoiceBalance(bearer, request.signal);
         if (pending === request) setResult({ token: bearer, balance: result });

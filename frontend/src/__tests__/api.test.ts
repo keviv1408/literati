@@ -3,6 +3,7 @@
  */
 
 import { trackEvent } from '@/lib/analytics';
+import { createApiErrorReport } from '@/lib/apiErrorReport';
 import type { CreateRoomPayload } from '@/types/room';
 
 const mockGetCachedToken = jest.fn<string | null, [string]>();
@@ -311,8 +312,55 @@ it('reports sanitized HTTP and network errors without changing what callers catc
     await expect(joinRoomVoice('ABC123', 'secret')).rejects.toMatchObject({ status: 403 });
     await expect(getRoomByCode('ABC123')).rejects.toBe(offline);
     expect(jest.mocked(trackEvent).mock.calls).toEqual([
-      ['api_error', { path: '/api/rooms/:code/voice/join', method: 'POST', status: 403 }],
       ['api_error', { path: '/api/rooms/:code', method: 'GET', status: 0 }],
+    ]);
+  } finally {
+    global.fetch = fetch;
+  }
+});
+
+it('reports exhausted operations independently and stays silent for recovered retries and expected responses', async () => {
+  const original = global.fetch;
+  const request = jest.fn();
+  global.fetch = request;
+  jest.mocked(trackEvent).mockClear();
+  async function lookup(statuses: number[]) {
+    const errors = createApiErrorReport();
+    for (const status of statuses) {
+      request.mockResolvedValueOnce({ ok: status === 200, status, json: async () => ({}) });
+      try {
+        await getRoomByCode('ABC123', undefined, errors.record);
+        return;
+      } catch {}
+    }
+    errors.finish();
+    errors.finish();
+  }
+  try {
+    await lookup([503, 200]);
+    await lookup([503, 404]);
+    await lookup([401]);
+    expect(trackEvent).not.toHaveBeenCalled();
+    await lookup([502, 503]);
+    await lookup([503, 503]);
+    await lookup([405]);
+    expect(jest.mocked(trackEvent).mock.calls.map(([, props]) => props?.status)).toEqual([503, 503, 405]);
+  } finally {
+    global.fetch = original;
+  }
+});
+
+it('counts a timed-out request and skips a request cancelled when leaving the page', async () => {
+  const fetch = global.fetch;
+  jest.mocked(trackEvent).mockClear();
+  try {
+    global.fetch = jest.fn((_url, init) => Promise.reject(init.signal.reason));
+    const deadline = AbortSignal.abort(new DOMException('Request timed out', 'TimeoutError'));
+    await expect(getRoomByCode('ABC123', deadline)).rejects.toBe(deadline.reason);
+    const navigation = AbortSignal.abort();
+    await expect(getRoomByCode('ABC123', navigation)).rejects.toBe(navigation.reason);
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([
+      ['api_error', { path: '/api/rooms/:code', status: 0, method: 'GET' }],
     ]);
   } finally {
     global.fetch = fetch;

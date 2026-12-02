@@ -13,7 +13,7 @@
  * for local development; set to the Railway/Fly.io URL in production).
  */
 
-import { trackEvent } from './analytics';
+import { captureApiError, type ApiErrorSink } from './apiErrorReport';
 import { getCachedToken, saveToken, clearToken } from './backendSession';
 import type {
   CreateRoomPayload,
@@ -80,9 +80,9 @@ export function analyticsApiPath(path: string): string {
 
 async function apiFetch<T>(
   path: string,
-  init: RequestInit & { token?: string }
+  init: RequestInit & { token?: string; report?: ApiErrorSink }
 ): Promise<T> {
-  const { token, headers: extraHeaders, ...rest } = init;
+  const { token, report = captureApiError, headers: extraHeaders, ...rest } = init;
 
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
@@ -91,14 +91,20 @@ async function apiFetch<T>(
   };
 
   function _reportFailure(status: number) {
-    trackEvent('api_error', { path: analyticsApiPath(path), status, method: rest.method ?? 'GET' });
+    const route = analyticsApiPath(path);
+    const expectedMissing = status === 404 && ['/api/rooms/:code', '/api/rooms/invite/:inviteCode',
+      '/api/stats/game-summary/:code', '/api/stats/profile/:id', '/api/stats/profile/by-username/:username'].includes(route);
+    const expectedQuota = status === 429 && ['/api/rooms/:code/voice/join', '/api/taunts/me/:outcome/:slot'].includes(route);
+    const expected = [400, 401, 403, 409, 410, 422].includes(status) || expectedMissing || expectedQuota;
+    report(expected ? null : { path: route, status, method: rest.method ?? 'GET' });
   }
 
   let res: Response;
+  report(null);
   try {
     res = await fetch(`${HTTP_API_URL}${path}`, { ...rest, headers });
   } catch (error) {
-    if (!rest.signal?.aborted) _reportFailure(0);
+    if (!rest.signal?.aborted || rest.signal.reason?.name === 'TimeoutError') _reportFailure(0);
     throw error;
   }
 
@@ -116,6 +122,7 @@ async function apiFetch<T>(
     throw new ApiError(res.status, message, body);
   }
 
+  report(null);
   return res.json() as Promise<T>;
 }
 
@@ -135,7 +142,7 @@ interface GuestAuthResponse {
   sessionTtlMs: number;
 }
 
-let _inflightGuestAuth: { key: string; promise: Promise<string> } | null = null;
+let _inflightGuestAuth: { key: string; promise: Promise<string>; reports: Set<ApiErrorSink> } | null = null;
 
 /**
  * Return a valid backend bearer token for the given guest display name.
@@ -147,6 +154,7 @@ let _inflightGuestAuth: { key: string; promise: Promise<string> } | null = null;
 export function getGuestBearerToken(
   displayName: string,
   recoveryKey?: string | null,
+  report: ApiErrorSink = captureApiError,
 ): Promise<string> {
   // 1. Check cache — avoids a network round-trip on every action.
   const cached = getCachedToken(displayName, recoveryKey);
@@ -156,9 +164,14 @@ export function getGuestBearerToken(
   // double-running an effect, two hooks mounting together) would otherwise
   // each mint their own server session before the first one is cached.
   const key = `${displayName}\u0000${recoveryKey ?? ''}`;
-  if (_inflightGuestAuth?.key === key) return _inflightGuestAuth.promise;
+  if (_inflightGuestAuth?.key === key) {
+    _inflightGuestAuth.reports.add(report);
+    return _inflightGuestAuth.promise;
+  }
 
+  const reports = new Set([report]);
   const promise = apiFetch<GuestAuthResponse>('/api/auth/guest', {
+    report: failure => reports.forEach(notify => notify(failure)),
     method: 'POST',
     body: JSON.stringify({
       displayName,
@@ -173,7 +186,7 @@ export function getGuestBearerToken(
       if (_inflightGuestAuth?.promise === promise) _inflightGuestAuth = null;
     });
 
-  _inflightGuestAuth = { key, promise };
+  _inflightGuestAuth = { key, promise, reports };
   return promise;
 }
 
@@ -336,9 +349,9 @@ export async function createRoom(
  *
  * Public completed-game summary with per-player declaration and ask metrics.
  */
-export async function getGameSummary(roomCode: string): Promise<GameSummaryResponse> {
+export async function getGameSummary(roomCode: string, report?: ApiErrorSink): Promise<GameSummaryResponse> {
   return apiFetch<GameSummaryResponse>(`/api/stats/game-summary/${roomCode.toUpperCase()}`, {
-    method: 'GET',
+    method: 'GET', report,
   });
 }
 
@@ -352,9 +365,10 @@ export async function abandonLobby(code: string, token: string): Promise<void> {
  */
 export async function getRoomByCode(
   code: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  report?: ApiErrorSink,
 ): Promise<{ room: Room; inviteLink?: string }> {
-  return apiFetch(`/api/rooms/${code.toUpperCase()}`, { method: 'GET', signal });
+  return apiFetch(`/api/rooms/${code.toUpperCase()}`, { method: 'GET', signal, report });
 }
 
 /**
@@ -441,10 +455,10 @@ export interface MeResponse {
  * @throws ApiError(other) on unexpected server errors.
  * @throws Error on network failures.
  */
-export async function validateSession(token: string): Promise<MeResponse> {
+export async function validateSession(token: string, report?: ApiErrorSink): Promise<MeResponse> {
   return apiFetch<MeResponse>('/api/auth/me', {
     method: 'GET',
-    token,
+    token, report,
   });
 }
 
@@ -545,6 +559,6 @@ export interface RewardProgress {
   owned: string[];
   unseen: string[];
 }
-export function rewardRequest<T>(path:string, token:string, method='GET', body?:unknown) {
-  return apiFetch<T>('/api/rewards/' + path, {token, method, body: body === undefined ? undefined : JSON.stringify(body)});
+export function rewardRequest<T>(path:string, token:string, method='GET', body?:unknown, report?: ApiErrorSink) {
+  return apiFetch<T>('/api/rewards/' + path, {token, method, report, body: body === undefined ? undefined : JSON.stringify(body)});
 }

@@ -53,6 +53,7 @@ import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
 import { clearToken, getCachedToken } from '@/lib/backendSession';
 import { getGuestBearerToken, validateSession, ApiError, type MeResponse } from '@/lib/api';
+import { ignoreRetryFailure } from '@/lib/apiErrorReport';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -136,7 +137,7 @@ export function useReconnect(): ReconnectResult {
 
     if (typeof identity === 'string') {
       if (!accountToken) return;
-      validateSession(accountToken).then(me => {
+      validateSession(accountToken, ignoreRetryFailure).then(me => {
         if (cancelled) return;
         if (me.isGuest || me.id !== identity) throw new ApiError(401, 'Account mismatch');
         setValidated({
@@ -176,7 +177,7 @@ export function useReconnect(): ReconnectResult {
           const cachedToken = getCachedToken(name, sessionId);
           if (cachedToken) {
             try {
-              const me = await validateSession(cachedToken);
+              const me = await validateSession(cachedToken, ignoreRetryFailure);
               _acceptGuest(cachedToken, me);
               return;
             } catch (err) {
@@ -191,9 +192,9 @@ export function useReconnect(): ReconnectResult {
             }
           }
 
-          const freshToken = await getGuestBearerToken(name, sessionId);
+          const freshToken = await getGuestBearerToken(name, sessionId, ignoreRetryFailure);
           if (cancelled) return;
-          const me = await validateSession(freshToken);
+          const me = await validateSession(freshToken, ignoreRetryFailure);
           _acceptGuest(freshToken, me);
         } catch {
           if (cancelled) return;

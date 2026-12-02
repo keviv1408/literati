@@ -13,6 +13,7 @@ import BackToHomeButton from '@/components/BackToHomeButton';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getRoomByCode, getGameSummary, ApiError } from '@/lib/api';
+import { createApiErrorReport } from '@/lib/apiErrorReport';
 import { gamePath, roomPath } from '@/lib/appPaths';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
@@ -173,12 +174,16 @@ function PlayerGame({ params }: PageProps) {
     if (roomCode === null) return;
     if (!ROOM_CODE_RE.test(roomCode)) { setInvalidFormat(true); setLoading(false); return; }
     let attempt = 0;
-    const unreachableTimer = setTimeout(() => setServerUnreachable(true), _SERVER_UNREACHABLE_MS);
+    const errors = createApiErrorReport();
+    const unreachableTimer = setTimeout(() => {
+      errors.finish();
+      setServerUnreachable(true);
+    }, _SERVER_UNREACHABLE_MS);
     const cancel = retryWithBackoff(async (signal) => {
       attempt += 1;
       if (attempt > 1) setRoomRetrying(true);
       try {
-        const { room: fetched } = await getRoomByCode(roomCode, signal);
+        const { room: fetched } = await getRoomByCode(roomCode, signal, errors.record);
         if (signal.aborted) return false;
         clearTimeout(unreachableTimer);
         if (fetched.status === 'starting') return false;
@@ -268,17 +273,19 @@ function PlayerGame({ params }: PageProps) {
 
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const errors = createApiErrorReport();
     let attempt = 0;
 
     const loadSummary = async () => {
       attempt += 1;
       try {
-        const summary = await getGameSummary(roomCode);
+        const summary = await getGameSummary(roomCode, errors.record);
         if (!cancelled) {
           setGameSummary(summary);
         }
       } catch {
-        if (cancelled || attempt >= 5) return;
+        if (cancelled) return;
+        if (attempt >= 5) { errors.finish(); return; }
         retryTimer = setTimeout(loadSummary, attempt === 1 ? 300 : 1000);
       }
     };

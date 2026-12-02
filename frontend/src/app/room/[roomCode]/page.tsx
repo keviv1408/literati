@@ -44,6 +44,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import NotFoundPage from '@/components/NotFoundPage';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import { abandonLobby, getRoomByCode, ApiError } from '@/lib/api';
+import { createApiErrorReport } from '@/lib/apiErrorReport';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
 import { trackEvent } from '@/lib/analytics';
@@ -375,9 +376,10 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
       if (!isAndroidBuild()) return;
     }
 
+    const errors = createApiErrorReport();
     return retryWithBackoff(async signal => {
       try {
-        const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal);
+        const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal, errors.record);
         if (signal.aborted) return true;
         if (fetched.status === 'in_progress') {
           router.replace(gamePath(fetched.code));
@@ -399,7 +401,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
       attemptTimeoutMs: 15_000,
       maxAttempts: 4,
       onRetry: () => { if (!cached) setLookup('retrying'); },
-      onExhausted: () => { if (!cached) setLookup('error'); },
+      onExhausted: () => { errors.finish(); if (!cached) setLookup('error'); },
     });
   }, [roomCode, invalidCode, kickedOnEntry, isKicked, router, lookupAttempt]);
 
