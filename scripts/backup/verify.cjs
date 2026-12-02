@@ -1,0 +1,156 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { createRequire } = require('node:module');
+const backend = createRequire(require.resolve('../../backend/package.json'));
+const { Client } = backend('pg');
+const { WaveFile } = backend('wavefile');
+const { getSupabaseClient } = backend('./src/db/supabase');
+const {
+  GAME_SNAPSHOT_FIELDS, readGameSnapshot, restoreGameState, serializeForPlayer,
+} = backend('./src/game/gameState');
+const { getPublicSeatNames } = backend('./src/sessions/accountProfile');
+const { getRewardProgress } = backend('./src/services/rewards');
+const { getTauntSlots } = backend('./src/services/customTaunts');
+
+async function _access(sql) {
+  const { rows: [access] } = await sql.query(`
+    select has_function_privilege('literati_game_writer',
+             'public.save_game_update(uuid,uuid,int,uuid,jsonb,jsonb,public.room_status)', 'EXECUTE') as can_save,
+           has_column_privilege('literati_game_writer','public.rooms','game_state','UPDATE') as can_checkpoint,
+           has_column_privilege('authenticated','public.rooms','game_state','SELECT') as exposes_checkpoint,
+           (select count(distinct f.proname) = 2 from pg_trigger t join pg_proc f on f.oid = t.tgfoid
+            where t.tgrelid = 'auth.users'::regclass and t.tgenabled in ('A','O')
+              and f.pronamespace = 'public'::regnamespace and f.proname in ('initialize_user_stats','initialize_user_profile')
+           ) as signup_triggers
+  `);
+  assert.deepEqual(access, { can_save: true, can_checkpoint: true, exposes_checkpoint: false, signup_triggers: true });
+  return true;
+}
+
+async function _game(sql, api) {
+  const { rows: [candidate] } = await sql.query(`
+    select id from public.rooms where status in ('in_progress', 'completed') and game_state is not null
+    order by (game_sequence > checkpoint_sequence) desc, (status = 'in_progress') desc, updated_at desc limit 1
+  `);
+  if (!candidate) return false;
+  const { data: room, error } = await api.from('rooms').select(`id,code,status,${GAME_SNAPSHOT_FIELDS}`)
+    .eq('id', candidate.id).single();
+  if (error) throw error;
+  const snapshot = readGameSnapshot(room);
+  const names = await getPublicSeatNames(api, snapshot.players);
+  const game = restoreGameState(snapshot, room.code, room.id, names);
+  const seat = game.players.find(player => !player.isBot) ?? game.players[0];
+  const view = serializeForPlayer(game, seat.playerId);
+  assert.equal(view.gameState.status, room.status === 'in_progress' ? 'active' : 'completed');
+  assert.ok([6, 8].includes(view.playerCount));
+  assert.equal(view.players.length, view.playerCount);
+  assert.deepEqual(view.myHand, snapshot.hands[seat.playerId]);
+  assert.equal(view.askHistory.length, (snapshot.moveHistory ?? []).filter(move => move.type === 'ask').length);
+  return room.game_sequence > room.checkpoint_sequence ? 'checkpoint and journal replayed' : 'checkpoint opened';
+}
+
+async function _account(sql, api) {
+  const { rows: [account] } = await sql.query(`
+    select u.id, p.display_name, i.provider from auth.identities i join auth.users u on u.id = i.user_id
+    left join public.user_profiles p on p.id = u.id
+    where not coalesce(u.is_anonymous, false) and u.deleted_at is null order by u.id, i.provider limit 1
+  `);
+  if (!account) return false;
+  const { data: { user }, error } = await api.auth.admin.getUserById(account.id);
+  if (error) throw error;
+  assert.equal(user.id, account.id);
+  assert.ok(user.identities?.some(identity => identity.user_id === user.id && identity.provider === account.provider));
+  const profile = await api.from('user_profiles').select('id,display_name').eq('id', user.id).single();
+  if (profile.error) throw profile.error;
+  assert.ok(account.display_name);
+  assert.equal(profile.data.id, user.id);
+  assert.equal(profile.data.display_name, account.display_name);
+  return true;
+}
+
+async function _rewards(sql, api) {
+  const { rows: [stats] } = await sql.query(`
+    select s.user_id, s.games_played, s.games_completed, s.wins, s.losses,
+           s.declarations_correct, s.declarations_incorrect, s.declarations_attempted,
+           p.deck_id, p.avatar_id,
+           (select count(*)::int from public.reward_finishes f
+            where f.credited_account = s.user_id and f.receipt is not null) as claimed
+    from public.user_stats s join public.user_profiles p on p.id = s.user_id
+    order by s.games_completed desc, claimed desc, s.user_id limit 1
+  `);
+  if (!stats) return false;
+  const { user_id, deck_id, avatar_id, claimed, ...counters } = stats;
+  const result = await api.from('user_stats').select(Object.keys(counters).join(',')).eq('user_id', user_id).single();
+  if (result.error) throw result.error;
+  assert.deepEqual(result.data, counters);
+  assert.ok(counters.games_completed <= counters.games_played);
+  assert.ok(counters.wins + counters.losses <= counters.games_completed);
+  const total = counters.games_completed + claimed;
+  const { rows: unlocked } = await sql.query(`
+    select c.id, r.reward_id is null as unseen from public.reward_catalog c
+    left join public.reward_reveals r on r.reward_id = c.id and r.account_id = $1
+    where c.games <= $2 order by c.games
+  `, [user_id, total]);
+  const progress = await getRewardProgress(api, user_id);
+  assert.equal(progress.total, total);
+  assert.deepEqual(progress.owned, unlocked.map(row => row.id));
+  assert.deepEqual(progress.unseen, unlocked.filter(row => row.unseen).map(row => row.id));
+  assert.deepEqual(progress.equipped, { avatarId: avatar_id ?? 'avatar-1', deckId: deck_id });
+  return unlocked.length ? true : false;
+}
+
+async function _taunt(sql, api) {
+  const { rows: [taunt] } = await sql.query(`
+    select user_id, outcome, slot, text, audio_path from public.user_taunts
+    where audio_path is not null order by user_id, outcome, slot limit 1
+  `);
+  if (!taunt) return false;
+  const slots = await getTauntSlots(taunt.user_id, api);
+  const slot = slots.find(item => item.outcome === taunt.outcome && item.slot === taunt.slot);
+  assert.equal(slot.text, taunt.text);
+  assert.equal(slot.audioUrl, api.storage.from('custom-taunts').getPublicUrl(taunt.audio_path).data.publicUrl);
+  assert.equal(new URL(slot.audioUrl).origin, new URL(process.env.SUPABASE_URL).origin);
+  const response = await fetch(slot.audioUrl, { redirect: 'error', signal: AbortSignal.timeout(30000) });
+  assert.equal(response.status, 200);
+  const audio = new WaveFile(new Uint8Array(await response.arrayBuffer()));
+  assert.ok(audio.getSamples().length > 0);
+  return true;
+}
+
+async function _main() {
+  assert.ok(process.env.PGDATABASE);
+  const connection = /^postgres(ql)?:\/\//.test(process.env.PGDATABASE)
+    ? { connectionString: process.env.PGDATABASE } : {};
+  const sql = new Client({ ...connection, connectionTimeoutMillis: 15000, statement_timeout: 30000 });
+  const api = getSupabaseClient();
+  await sql.connect();
+  try {
+    for (const [description, check] of [
+      ['Writer grants, checkpoint privacy and signup triggers', _access],
+      ['Saved game', _game], ['Account, Auth identity and profile', _account],
+      ['Player stats and unlocked rewards', _rewards], ['Custom taunt WAV playback', _taunt],
+    ]) {
+      try {
+        const result = await check(sql, api);
+        if (result) {
+          console.log(`${description}: passed${typeof result === 'string' ? ' (' + result + ')' : ''}`);
+        } else {
+          console.log(`${description}: incomplete (no qualifying saved record)`);
+          if (!process.exitCode) process.exitCode = 2;
+        }
+      } catch {
+        // Database and SDK exceptions can include the entire player record.
+        console.error(`${description}: failed`);
+        process.exitCode = 1;
+      }
+    }
+  } finally {
+    await sql.end();
+  }
+}
+
+_main().catch(() => {
+  console.error('Could not connect to the restore target. Check database and API settings.');
+  process.exitCode = 1;
+});
