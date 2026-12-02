@@ -8,9 +8,9 @@ export default function LanguageControl({ value, label, onChange = selectLanguag
 } = {}) {
   const language = useLanguage();
   return (
-    <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
-      {label ?? t('shared.language')}
-      <select className="min-h-11 min-w-11 rounded-md border border-sage bg-felt px-3 py-2 text-paper"
+    <label className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <span className="wrap-normal">{label ?? t('shared.language')}</span>
+      <select className="min-h-11 max-w-full grow rounded-md border border-sage bg-felt px-3 py-2 text-paper"
         value={value ?? language} onChange={event => onChange(resolveLanguage(event.target.value))}>
         <option lang="en" value="en">{t('shared.english')}</option>
         <option lang="ja" value="ja">{t('shared.japanese')}</option>

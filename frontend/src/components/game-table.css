@@ -456,13 +456,55 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   height: 2.75rem;
   pointer-events: none;
 }
-.header-voice-hint {
-  max-width: 6rem;
-  color: #b7c6d1;
-  font-size: 0.75rem;
-  line-height: 1.2;
-  text-align: end;
+.voice-signin-trigger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border-radius: .625rem;
 }
+.voice-signin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  padding: .375rem .625rem;
+  border-radius: .625rem;
+  background: #1b3c3c;
+  color: #c4eee2;
+  box-shadow: inset 0 0 0 1px #40625f;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.voice-signin-pill svg { flex: none; }
+.voice-signin-trigger:hover .voice-signin-pill { background: #28504c; }
+.voice-signin-trigger:active .voice-signin-pill { background: #14332f; }
+.voice-signin-trigger:focus-visible, .voice-signin-dialog button:focus-visible {
+  outline: 2px solid #a5eddf;
+  outline-offset: 2px;
+}
+.voice-signin-dialog {
+  width: min(21rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 1.25rem;
+  border: 1px solid #465967;
+  border-radius: 1rem;
+  background: #15232f;
+  color: #ecf0f4;
+  box-shadow: 0 12px 36px #02080f70;
+}
+.voice-signin-dialog::backdrop { background: #040e17b8; }
+.voice-signin-dialog h2 { font-size: 1.125rem; font-weight: 650; }
+.voice-signin-dialog > p { margin: .375rem 0 1rem; color: #cfdae1; font-size: .875rem; text-wrap: pretty; }
+.voice-signin-dialog section button {
+  background: #b3e5d8;
+  color: #102e29;
+  border: 0;
+  font-weight: 600;
+}
+.voice-signin-dialog section button:hover:enabled { background: #cdf3e9; }
+.voice-signin-stay { width: 100%; min-height: 2.75rem; margin-top: .375rem; border-radius: .5rem; font-size: .875rem; }
+.voice-signin-stay:hover { background: #20303c; }
 .voice-button {
   display: grid;
   place-items: center;
@@ -495,8 +537,8 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   text-align: end;
 }
 @media (max-width: 26rem) {
-  .player-header:has(.header-voice-actions, .header-voice-hint) { grid-template-columns: auto 1fr auto; }
-  .player-header:has(.header-voice-actions, .header-voice-hint) .header-score { justify-self: center; gap: 0.3rem; }
+  .player-header:has(.header-voice-actions, .voice-signin-trigger) { grid-template-columns: auto 1fr auto; }
+  .player-header:has(.header-voice-actions, .voice-signin-trigger) .header-score { justify-self: center; gap: 0.3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .voice-button { transition: none; }

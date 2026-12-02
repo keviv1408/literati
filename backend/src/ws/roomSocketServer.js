@@ -58,6 +58,8 @@
  * 4005 — Room not accepting connections
  * 4007 — Game already started
  * 4009 — Room is full
+ * 4011 — Game completed
+ * 4012 — Game abandoned
  * 4500 — Temporary admission failure
  * 4010 — Kicked by host
  */
@@ -1566,7 +1568,9 @@ function attachRoomSocketServer(httpServer) {
       return;
     }
     if (dbRoom.status !== 'waiting') {
-      closeWithNotice(ws, 4005, dbRoom.status === 'cancelled' ? 'Lobby closed' : 'Room not accepting connections');
+      if (dbRoom.status === 'completed') closeWithNotice(ws, 4011, 'Game completed');
+      else if (dbRoom.status === 'abandoned') closeWithNotice(ws, 4012, 'Game abandoned');
+      else closeWithNotice(ws, 4005, dbRoom.status === 'cancelled' ? 'Lobby closed' : 'Room not accepting connections');
       return;
     }
 

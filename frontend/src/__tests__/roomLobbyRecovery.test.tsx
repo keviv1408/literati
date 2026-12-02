@@ -376,6 +376,29 @@ describe('room lobby invite link', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/');
   });
 
+  it.each([
+    ['abandoned', 'Game ended early'],
+    ['completed', 'Game finished'],
+    ['cancelled', 'Lobby closed'],
+  ])('shows the %s room state before asking a guest to join', async (status, heading) => {
+    window.localStorage.clear();
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, status } });
+    _renderPage();
+    expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+    expect(screen.queryByTestId('join-name-input')).toBeNull();
+    expect(screen.queryByTestId('connection-error-retry-btn')).toBeNull();
+    expect(mockSocketCalls.every(call => !call.roomCode)).toBe(true);
+  });
+
+  it.each([[4011, 'Game finished'], [4012, 'Game ended early']] as const)(
+    'shows the final room state if admission closes with %i', async (stopCode, heading) => {
+      await _renderConnecting();
+      _drive({ wsStatus: 'error', stopCode });
+      expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
+      expect(screen.queryByTestId('connection-error-retry-btn')).toBeNull();
+    },
+  );
+
   it('follows the invite to the game if the host starts during admission', async () => {
     await _renderConnecting();
     _drive({ wsStatus: 'error', stopCode: 4007 });

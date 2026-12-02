@@ -81,6 +81,10 @@ jest.mock('@/hooks/useReconnect', () => {
 const mockGetRoomByCode = jest.fn();
 const mockGetGameSummary = jest.fn();
 const mockJoinRoomVoice = jest.fn();
+const mockSignInWithOAuth = jest.fn();
+jest.mock('@/lib/supabase/client', () => ({
+  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
+}));
 const mockCreateVoiceCall = jest.fn();
 jest.mock('@daily-co/daily-js', () => ({ __esModule: true, default: { createCallObject: () => mockCreateVoiceCall() } }));
 const mockFetch = jest.fn().mockResolvedValue({
@@ -764,7 +768,10 @@ describe('GamePage — in_progress game view', () => {
     expect(screen.queryByTestId('voice-audio-layer')).toBeNull();
   });
 
-  it('shows seated guests a sign-in hint only when the game enables voice', async () => {
+  it('lets an eligible guest keep playing or start Google sign-in for voice', async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    mockSignInWithOAuth.mockResolvedValue({ error: null });
     mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'guest', isGuest: true, displayName: 'Me', errorMessage: null, retry: jest.fn() };
     const guest = makePlayer('me', 'Me', 1, 0);
     const member = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
@@ -773,13 +780,46 @@ describe('GamePage — in_progress game view', () => {
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
     act(() => { openWs(); sendWsMessage(init); });
-    expect(screen.queryByText('Sign in to use voice')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in for voice' })).toBeNull();
     act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }));
-    expect(screen.queryByText('Sign in to use voice')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in for voice' })).toBeNull();
     act(() => sendWsMessage({ type: 'game_players', players: [guest, member, secondMember] }));
-    expect(screen.getByText('Sign in to use voice')).toBeVisible();
+    const signIn = screen.getByRole('button', { name: 'Sign in for voice' });
+    fireEvent.click(signIn);
+    const dialog = screen.getByRole('dialog', { name: 'Voice chat' });
+    expect(dialog).toHaveAccessibleDescription(/Signing in leaves this game/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep playing' }));
+    expect(dialog).not.toBeVisible();
+    expect(mockSignInWithOAuth).not.toHaveBeenCalled();
+    fireEvent.click(signIn);
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in with Google' })));
+    expect(mockSignInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: new URL('/auth/callback', window.location.origin).href },
+    });
     expect(screen.queryByRole('button', { name: /join voice/i })).toBeNull();
     expect(mockJoinRoomVoice).not.toHaveBeenCalled();
+  });
+
+  it('opens browser sign-in for an Android guest at a voice table', async () => {
+    const env = jest.replaceProperty(process, 'env', { ...process.env, NEXT_PUBLIC_BUILD_TARGET: 'android' });
+    try {
+      mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'guest', isGuest: true, displayName: 'Me', errorMessage: null, retry: jest.fn() };
+      const init = makeGameInit('me', [
+        makePlayer('me', 'Me', 1, 0),
+        { ...makePlayer('other', 'Ada', 2, 1), isGuest: false },
+        { ...makePlayer('another', 'Lin', 1, 2), isGuest: false },
+      ]);
+      render(<GamePage params={makeParams('ABC123')} />);
+      await screen.findByTestId('game-view');
+      act(() => { openWs(); sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }); });
+      const link = screen.getByRole('link', { name: 'Sign in for voice' });
+      expect(new URL(link.getAttribute('href')!).pathname).toBe('/settings');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull();
+    } finally {
+      env.restore();
+    }
   });
 
   it.each([1, 2] as const)('shows team %i first for a player on that team', async (teamId) => {
