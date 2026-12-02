@@ -1,11 +1,18 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountProvider, useAccount } from '@/contexts/AccountContext';
 import PlayerSettingsPage from '@/app/settings/page';
 import TranslationProvider from '@/components/TranslationProvider';
+import VoiceBalance from '@/components/VoiceBalance';
+import { getVoiceBalance } from '@/lib/api';
 import { i18n, selectLanguage } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api'),
+  getVoiceBalance: jest.fn().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 }),
+}));
 
 jest.mock('@/lib/supabase/client', () => ({ getSupabaseBrowserClient: jest.fn() }));
 
@@ -17,9 +24,10 @@ function Settings() {
 
 it('requires sign-in before showing private settings to a direct visitor', () => {
   render(<PlayerSettingsPage />);
-  expect(screen.getByRole('heading', { name: 'Player settings' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Player profile' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
   expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Voice time left this month' })).toBeNull();
   expect(screen.queryByText('Custom taunts')).toBeNull();
 });
 
@@ -48,21 +56,25 @@ it('saves the signed-in profile and restores its defaults with a different devic
       return { select, update };
     },
     auth: { onAuthStateChange: (callback: (event: AuthChangeEvent, session: Session) => void) => {
-      callback('SIGNED_IN', { user: { id: 'member', user_metadata: { full_name: 'Google name' } } } as Session);
+      callback('SIGNED_IN', { access_token: 'member-token', user: { id: 'member', user_metadata: { full_name: 'Google name' } } } as Session);
       return { data: { subscription: { unsubscribe: jest.fn() } } };
     } },
   };
   (getSupabaseBrowserClient as jest.Mock).mockReturnValue(client);
   const first = render(<AccountProvider><TranslationProvider><Settings /></TranslationProvider></AccountProvider>);
   const name = await screen.findByDisplayValue('Original');
+  const meter = await screen.findByRole('meter', { name: 'Voice time left this month' });
+  expect(meter).toHaveAttribute('aria-valuetext', '56 min of 60 min left this month');
+  expect(screen.getByText('56 min')).toBeVisible();
+  expect(screen.queryByText('56 min of 60 min left this month')).toBeNull();
   fireEvent.change(name, { target: { value: '  Ada  ' } });
   expect(screen.getByText('Collection')).toBeInTheDocument();
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'fr' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
   expect(i18n.resolvedLanguage).toBe('en');
   failSave = false;
-  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(i18n.resolvedLanguage).toBe('fr'));
   expect(screen.getByText('Ada')).toBeVisible();
   expect(row).toEqual({ display_name: 'Ada', avatar_id: 'avatar-1', default_language: 'fr' });
@@ -76,4 +88,46 @@ it('saves the signed-in profile and restores its defaults with a different devic
   fresh.unmount();
   expect(i18n.resolvedLanguage).toBe('ja');
   selectLanguage('en');
+});
+
+it.each<[number, number, string]>([
+  [3600, 100, 'text-emerald-400'],
+  [1818, 50.5, 'text-emerald-400'],
+  [1800, 50, 'text-orange-400'],
+  [738, 20.5, 'text-orange-400'],
+  [720, 20, 'text-red-400'],
+  [0, 0, 'text-red-400'],
+])('shows %i remaining seconds as a proportional voice meter', async (remaining, percent, color) => {
+  jest.mocked(getVoiceBalance).mockResolvedValueOnce({ remainingSeconds: remaining, totalSeconds: 3600 });
+  render(<VoiceBalance token="member-token" />);
+  const meter = await screen.findByRole('meter');
+  expect(meter).toHaveAttribute('aria-valuenow', String(remaining));
+  expect(meter).toHaveAttribute('aria-valuemax', '3600');
+  expect(meter.firstElementChild).toHaveStyle({ width: `${percent}%` });
+  expect(meter.parentElement).toHaveClass(color);
+});
+
+it('can retry a timed-out balance request with a fresh signal', async () => {
+  jest.useFakeTimers();
+  try {
+    const getBalance = jest.mocked(getVoiceBalance);
+    getBalance.mockClear().mockImplementationOnce((_token, signal) => new Promise((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(new Error('Timed out')), { once: true });
+    }));
+    const view = render(<VoiceBalance token="member-token" />);
+    const first = getBalance.mock.calls[0][1];
+    await act(() => jest.advanceTimersByTimeAsync(8000));
+    expect(first?.aborted).toBe(true);
+    expect(screen.getByText('Voice balance is temporarily unavailable.')).toBeVisible();
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(getBalance).toHaveBeenCalledTimes(1);
+    await act(() => jest.advanceTimersByTimeAsync(52000));
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '3360');
+    const next = getBalance.mock.calls[1][1];
+    expect(next).not.toBe(first);
+    expect(next?.aborted).toBe(false);
+    view.unmount();
+  } finally {
+    jest.useRealTimers();
+  }
 });

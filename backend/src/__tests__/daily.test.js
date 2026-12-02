@@ -1,7 +1,7 @@
 'use strict';
 
 const { _setSupabaseClient } = require('../db/supabase');
-const { _clearRoomCache, joinRoom } = require('../lib/daily');
+const { _clearRoomCache, getVoiceBalance, joinRoom } = require('../lib/daily');
 
 const player = {
   voiceRoomKey: 'ABC123-0123456789abcdef0123456789abcdef',
@@ -37,7 +37,9 @@ describe('Daily voice window', () => {
     rpc.mockReset();
     fetchMock.mockReset();
     _clearRoomCache();
-    _setSupabaseClient({ rpc });
+    _setSupabaseClient({ rpc: (name, args) =>
+      name === 'unsettled_voice_windows' ? Promise.resolve({ data: [], error: null }) : rpc(name, args),
+    });
     global.fetch = fetchMock;
     process.env = { ...originalEnv, DAILY_API_KEY: 'test-key', DAILY_DOMAIN: 'literati.daily.co' };
   });
@@ -48,8 +50,8 @@ describe('Daily voice window', () => {
     _setSupabaseClient(null);
   });
 
-  it('uses the database expiry and ejects the player when it arrives', async () => {
-    const pending = _window(claimId);
+  it('limits token admission and bounds the connected call separately', async () => {
+    const pending = { ..._window(claimId), call_seconds: 1200 };
     const expiry = pending.expires_at;
     rpc.mockResolvedValueOnce({ data: pending, error: null });
     rpc.mockResolvedValueOnce({ data: true, error: null });
@@ -64,7 +66,7 @@ describe('Daily voice window', () => {
       expiresAt: new Date(expiry * 1000).toISOString(),
     });
 
-    expect(rpc).toHaveBeenCalledWith('reserve_voice_window', {
+    expect(rpc).toHaveBeenCalledWith('reserve_metered_voice_window', {
       p_account_id: player.userId,
       p_room_code: player.voiceRoomKey,
     });
@@ -78,11 +80,26 @@ describe('Daily voice window', () => {
       room_name: roomName,
       user_id: player.userId,
       exp: expiry,
-      eject_at_token_exp: true,
+      eject_at_token_exp: false,
+      eject_after_elapsed: 1200,
       start_audio_off: false,
       start_video_off: true,
       permissions: { canSend: ['audio'] },
     });
+  });
+
+  it('uses one absolute cutoff when the player has 21 seconds left', async () => {
+    const expiry = Math.floor(Date.now() / 1000) + 21;
+    rpc.mockResolvedValueOnce({ data: { expires_at: expiry, claim_id: claimId } })
+      .mockResolvedValueOnce({ data: true });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room))
+      .mockResolvedValueOnce(jsonResponse({ token: 'final-seconds' }));
+
+    await joinRoom(player);
+    const properties = JSON.parse(fetchMock.mock.calls[1][1].body).properties;
+    expect(properties.exp).toBe(expiry);
+    expect(properties.eject_at_token_exp).toBe(true);
+    expect(properties.eject_after_elapsed).toBeUndefined();
   });
 
   it('reuses the call on rejoin and switches both room and reservation when the roster changes', async () => {
@@ -103,6 +120,56 @@ describe('Daily voice window', () => {
     expect(tokens.map(([, options]) => JSON.parse(options.body).properties.room_name))
       .toEqual([roomName, roomName, changedKey]);
     expect(rpc.mock.calls.map(([, args]) => args.p_room_code)).toEqual([roomName, roomName, changedKey]);
+  });
+
+  it('recovers the player’s two minutes from meeting history', async () => {
+    _setSupabaseClient({ rpc });
+    const now = Math.floor(Date.now() / 1000);
+    const window = { room_code: roomName, account_id: player.userId, grant_id: claimId,
+      started_at: now - 125, expires_at: now + 1200 };
+    rpc.mockResolvedValueOnce({ data: [window] }).mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: { remainingSeconds: 3480, totalSeconds: 3600 } });
+    const participant = { participant_id: claimId, user_id: player.userId, join_time: now - 122, duration: 120 };
+    fetchMock.mockResolvedValueOnce(jsonResponse({}))
+      .mockResolvedValueOnce(jsonResponse({ data: [{ participants: [participant, { ...participant, user_id: 'other' }] }] }));
+    await expect(getVoiceBalance(player.userId)).resolves.toEqual({ remainingSeconds: 3480, totalSeconds: 3600 });
+    expect(rpc).toHaveBeenCalledWith('reconcile_voice_history', {
+      p_grant_id: claimId, p_calls: [{ session_id: claimId, joined_at: now - 122, duration: 120 }],
+    });
+  });
+
+  it('keeps a live call open when recovering missing events', async () => {
+    _setSupabaseClient({ rpc });
+    const now = Math.floor(Date.now() / 1000);
+    rpc.mockResolvedValueOnce({ data: [{ grant_id: claimId, room_code: roomName, account_id: player.userId,
+      started_at: now - 122, expires_at: now + 1200 }] }).mockResolvedValueOnce({ data: claimId })
+      .mockResolvedValueOnce({ data: { remainingSeconds: 3480, totalSeconds: 3600 } });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ [roomName]: [{ userId: player.userId, id: claimId,
+      duration: 120, joinTime: new Date((now - 120) * 1000).toISOString() }] }));
+    await getVoiceBalance(player.userId);
+    expect(rpc).toHaveBeenCalledWith('record_voice_participation', {
+      p_account_id: player.userId, p_session_id: claimId, p_room_code: roomName, p_joined_at: now - 120, p_duration: null,
+      p_observed_seconds: 120,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles an older grant when presence belongs to a newer call in the same room', async () => {
+    _setSupabaseClient({ rpc });
+    const now = Math.floor(Date.now() / 1000);
+    const older = { grant_id: 'older', room_code: roomName, account_id: player.userId,
+      started_at: now - 240, expires_at: now + 900 };
+    const newer = { ...older, grant_id: 'newer', started_at: now - 125 };
+    rpc.mockResolvedValueOnce({ data: [older, newer] }).mockResolvedValueOnce({ data: 'newer' })
+      .mockResolvedValueOnce({ data: null }).mockResolvedValueOnce({ data: 'newer' })
+      .mockResolvedValueOnce({ data: { remainingSeconds: 3480, totalSeconds: 3600 } });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ [roomName]: [{ userId: player.userId, id: claimId,
+      duration: 120, joinTime: new Date((now - 120) * 1000).toISOString() }] }))
+      .mockResolvedValueOnce(jsonResponse({ data: [] }));
+
+    await getVoiceBalance(player.userId);
+    expect(rpc).toHaveBeenCalledWith('reconcile_voice_history', { p_grant_id: 'older', p_calls: [] });
+    expect(rpc).not.toHaveBeenCalledWith('reconcile_voice_history', expect.objectContaining({ p_grant_id: 'newer' }));
   });
 
   it('upgrades an existing room to allow one connection per user', async () => {
@@ -138,6 +205,33 @@ describe('Daily voice window', () => {
       privacy: 'private',
       properties: { enforce_unique_user_ids: true },
     });
+  });
+
+  it('joins with available allowance even when Daily history is unavailable', async () => {
+    _setSupabaseClient({ rpc: (name, args) => {
+      if (name === 'unsettled_voice_windows') throw new Error('history unavailable');
+      return rpc(name, args);
+    } });
+    rpc.mockResolvedValueOnce({ data: _window(claimId) }).mockResolvedValueOnce({ data: true });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room)).mockResolvedValueOnce(jsonResponse({ token: 'daily-token' }));
+
+    await expect(joinRoom(player)).resolves.toMatchObject({ meetingToken: 'daily-token' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('requires a successful quota retry before issuing a token from recovered time', async () => {
+    _setSupabaseClient({ rpc });
+    rpc.mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: [{ grant_id: claimId, room_code: roomName, account_id: player.userId,
+        started_at: 1, expires_at: 60 }] })
+      .mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: null });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room)).mockResolvedValueOnce(jsonResponse({ data: [] }));
+
+    await expect(joinRoom(player)).resolves.toBeNull();
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['reserve_metered_voice_window', 'unsettled_voice_windows',
+      'reconcile_voice_history', 'reserve_metered_voice_window']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('does not mint a Daily token when there is no allowance left', async () => {

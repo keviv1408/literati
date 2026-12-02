@@ -119,7 +119,7 @@ describe('Home entry points', () => {
     fireEvent.click(trigger);
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
     expect(screen.queryByText(/spoken taunts/)).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Player settings' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
     expect(screen.getByRole('button', { name: /Google/ })).toBeVisible();
   });
 
@@ -137,7 +137,7 @@ describe('Home entry points', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Player settings' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
   });
 
   it('creates the bot game with the signed-in account even when a guest identity exists', async () => {
@@ -162,7 +162,7 @@ describe('Home entry points', () => {
       fireEvent.click(trigger);
       expect(nav.getByText('Ada')).toBeVisible();
       expect(nav.getByText('Signed in')).toBeVisible();
-      expect(nav.getByRole('link', { name: 'Player settings' })).toHaveAttribute('href', '/settings');
+      expect(nav.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/settings');
       expect(nav.getByRole('link', { name: 'My stats' })).toHaveAttribute('href', '/stats');
       expect(nav.getByRole('button', { name: 'Sign out' })).toBeEnabled();
       expect(nav.queryByTestId('avatar-picker')).toBeNull();

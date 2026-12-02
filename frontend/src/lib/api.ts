@@ -23,6 +23,15 @@ import type {
 import type { GameSummaryResponse } from '@/types/game';
 import type { TauntOutcome, TauntSlot } from '@/types/taunts';
 
+export interface VoiceAllowance {
+  remainingSeconds: number;
+  totalSeconds: number;
+}
+
+export function getVoiceBalance(token: string, signal: AbortSignal): Promise<VoiceAllowance> {
+  return apiFetch('/api/voice/balance', { token, signal, cache: 'no-store' });
+}
+
 export interface VoiceJoinResponse {
   roomName: string;
   roomUrl: string;

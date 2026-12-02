@@ -8,6 +8,7 @@ const rateLimit = require('express-rate-limit');
 
 const roomsRouter = require('./routes/rooms');
 const voiceRouter = require('./routes/voice');
+const { receiveDailyEvent, usageRouter } = require('./routes/voiceUsage');
 const authRouter = require('./routes/auth');
 const matchmakingRouter = require('./routes/matchmaking');
 const liveGamesRouter = require('./routes/liveGames');
@@ -79,6 +80,8 @@ const generalLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later' },
   skip: () => process.env.NODE_ENV === 'development',
 });
+// Daily delivers every player's events from shared addresses.
+app.post('/api/voice/events', express.json({ limit: '10kb' }), receiveDailyEvent);
 app.use(generalLimiter);
 
 // ── Body parsing ──────────────────────────────────────────────────────────────
@@ -120,6 +123,7 @@ app.use('/api/rewards', rewardsRouter);
 app.use('/api/taunts', tauntsRouter);
 app.use('/api/rooms', roomsRouter);
 app.use('/api/rooms', voiceRouter);
+app.use('/api/voice', usageRouter);
 app.use('/api/matchmaking', matchmakingRouter);
 app.use('/api/live-games', liveGamesRouter);
 

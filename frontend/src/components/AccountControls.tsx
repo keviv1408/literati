@@ -45,7 +45,7 @@ export default function AccountControls({ signInOnly = false, signInLabel, onSig
       <div className="grid">
         {signedIn && <>
           <Link className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href="/settings">
-            {t('account.playerSettings')}<span aria-hidden="true">›</span>
+            {t('home.profile')}<span aria-hidden="true">›</span>
           </Link>
           <Link className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href="/stats">
             {t('account.myStats')}<span aria-hidden="true">›</span>

@@ -71,7 +71,13 @@ PORT=3012
 # Optional: voice chat
 DAILY_API_KEY=...
 DAILY_DOMAIN=...
+# Optional for immediate usage updates
+DAILY_WEBHOOK_HMAC=...
 ```
+
+Players have 60 minutes of voice per month. A single call can last up to 20 minutes. The player profile shows the time left after each call.
+
+Apply the backend migrations to enable connected-time accounting. The backend uses Daily presence and meeting history to recover usage, including calls made before the migration. For immediate updates and exact durations for short calls, register `POST /api/voice/events` on the public backend with `participant.joined` and `participant.left`, set `retryType` to `exponential`, and use the same base64 secret for the webhook's `hmac` and `DAILY_WEBHOOK_HMAC`. [Daily webhook setup](https://docs.daily.co/reference/rest-api/webhooks)
 
 Frontend variables:
 

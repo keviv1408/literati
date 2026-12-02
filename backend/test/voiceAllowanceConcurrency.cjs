@@ -8,7 +8,7 @@ async function run() {
   const room = 'RACE01';
 
   async function _reserve(roomCode = room) {
-    const { rows } = await pool.query('select public.reserve_voice_window($1, $2) as reservation', [account, roomCode]);
+    const { rows } = await pool.query('select public.reserve_metered_voice_window($1, $2) as reservation', [account, roomCode]);
     return rows[0].reservation;
   }
 
@@ -31,17 +31,20 @@ async function run() {
     assert.equal(await _finish(retry.claim_id, true), true);
     assert.equal(await _finish(retry.claim_id, false), false);
 
-    const expected = { expires_at: retry.expires_at, claim_id: null };
+    const expected = { ...retry, claim_id: null };
     assert.deepEqual(await Promise.all([_reserve(), _reserve()]), [expected, expected]);
 
-    const lastWindow = await Promise.all([_reserve('RACE02'), _reserve('RACE03')]);
+    assert.equal(retry.call_seconds, 20 * 60);
+    const second = await _reserve('RACE02');
+    assert.ok(await _finish(second.claim_id, true));
+    const lastWindow = await Promise.all([_reserve('RACE03'), _reserve('RACE04')]);
     assert.equal(lastWindow.filter((result) => result?.claim_id).length, 1);
     assert.equal(lastWindow.filter((result) => result === null).length, 1);
     const { rows } = await pool.query(
       'select count(*)::int as windows, sum(reserved_seconds)::int as seconds from public.voice_windows where account_id = $1',
       [account],
     );
-    assert.deepEqual(rows, [{ windows: 2, seconds: 3600 }]);
+    assert.deepEqual(rows, [{ windows: 3, seconds: 3600 }]);
   } finally {
     await pool.query('delete from public.voice_windows where account_id = $1', [account]);
     await pool.end();
