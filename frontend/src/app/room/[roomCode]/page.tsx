@@ -794,7 +794,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
               onChange={amIHostLive && !isSpectator && !room.is_matchmaking ? changeMemoryHints : undefined}
             />
           )}
-          {room.status === 'waiting' && wsPlayers.length > 0 && (
+          {room.status === 'waiting' && wsPlayers.length > 0 && voiceEnabled != null && (
             <LobbySetting
               label={t('voice.lobbyToggle')}
               description={hasVoicePlayers ? t('voice.lobbyHelp') : t('voice.needsPlayers')}

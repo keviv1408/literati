@@ -196,7 +196,7 @@ export interface UseRoomSocketResult {
   memoryHintsEnabled: boolean;
   hintsSaving: boolean;
   changeMemoryHints: (enabled: boolean) => void;
-  voiceEnabled: boolean;
+  voiceEnabled: boolean | null;
   voiceSaving: boolean;
   changeVoiceEnabled: (enabled: boolean) => void;
   /**
@@ -247,7 +247,7 @@ export function useRoomSocket({
   const [wsStatus, setWsStatus] = useState<WsStatus>('idle');
   const [memoryHintsEnabled, setMemoryHintsEnabled] = useState(true);
   const [hintsSaving, setHintsSaving] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean | null>(null);
   const [voiceSaving, setVoiceSaving] = useState(false);
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
@@ -273,7 +273,7 @@ export function useRoomSocket({
       setIsKicked(false);
       setLobbyTimer(null);
       setLobbyStarting(false);
-      setVoiceEnabled(false);
+      setVoiceEnabled(null);
       setVoiceSaving(false);
       setLastError(null);
       setStopCode(null);
@@ -342,7 +342,7 @@ export function useRoomSocket({
         case 'connected': {
           setMemoryHintsEnabled(msg.memoryHintsEnabled !== false);
           setHintsSaving(false);
-          setVoiceEnabled(msg.voiceEnabled === true);
+          setVoiceEnabled(typeof msg.voiceEnabled === 'boolean' ? msg.voiceEnabled : null);
           setVoiceSaving(false);
           const serverPlayerId =
             (msg.userId as string | undefined) ??
@@ -595,7 +595,7 @@ export function useRoomSocket({
     voiceEnabled,
     voiceSaving,
     changeVoiceEnabled(enabled) {
-      if (socketRef.current?.send({ type: 'set_voice_enabled', enabled })) setVoiceSaving(true);
+      if (voiceEnabled !== null && socketRef.current?.send({ type: 'set_voice_enabled', enabled })) setVoiceSaving(true);
     },
     players,
     myPlayerId,

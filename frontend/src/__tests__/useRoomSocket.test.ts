@@ -230,10 +230,21 @@ describe('useRoomSocket', () => {
     });
   });
 
-  it('keeps voice off until the server confirms a change and recovers from a rejected request', () => {
+  it('allows game start when an older server does not advertise voice', () => {
     const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
     openSocket(wsInstances[0]);
     sendMessage(wsInstances[0], { type: 'connected', userId: 'p1' });
+    expect(result.current.voiceEnabled).toBeNull();
+    act(() => result.current.changeVoiceEnabled(true));
+    expect(result.current.voiceSaving).toBe(false);
+    expect(wsInstances[0].send).not.toHaveBeenCalledWith(JSON.stringify({ type: 'set_voice_enabled', enabled: true }));
+    expect(result.current.startGame()).toBe(true);
+  });
+
+  it('keeps voice off until the server confirms a change and recovers from a rejected request', () => {
+    const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
+    openSocket(wsInstances[0]);
+    sendMessage(wsInstances[0], { type: 'connected', userId: 'p1', voiceEnabled: false });
     expect(result.current.voiceEnabled).toBe(false);
 
     act(() => result.current.changeVoiceEnabled(true));
