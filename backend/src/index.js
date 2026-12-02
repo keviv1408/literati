@@ -19,7 +19,7 @@ const tauntsRouter = require('./routes/taunts');
 const { startCleanupTimer, stopCleanupTimer } = require('./sessions/guestSessionStore');
 const { attachRoomSocketServer, ROOM_SOCKET_PATH } = require('./ws/roomSocketServer');
 const { attachGameSocketServer, GAME_SOCKET_PATH } = require('./game/gameSocketServer');
-const { probeGameSavePool, closeGameSavePool } = require('./game/gameSaveTransport');
+const { probeGameWriter, probeGameSavePool, closeGameSavePool } = require('./game/gameSaveTransport');
 const { markStaleGamesAbandoned } = require('./game/gameState');
 const { getSupabaseClient } = require('./db/supabase');
 const { getGameCount } = require('./game/gameStore');
@@ -96,6 +96,26 @@ app.get('/health/db', healthDbLimiter, async (_req, res) => {
   } finally {
     clearTimeout(timer);
   }
+});
+
+// Share one sample across callers so monitoring can occupy at most one writer connection.
+let writerSample;
+let nextWriterSampleAt = 0;
+app.get('/health/game-writer/:transport(pool|https)', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!writerSample || Date.now() >= nextWriterSampleAt) {
+    nextWriterSampleAt = Infinity;
+    writerSample = Promise.resolve().then(() => probeGameWriter(getSupabaseClient()))
+      .then(transport => ({ status: 'ok', transport }))
+      .catch(() => {
+        console.warn('[game-save] writer health check failed');
+        return { status: 'error' };
+      })
+      .finally(() => { nextWriterSampleAt = Date.now() + 5_000; });
+  }
+  const result = await writerSample;
+  if (result.transport !== req.params.transport) return res.status(503).json({ status: 'error' });
+  res.json(result);
 });
 
 // ── API routes ────────────────────────────────────────────────────────────────
