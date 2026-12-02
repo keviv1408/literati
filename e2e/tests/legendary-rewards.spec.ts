@@ -53,7 +53,7 @@ async function finalHand(
     generation = randomUUID(),
     code = id.slice(0, 6).toUpperCase();
   const seats = Array.from({ length: 6 }, (_, i) => ({
-    playerId: i === 0 ? guest : i === 1 ? member : randomUUID(),
+    playerId: i === 0 ? guest : i === 1 ? member : `bot_${Date.now()}_${i}`,
     seatIndex: i,
     teamId: (i % 2) + 1,
     displayName: ['Guest', 'Member', 'Bot One', 'Bot Two', 'Bot Three', 'Bot Four'][i],

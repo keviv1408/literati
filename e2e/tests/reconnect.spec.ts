@@ -162,6 +162,10 @@ test("30 seconds of silence on the player's turn", async ({ page }) => {
   log("player's turn_timer forwarded", timer.at);
 
   const attempts = wire.sockets.length;
+  // The deal animation can outlast the opening heartbeat. Start the cut with a fresh server frame.
+  await expect.poll(() => Date.now() - socket.frames.at(-1)!.at, {
+    timeout: 17_000, intervals: [100], message: 'no fresh game frame before the cut',
+  }).toBeLessThan(1_000);
   const lastFrameAt = socket.frames.at(-1)!.at;
   const cutAt = Date.now();
   log('last frame forwarded before the cut', lastFrameAt);
