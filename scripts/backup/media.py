@@ -53,11 +53,16 @@ def capture(directory):
     for index, row in enumerate(inventory["objects"]):
         if row.get("owner_id") or row.get("owner") or row.get("user_metadata"):
             raise BackupError("unsupported user-owned Storage object or custom metadata")
+        metadata = row.get("metadata")
+        if (not isinstance(metadata, dict)
+                or type(metadata.get("size")) is not int or metadata["size"] < 0
+                or not isinstance(metadata.get("eTag"), str) or not metadata["eTag"].strip('" ')
+                or not isinstance(metadata.get("mimetype"), str) or not metadata["mimetype"].strip()):
+            raise BackupError("Source Storage object metadata is missing a valid size, ETag or MIME type.")
         data, headers = _download(row, public=row["bucket_id"] in public_buckets)
-        metadata = row["metadata"]
         # The inventory belongs to the exported DB snapshot. Detect deletion or replacement during capture.
-        if len(data) != metadata["size"] or not metadata.get("eTag"):
-            raise BackupError("Storage size or validator mismatch")
+        if len(data) != metadata["size"]:
+            raise BackupError("Source Storage object size differs from the captured inventory.")
         if headers.get("etag", "").strip('"') != metadata["eTag"].strip('"'):
             raise BackupError("Storage object changed during capture")
         row["sha256"] = hashlib.sha256(data).hexdigest()
