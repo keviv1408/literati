@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useDndContext } from '@dnd-kit/core';
 import { t } from '@/lib/i18n';
 import { cardLabel, halfSuitLabel } from '@/types/game';
@@ -33,6 +33,30 @@ export default function InlineDeclareTray({
   declarationTimer, onTimerExpiry, isLoading, disabled, hints, instruction, onConfirm, onCancel,
 }: InlineDeclareTrayProps) {
   const { active, over } = useDndContext();
+  const tray = useRef<HTMLElement>(null);
+  const pressedDraggable = useRef(false);
+  useEffect(() => {
+    if (isLoading || disabled) return;
+
+    function _pointerDown(event: PointerEvent) {
+      pressedDraggable.current = event.target instanceof Element && !!event.target.closest('button.declare-card, button.declare-chip');
+    }
+    function _outsideClick(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Element) || tray.current?.contains(target)) return;
+      // Releasing a dragged card over the table can generate a click there.
+      if (event.detail > 0 && pressedDraggable.current) return;
+      if (target.closest('button.declare-chip') || (selectedCard && target.closest('.declare-seat[data-eligible]'))) return;
+      onCancel();
+    }
+    document.addEventListener('pointerdown', _pointerDown, true);
+    document.addEventListener('click', _outsideClick, true);
+    return () => {
+      document.removeEventListener('pointerdown', _pointerDown, true);
+      document.removeEventListener('click', _outsideClick, true);
+    };
+  }, [selectedCard, isLoading, disabled, onCancel]);
+
   const draggedCard = active?.data.current?.cardId;
   const targetName = over?.data.current?.name;
   const count = cards.filter(card => assignment[card]).length;
@@ -42,7 +66,7 @@ export default function InlineDeclareTray({
   if (draggedCard && targetName) prompt = t('declarations.dropOn', { name: targetName });
 
   return (
-    <section className="action-tray declare-tray"
+    <section ref={tray} className="action-tray declare-tray"
       aria-label={t('declarations.declaringLabel', { halfSuit: halfSuitLabel(halfSuitId) })}
       data-testid="inline-declare-tray">
       <div className="declare-header">
@@ -66,7 +90,7 @@ export default function InlineDeclareTray({
           return (
             <div key={cardId} className="declare-slot" data-owner={ownerId} data-ghost={inTransit || undefined}>
               {fixed ? (
-                <div className="declare-card" role="img" aria-label={t('declarations.fixedCard', { card: cardLabel(cardId) })}>
+                <div className="declare-card declare-card-held" role="img" aria-label={t('declarations.fixedCard', { card: cardLabel(cardId) })}>
                   <PlayingCard cardId={cardId} size="md" />
                 </div>
               ) : (
