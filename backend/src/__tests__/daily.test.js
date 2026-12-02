@@ -190,6 +190,33 @@ describe('Daily voice window', () => {
     });
   });
 
+  it('joins with available allowance even when Daily history is unavailable', async () => {
+    _setSupabaseClient({ rpc: (name, args) => {
+      if (name === 'unsettled_voice_windows') throw new Error('history unavailable');
+      return rpc(name, args);
+    } });
+    rpc.mockResolvedValueOnce({ data: _window(claimId) }).mockResolvedValueOnce({ data: true });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room)).mockResolvedValueOnce(jsonResponse({ token: 'daily-token' }));
+
+    await expect(joinRoom(player)).resolves.toMatchObject({ meetingToken: 'daily-token' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('requires a successful quota retry before issuing a token from recovered time', async () => {
+    _setSupabaseClient({ rpc });
+    rpc.mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: [{ grant_id: claimId, room_code: roomName, account_id: player.userId,
+        started_at: 1, expires_at: 60 }] })
+      .mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: null });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room)).mockResolvedValueOnce(jsonResponse({ data: [] }));
+
+    await expect(joinRoom(player)).resolves.toBeNull();
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(['reserve_metered_voice_window', 'unsettled_voice_windows',
+      'reconcile_voice_history', 'reserve_metered_voice_window']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('does not mint a Daily token when there is no allowance left', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(room));
     rpc.mockResolvedValue({ data: null, error: null });

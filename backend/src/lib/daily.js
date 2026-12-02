@@ -335,8 +335,6 @@ async function joinRoom({ voiceRoomKey, userId, userName }, signal) {
   signal?.throwIfAborted();
   const room = await ensureRoom(voiceRoomKey);
   signal?.throwIfAborted();
-  await _reconcileVoiceWindows(userId, false, signal);
-  signal?.throwIfAborted();
   let reservation = await _reserveVoiceWindow(userId, voiceRoomKey);
   if (reservation === null && await _reconcileVoiceWindows(userId, true, signal)) {
     reservation = await _reserveVoiceWindow(userId, voiceRoomKey);
