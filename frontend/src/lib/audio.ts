@@ -358,6 +358,51 @@ function _playFile(path: string): void {
   }
 }
 
+export function playRewardSound(cue: 'popup' | 'unwrap', volume: () => number) {
+  if (typeof document === 'undefined' || document.hidden || isMuted() || !volume()) return;
+  const ctx = _getSharedCtx();
+  if (!ctx) return;
+
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const gain = ctx.createGain();
+  let playing: AudioBufferSourceNode | undefined;
+
+  function _stop() {
+    if (signal.aborted) return;
+    listeners.abort();
+    if (playing) {
+      playing.onended = null;
+      playing.stop();
+      playing.disconnect();
+    }
+    gain.disconnect();
+  }
+
+  function _updateVolume() {
+    gain.gain.value = volume();
+    if (isMuted() || !gain.gain.value) _stop();
+  }
+
+  _updateVolume();
+  window.addEventListener(AUDIO_SETTINGS_CHANGED, _updateVolume, { signal });
+  document.addEventListener('visibilitychange', _stop, { signal });
+  const resume = _isContextBlocked(ctx) && (cue === 'unwrap' || hasUserActivatedAudio())
+    ? ctx.resume() : undefined;
+  void Promise.all([_loadBuffer('/sounds/reward-' + cue + '.mp3'), resume]).then(([buffer]) => {
+    // A blocked popup chime must never catch up on the next click.
+    if (signal.aborted || ctx.state !== 'running') return _stop();
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.onended = _stop;
+    source.start();
+    playing = source;
+  }).catch(_stop);
+  return _stop;
+}
+
 function _pickRandomSoundPath(paths: readonly string[]): string {
   if (paths.length === 0) return '';
   const index = Math.floor(Math.random() * paths.length);

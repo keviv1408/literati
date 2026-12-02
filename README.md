@@ -196,6 +196,10 @@ npx playwright test
 
 The run takes about a minute, because one test waits out 30 seconds of silence on purpose. Each test creates one real room in the Supabase project that `backend/.env` points at.
 
+## Reward sound credits
+
+ElevenLabs provided the sparkling chimes for the reward popup and the short fanfare for unwrapping it. [Popup chimes](https://elevenlabs.io/sound-effects/achievement) · [Unwrap fanfare](https://elevenlabs.io/sound-effects/fanfare)
+
 ## Notes
 
 - The root README is intended as the quick-start; framework-specific details can live closer to each app over time
