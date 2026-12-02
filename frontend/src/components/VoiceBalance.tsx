@@ -20,21 +20,23 @@ export default function VoiceBalance({ token }: { token: string }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
-    let pending = false;
+    let pending: AbortController | null = null;
     async function refresh() {
       if (pending || document.hidden) return;
-      pending = true;
+      const request = new AbortController();
+      pending = request;
+      const timeout = window.setTimeout(() => request.abort(), 8000);
       try {
-        const result = await getVoiceBalance(token, AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]));
-        if (!controller.signal.aborted) {
+        const result = await getVoiceBalance(token, request.signal);
+        if (pending === request) {
           setBalance(result);
           setFailed(false);
         }
       } catch {
-        if (!controller.signal.aborted) setFailed(true);
+        if (pending === request) setFailed(true);
       } finally {
-        pending = false;
+        window.clearTimeout(timeout);
+        pending = null;
       }
     }
     void refresh();
@@ -42,7 +44,8 @@ export default function VoiceBalance({ token }: { token: string }) {
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
     return () => {
-      controller.abort();
+      pending?.abort();
+      pending = null;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('focus', refresh);

@@ -1,5 +1,5 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountProvider, useAccount } from '@/contexts/AccountContext';
 import PlayerSettingsPage from '@/app/settings/page';
 import TranslationProvider from '@/components/TranslationProvider';
@@ -105,4 +105,27 @@ it.each<[number, number, string]>([
   expect(meter).toHaveAttribute('aria-valuemax', '3600');
   expect(meter.firstElementChild).toHaveStyle({ width: `${percent}%` });
   expect(meter.parentElement).toHaveClass(color);
+});
+
+it('can retry a timed-out balance request with a fresh signal', async () => {
+  jest.useFakeTimers();
+  try {
+    const getBalance = jest.mocked(getVoiceBalance);
+    getBalance.mockClear().mockImplementationOnce((_token, signal) => new Promise((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(new Error('Timed out')), { once: true });
+    }));
+    const view = render(<VoiceBalance token="member-token" />);
+    const first = getBalance.mock.calls[0][1];
+    await act(() => jest.advanceTimersByTimeAsync(8000));
+    expect(first?.aborted).toBe(true);
+    expect(screen.getByText('Voice balance is temporarily unavailable.')).toBeVisible();
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '3360');
+    const next = getBalance.mock.calls[1][1];
+    expect(next).not.toBe(first);
+    expect(next?.aborted).toBe(false);
+    view.unmount();
+  } finally {
+    jest.useRealTimers();
+  }
 });
