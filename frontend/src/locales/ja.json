@@ -104,6 +104,7 @@
     "notFound": "ページが見つかりません"
   },
   "sound": {
+    "enable": "音声をオンにする",
     "unmuteGame": "ゲーム音をオンにする",
     "muteGame": "ゲーム音をミュートする",
     "unmute": "音をオンにする",
