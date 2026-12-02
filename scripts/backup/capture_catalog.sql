@@ -36,6 +36,14 @@ WITH writer AS (
 )
 SELECT jsonb_build_object(
   'snapshot', pg_export_snapshot(), 'tables', pg_temp.literati_fingerprints(), 'security', pg_temp.literati_security(),
+  'auth_columns', (SELECT jsonb_object_agg(table_key, columns) FROM (
+    SELECT format('%I.%I','auth',c.relname) table_key, jsonb_agg(a.attname ORDER BY a.attnum) columns
+    FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+    WHERE c.relnamespace = 'auth'::regnamespace AND c.relkind = 'r' AND c.relname <> 'schema_migrations'
+      AND a.attnum > 0 AND NOT a.attisdropped
+      AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+    GROUP BY c.oid, c.relname) auth_tables),
+  'auth_sequences', pg_temp.literati_auth_sequences(),
   'has_history', to_regnamespace('supabase_migrations') IS NOT NULL,
   'missing_taunt', EXISTS (
     SELECT FROM public.user_taunts t WHERE t.audio_path IS NOT NULL AND NOT EXISTS (

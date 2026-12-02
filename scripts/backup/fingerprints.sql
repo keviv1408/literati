@@ -1,23 +1,32 @@
-CREATE FUNCTION pg_temp.literati_fingerprints() RETURNS jsonb
+CREATE FUNCTION pg_temp.literati_fingerprints(auth_columns jsonb DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = pg_catalog SET timezone = 'UTC'
 SET datestyle = 'ISO, YMD' SET intervalstyle = postgres SET bytea_output = hex SET extra_float_digits = 3 AS $$
 DECLARE
   tab record;
   summary jsonb;
+  table_key text;
+  projection text;
   result jsonb := '{}';
 BEGIN
   FOR tab IN
-    SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    SELECT n.nspname, c.relname, c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname IN ('public','supabase_migrations','auth') AND c.relkind = 'r'
       AND (n.nspname, c.relname) <> ('auth','schema_migrations')
       AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
   LOOP
+    table_key := format('%I.%I', tab.nspname, tab.relname);
+    projection := 't.*';
+    IF tab.nspname = 'auth' AND auth_columns ? table_key THEN
+      SELECT string_agg(CASE WHEN a.attname IS NULL THEN format('NULL AS %I', col) ELSE format('t.%I', col) END, ', ')
+        INTO projection FROM jsonb_array_elements_text(auth_columns->table_key) col
+        LEFT JOIN pg_attribute a ON a.attrelid = tab.oid AND a.attname = col AND a.attnum > 0 AND NOT a.attisdropped;
+    END IF;
     EXECUTE format($q$
       SELECT jsonb_build_object('rows', count(*), 'sha256', encode(sha256(convert_to(
         coalesce(string_agg(h, '' ORDER BY h COLLATE "C"), ''), 'UTF8')), 'hex'))
-      FROM (SELECT encode(sha256(convert_to(to_jsonb(t)::text, 'UTF8')), 'hex') AS h FROM ONLY %I.%I t) rows
-    $q$, tab.nspname, tab.relname) INTO summary;
-    result := result || jsonb_build_object(format('%I.%I', tab.nspname, tab.relname), summary);
+      FROM (SELECT encode(sha256(convert_to(to_jsonb(r)::text, 'UTF8')), 'hex') AS h FROM (SELECT %s FROM ONLY %I.%I t) r) rows
+    $q$, projection, tab.nspname, tab.relname) INTO summary;
+    result := result || jsonb_build_object(table_key, summary);
   END LOOP;
   RETURN result;
 END $$;
@@ -67,3 +76,21 @@ CREATE FUNCTION pg_temp.literati_security() RETURNS text LANGUAGE sql SET search
     FROM pg_auth_members m WHERE to_regrole('literati_game_writer') IN (m.roleid,m.member)
   ) SELECT encode(sha256(convert_to(coalesce(string_agg(row, E'\n' ORDER BY row COLLATE "C"),''),'UTF8')),'hex') FROM canonical
 $$;
+
+CREATE FUNCTION pg_temp.literati_auth_sequences() RETURNS jsonb LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE
+  seq record;
+  state jsonb;
+  result jsonb := '{}';
+BEGIN
+  FOR seq IN
+    SELECT c.oid::regclass AS name, d.refobjid::regclass::text AS owned_by
+    FROM pg_class c LEFT JOIN pg_depend d ON d.classid = 'pg_class'::regclass AND d.objid = c.oid
+      AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a','i')
+    WHERE c.relnamespace = 'auth'::regnamespace AND c.relkind = 'S'
+  LOOP
+    EXECUTE format('SELECT jsonb_build_object(''last_value'', last_value, ''is_called'', is_called) FROM %s', seq.name) INTO state;
+    result := result || jsonb_build_object(seq.name::text, state || jsonb_build_object('owned_by', seq.owned_by));
+  END LOOP;
+  RETURN result;
+END $$;

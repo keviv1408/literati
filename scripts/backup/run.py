@@ -44,7 +44,7 @@ def _run():
             print("Checking and decrypting selected snapshot.", flush=True)
             store.fetch(snapshot, directory)
             manifest = json.loads((directory / "snapshot.json").read_text())
-            if manifest["format"] != 1 or manifest["id"] != snapshot:
+            if manifest["format"] not in (1, 2) or manifest["id"] != snapshot:
                 raise BackupError("unexpected snapshot format or selection")
             print("Restoring database and comparing records.", flush=True)
             database.restore(directory)
@@ -59,7 +59,7 @@ def _run():
             result.check_returncode()
         else:
             print("Capturing the database and Storage inventory.", flush=True)
-            manifest = {"format": 1, "id": snapshot, "started_at": datetime.now(timezone.utc).isoformat()}
+            manifest = {"format": 2, "id": snapshot, "started_at": datetime.now(timezone.utc).isoformat()}
             (directory / "snapshot.json").write_text(json.dumps(manifest))
             database.capture(directory)
             print("Reading and checking Storage files.", flush=True)

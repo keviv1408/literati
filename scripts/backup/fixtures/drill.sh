@@ -31,6 +31,7 @@ export RELEASE_SHA=1111111111111111111111111111111111111111
 
 scripts/backup/isolated.sh bash -euc '
   node scripts/backup/fixtures/seed.cjs
+  python3 scripts/backup/fixtures/auth_skew.py source
   unset SUPABASE_SERVICE_ROLE_KEY
   python3 scripts/backup/run.py daily
   python3 scripts/backup/run.py pre-migration "$RELEASE_SHA"
@@ -40,7 +41,9 @@ PGDATABASE=postgresql://127.0.0.1:1/missing python3 scripts/backup/run.py pre-mi
 BACKUP_AGE_IDENTITY=$(cat "$work/identity")
 export BACKUP_AGE_IDENTITY
 scripts/backup/isolated.sh bash -euc '
+  python3 scripts/backup/fixtures/auth_skew.py target "release/$RELEASE_SHA"
   python3 scripts/backup/run.py restore "release/$RELEASE_SHA"
+  python3 scripts/backup/fixtures/auth_skew.py check
   psql --dbname "$PGDATABASE" -Xq -v ON_ERROR_STOP=1 -f scripts/backup/fixtures/check-rls.sql
   if output=$(python3 scripts/backup/run.py restore "release/$RELEASE_SHA" 2>&1); then
     echo "Restore accepted a populated target." >&2
