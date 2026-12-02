@@ -1,4 +1,4 @@
-import { cardBackground, deckSheet } from '@/lib/cardDeck';
+import { cardBackground, deckSheet, trainCornerPaper } from '@/lib/cardDeck';
 import { cardRankLabel, SUIT_SYMBOLS, type CardRank, type CardSuit } from '@/types/game';
 
 const pips: Record<CardSuit, string> = {
@@ -59,7 +59,8 @@ function CardMarkings({ rank, suit, train, showSevenPips }: {
   }
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" preserveAspectRatio="none"
-      width="100%" height="100%" fill={ink} data-rank={label} aria-hidden="true">
+      width="100%" height="100%" fill={ink} data-rank={label} aria-hidden="true"
+      style={train ? trainCornerPaper(rank, suit) : undefined}>
       <title>{`${label} ${SUIT_SYMBOLS[suit]}`}</title>
       {_corner(false)}
       <g transform="translate(200 300) rotate(180)">{_corner(true)}</g>

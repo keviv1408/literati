@@ -1,6 +1,7 @@
 import back from '@/assets/hotel-back.webp';
 import sheet from '@/assets/hotel-deck.webp';
 import train from '@/assets/last-train-home/last-train-home-48.webp';
+import trainPaper from '@/assets/last-train-home/corner-paper.webp';
 import hearts from '@/assets/last-train-home/7_of_hearts.webp';
 import diamonds from '@/assets/last-train-home/7_of_diamonds.webp';
 import clubs from '@/assets/last-train-home/7_of_clubs.webp';
@@ -30,6 +31,15 @@ export function deckSheet(id?: string) {
   if (id === 'impossible-hotel') return deckUrl;
   if (id === 'last-train-home') return train.src;
   return illustratedDecks.get(id ?? '')?.sheet;
+}
+
+export function trainCornerPaper(rank: CardRank, suit: CardSuit) {
+  return {
+    backgroundImage: `url("${trainPaper.src}")`,
+    backgroundSize: '1300% 400%',
+    backgroundPosition: `${(rank - 1) * 100 / 12}% ${suitRows[suit] * 100 / 3}%`,
+    backgroundRepeat: 'no-repeat',
+  };
 }
 
 export function cardBackground(rank: CardRank, suit: CardSuit, id?: string) {
