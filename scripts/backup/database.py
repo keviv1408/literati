@@ -31,6 +31,8 @@ def _environment():
             fields = {key: unquote(value) if key != 'PGDATABASE' else value
                       for key, value in fields.items() if value is not None}
             for key, value in parse_qsl(uri.query, strict_parsing=True):
+                if key == 'host' and (uri.hostname or not value.startswith('/') or ',' in value):
+                    raise ValueError
                 if key not in ('sslmode', 'sslrootcert', 'sslcert', 'sslkey', 'connect_timeout',
                                'application_name', 'channel_binding', 'host'):
                     raise ValueError
@@ -39,6 +41,20 @@ def _environment():
             env.update(fields)
         except ValueError:
             raise DatabaseError('Invalid database URI or unsupported connection option.') from None
+    host = env.get('PGHOST', '').lower().rstrip('.')
+    loopback = ('localhost', '127.0.0.1', '::1')
+    if host in loopback and env.get('PGHOSTADDR', host) in loopback:
+        return env
+    if host.startswith('/') and ',' not in host:
+        return env
+
+    # A DSN can request weaker TLS than the backup reader requires.
+    env['PGSSLMODE'] = 'verify-full'
+    env['PGGSSENCMODE'] = 'disable'
+    if host.endswith('.pooler.supabase.com') or re.fullmatch(r'db\.[a-z0-9-]+\.supabase\.co', host):
+        env['PGSSLROOTCERT'] = str(_SQL.parents[1] / 'backend/src/db/prod-ca-2021.crt')
+    elif not env.get('PGSSLROOTCERT'):
+        env['PGSSLROOTCERT'] = 'system'
     return env
 
 

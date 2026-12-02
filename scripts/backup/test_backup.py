@@ -1,4 +1,5 @@
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -9,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import database
 import media
 import store
 from errors import BackupError
@@ -47,3 +49,23 @@ class StorageMetadataTest(unittest.TestCase):
                     media.capture(directory)
                 self.assertNotIn("private-file", str(error.exception))
                 get.assert_not_called()
+
+
+class ReaderTLSTest(unittest.TestCase):
+    def test_pooler_requires_verified_tls_with_the_supabase_ca(self):
+        for suffix in ("", "?sslmode=require", "?sslmode=disable&sslrootcert=fixture.pem"):
+            uri = "postgresql://reader@aws-0-example.pooler.supabase.com:5432/postgres" + suffix
+            with self.subTest(suffix=suffix), patch.dict(os.environ, {"PGDATABASE": uri}, clear=True):
+                env = database._environment()
+                self.assertEqual(env["PGSSLMODE"], "verify-full")
+                self.assertEqual(env["PGGSSENCMODE"], "disable")
+                self.assertEqual(Path(env["PGSSLROOTCERT"]), _SCRIPT.parents[2] / "backend/src/db/prod-ca-2021.crt")
+
+    def test_authority_cannot_redirect_to_an_unverified_host(self):
+        uri = "postgresql://reader@fixture.pooler.supabase.com/postgres?host=localhost"
+        with patch.dict(os.environ, {"PGDATABASE": uri}, clear=True), self.assertRaises(database.DatabaseError):
+            database._environment()
+
+    def test_loopback_fixture_can_use_plaintext(self):
+        with patch.dict(os.environ, {"PGDATABASE": "postgresql://127.0.0.1:55772/postgres"}, clear=True):
+            self.assertNotIn("PGSSLMODE", database._environment())
