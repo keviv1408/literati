@@ -139,6 +139,7 @@ const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestRec
 const { getSupabaseClient } = require('../db/supabase');
 const liveGamesStore = require('../liveGames/liveGamesStore');
 const { _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
+const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const {
   setGame,
@@ -2690,9 +2691,10 @@ function _handleRematchTimeout(roomCode) {
 
 async function _resetHostRematch(db, roomId, hostId) {
   try {
-    const { data, error } = await db.from('rooms').update({ status: 'waiting', game_state: null })
+    const { data, error } = await withRoomVoiceColumn(includeVoice => db.from('rooms')
+      .update({ status: 'waiting', game_state: null, ...(includeVoice && { voice_enabled: false }) })
       .eq('id', roomId).eq('status', 'completed').eq('is_matchmaking', false).eq('host_user_id', hostId)
-      .select('id').maybeSingle();
+      .select('id').maybeSingle());
     if (error) throw error;
     return data ? 'waiting' : null;
   } catch (err) {
@@ -3141,6 +3143,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
         generation:  claimed.game_start_id,
         variant:     rematchVariant,
         memoryHintsEnabled: claimed.memory_hints_enabled,
+        voiceEnabled: finishedGs?.voiceEnabled === true && claimed.voice_enabled === true,
         playerCount: rematchPlayerCount,
         seats: await rematchPreferences(supabase, seats, summary.roundId),
       }, supabase);

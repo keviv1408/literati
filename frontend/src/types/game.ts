@@ -46,6 +46,10 @@ export interface GamePlayer {
   isEliminated?: boolean;
 }
 
+export function hasEnoughVoicePlayers(players: ReadonlyArray<{ isGuest: boolean; isBot?: boolean }>): boolean {
+  return players.filter(player => player.isGuest === false && !player.isBot).length >= 2;
+}
+
 /** A declared half-suit with which team won it. */
 export interface DeclaredSuit {
   halfSuitId: HalfSuitId;
@@ -84,6 +88,7 @@ export const DEFAULT_BOT_DELAY_MS = MIN_BOT_DELAY_MS;
 /** Public game state broadcast to all players. */
 export interface PublicGameState {
   memoryHintsEnabled?: boolean;
+  voiceEnabled?: boolean;
   status: 'active' | 'completed' | 'abandoned';
   currentTurnPlayerId: string | null;
   askHandoffFrom?: string;

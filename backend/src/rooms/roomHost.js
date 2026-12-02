@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { getGame } = require('../game/gameStore');
+const { withRoomVoiceColumn } = require('./roomVoiceColumn');
 const _startingRooms = new Set();
 const _pendingReleases = new Map();
 
@@ -33,10 +34,12 @@ async function _cancelWaitingRoom(db, code, hostColumn, hostId) {
 async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId, isMatchmaking = false) {
   const generation = randomUUID();
   try {
-    let query = db.from('rooms').update({ status: 'starting', game_start_id: generation }).eq('code', code).eq('status', previousStatus);
-    if (previousStatus === 'waiting') query = query.eq('is_matchmaking', isMatchmaking);
-    if (hostColumn) query = query.eq(hostColumn, hostId);
-    const { data, error } = await query.select('code, memory_hints_enabled').maybeSingle();
+    const { data, error } = await withRoomVoiceColumn(includeVoice => {
+      let query = db.from('rooms').update({ status: 'starting', game_start_id: generation }).eq('code', code).eq('status', previousStatus);
+      if (previousStatus === 'waiting') query = query.eq('is_matchmaking', isMatchmaking);
+      if (hostColumn) query = query.eq(hostColumn, hostId);
+      return query.select(includeVoice ? 'code, memory_hints_enabled, voice_enabled' : 'code, memory_hints_enabled').maybeSingle();
+    });
     if (error) throw error;
     if (data) _forgetRelease(code);
     return data && { ...data, game_start_id: generation };

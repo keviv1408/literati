@@ -248,9 +248,10 @@ describe('handleStartGame ', () => {
   // ── 5. Full room — no bots needed ───────────────────────────────────────────
 
   it('starts with no bots when all 6 seats are occupied by humans', async () => {
-    const mockSupa = buildMockSupabase({ roomData: makeFakeRoomData() });
+    const mockSupa = buildMockSupabase({ roomData: makeFakeRoomData({ voice_enabled: true }) });
     _setSupabaseClientFactory(() => mockSupa);
-    _setGameServer(buildMockGameServer());
+    const gameServer = buildMockGameServer();
+    _setGameServer(gameServer);
 
     const ws = () => createMockWs();
     const wsList = [ws(), ws(), ws(), ws(), ws(), ws()];
@@ -266,6 +267,7 @@ describe('handleStartGame ', () => {
 
     await handleStartGame({ ws: wsList[0], userId: 'h1', isHost: true, roomCode: ROOM, clients: roomClients.get(ROOM) });
 
+    expect(gameServer.startGame.mock.calls[0][0].voiceEnabled).toBe(true);
     const payload = lastSent(wsList[0]);
     expect(payload.type).toBe('lobby-starting');
     expect(payload.seats).toHaveLength(6);

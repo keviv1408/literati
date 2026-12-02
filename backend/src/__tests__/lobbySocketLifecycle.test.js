@@ -22,9 +22,10 @@ const WebSocket = require('ws');
 const ROOM_CODE = 'LOBBY1';
 const MEMBER_TOKEN = 'registered-member-token';
 const MEMBER_ID    = 'registered-member-id';
+const MEMBER_TWO_TOKEN = 'second-registered-member-token';
 const ROOM_ROW  = {
   id: 'room-id-lobby1', code: ROOM_CODE, host_user_id: null, status: 'waiting',
-  player_count: 6, is_matchmaking: false, spectator_token: 'SPECTOK',
+  player_count: 6, is_matchmaking: false, spectator_token: 'SPECTOK', voice_enabled: false,
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -92,9 +93,13 @@ describe('lobby socket lifecycle', () => {
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: memberProfile }) }) }) }
         : chain),
       auth: {
-        getUser: jest.fn(async (token) => (token === MEMBER_TOKEN
-          ? { data: { user: { id: MEMBER_ID, user_metadata: { display_name: 'Member' } } }, error: null }
-          : { data: { user: null }, error: 'no-user' })),
+        getUser: jest.fn(async (token) => {
+          const user = {
+            [MEMBER_TOKEN]: { id: MEMBER_ID, user_metadata: { display_name: 'Member' } },
+            [MEMBER_TWO_TOKEN]: { id: 'member-two', user_metadata: { display_name: 'Member Two' } },
+          }[token];
+          return { data: { user: user ?? null }, error: user ? null : 'no-user' };
+        }),
       },
     };
     require('../db/supabase')._setSupabaseClient(supabase);
@@ -139,6 +144,65 @@ describe('lobby socket lifecycle', () => {
     const member = connect(MEMBER_TOKEN);
     await received(member, 'room_players');
     expect(players(member)).toEqual([expect.objectContaining({ displayName: 'Renamed', avatarId: 'avatar-6' })]);
+  });
+
+  it.each(['', '&role=spectator&spectator_token=SPECTOK'])('admits a legacy lobby connection %s without offering voice', async query => {
+    const { voice_enabled, ...legacyRow } = ROOM_ROW;
+    const before = chain.select.mock.calls.length;
+    nextLookup = () => {
+      const fields = chain.select.mock.calls.at(-1)[0];
+      return fields.includes('voice_enabled')
+        ? { error: { code: '42703', message: 'column rooms.voice_enabled does not exist' } }
+        : { data: legacyRow };
+    };
+    const client = connect(hostToken, query);
+    expect(await received(client, 'connected')).toBe(true);
+    expect(client.messages.find(m => m.type === 'connected')).not.toHaveProperty('voiceEnabled');
+    const queries = chain.select.mock.calls.slice(before).map(([fields]) => fields);
+    expect(queries).toHaveLength(2);
+    expect(queries[1]).not.toContain('voice_enabled');
+    if (query) expect(queries[1]).toContain('spectator_token');
+  });
+
+  it('lets a guest host enable voice once two signed-in players are seated and sends the choice to late arrivals', async () => {
+    const host = connect(hostToken);
+    await received(host, 'connected');
+    expect(host.messages.find(m => m.type === 'connected').voiceEnabled).toBe(false);
+    const toggle = JSON.stringify({ type: 'set_voice_enabled', enabled: true });
+
+    const spectator = connect(MEMBER_TWO_TOKEN, '&role=spectator&spectator_token=SPECTOK');
+    await received(spectator, 'connected');
+    const member = connect(MEMBER_TOKEN);
+    await received(member, 'connected');
+    host.ws.send(toggle);
+    expect(await received(host, 'error')).toBe(true);
+    expect(host.messages.find(m => m.type === 'error').message).toMatch(/two signed-in players/);
+    expect(chain.update).not.toHaveBeenCalled();
+
+    const secondMember = connect(MEMBER_TWO_TOKEN);
+    await received(secondMember, 'connected');
+    member.ws.send(toggle);
+    expect(await received(member, 'error')).toBe(true);
+    expect(chain.update).not.toHaveBeenCalled();
+
+    serveRow({ ...ROOM_ROW, voice_enabled: true });
+    host.ws.send(toggle);
+    for (const client of [host, member, spectator]) {
+      expect(await received(client, 'voice_enabled_changed')).toBe(true);
+      expect(client.messages).toContainEqual({ type: 'voice_enabled_changed', enabled: true });
+    }
+    expect(chain.update).toHaveBeenCalledWith({ voice_enabled: true });
+    expect(chain.eq).toHaveBeenCalledWith('host_guest_id', hostId);
+    expect(chain.eq).toHaveBeenCalledWith('status', 'waiting');
+    expect(chain.eq).toHaveBeenCalledWith('is_matchmaking', false);
+
+    const late = connect(friendToken);
+    await received(late, 'connected');
+    expect(late.messages.find(m => m.type === 'connected').voiceEnabled).toBe(true);
+    serveRow({ ...ROOM_ROW, voice_enabled: false });
+    host.ws.send(JSON.stringify({ type: 'set_voice_enabled', enabled: false }));
+    expect(await received(late, 'voice_enabled_changed')).toBe(true);
+    expect(late.messages).toContainEqual({ type: 'voice_enabled_changed', enabled: false });
   });
 
   it('keeps the first pick and assigns an available avatar for this lobby only', async () => {

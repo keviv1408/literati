@@ -58,6 +58,7 @@ import { DISPLAY_NAME_MAX_LENGTH, validateDisplayName } from '@/types/user';
 import AccountControls from '@/components/AccountControls';
 import Avatar from '@/components/Avatar';
 import type { Room, Team } from '@/types/room';
+import { hasEnoughVoicePlayers } from '@/types/game';
 import DraggableLobbyTeamColumns from '@/components/DraggableLobbyTeamColumns';
 import { LobbyStartControl, showStartPanel } from '@/components/LobbyStartControl';
 import RewardCollection from '@/components/RewardCollection';
@@ -65,6 +66,8 @@ import AvatarPicker from '@/components/AvatarPicker';
 import LobbyHeading from '@/components/LobbyHeading';
 import LobbyInviteButton from '@/components/LobbyInviteButton';
 import LobbyTutorial from '@/components/LobbyTutorial';
+import LobbySetting from '@/components/LobbySetting';
+import LobbyGuestBanner from '@/components/LobbyGuestBanner';
 import { buildEmptySeats } from '@/types/lobby';
 import type { LobbyPlayer } from '@/types/lobby';
 
@@ -181,6 +184,9 @@ export default function RoomLobbyPage({ params }: PageProps) {
     memoryHintsEnabled,
     hintsSaving,
     changeMemoryHints,
+    voiceEnabled,
+    voiceSaving,
+    changeVoiceEnabled,
     startGame,
     lobbyStarting,
     lastError: wsError,
@@ -660,6 +666,8 @@ export default function RoomLobbyPage({ params }: PageProps) {
 
   // ── Room lobby ───────────────────────────────────────────────────────────
   const isCancelled = room.status === 'completed';
+  const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
+  const savingSetting = hintsSaving || voiceSaving;
   const openSeats = Math.max(0, room.player_count - wsPlayers.length);
   const startLabel = openSeats === 0
     ? t('lobby.startGame')
@@ -775,24 +783,26 @@ export default function RoomLobbyPage({ params }: PageProps) {
 
         <header className="flex flex-col gap-4">
           <LobbyHeading roomCode={hasStartPanel && !isSpectator ? room.code : undefined} />
+          {room.status === 'waiting' && wsStatus === 'connected' && myWsPlayer?.isGuest && !isSpectator && !isStarting && !lobbyStarting && (
+            <LobbyGuestBanner key={room.code} />
+          )}
           {room.status === 'waiting' && wsStatus === 'connected' && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-sage/30 bg-felt-panel px-4 py-2 text-paper">
-              <div>
-                <p className="text-sm font-semibold">{t('lobby.memoryHints')}</p>
-                <p className="text-xs text-paper-muted">{t('lobby.reviewCluesFromEarlierAsksDuringPlay')}</p>
-              </div>
-              {amIHostLive && !isSpectator && !room.is_matchmaking ? (
-                <button type="button" role="switch" aria-label={t('lobby.memoryHints')} aria-checked={memoryHintsEnabled}
-                  disabled={hintsSaving || isStarting || lobbyStarting}
-                  onClick={() => changeMemoryHints(!memoryHintsEnabled)}
-                  className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold focus-visible:outline-sage">
-                  {memoryHintsEnabled ? t('lobby.on') : t('lobby.off')}
-                  <span aria-hidden="true" className={`flex w-9 rounded-full p-0.5 ${memoryHintsEnabled ? 'justify-end bg-sage' : 'justify-start bg-slate-600'}`}>
-                    <span className="h-4 w-4 rounded-full bg-white shadow" />
-                  </span>
-                </button>
-              ) : <span className="text-sm font-semibold">{memoryHintsEnabled ? t('lobby.on') : t('lobby.off')}</span>}
-            </div>
+            <LobbySetting
+              label={t('lobby.memoryHints')}
+              description={t('lobby.reviewCluesFromEarlierAsksDuringPlay')}
+              enabled={memoryHintsEnabled}
+              disabled={savingSetting || isStarting || lobbyStarting}
+              onChange={amIHostLive && !isSpectator && !room.is_matchmaking ? changeMemoryHints : undefined}
+            />
+          )}
+          {room.status === 'waiting' && wsPlayers.length > 0 && voiceEnabled != null && (
+            <LobbySetting
+              label={t('voice.lobbyToggle')}
+              description={hasVoicePlayers ? t('voice.lobbyHelp') : t('voice.needsPlayers')}
+              enabled={hasVoicePlayers && voiceEnabled}
+              disabled={!hasVoicePlayers || savingSetting || wsStatus !== 'connected' || !!room.is_matchmaking || isStarting || lobbyStarting}
+              onChange={amIHostLive && !isSpectator ? changeVoiceEnabled : undefined}
+            />
           )}
           {hasStartPanel && (
             <div className="flex flex-col gap-3" data-testid="start-game-panel">
@@ -806,7 +816,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
                     <button
                       type="button"
                       onClick={_startLobbyGame}
-                      disabled={hintsSaving || isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
+                      disabled={savingSetting || isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
                       aria-busy={isStarting || lobbyStarting}
                       data-testid="start-game-btn"
                       className="min-h-12 rounded-xl bg-copper px-3 py-2 text-sm font-bold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage disabled:cursor-wait disabled:opacity-60"

@@ -4,11 +4,11 @@ const { _setSupabaseClient } = require('../db/supabase');
 const { _clearRoomCache, joinRoom } = require('../lib/daily');
 
 const player = {
-  roomCode: 'ABC123',
+  voiceRoomKey: 'ABC123-0123456789abcdef0123456789abcdef',
   userId: '759b5497-d4e0-4f03-9233-870bddd0c595',
   userName: 'Alice',
 };
-const roomName = 'literati-voice-ABC123';
+const roomName = player.voiceRoomKey;
 const room = {
   name: roomName,
   url: `https://literati.daily.co/${roomName}`,
@@ -66,7 +66,7 @@ describe('Daily voice window', () => {
 
     expect(rpc).toHaveBeenCalledWith('reserve_voice_window', {
       p_account_id: player.userId,
-      p_room_code: player.roomCode,
+      p_room_code: player.voiceRoomKey,
     });
     expect(rpc).toHaveBeenCalledWith('finish_voice_window', {
       p_claim_id: claimId,
@@ -79,8 +79,30 @@ describe('Daily voice window', () => {
       user_id: player.userId,
       exp: expiry,
       eject_at_token_exp: true,
+      start_audio_off: false,
+      start_video_off: true,
       permissions: { canSend: ['audio'] },
     });
+  });
+
+  it('reuses the call on rejoin and switches both room and reservation when the roster changes', async () => {
+    const changedKey = 'ABC123-abcdef0123456789abcdef0123456789';
+    rpc.mockResolvedValue({ data: _window(), error: null });
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(room))
+      .mockResolvedValueOnce(jsonResponse({ token: 'first' }))
+      .mockResolvedValueOnce(jsonResponse({ token: 'rejoin' }))
+      .mockResolvedValueOnce(jsonResponse({ ...room, name: changedKey, url: `https://literati.daily.co/${changedKey}` }))
+      .mockResolvedValueOnce(jsonResponse({ token: 'new-lineup' }));
+
+    await joinRoom(player);
+    await joinRoom(player);
+    const changed = await joinRoom({ ...player, voiceRoomKey: changedKey });
+    expect(changed.roomName).toBe(changedKey);
+    const tokens = fetchMock.mock.calls.filter(([url]) => url.endsWith('/meeting-tokens'));
+    expect(tokens.map(([, options]) => JSON.parse(options.body).properties.room_name))
+      .toEqual([roomName, roomName, changedKey]);
+    expect(rpc.mock.calls.map(([, args]) => args.p_room_code)).toEqual([roomName, roomName, changedKey]);
   });
 
   it('upgrades an existing room to allow one connection per user', async () => {
@@ -137,6 +159,32 @@ describe('Daily voice window', () => {
 
     await expect(joinRoom(player)).rejects.toMatchObject({ statusCode: 502 });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('skips the reservation if the client disconnects during room setup', async () => {
+    const client = new AbortController();
+    fetchMock.mockImplementationOnce(() => {
+      client.abort();
+      return jsonResponse(room);
+    });
+    await expect(joinRoom(player, client.signal)).rejects.toThrow();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([claimId, null])('cancels token issuance on disconnect and releases only its own claim (%s)', async (claim) => {
+    const client = new AbortController();
+    rpc.mockResolvedValueOnce({ data: _window(claim), error: null });
+    rpc.mockResolvedValue({ data: true, error: null });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room)).mockImplementationOnce((_url, { signal }) => {
+      client.abort();
+      signal.throwIfAborted();
+    });
+    await expect(joinRoom(player, client.signal)).rejects.toThrow();
+    if (claim) {
+      expect(rpc).toHaveBeenLastCalledWith('finish_voice_window', { p_claim_id: claim, p_issued: false });
+    } else {
+      expect(rpc).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('releases a new reservation when the token request times out', async () => {

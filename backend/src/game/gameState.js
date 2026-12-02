@@ -50,6 +50,8 @@
  * }
  */
 
+const { createHash } = require('node:crypto');
+const { isVoicePlayer, hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot } = require('./gameJournal');
 const { buildDeck, shuffleDeck, dealCards, cardLabel } = require('./deck');
 const { buildCardToHalfSuitMap, halfSuitLabel } = require('./halfSuits');
@@ -80,7 +82,7 @@ const BOT_TURN_DELAY_MS = MIN_BOT_DELAY_MS;
  * }} options
  * @returns {Object} A fresh GameState
  */
-function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true, generation }) {
+function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true, voiceEnabled = false, generation }) {
   // Sort seats by seatIndex to get a consistent player order.
   const sortedSeats = [...seats].sort((a, b) => a.seatIndex - b.seatIndex);
 
@@ -97,12 +99,15 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
 
   // The first turn goes to the player in seat 0.
   const firstTurnPlayerId = sortedSeats[0].playerId;
+  const enableVoice = voiceEnabled === true && hasEnoughVoicePlayers(seats);
 
   const gs = {
     roomCode,
     roomId,
     variant,
     memoryHintsEnabled,
+    voiceEnabled: enableVoice,
+    voiceRoomKey: enableVoice ? _voiceRoomKey(roomCode, roomId, seats) : null,
     playerCount,
     status: 'active',
     currentTurnPlayerId: firstTurnPlayerId,
@@ -247,6 +252,7 @@ function serializePublicState(gs) {
 
   return {
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
+    voiceEnabled:        gs.voiceEnabled === true,
     status:              gs.status,
     currentTurnPlayerId: gs.currentTurnPlayerId,
     ...(gs.askHandoff && { askHandoffFrom: gs.askHandoff.askerId }),
@@ -412,6 +418,8 @@ function buildPersistedSnapshot(gs) {
     variant:             gs.variant,
     playerCount:         gs.playerCount,
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
+    voiceEnabled:        gs.voiceEnabled === true,
+    voiceRoomKey:        gs.voiceRoomKey ?? null,
     status:              gs.status,
     currentTurnPlayerId: gs.currentTurnPlayerId,
     players:             gs.players,
@@ -506,6 +514,8 @@ function restoreGameState(snapshot, roomCode, roomId) {
     ...(snapshot.rematchWindow && { rematchWindow: snapshot.rematchWindow }),
     variant:             snapshot.variant,
     memoryHintsEnabled:  snapshot.memoryHintsEnabled ?? true,
+    voiceEnabled:        snapshot.voiceEnabled === true && Boolean(snapshot.voiceRoomKey),
+    voiceRoomKey:        snapshot.voiceRoomKey ?? null,
     playerCount:         snapshot.playerCount,
     status:              snapshot.status,
     currentTurnPlayerId: snapshot.currentTurnPlayerId,
@@ -536,6 +546,12 @@ function restoreGameState(snapshot, roomCode, roomId) {
 function findReturningSeat(players, playerId, recoveryKey) {
   return players.find(player => player.playerId === playerId)
     ?? (recoveryKey ? players.find(player => player.guestRecoveryKey === recoveryKey) : undefined);
+}
+
+function _voiceRoomKey(roomCode, roomId, seats) {
+  const accounts = seats.filter(isVoicePlayer).map(seat => seat.playerId).sort();
+  const roster = createHash('sha256').update(JSON.stringify([roomId, accounts])).digest('hex').slice(0, 32);
+  return `${roomCode.toUpperCase()}-${roster}`;
 }
 
 module.exports = {

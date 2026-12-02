@@ -228,6 +228,19 @@ it('tells all voters when the room no longer matches the completed game', async 
   expect(getGame('ABC123')).toBe(gs);
 });
 
+it('starts a voted rematch with voice off when the database has the older room schema', async () => {
+  const gs = makeGame('ABC123');
+  gs.status = 'completed';
+  gs.voiceEnabled = true;
+  setGame(gs.roomCode, gs);
+  _openRematchVote(gs);
+  mockClaim
+    .mockResolvedValueOnce({ error: { code: '42703', message: 'column rooms.voice_enabled does not exist' } })
+    .mockResolvedValueOnce({ data: { code: gs.roomCode, memory_hints_enabled: true } });
+  for (const id of ['p1', 'p2', 'p3', 'p4']) await handleRematchVote(gs.roomCode, id, true);
+  expect(getGame(gs.roomCode)).toMatchObject({ status: 'active', voiceEnabled: false });
+});
+
 it('leaves the replacement game alone when the old majority claim returns', async () => {
   const gs = makeGame('ABC123');
   gs.status = 'completed';

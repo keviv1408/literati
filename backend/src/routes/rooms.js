@@ -834,6 +834,7 @@ router.post('/:code/start', requireAuth, async (req, res) => {
       roomId:      room.id,
       variant:     room.card_removal_variant,
       memoryHintsEnabled: claimed.memory_hints_enabled,
+      voiceEnabled: claimed.voice_enabled,
       playerCount,
       seats:       await loadGameTaunts(allSeats, supabase),
     }, supabase);

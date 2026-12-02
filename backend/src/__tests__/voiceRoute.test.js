@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const { once } = require('node:events');
 const request = require('supertest');
 
 let mockUser = null;
@@ -29,6 +30,7 @@ jest.mock('../lib/daily', () => ({
 }));
 
 const voiceRouter = require('../routes/voice');
+const voiceRoomKey = 'ABC123-0123456789abcdef0123456789abcdef';
 
 function buildApp() {
   const app = express();
@@ -37,10 +39,15 @@ function buildApp() {
   return app;
 }
 
-function buildGame(players) {
+function buildGame(players = [
+  { playerId: 'player-1', displayName: 'Alice', isBot: false, isGuest: false },
+  { playerId: 'player-2', displayName: 'Bob', isBot: false, isGuest: false },
+]) {
   return {
     roomCode: 'ABC123',
     status: 'active',
+    voiceEnabled: true,
+    voiceRoomKey,
     players,
   };
 }
@@ -99,15 +106,10 @@ describe('voice route', () => {
   });
 
   it('mints a Daily join session for a matching player', async () => {
-    mockGetGame.mockReturnValue(
-      buildGame([
-        { playerId: 'player-1', displayName: 'Alice', isBot: false },
-        { playerId: 'player-2', displayName: 'Bob', isBot: false },
-      ]),
-    );
+    mockGetGame.mockReturnValue(buildGame());
     mockJoinRoom.mockResolvedValue({
-      roomName: 'literati-voice-ABC123',
-      roomUrl: 'https://literati.daily.co/literati-voice-ABC123',
+      roomName: voiceRoomKey,
+      roomUrl: `https://literati.daily.co/${voiceRoomKey}`,
       meetingToken: 'token-123',
       expiresAt: '2026-03-16T10:00:00.000Z',
     });
@@ -120,10 +122,32 @@ describe('voice route', () => {
     expect(response.status).toBe(200);
     expect(response.body.meetingToken).toBe('token-123');
     expect(mockJoinRoom).toHaveBeenCalledWith({
-      roomCode: 'ABC123',
+      voiceRoomKey,
       userId: 'player-1',
       userName: 'Alice',
-    });
+    }, expect.any(AbortSignal));
+  });
+
+  it.each([
+    ['disabled', { voiceEnabled: false }],
+    ['legacy', { voiceEnabled: undefined }],
+    ['missing voice room key', { voiceRoomKey: null }],
+    ['completed', { status: 'completed' }],
+    ['abandoned', { status: 'abandoned' }],
+    ['solo with bots', { players: [
+      { playerId: 'player-1', isBot: false, isGuest: false },
+      { playerId: 'bot-1', isBot: true, isGuest: false },
+    ] }],
+    ['one account with a guest and a bot', { players: [
+      { playerId: 'player-1', isBot: false, isGuest: false },
+      { playerId: 'guest-1', isBot: false, isGuest: true },
+      { playerId: 'bot-1', isBot: true, isGuest: false },
+    ] }],
+  ])('rejects a %s game before reserving any allowance', async (_, overrides) => {
+    mockGetGame.mockReturnValue({ ...buildGame(), ...overrides });
+    const response = await request(buildApp()).post('/api/rooms/ABC123/voice/join');
+    expect(response.status).toBe(409);
+    expect(mockJoinRoom).not.toHaveBeenCalled();
   });
 
   it('rejects guests before trying to mint a token', async () => {
@@ -147,9 +171,7 @@ describe('voice route', () => {
   });
 
   it('returns 429 when the monthly voice allowance is exhausted', async () => {
-    mockGetGame.mockReturnValue(
-      buildGame([{ playerId: 'player-1', displayName: 'Alice', isBot: false }]),
-    );
+    mockGetGame.mockReturnValue(buildGame());
     mockJoinRoom.mockResolvedValue(null);
 
     const response = await request(buildApp())
@@ -161,12 +183,35 @@ describe('voice route', () => {
     expect(response.body).not.toHaveProperty('meetingToken');
   });
 
+  it('signals cancellation to the join handler when the HTTP client leaves', async () => {
+    mockGetGame.mockReturnValue(buildGame());
+    const started = new Promise(resolve => {
+      mockJoinRoom.mockImplementationOnce((_player, signal) => {
+        resolve(signal);
+        return once(signal, 'abort').then(() => null);
+      });
+    });
+    const server = buildApp().listen(0, '127.0.0.1');
+    const client = new AbortController();
+    try {
+      await once(server, 'listening');
+      const response = fetch(`http://127.0.0.1:${server.address().port}/api/rooms/ABC123/voice/join`, {
+        method: 'POST', signal: client.signal,
+      });
+      const signal = await started;
+      const disconnected = once(signal, 'abort');
+      client.abort();
+      await expect(response).rejects.toMatchObject({ name: 'AbortError' });
+      await disconnected;
+    } finally {
+      client.abort();
+      server.closeAllConnections();
+      await new Promise(resolve => server.close(resolve));
+    }
+  });
+
   it('surfaces Daily configuration failures as 503', async () => {
-    mockGetGame.mockReturnValue(
-      buildGame([
-        { playerId: 'player-1', displayName: 'Alice', isBot: false },
-      ]),
-    );
+    mockGetGame.mockReturnValue(buildGame());
     mockJoinRoom.mockRejectedValue(
       Object.assign(new Error('Daily is not configured'), { statusCode: 503 }),
     );

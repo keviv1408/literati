@@ -52,8 +52,12 @@ jest.mock('../db/supabase', () => ({
           const row = _row();
           const matches = mockDbConfig.matches && Object.entries(filters).every(([key, value]) => row[key] === value);
           if (!update) return { data: matches ? row : null, error: mockDbConfig.readbackError };
+          if (mockDbConfig.legacy && 'voice_enabled' in update) {
+            return { error: { code: 'PGRST204', message: "Could not find the 'voice_enabled' column of 'rooms' in the schema cache" } };
+          }
           if (matches && (!mockDbConfig.updateError || mockDbConfig.commitOnError)) {
             mockDbConfig.status = update.status;
+            mockDbConfig.voiceEnabled = update.voice_enabled;
           }
           mockDbConfig.afterWrite?.();
           return { data: matches ? row : null, error: mockDbConfig.updateError };
@@ -113,6 +117,8 @@ beforeEach(() => {
   mockDbConfig.matches = true;
   mockDbConfig.roomId = 'room-uuid';
   mockDbConfig.status = 'completed';
+  mockDbConfig.legacy = false;
+  mockDbConfig.voiceEnabled = true;
   mockDbConfig.commitOnError = false;
   mockDbConfig.readbackError = null;
   mockDbConfig.afterWrite = null;
@@ -178,6 +184,14 @@ describe('handleRematchInitiate ', () => {
     expect(ws._sent).toEqual([expect.objectContaining({ code: 'REMATCH_RESET_FAILED' })]);
   });
 
+  it('reopens a private lobby before the voice column is installed', async () => {
+    mockDbConfig.legacy = true;
+    const observer = registerFakeWs(ROOM_CODE, 'observer');
+    await handleRematchInitiate(ROOM_CODE, HOST_ID, makeFakeWs());
+    expect(mockDbConfig.status).toBe('waiting');
+    expect(observer._sent).toContainEqual(expect.objectContaining({ type: 'rematch_start' }));
+  });
+
   it.each([['roomId', 'replacement'], ['hostUserId', OTHER_ID], ['status', 'cancelled']])(
     'does not finish an ambiguous reset after the room changes %s',
     async (field, value) => {
@@ -210,6 +224,7 @@ describe('handleRematchInitiate ', () => {
     const rematchMsg = observerWs._sent.find((m) => m.type === 'rematch_start');
     expect(rematchMsg).toBeDefined();
     expect(rematchMsg.roomCode).toBe(ROOM_CODE);
+    expect(mockDbConfig.voiceEnabled).toBe(false);
   });
 
   it('2. matchmaking room → rejects with NOT_PRIVATE_ROOM, no broadcast', async () => {

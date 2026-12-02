@@ -80,6 +80,9 @@ jest.mock('@/hooks/useReconnect', () => {
 // Mock the API module
 const mockGetRoomByCode = jest.fn();
 const mockGetGameSummary = jest.fn();
+const mockJoinRoomVoice = jest.fn();
+const mockCreateVoiceCall = jest.fn();
+jest.mock('@daily-co/daily-js', () => ({ __esModule: true, default: { createCallObject: () => mockCreateVoiceCall() } }));
 const mockFetch = jest.fn().mockResolvedValue({
   ok: true,
   json: async () => ({}),
@@ -87,6 +90,7 @@ const mockFetch = jest.fn().mockResolvedValue({
 });
 jest.mock('@/lib/api', () => ({
   getRoomByCode: (...args: unknown[]) => mockGetRoomByCode(...args),
+  joinRoomVoice: (...args: unknown[]) => mockJoinRoomVoice(...args),
   getGameSummary: (...args: unknown[]) => mockGetGameSummary(...args),
   getGuestBearerToken: jest.fn().mockResolvedValue('mock-bearer-token'),
   ApiError: class ApiError extends Error {
@@ -674,6 +678,75 @@ describe('GamePage — in_progress game view', () => {
     await waitFor(() => {
       expect(screen.getByTestId('game-view')).toBeTruthy();
     });
+  });
+
+  it.each(['hangup', 'bot takeover'])('joins from the opted-in score header and releases voice on %s', async end => {
+    mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'account', isGuest: false, displayName: 'Me', errorMessage: null, retry: jest.fn() };
+    const microphone = Object.assign(new EventTarget(), { stop: jest.fn() });
+    const getUserMedia = jest.fn().mockResolvedValue({ getAudioTracks: () => [microphone], getTracks: () => [microphone] });
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    const me = { ...makePlayer('me', 'Me', 1, 0), isGuest: false };
+    const other = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
+    const init = makeGameInit('me', [me, other]);
+    const local = { user_id: 'me', session_id: 'call-me', local: true, tracks: { audio: { state: 'playable' } } };
+    const listeners = new Map<string, () => void>();
+    const call = {
+      participants: () => ({ local }),
+      on: (event: string, callback: () => void) => listeners.set(event, callback),
+      setLocalAudio: (on: boolean) => {
+        local.tracks.audio.state = on ? 'playable' : 'off';
+        listeners.get('participant-updated')?.();
+      },
+      join: jest.fn().mockResolvedValue(undefined),
+      destroy: jest.fn().mockResolvedValue(undefined),
+    };
+    mockJoinRoomVoice.mockResolvedValue({ roomUrl: 'test', meetingToken: 'test' });
+    mockCreateVoiceCall.mockReturnValue(call);
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => { openWs(); sendWsMessage(init); });
+    const header = within(screen.getByRole('banner'));
+    expect(header.queryByRole('button', { name: /join voice/i })).toBeNull();
+    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }));
+    const join = header.getByRole('button', { name: 'Join voice with microphone on' });
+    expect(header.getByTestId('game-menu-toggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(mockJoinRoomVoice).not.toHaveBeenCalled();
+    expect(getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(join);
+    const mute = await header.findByRole('button', { name: 'Mute microphone' });
+    expect(screen.getByTestId('voice-audio-layer')).toBeInTheDocument();
+    expect(screen.getByTestId('voice-seat-indicators')).toBeVisible();
+    fireEvent.click(mute);
+    fireEvent.click(header.getByRole('button', { name: 'Unmute microphone' }));
+    expect(header.getByRole('button', { name: 'Mute microphone' })).toBeVisible();
+    if (end === 'hangup') {
+      fireEvent.click(header.getByRole('button', { name: 'Leave voice' }));
+      await header.findByRole('button', { name: 'Join voice with microphone on' });
+    } else {
+      await act(async () => sendWsMessage({ type: 'game_players', players: [me, { ...other, isBot: true }] }));
+      expect(header.queryByRole('button', { name: /join voice|leave voice|mute microphone/i })).toBeNull();
+    }
+    expect(call.destroy).toHaveBeenCalledTimes(1);
+    expect(microphone.stop).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('voice-audio-layer')).toBeNull();
+  });
+
+  it('shows seated guests a sign-in hint only when the game enables voice', async () => {
+    mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'guest', isGuest: true, displayName: 'Me', errorMessage: null, retry: jest.fn() };
+    const guest = makePlayer('me', 'Me', 1, 0);
+    const member = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
+    const secondMember = { ...makePlayer('another', 'Lin', 1, 2), isGuest: false };
+    const init = makeGameInit('me', [guest, member]);
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => { openWs(); sendWsMessage(init); });
+    expect(screen.queryByText('Sign in to use voice')).toBeNull();
+    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }));
+    expect(screen.queryByText('Sign in to use voice')).toBeNull();
+    act(() => sendWsMessage({ type: 'game_players', players: [guest, member, secondMember] }));
+    expect(screen.getByText('Sign in to use voice')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /join voice/i })).toBeNull();
+    expect(mockJoinRoomVoice).not.toHaveBeenCalled();
   });
 
   it.each([1, 2] as const)('shows team %i first for a player on that team', async (teamId) => {
