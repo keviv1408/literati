@@ -444,14 +444,6 @@ describe('room lobby controls', () => {
     expect(screen.getByTestId('start-game-btn')).toBeEnabled();
   });
 
-  it('skips personal balance requests for spectators', async () => {
-    mockVoice.voiceEnabled = true;
-    await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]
-      .map(player => ({ ...player, isGuest: false })), '?spectate=1');
-    expect(screen.getByText(/Only time in the call counts/)).toBeVisible();
-    expect(mockGetVoiceBalance).not.toHaveBeenCalled();
-  });
-
   it('shows a read-only voice setting to a non-host', async () => {
     await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]);
     expect(screen.getByText('Voice chat')).toBeVisible();
@@ -600,10 +592,12 @@ describe('room lobby controls', () => {
 
 
   it('rejects an old spectator link before opening the room', async () => {
+    mockVoice.voiceEnabled = true;
     window.history.replaceState({}, '', '/room/ABC123?spectate=1');
     _renderPage();
     expect(screen.getByText('404')).toBeInTheDocument();
     expect(mockSocketCalls).toHaveLength(0);
     expect(mockGetRoomByCode).not.toHaveBeenCalled();
+    expect(mockGetVoiceBalance).not.toHaveBeenCalled();
   });
 });
