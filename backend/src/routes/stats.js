@@ -6,14 +6,16 @@
  */
 
 const express = require('express');
-const router = express.Router();
+const { getPublicSeatNames } = require('../sessions/accountProfile');
 const { getSupabaseClient } = require('../db/supabase');
+
+const router = express.Router();
 
 /**
  * GET /api/stats/leaderboard
  *
  * Returns paginated leaderboard of players with at least 5 completed games.
- * Sorted by wins DESC, then games_completed DESC, then id ASC for stability.
+ * Sorted by wins DESC, then games_completed DESC, then user_id ASC for stability.
  *
  * Query params:
  *   limit  {number}  Max results to return (default 20)
@@ -21,7 +23,7 @@ const { getSupabaseClient } = require('../db/supabase');
  *
  * Response 200:
  *   {
- *     leaderboard: [ { rank, userId, displayName, avatarId, wins, losses, gamesCompleted, winRate } ],
+ *     leaderboard: [ { rank, displayName, avatarId, wins, losses, gamesCompleted, winRate } ],
  *     total,
  *     limit,
  *     offset
@@ -38,12 +40,7 @@ router.get('/leaderboard', async (req, res) => {
 
   try {
     const { data, error, count } = await supabase
-      .from('user_stats')
-      .select('*, user_profiles!inner(display_name, avatar_id)', { count: 'exact' })
-      .gte('games_completed', 5)
-      .order('wins', { ascending: false })
-      .order('games_completed', { ascending: false })
-      .order('id', { ascending: true })
+      .rpc('leaderboard_entries', {}, { count: 'exact' })
       .range(offset, offset + limit - 1);
 
     if (error) {
@@ -60,9 +57,8 @@ router.get('/leaderboard', async (req, res) => {
 
       return {
         rank: offset + index + 1,
-        userId: row.user_id,
-        displayName: row.user_profiles ? row.user_profiles.display_name : null,
-        avatarId: row.user_profiles ? row.user_profiles.avatar_id : null,
+        displayName: row.display_name,
+        avatarId: row.avatar_id,
         wins,
         losses: row.losses || 0,
         gamesCompleted,
@@ -90,7 +86,7 @@ router.get('/leaderboard', async (req, res) => {
  * Response 200:
  *   {
  *     profile: {
- *       userId, displayName, avatarId,
+ *       displayName, avatarId,
  *       wins, losses, gamesCompleted, gamesPlayed,
  *       declarationsCorrect, declarationsIncorrect,
  *       winRate
@@ -106,11 +102,12 @@ async function _getProfile(req, res) {
   if (username !== undefined && !username.trim()) {
     return res.status(400).json({ error: 'Username is required' });
   }
+  if (username?.includes('*')) return res.status(404).json({ error: 'Profile not found' });
   const supabase = getSupabaseClient();
 
   try {
     const query = supabase.from('user_profiles').select('id, display_name, avatar_id');
-    const lookup = userId ? query.eq('id', userId) : query.ilike('display_name', username.trim());
+    const lookup = userId ? query.eq('id', userId) : query.ilike('display_name', username.trim().replace(/[\\%_]/g, '\\$&'));
     const { data: profileRow, error: profileError } = await lookup.maybeSingle();
 
     if (profileError) {
@@ -125,7 +122,7 @@ async function _getProfile(req, res) {
     // Now fetch stats for this user_id
     const { data: statsRow, error: statsError } = await supabase
       .from('user_stats')
-      .select('*')
+      .select('wins, losses, games_completed, games_played, declarations_correct, declarations_incorrect, declarations_attempted')
       .eq('user_id', profileRow.id)
       .maybeSingle();
 
@@ -147,7 +144,6 @@ async function _getProfile(req, res) {
       : declarationsCorrect + declarationsIncorrect;
 
     const profile = {
-      userId: profileRow.id,
       displayName: profileRow.display_name,
       avatarId: profileRow.avatar_id || null,
       wins,
@@ -250,11 +246,12 @@ router.get('/game-summary/:roomCode', async (req, res) => {
 
     // Build a lookup map of playerId → player info from the players array
     const players = Array.isArray(gs.players) ? gs.players : [];
+    const nicknames = await getPublicSeatNames(supabase, players);
     const playerMap = {};
     for (const p of players) {
       playerMap[p.playerId] = {
         playerId: p.playerId,
-        displayName: p.displayName || null,
+        displayName: nicknames.get(p.playerId) ?? (p.displayName || null),
         avatarId: p.avatarId || null,
         teamId: p.teamId,
         seatIndex: typeof p.seatIndex === 'number' ? p.seatIndex : Number.MAX_SAFE_INTEGER,

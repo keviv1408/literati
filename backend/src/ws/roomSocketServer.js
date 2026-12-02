@@ -56,6 +56,9 @@
  * 4001 — Unauthorized (missing or invalid token)
  * 4004 — Room not found
  * 4005 — Room not accepting connections
+ * 4007 — Game already started
+ * 4009 — Room is full
+ * 4500 — Temporary admission failure
  * 4010 — Kicked by host
  */
 
@@ -73,7 +76,9 @@ const { buildGameSeats, toPublicSeat } = require('../game/gameInitService');
 const { hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
-const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
+const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
+const { getGame } = require('../game/gameStore');
+const { verifyAccountToken } = require('../sessions/verifyAccountToken');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const {
   HOST_RECONNECT_WINDOW_MS,
@@ -84,7 +89,6 @@ const {
 const {
   getPendingRematch,
   clearPendingRematch,
-  hasPendingRematch,
 } = require('../game/pendingRematchStore');
 
 // ---------------------------------------------------------------------------
@@ -177,7 +181,7 @@ const hostTransferTimers = new Map();
  * Started by startRematchBotFillTimer() immediately after a rematch is agreed
  * (rematch_start broadcast). Fires after REMATCH_BOT_FILL_TIMEOUT_MS (30 s)
  * if not all original human players have rejoined the room lobby. On expiry,
- * _executeRematchBotFill() fills absent slots with bots and starts the game.
+ * _executeRematchBotFill() starts the game with the original human seats.
  *
  * Cancelled by cancelRematchBotFillTimer() if all original humans reconnect
  * before the window expires (in that case _executeRematchBotFill is invoked
@@ -185,13 +189,6 @@ const hostTransferTimers = new Map();
  */
 const _rematchBotFillTimers = new Map();
 
-/**
- * How long to wait for rematch players to reconnect to the lobby before
- * auto-filling absent slots with bots and starting the new game (30 s).
- *
- * "After the 30-second window, automatically fill any still-absent
- * player slots with bots at the inherited difficulty and start the new game."
- */
 const REMATCH_BOT_FILL_TIMEOUT_MS = 30_000;
 
 // A quiet lobby and a dead connection look the same to a browser; regular traffic lets the client tell them apart.
@@ -214,6 +211,29 @@ function getRoomClientMap(roomCode) {
     roomClients.set(roomCode, new Map());
   }
   return roomClients.get(roomCode);
+}
+
+const departedLobbies = new Map();
+
+function _occupiedLobbySeats(roomCode, clients = roomClients.get(roomCode)) {
+  const seats = new Map(clients);
+  for (const [userId, departure] of departedLobbies.get(roomCode) ?? []) {
+    if (!seats.has(userId) && departure.reservedUntil > Date.now() && !isBlocked(roomCode, userId)) {
+      seats.set(userId, departure);
+    }
+  }
+  for (const player of getPendingRematch(roomCode)?.players ?? []) {
+    if (!player.isBot && !seats.has(player.playerId) && !isBlocked(roomCode, player.playerId)) {
+      seats.set(player.playerId, player);
+    }
+  }
+  return seats;
+}
+
+function isLobbyFullFor(roomCode, playerCount, userId, occupied = _occupiedLobbySeats(roomCode)) {
+  const clients = roomClients.get(roomCode);
+  if (clients?.size >= playerCount) return !clients.has(userId);
+  return occupied.size >= playerCount && !occupied.has(userId);
 }
 
 function _hasConnectedHost(clients) {
@@ -248,17 +268,29 @@ function autoAssignTeam(clients, playerCount) {
   return t2 < t1 ? 2 : 1;
 }
 
-const departedLobbies = new Map();
+function _forgetDeparture(roomCode, userId) {
+  const departures = departedLobbies.get(roomCode);
+  if (!departures) return;
+  clearTimeout(departures.get(userId)?.timer);
+  departures.delete(userId);
+  if (!departures.size) departedLobbies.delete(roomCode);
+}
 
-function _rememberDeparture(playerId, roomCode) {
-  clearTimeout(departedLobbies.get(playerId)?.timer);
-  const timer = setTimeout(() => departedLobbies.delete(playerId), 12 * 60 * 60 * 1000);
+function _clearDepartures(roomCode) {
+  for (const { timer } of departedLobbies.get(roomCode)?.values() ?? []) clearTimeout(timer);
+  departedLobbies.delete(roomCode);
+}
+
+function _rememberDeparture(roomCode, { userId, teamId }) {
+  if (!departedLobbies.has(roomCode)) departedLobbies.set(roomCode, new Map());
+  // Home can offer a return for twelve hours, but the seat is exclusive only during the reconnect window.
+  const timer = setTimeout(() => _forgetDeparture(roomCode, userId), 12 * 60 * 60 * 1000);
   timer.unref?.();
-  departedLobbies.set(playerId, { roomCode, timer });
+  departedLobbies.get(roomCode).set(userId, { teamId, reservedUntil: Date.now() + HOST_RECONNECT_WINDOW_MS, timer });
 }
 
 function recentlyLeftLobby(playerId, roomCode) {
-  return departedLobbies.get(playerId)?.roomCode === roomCode;
+  return departedLobbies.get(roomCode)?.has(playerId) ?? false;
 }
 
 /**
@@ -473,27 +505,20 @@ async function resolveUserFromToken(token) {
   }
 
   // 2. Supabase JWT
-  try {
-    const supabase = getSupabase();
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data?.user) return null;
-
-    const { user } = data;
-    return {
-      userId: user.id,
-      ...await getSocketProfile(supabase, user),
-      isGuest: false,
-    };
-  } catch {
-    return null;
-  }
+  const supabase = getSupabase();
+  const user = await verifyAccountToken(supabase, token);
+  if (!user) return null;
+  return {
+    userId: user.id,
+    ...await getSocketProfile(supabase, user),
+    isGuest: false,
+  };
 }
 
 // ---------------------------------------------------------------------------
 // Room DB lookup
 // ---------------------------------------------------------------------------
 
-const JOINABLE_STATUSES = ['waiting', 'starting'];
 const pendingRoomLookups = new Map();
 const _closureChecks = new Map();
 
@@ -503,19 +528,14 @@ const _closureChecks = new Map();
  * @returns {Promise<{id: string, host_user_id: string|null, host_guest_id: string|null, status: string, player_count: number, is_matchmaking: boolean}|null>}
  */
 async function fetchRoomMeta(roomCode) {
-  try {
-    const supabase = getSupabase();
-    const columns = 'id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled';
-    const { data: room, error } = await withRoomVoiceColumn(includeVoice =>
-      supabase.from('rooms')
-        .select(columns + (includeVoice ? ', voice_enabled' : ''))
-        .eq('code', roomCode).maybeSingle());
-
-    if (error || !room) return null;
-    return room;
-  } catch {
-    return null;
-  }
+  const supabase = getSupabase();
+  const columns = 'id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled';
+  const { data: room, error } = await readRoomWithStartRecovery(supabase, () => withRoomVoiceColumn(includeVoice =>
+    supabase.from('rooms')
+      .select(columns + (includeVoice ? ', voice_enabled' : ''))
+      .eq('code', roomCode).maybeSingle()));
+  if (error) throw error;
+  return room;
 }
 
 const LOBBY_SETTINGS = {
@@ -554,11 +574,11 @@ async function _setLobbySetting(ws, roomCode, userId, isGuest, { column, event, 
 async function fetchRoomMetaFull(roomCode, rethrow = false) {
   try {
     const supabase = getSupabase();
-    const { data: room, error } = await supabase
+    const { data: room, error } = await readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
       .select('id, host_user_id, host_guest_id, is_matchmaking, status, player_count, card_removal_variant')
       .eq('code', roomCode)
-      .maybeSingle();
+      .maybeSingle());
 
     if (error) throw error;
     return room;
@@ -700,8 +720,8 @@ function handleChangeTeam(ctx, message) {
   const maxPerTeam = Math.floor(playerCount / 2);
 
   let targetTeamCount = 0;
-  for (const e of clients.values()) {
-    if (e.teamId === teamId) targetTeamCount++;
+  for (const seat of _occupiedLobbySeats(roomCode, clients).values()) {
+    if (seat.teamId === teamId) targetTeamCount++;
   }
 
   if (targetTeamCount >= maxPerTeam) {
@@ -865,8 +885,8 @@ function handleReassignTeam(ctx, message) {
   if (targetEntry.teamId === teamId) return;
 
   let targetTeamCount = 0;
-  for (const e of clients.values()) {
-    if (e.teamId === teamId) targetTeamCount++;
+  for (const seat of _occupiedLobbySeats(roomCode, clients).values()) {
+    if (seat.teamId === teamId) targetTeamCount++;
   }
 
   if (targetTeamCount >= maxPerTeam) {
@@ -1098,7 +1118,13 @@ async function handleStartGame(ctx) {
 
   try {
     // ── Fetch full room metadata from Supabase ────────────────────────────────
-    const dbRoom = await fetchRoomMetaFull(roomCode);
+    let dbRoom;
+    try {
+      dbRoom = await fetchRoomMetaFull(roomCode, true);
+    } catch {
+      ws.send(JSON.stringify({ type: 'error', message: 'Failed to start game. Please try again.' }));
+      return;
+    }
     if (!dbRoom || dbRoom.is_matchmaking) {
       ws.send(JSON.stringify({ type: 'error', message: 'Room not found' }));
       return;
@@ -1231,7 +1257,7 @@ async function handleStartGame(ctx) {
  * `rematch_start`. If all original human players reconnect before the window
  * expires the timer is cancelled and _executeRematchBotFill() runs immediately
  * via process.nextTick. Otherwise it fires after REMATCH_BOT_FILL_TIMEOUT_MS
- * and absent slots are replaced by bots.
+ * and the normal seat hold covers absent players in the new game.
  *
  * The pending rematch settings (players, variant, playerCount)
  * MUST already be stored in pendingRematchStore before calling this function.
@@ -1250,6 +1276,7 @@ function startRematchBotFillTimer(roomCode) {
     return;
   }
 
+  _clearDepartures(code);
   const humanPlayers = pending.players.filter((p) => !p.isBot);
   const clients      = getRoomClientMap(code);
 
@@ -1319,15 +1346,6 @@ function cancelRematchBotFillTimer(roomCode) {
 }
 
 /**
- * Execute the rematch bot-fill: check which original human players have
- * reconnected to the room lobby, fill absent slots with bots, and start the
- * new game.
- *
- * Bot difficulty is "inherited" from the previous game — since all bots
- * currently use the same default behaviour this is a no-op today, but the
- * architecture is designed so that a `difficulty` field on each bot seat can
- * be propagated here once difficulty tiers are introduced.
- *
  * @param {string} roomCode
  * @param {Map<string, Object>} [clientsOverride] - Optional clients Map (defaults to live roomClients).
  * @returns {Promise<void>}
@@ -1372,42 +1390,17 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     const roomId  = dbRoom.id;
     const clients = clientsOverride != null ? clientsOverride : getRoomClientMap(code);
 
-    // ── Build occupied-seats Map from reconnected human players ───────────────
-    // Only include clients that were part of the original game (by playerId).
-    // Bot slots from the previous game are left unoccupied so the bot filler
-    // can regenerate them with fresh IDs (same or different bot names).
-    const originalHumanIds = new Set(
-      originalPlayers.filter((p) => !p.isBot).map((p) => p.playerId)
-    );
-
     const occupiedSeats = new Map();
-    for (const [uid, clientEntry] of clients) {
-      if (!originalHumanIds.has(uid)) continue; // Not part of the original game
-
-      // Look up the player's original seat assignment (seatIndex + teamId).
-      const prev = originalPlayers.find((p) => p.playerId === uid);
-      if (!prev) continue;
-
-      occupiedSeats.set(prev.seatIndex, {
-        seatIndex:   prev.seatIndex,
-        playerId:    uid,
-        displayName: clientEntry.displayName,
-        avatarId:    clientEntry.avatarId ?? null,
-        teamId:      clientEntry.teamId ?? prev.teamId,
-        isBot:       false,
-        isGuest:     clientEntry.isGuest,
+    for (const player of originalPlayers) {
+      if (player.isBot) continue;
+      const client = clients.get(player.playerId);
+      occupiedSeats.set(player.seatIndex, {
+        ...player,
+        displayName: client?.displayName ?? player.displayName,
+        avatarId: client?.avatarId ?? player.avatarId,
       });
     }
-
-    // ── Fill absent slots with bots ───────────────────────────────────────────
-    const { allSeats, botSeats, emptySlots } = buildGameSeats(playerCount, occupiedSeats);
-
-    if (emptySlots.length > 0) {
-      console.log(
-        `[RoomWS] Rematch room ${code}: ${emptySlots.length} absent slot(s) ` +
-        `filled with bots at indices: ${emptySlots.join(', ')}`
-      );
-    }
+    const { allSeats, botSeats } = buildGameSeats(playerCount, occupiedSeats);
 
     let claimed;
     try {
@@ -1521,7 +1514,13 @@ function attachRoomSocketServer(httpServer) {
     }
 
     // ── Resolve identity from bearer token ─────────────────────────────────
-    const userInfo = await resolveUserFromToken(token);
+    let userInfo;
+    try {
+      userInfo = await resolveUserFromToken(token);
+    } catch {
+      closeWithNotice(ws, 4500, 'Could not verify session');
+      return;
+    }
     if (ws.readyState !== 1) return;
     if (!userInfo) {
       closeWithNotice(ws, 4001, 'Unauthorized');
@@ -1544,6 +1543,9 @@ function attachRoomSocketServer(httpServer) {
     let dbRoom;
     try {
       dbRoom = await fetchRoomMeta(roomCode);
+    } catch {
+      closeWithNotice(ws, 4500, 'Could not look up room');
+      return;
     } finally {
       ws.off('close', forgetLookup);
       forgetLookup();
@@ -1554,21 +1556,35 @@ function attachRoomSocketServer(httpServer) {
       closeWithNotice(ws, 4004, 'Room not found');
       return;
     }
-    if (!JOINABLE_STATUSES.includes(dbRoom.status)) {
+    // The opening roster may have been frozen while this socket awaited the room row.
+    if (_startingRooms.has(roomCode) || dbRoom.status === 'starting') {
+      closeWithNotice(ws, 4500, 'Game start is pending');
+      return;
+    }
+    if (dbRoom.status === 'in_progress' || getGame(roomCode)?.status === 'active') {
+      closeWithNotice(ws, 4007, 'Game already started');
+      return;
+    }
+    if (dbRoom.status !== 'waiting') {
       closeWithNotice(ws, 4005, dbRoom.status === 'cancelled' ? 'Lobby closed' : 'Room not accepting connections');
       return;
     }
-
-    if (!roomMeta.has(roomCode)) roomMeta.set(roomCode, { playerCount: dbRoom.player_count || 6 });
-    const meta = roomMeta.get(roomCode);
 
     if (isBlocked(roomCode, userId)) {
       closeWithNotice(ws, 4010, 'Kicked by host');
       return;
     }
+    const playerCount = dbRoom.player_count || 6;
+    const occupied = _occupiedLobbySeats(roomCode);
+    // Keep this check and clients.set synchronous so two joins cannot take the last seat.
+    if (isLobbyFullFor(roomCode, playerCount, userId, occupied)) {
+      closeWithNotice(ws, 4009, 'Room is full');
+      return;
+    }
+
     const clients = getRoomClientMap(roomCode);
-    const playerCount = meta ? meta.playerCount : 6;
     const existingEntry = clients.get(userId);
+    roomMeta.set(roomCode, { playerCount });
 
     // ── Determine host status ───────────────────────────────────────────────
     // A reconnecting player keeps the crown the lobby gave them, even after a transfer the row may not reflect yet.
@@ -1579,19 +1595,8 @@ function attachRoomSocketServer(httpServer) {
       isHost = isRoomHost(dbRoom, userId) && !_hasConnectedHost(clients);
     }
 
-    // ── Auto-assign team ────────────────────────────────────────────────────
-    // Team assignment priority:
-    // 1. Existing in-memory entry (reconnect / tab refresh) — preserves current teamId.
-    // 2. Pending rematch entry — restores the player's team from the previous game.
-    // 3. Auto-assign — for fresh joins with no prior context.
-    let teamId;
-    if (existingEntry) {
-      teamId = existingEntry.teamId;
-    } else {
-      const pendingRematch = hasPendingRematch(roomCode) ? getPendingRematch(roomCode) : null;
-      const rematchPlayer  = pendingRematch?.players?.find((p) => p.playerId === userId);
-      teamId = rematchPlayer ? rematchPlayer.teamId : autoAssignTeam(clients, playerCount);
-    }
+    const teamId = occupied.get(userId)?.teamId ?? autoAssignTeam(occupied, playerCount);
+    _forgetDeparture(roomCode, userId);
 
     // ── Register client ─────────────────────────────────────────────────────
     // Second tab / fast reconnect: the stale socket must not remove this one on close.
@@ -1746,7 +1751,9 @@ function attachRoomSocketServer(httpServer) {
       const entry = clients.get(userId);
       if (!entry || entry.ws !== ws) return;
       const wasHost = entry.isHost;
-      _rememberDeparture(userId, roomCode);
+      if (!isBlocked(roomCode, userId) && getGame(roomCode)?.status !== 'active') {
+        _rememberDeparture(roomCode, entry);
+      }
 
       clients.delete(userId);
       console.log(`[RoomWS] leave room=${roomCode} user=${userId} players=${clients.size}`);
@@ -1795,8 +1802,7 @@ function attachRoomSocketServer(httpServer) {
 function _resetRoomState() {
   for (const timer of _closureChecks.values()) clearTimeout(timer);
   _closureChecks.clear();
-  for (const { timer } of departedLobbies.values()) clearTimeout(timer);
-  departedLobbies.clear();
+  for (const code of departedLobbies.keys()) _clearDepartures(code);
   roomClients.clear();
   roomMeta.clear();
   // Cancel and clear any pending host-disconnect timers (module-level and local map).
@@ -1841,6 +1847,7 @@ async function reconcileLobbyClosure(code) {
 }
 
 function closeCancelledLobby(code) {
+  _clearDepartures(code);
   clearTimeout(_closureChecks.get(code));
   _closureChecks.delete(code);
   for (const [ws, roomCode] of pendingRoomLookups) {
@@ -1864,6 +1871,7 @@ module.exports = {
   closeCancelledLobby,
   attachRoomSocketServer,
   recentlyLeftLobby,
+  isLobbyFullFor,
 
   // Exported for unit testing:
   roomClients,

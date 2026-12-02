@@ -21,7 +21,6 @@ export async function getMyStats(userId: string): Promise<ProfileResponse> {
 
   return {
     profile: {
-      userId,
       displayName: profile.data.display_name,
       avatarId: profile.data.avatar_id,
       gamesCompleted,

@@ -335,6 +335,18 @@ describe('POST /api/rooms/:code/join', () => {
     expect(res.body.roomCode).toBe('JOIN01');
   });
 
+  it('returns 409 to a newcomer and admits a seated identity at capacity', async () => {
+    const { roomClients } = require('../ws/roomSocketServer');
+    const players = new Map(Array.from({ length: 6 }, (_, i) => [String(i), {}]));
+    roomClients.set('JOIN01', players);
+    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: { code: 'JOIN01', status: 'waiting', player_count: 6 } });
+    const join = () => request(app).post('/api/rooms/JOIN01/join').set('Authorization', 'Bearer token');
+    mockSupabase.auth.getUser.mockResolvedValueOnce({ data: { user: { id: 'new' } } });
+    expect((await join()).status).toBe(409);
+    mockSupabase.auth.getUser.mockResolvedValueOnce({ data: { user: { id: '1' } } });
+    expect((await join()).status).toBe(200);
+  });
+
   it('allows a guest to join a non-blocked room', async () => {
     const { createGuestSession, _clearStore } = require('../sessions/guestSessionStore');
     _clearStore();

@@ -75,7 +75,7 @@ jest.mock('../game/botLogic', () => ({
 // ---------------------------------------------------------------------------
 
 const {
-  _handleRematchTimeout, handleRematchVote, _openRematchVote,
+  _handleRematchTimeout, handleRematchVote, _openRematchVote, _clearAllSeatHolds, _clearAllReconnectWindows, SEAT_HOLD_MS,
 } = require('../game/gameSocketServer');
 
 const {
@@ -159,6 +159,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  _clearAllSeatHolds();
+  _clearAllReconnectWindows();
   clearGameStore();
   clearPartialStore();
   clearRematchStore();
@@ -198,6 +200,29 @@ it('starts a new vote round after a failed claim and deals when the same humans 
   for (const id of ['p1', 'p2', 'p3', 'p4']) await handleRematchVote(gs.roomCode, id, true);
   expect(getGame(gs.roomCode).status).toBe('active');
   expect(messages).toContainEqual(expect.objectContaining({ type: 'game_init' }));
+});
+
+it('gives an absent rematch guest the full hold before a bot takes their seat', async () => {
+  const gs = makeGame('ABC123');
+  gs.status = 'completed';
+  Object.assign(gs.players[5], { isGuest: true, isBot: true, guestRecoveryKey: 'saved-key' });
+  setGame(gs.roomCode, gs);
+  for (const player of gs.players.slice(0, 5)) {
+    registerConnection(gs.roomCode, player.playerId, { readyState: 1, send: jest.fn() });
+  }
+  _openRematchVote(gs);
+  mockClaim.mockResolvedValueOnce({ data: { code: gs.roomCode } });
+  for (const id of ['p1', 'p2', 'p3']) await handleRematchVote(gs.roomCode, id, true);
+  const rematch = getGame(gs.roomCode);
+  expect(rematch).not.toBe(gs);
+  const seat = rematch.players[5];
+  const hand = [...rematch.hands.get(seat.playerId)];
+  jest.advanceTimersByTime(SEAT_HOLD_MS - 1);
+  expect(seat).toMatchObject({ playerId: 'p6', seatIndex: 5, isBot: false, guestRecoveryKey: 'saved-key' });
+  jest.advanceTimersByTime(1);
+  expect(seat.isBot).toBe(true);
+  expect(rematch.players[0].isBot).toBe(false);
+  expect([...rematch.hands.get('p6')]).toEqual(hand);
 });
 
 it('tells all voters when the room no longer matches the completed game', async () => {

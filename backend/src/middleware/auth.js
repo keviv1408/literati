@@ -21,7 +21,7 @@
  */
 
 const { getAccountProfile } = require('../sessions/accountProfile');
-const { accountDisplayName } = require('../sessions/accountDisplayName');
+const { verifyAccountToken } = require('../sessions/verifyAccountToken');
 const { getSupabaseClient } = require('../db/supabase');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 
@@ -77,35 +77,16 @@ async function resolveUser(req) {
   }
 
   // ---- 2. Supabase JWT verification ----------------------------------------
-  try {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase.auth.getUser(token);
-
-    if (error || !data?.user) return null;
-
-    const { user } = data;
-
-    // Use Supabase user metadata for basic identity.
-    // The user_profiles table holds the authoritative display name, but
-    // it is only fetched by endpoints that need the full profile (e.g.
-    // GET /api/auth/me) to avoid coupling the lightweight JWT-verification
-    // path to an additional database round-trip on every request.
-    const displayName = accountDisplayName(user);
-    const avatarId = user.user_metadata?.avatar_id || null;
-
-    return {
-      id: user.id,
-      email: user.email,
-      displayName,
-      avatarId,
-      isGuest: false,
-      _noDbWrites: false,
-    };
-  } catch (_err) {
-    // Supabase client not configured (e.g. during unit tests without env vars)
-    // — treat as unauthenticated rather than crashing.
-    return null;
-  }
+  const user = await verifyAccountToken(getSupabaseClient(), token);
+  if (!user) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: 'Player',
+    avatarId: user.user_metadata?.avatar_id || null,
+    isGuest: false,
+    _noDbWrites: false,
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -15,7 +15,7 @@ import { GuestProvider } from '@/contexts/GuestContext';
 import { ApiError } from '@/lib/api';
 import { saveToken } from '@/lib/backendSession';
 import { loadGuestSession, saveGuestSession } from '@/lib/guestSession';
-import { saveRoomMembership } from '@/lib/roomMembership';
+import { loadRoomMembership, saveRoomMembership } from '@/lib/roomMembership';
 import RoomLobbyPage from '@/app/room/[roomCode]/page';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
@@ -325,6 +325,64 @@ describe('room lobby invite link', () => {
     delete process.env.NEXT_PUBLIC_BUILD_TARGET;
   });
 
+  it('offers manual retry after automatic room lookups are exhausted and keeps the guest and invite', async () => {
+    const original = loadGuestSession();
+    const membership = loadRoomMembership('ABC123');
+    mockGetRoomByCode.mockRejectedValue(new ApiError(503, 'Unavailable'));
+    _renderPage();
+    expect(await screen.findByTestId('reconnecting-screen')).toBeVisible();
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await waitFor(() => expect(mockGetRoomByCode).toHaveBeenCalledTimes(attempt));
+      expect(screen.queryByTestId('connection-error-screen')).toBeNull();
+      fireEvent.online(window);
+    }
+    expect(await screen.findByTestId('connection-error-screen')).toBeVisible();
+    expect(screen.queryByText('Room Not Found')).toBeNull();
+    expect(screen.queryByTestId('join-name-input')).toBeNull();
+    expect(mockSocketCalls.every(call => !call.roomCode)).toBe(true);
+    expect(loadGuestSession()).toEqual(original);
+    expect(loadRoomMembership('ABC123')).toEqual(membership);
+    mockGetRoomByCode.mockResolvedValue({ room: ROOM, inviteLink: LINK });
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText('invite:' + LINK)).toBeVisible();
+    expect(mockGetRoomByCode).toHaveBeenCalledTimes(5);
+    expect(mockSocketCalls.at(-1)).toMatchObject({ roomCode: 'ABC123', bearerToken: 'token-1' });
+  });
+
+  it('automatically retries a failed lookup for a fresh guest before offering a seat', async () => {
+    window.localStorage.clear();
+    mockGetRoomByCode.mockRejectedValueOnce(new TypeError('offline'));
+    _renderPage();
+    expect(await screen.findByTestId('reconnecting-screen')).toBeVisible();
+    expect(screen.queryByTestId('connection-error-screen')).toBeNull();
+    expect(screen.queryByTestId('join-name-input')).toBeNull();
+    expect(await screen.findByTestId('join-name-input', {}, { timeout: 3000 })).toBeVisible();
+    expect(mockGetRoomByCode).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a missing room after a confirmed 404 without opening a socket', async () => {
+    mockGetRoomByCode.mockRejectedValueOnce(new ApiError(404, 'Room not found'));
+    _renderPage();
+    expect(await screen.findByText('Room Not Found')).toBeVisible();
+    expect(mockSocketCalls.every(call => !call.roomCode)).toBe(true);
+    expect(screen.queryByTestId('join-name-input')).toBeNull();
+  });
+
+  it('shows a full room and a way home when the socket refuses the last arrival', async () => {
+    await _renderConnecting();
+    _drive({ wsStatus: 'error', stopCode: 4009 });
+    expect(await screen.findByRole('heading', { name: 'Room is full' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/');
+  });
+
+  it('follows the invite to the game if the host starts during admission', async () => {
+    await _renderConnecting();
+    _drive({ wsStatus: 'error', stopCode: 4007 });
+    expect(mockRouter.replace).toHaveBeenCalledWith('/game/ABC123');
+    expect(screen.queryByTestId('connection-error-screen')).toBeNull();
+  });
+
   it('passes the public invite link to the Android lobby immediately after room creation', async () => {
     process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
     cacheCreatedRoom(ROOM);
@@ -347,8 +405,10 @@ describe('room lobby invite link', () => {
   it('skips the room lookup when the web lobby has a cached room', async () => {
     delete process.env.NEXT_PUBLIC_BUILD_TARGET;
     cacheCreatedRoom(ROOM);
+    mockGetGuestBearerToken.mockResolvedValue('token-1');
 
-    await _renderConnecting();
+    _renderPage('abc123', true);
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
     _drive({ wsStatus: 'connected', stopCode: null });
 
     expect(await screen.findByText('invite:none')).toBeVisible();

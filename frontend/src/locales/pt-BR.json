@@ -413,6 +413,9 @@
     "change": "Mudar"
   },
   "account": {
+    "publicNickname": "Seu apelido público",
+    "nicknameAudience": "Os jogadores veem este nome na mesa, no seu perfil público e no ranking.",
+    "confirmNickname": "Usar este apelido",
     "signedIn": "Sessão iniciada",
     "monthlyVoiceBalance": "Tempo de voz restante neste mês",
     "voiceBalance": "Tempo restante neste mês: {{remaining}} de {{total}}",
@@ -438,6 +441,10 @@
     "player": "Jogador"
   },
   "lobby": {
+    "roomFull": "A sala está cheia",
+    "allSeatsTaken": "Todos os lugares nesta sala estão ocupados.",
+    "gameAlreadyStarted": "A partida já começou",
+    "seatsClosedAfterStart": "Não é possível entrar depois que a partida começa.",
     "newHost": "{{name}} agora organiza a sala.",
     "startWithBots_one": "Começar com {{count}} bot",
     "startWithBots_other": "Começar com {{count}} bots",

@@ -444,6 +444,27 @@ describe('GamePage — while the backend is down', () => {
     expect(mockGetRoomByCode.mock.calls.length).toBeGreaterThan(callsAt60s);
   });
 
+  it('gives a fresh invitee a way home from a game in progress', async () => {
+    mockReconnect = { status: 'no_session', sessionId: null, bearerToken: null, isGuest: false, displayName: null, errorMessage: null, retry: jest.fn() };
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await _advanceTime(0);
+    expect(screen.getByRole('heading', { name: 'Game already started' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+    expect(mockPush).toHaveBeenCalledWith('/');
+  });
+
+  it('shows the late-arrival screen only after the game socket confirms the visitor has no seat', async () => {
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await _advanceTime(0);
+    expect(lastMockWsInstance).not.toBeNull();
+    expect(screen.queryByTestId('game-already-started')).toBeNull();
+    act(() => sendWsMessage({ type: 'closing', code: 4003, reason: 'Player not in game' }));
+    expect(screen.getByTestId('game-already-started')).toBeVisible();
+    expect(screen.queryByTestId('game-view')).toBeNull();
+  });
+
   it.each<ReconnectResult['status']>(['reconnecting', 'no_session'])(
     'never retries the session check while it reports %s',
     async (status) => {
@@ -527,14 +548,21 @@ describe('GamePage — lobby redirect for waiting/starting rooms', () => {
     });
   });
 
-  it('redirects to /room/<CODE> when room.status is "starting"', async () => {
-    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('starting') });
-
-    render(<GamePage params={makeParams('ABC123')} />);
-
-    await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/room/ABC123');
-    });
+  it.each(['waiting', 'in_progress'] as const)('follows the saved %s status after an interrupted opening', async status => {
+    jest.useFakeTimers();
+    try {
+      mockGetRoomByCode.mockResolvedValueOnce({ room: buildRoom('starting') })
+        .mockResolvedValueOnce({ room: buildRoom(status) });
+      render(<GamePage params={makeParams('ABC123')} />);
+      await _advanceTime(0);
+      expect(mockReplace).not.toHaveBeenCalled();
+      await _advanceTime(1000);
+      if (status === 'waiting') expect(mockReplace).toHaveBeenCalledWith('/room/ABC123');
+      else expect(screen.getByTestId('game-view')).toBeTruthy();
+    } finally {
+      cleanup();
+      jest.useRealTimers();
+    }
   });
 });
 
@@ -2608,6 +2636,7 @@ describe('GamePage — while the game socket reconnects', () => {
       options: null,
       state: {
         wsStatus: 'connected',
+        stopCode: null,
         myPlayerId: MY_PLAYER_ID,
         myHand: HAND,
         askHistory: [],

@@ -20,7 +20,11 @@ export default function ProfilePage({ params }: PageProps) {
 
     params.then((resolved) => {
       if (cancelled) return;
-      setUsername(resolved.username);
+      try {
+        setUsername(decodeURIComponent(resolved.username));
+      } catch {
+        setUsername(resolved.username);
+      }
     });
 
     return () => {

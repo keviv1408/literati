@@ -425,7 +425,6 @@ export async function validateSession(token: string): Promise<MeResponse> {
 
 export interface LeaderboardEntry {
   rank: number;
-  userId: string;
   displayName: string;
   avatarId: string | null;
   wins: number;
@@ -452,7 +451,6 @@ export async function getLeaderboard(
 }
 
 export interface PublicProfile {
-  userId: string;
   displayName: string;
   avatarId: string | null;
   wins: number;

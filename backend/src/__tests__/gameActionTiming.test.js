@@ -4,6 +4,7 @@ const { _setSupabaseClient } = require('../db/supabase');
 const { _clearAll, getGame, registerConnection, setGame } = require('../game/gameStore');
 const { createGameState } = require('../game/gameState');
 const { allHalfSuitIds, buildHalfSuitMap } = require('../game/halfSuits');
+const { addToReclaimQueue, removeFromReclaimQueue } = require('../game/disconnectStore');
 const { clearRematch } = require('../game/rematchStore');
 const {
   _clearAllReconnectWindows, _executeReclaim, _startReconnectWindow, cancelBotTimer, cancelTurnTimer,
@@ -100,6 +101,8 @@ test.each(['ask', 'declare'])('a queued bot %s cannot take a reclaimed human tur
     : { action, halfSuitId: 'low_s', assignment: Object.fromEntries(cards.map(card => [card, 'p0'])) });
   scheduleBotTurnIfNeeded(gs);
   const pending = _pauseSave();
+  addToReclaimQueue(ROOM, 'p1');
+  addToReclaimQueue(ROOM, 'p0');
   const earlier = _executeReclaim(gs, 'p1');
   await pending.started;
   const reclaim = _executeReclaim(gs, 'p0');
@@ -110,6 +113,22 @@ test.each(['ask', 'declare'])('a queued bot %s cannot take a reclaimed human tur
   expect(gs.players[0].isBot).toBe(false);
   expect(gs.moveHistory).toEqual([]);
   expect(frames.some(frame => frame.type === 'turn_timer' && frame.playerId === 'p0')).toBe(true);
+});
+
+test('leaves a seat with the bot if its waiting player disconnects before the reclaim can run', async () => {
+  for (const seat of gs.players.slice(0, 2)) {
+    seat.isBot = true;
+    addToReclaimQueue(ROOM, seat.playerId);
+  }
+  const pending = _pauseSave();
+  const earlier = _executeReclaim(gs, 'p1');
+  await pending.started;
+  const reclaim = _executeReclaim(gs, 'p0');
+  removeFromReclaimQueue(ROOM, 'p0');
+  pending.release();
+  await Promise.all([earlier, reclaim]);
+  expect(gs.players[0].isBot).toBe(true);
+  expect(rpc).toHaveBeenCalledTimes(1);
 });
 
 test('a human who exhausts their own clock still receives the automatic move', async () => {

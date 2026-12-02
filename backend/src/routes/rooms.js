@@ -31,7 +31,7 @@ const {
 const { findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
 const { getGame } = require('../game/gameStore');
 const { getGuestSession } = require('../sessions/guestSessionStore');
-const { roomClients, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
+const { roomClients, isLobbyFullFor, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
 const { requireAuth, extractBearerToken } = require('../middleware/auth');
 const {
   blockPlayer,
@@ -161,7 +161,7 @@ router.post('/return', requireAuth, async (req, res) => {
         }
       } else {
         const clients = roomClients.get(code);
-        if (clients?.has(playerId) || (recentlyLeftLobby(playerId, code) && (clients?.size ?? 0) < room.player_count)) {
+        if (clients?.has(playerId) || (recentlyLeftLobby(playerId, code) && !isLobbyFullFor(code, room.player_count, playerId))) {
           return res.json({ room: { code, destination: 'lobby' }, hosting, ...otherLobby });
         }
       }
@@ -304,13 +304,13 @@ router.get('/:code', async (req, res) => {
   const supabase = getSupabaseClient();
 
   try {
-    const { data: room, error } = await supabase
+    const { data: room, error } = await roomHost.readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
       .select(
         'id, code, host_user_id, player_count, card_removal_variant, status, is_matchmaking, created_at, updated_at'
       )
       .eq('code', code.toUpperCase())
-      .maybeSingle();
+      .maybeSingle());
 
     if (error) {
       console.error('Error fetching room:', error);
@@ -350,6 +350,7 @@ router.get('/:code', async (req, res) => {
  * Response 401: unauthenticated
  * Response 403: { error: 'You have been removed from this room and cannot rejoin' }
  * Response 404: { error: 'Room not found' }
+ * Response 409: { error: 'Room is full' }
  * Response 410: { error: 'This room is no longer accepting players' }
  */
 router.post('/:code/join', requireAuth, async (req, res) => {
@@ -376,11 +377,11 @@ router.post('/:code/join', requireAuth, async (req, res) => {
   const supabase = getSupabaseClient();
 
   try {
-    const { data: room, error } = await supabase
+    const { data: room, error } = await roomHost.readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
       .select('id, code, status, player_count, is_matchmaking')
       .eq('code', roomCode)
-      .maybeSingle();
+      .maybeSingle());
 
     if (error) {
       console.error('Error fetching room for join:', error);
@@ -403,8 +404,12 @@ router.post('/:code/join', requireAuth, async (req, res) => {
       if (!game || !findReturningSeat(game.players, playerId, recoveryKey)) {
         return res.status(403).json({ error: 'You are not a player in this game' });
       }
-    } else if (room.status !== ROOM_STATUS.WAITING && room.status !== ROOM_STATUS.STARTING) {
+    } else if (room.status === ROOM_STATUS.STARTING) {
+      return res.status(503).json({ error: 'Game start is pending' });
+    } else if (room.status !== ROOM_STATUS.WAITING) {
       return res.status(410).json({ error: 'This room is no longer accepting players' });
+    } else if (isLobbyFullFor(roomCode, room.player_count, playerId)) {
+      return res.status(409).json({ error: 'Room is full' });
     }
 
     return res.status(200).json({ allowed: true, roomCode: room.code });
@@ -606,11 +611,11 @@ router.post('/:code/start', requireAuth, async (req, res) => {
   // ── Fetch room from Supabase ───────────────────────────────────────────────
   let room;
   try {
-    const { data, error } = await supabase
+    const { data, error } = await roomHost.readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
       .select('id, status, player_count, card_removal_variant, host_user_id, host_guest_id')
       .eq('code', roomCode)
-      .maybeSingle();
+      .maybeSingle());
 
     if (error) {
       console.error('[rooms/start] DB error:', error);

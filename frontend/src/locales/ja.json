@@ -408,6 +408,9 @@
     "change": "変更"
   },
   "account": {
+    "publicNickname": "公開ニックネーム",
+    "nicknameAudience": "この名前はテーブル、公開プロフィール、ランキングに表示されます。",
+    "confirmNickname": "この名前を使う",
     "signedIn": "ログイン中",
     "monthlyVoiceBalance": "今月のボイスチャット残り時間",
     "voiceBalance": "今月の残り時間：{{remaining}}（全{{total}}）",
@@ -433,6 +436,10 @@
     "player": "プレイヤー"
   },
   "lobby": {
+    "roomFull": "ルームは満席です",
+    "allSeatsTaken": "このルームの席はすべて埋まっています。",
+    "gameAlreadyStarted": "対局はすでに始まっています",
+    "seatsClosedAfterStart": "対局の途中からは参加できません。",
     "newHost": "{{name}}が新しいホストになりました。",
     "startWithBots_one": "ボット{{count}}人を加えて開始",
     "startWithBots_other": "ボット{{count}}人を加えて開始",

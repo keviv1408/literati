@@ -108,7 +108,7 @@
  * turn timer so clients can resync their turn-countdown display.
  */
 
-const { getSocketProfile } = require('../sessions/accountProfile');
+const { getSocketProfile, getPublicSeatNames } = require('../sessions/accountProfile');
 const { attachSocketRoute } = require('../ws/socketRoute');
 const {
   enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
@@ -117,15 +117,16 @@ const {
 const url = require('url');
 const GAME_SOCKET_PATH = /^\/ws\/game\/([A-Za-z0-9]{6})$/;
 const crypto = require('crypto');
+const { validate: isUuid } = require('uuid');
 
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const rateLimiter = require('../ws/rateLimiter');
 const { getAskTiming } = require('./askTiming');
 const { closeWithNotice, rejectSpectatorConnection } = require('../ws/closeWs');
-const { gameGeneration } = require('./gameJournal');
+const { checkpointRecoveredGame, gameGeneration } = require('./gameJournal');
 const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
 const { getSupabaseClient } = require('../db/supabase');
-const { _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
+const { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const {
@@ -295,7 +296,7 @@ function _broadcastHeartbeat(wss) {
  * When majority YES is reached the server broadcasts `rematch_start` and
  * immediately begins this 30-second gathering window. Players who rejoin
  * the room WS (/ws/room/<CODE>) within the window are marked as "back".
- * At expiry, absent human players are replaced by bots and the game starts.
+ * At expiry the rematch starts and the normal seat hold covers missing players.
  *
  * Live countdown state is broadcast as `rematch_gathering` events to ALL
  * game-socket connections (old page still open) AND to the new room-socket
@@ -360,7 +361,7 @@ const _declarationPhaseStarted = new Set();
 /**
  * Active reconnect windows for disconnected human players.
  *
- * Key: playerId (the original human player)
+ * Key: `${roomCode}:${playerId}`
  * Value: {
  * roomCode: string,
  * originalDisplayName: string,
@@ -439,6 +440,9 @@ async function resolveUser(token) {
       guestRecoveryKey: guestSession.recoveryKey ?? null,
     };
   }
+
+  // Lost guest sessions recover through the room's saved key after a restart.
+  if (/^[0-9a-f]{64}$/.test(token)) return null;
 
   // 2. Supabase JWT
   try {
@@ -585,9 +589,10 @@ function _evictForRecovery(roomCode, gs) {
   if (!gs || getGame(roomCode) !== gs) return;
   _clearRoomRuntimeState(roomCode);
   deleteGame(roomCode);
-  for (const ws of getRoomConnections(roomCode).values()) {
+  for (const [playerId, ws] of getRoomConnections(roomCode)) {
+    removeConnection(roomCode, playerId);
     sendJson(ws, { type: 'error', code: 'SAVE_FAILED', message: 'Reconnecting to verify the saved game.' });
-    ws.close(1011, 'Reload saved game');
+    closeWithNotice(ws, 1011, 'Reload saved game');
   }
 }
 
@@ -777,9 +782,9 @@ function _cancelRoomReconnectTimers(roomCode) {
       _seatHolds.delete(key);
     }
   }
-  for (const [playerId, entry] of _reconnectWindows.entries()) {
+  for (const [key, entry] of _reconnectWindows) {
     if (entry.roomCode?.toUpperCase() === code) {
-      _cancelReconnectWindow(playerId);
+      _cancelReconnectWindow(key);
     }
   }
 }
@@ -1077,14 +1082,14 @@ async function startBotDeclarationCountdown(roomCode, playerId, effectivePartial
 /**
  * Cancel and remove an existing reconnect window for a player.
  * Safe to call even when no window exists.
- * @param {string} playerId
+ * @param {string} key
  */
-function _cancelReconnectWindow(playerId) {
-  const entry = _reconnectWindows.get(playerId);
+function _cancelReconnectWindow(key) {
+  const entry = _reconnectWindows.get(key);
   if (entry) {
     clearTimeout(entry.timerId);
     if (entry.tickId) clearInterval(entry.tickId);
-    _reconnectWindows.delete(playerId);
+    _reconnectWindows.delete(key);
   }
 }
 
@@ -1125,6 +1130,19 @@ function _startSeatHold(roomCode, playerId) {
   _seatHolds.set(key, timer);
 }
 
+function _holdAbsentSeats(gs) {
+  for (const player of gs.players) {
+    if (!player.isBot && !getConnection(gs.roomCode, player.playerId)) {
+      _startSeatHold(gs.roomCode, player.playerId);
+    }
+  }
+}
+
+// Account and guest IDs are UUIDs. Older saves only identify a temporary stand-in by its owner's ID.
+function _isOriginalBot(player) {
+  return player.isBot && !player.isGuest && !player.botReplacedAt && !isUuid(player.playerId);
+}
+
 function _cancelSeatHold(roomCode, playerId) {
   const key = `${roomCode}:${playerId}`;
   clearTimeout(_seatHolds.get(key));
@@ -1141,6 +1159,10 @@ const _reclaimSeat = _serializeAction(async (roomCode, gs, playerId, event, iden
   if (getGame(roomCode) !== gs || gs.status !== 'active') return;
   const player = gs.players.find(p => p.playerId === playerId);
   if (!player?.isBot) return;
+  if (event === 'seat_reclaimed' && !isInReclaimQueue(roomCode, playerId)) {
+    if (gs.currentTurnPlayerId === playerId) scheduleBotTurnIfNeeded(gs);
+    return;
+  }
   if (gs.currentTurnPlayerId === playerId) cancelBotTimer(roomCode);
   const restored = { ...player, ...identity, isBot: false };
   delete restored.botReplacedAt;
@@ -1151,6 +1173,7 @@ const _reclaimSeat = _serializeAction(async (roomCode, gs, playerId, event, iden
   Object.assign(player, restored);
   delete player.botReplacedAt;
   removeFromReclaimQueue(roomCode, playerId);
+  if (event === 'seat_reclaimed' && !getConnection(roomCode, playerId)) _startSeatHold(roomCode, playerId);
   broadcastToGame(roomCode, { type: event, playerId, displayName: player.displayName },
     event === 'player_reconnected' ? playerId : undefined);
   broadcastStateUpdate(gs, undefined, event === 'seat_reclaimed' ? 'game_players' : undefined);
@@ -1183,7 +1206,8 @@ function _startReconnectWindow(gs, player) {
   const roomCode = gs.roomCode;
 
   // Cancel any stale window for this player (guard against rapid disconnect/reconnect)
-  _cancelReconnectWindow(playerId);
+  const key = `${roomCode}:${playerId}`;
+  _cancelReconnectWindow(key);
 
   // Capture original player identity before switching to bot mode.
   const originalDisplayName = player.displayName;
@@ -1207,10 +1231,10 @@ function _startReconnectWindow(gs, player) {
 
   // ── Expiry timer ───────────────────────────────────────────────────────────
   const timerId = setTimeout(() => {
-    const winEntry = _reconnectWindows.get(playerId);
+    const winEntry = _reconnectWindows.get(key);
     if (winEntry?.timerId !== timerId) return;
     if (winEntry.tickId) clearInterval(winEntry.tickId);
-    _reconnectWindows.delete(playerId);
+    _reconnectWindows.delete(key);
     if (getGame(roomCode) !== gs || gs.status !== 'active') return;
     console.log(
       `[game-ws] Reconnect window expired for player ${playerId} in room ${roomCode} ` +
@@ -1259,7 +1283,7 @@ function _startReconnectWindow(gs, player) {
     });
   }, TIMER_TICK_INTERVAL_MS);
 
-  _reconnectWindows.set(playerId, {
+  _reconnectWindows.set(key, {
     roomCode,
     originalDisplayName,
     originalAvatarId,
@@ -1389,11 +1413,7 @@ function cancelReconnectWindow(roomCode, playerId) {
     if (entry.tickId) clearInterval(entry.tickId);
     _reconnectTimers.delete(key);
   }
-  // Full reconnect window (_reconnectWindows) for the same player+room
-  const legacyEntry = _reconnectWindows.get(playerId);
-  if (legacyEntry && legacyEntry.roomCode === roomCode) {
-    _cancelReconnectWindow(playerId);
-  }
+  _cancelReconnectWindow(key);
 }
 
 /**
@@ -1577,7 +1597,8 @@ async function executeTimedOutTurn(roomCode, playerId) {
   // A DISCONNECTED player (held, or in `_reconnectWindows`) falls through to the bot-
   // completion path so the seat's bot can finish the declaration instead.
   if (effectivePartial?.flow === 'declare') {
-    const isDisconnected = _reconnectWindows.has(playerId) || _seatHolds.has(`${roomCode}:${playerId}`);
+    const key = `${roomCode}:${playerId}`;
+    const isDisconnected = _reconnectWindows.has(key) || _seatHolds.has(key);
     if (!isDisconnected) {
       const halfSuitId    = effectivePartial.halfSuitId;
       const assignment    = effectivePartial.assignment ?? {};
@@ -2694,7 +2715,7 @@ async function handleRematchInitiate(roomCode, playerId, ws) {
         avatarId:    p.avatarId ?? null,
         teamId:      p.teamId,
         seatIndex:   p.seatIndex,
-        isBot:       p.isBot,
+        isBot:       _isOriginalBot(p),
         isGuest:     p.isGuest,
         ...(p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
       })),
@@ -2730,11 +2751,6 @@ async function handleRematchInitiate(roomCode, playerId, ws) {
   // Start 30-second gathering countdown to track reconnecting players.
   if (gs) { _startRematchGatheringCountdown(roomCode, gs.players); }
 
-  // Start the 30-second bot-fill window in the room socket server.
-  // After REMATCH_BOT_FILL_TIMEOUT_MS, absent player slots are auto-filled with
-  // bots at the inherited difficulty and the new game starts automatically.
-  // pendingRematchStore is already populated (line above), so roomSocketServer
-  // can read the player roster and game config from there.
   const roomWS = _getRoomSocketServer();
   if (roomWS && typeof roomWS.startRematchBotFillTimer === 'function') {
     roomWS.startRematchBotFillTimer(roomCode);
@@ -2987,7 +3003,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       displayName: p.displayName,
       avatarId:    p.avatarId ?? null,
       teamId:      p.teamId,
-      isBot:       p.isBot,
+      isBot:       _isOriginalBot(p),
       isGuest:     p.isGuest,
       ...(p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
     }));
@@ -3061,8 +3077,12 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
       scheduleBotTurnIfNeeded(newGs);
       scheduleTurnTimerIfNeeded(newGs);
     } catch (err) {
-      if (claimed) await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
-      if (finishedGs && getGame(roomCode) === finishedGs) _openRematchVote(finishedGs);
+      if (claimed) {
+        await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
+        _evictForRecovery(roomCode, finishedGs);
+      } else if (finishedGs && getGame(roomCode) === finishedGs) {
+        _openRematchVote(finishedGs);
+      }
       console.error('[game-ws] Failed to create rematch game:', err.message);
       if (ws) sendJson(ws, { type: 'error', code: 'REMATCH_START_FAILED', message: 'Could not start the rematch.' });
     } finally {
@@ -3134,7 +3154,7 @@ async function _saveOpeningDeal(options, db) {
       // A lost reply can leave this exact deal committed.
       await persistGameState(gs, db);
     } catch (saveError) {
-      const room = await _readOpeningDeal(options.roomId, db);
+      const room = await _readOpeningDeal(options.roomId, options.generation, db);
       if (room?.game_generation === options.generation && room.status === 'in_progress') {
         const saved = restoreGameState(readGameSnapshot(room), options.roomCode, options.roomId);
         return _registerGame(options, saved);
@@ -3146,13 +3166,17 @@ async function _saveOpeningDeal(options, db) {
   return _registerGame(options, gs);
 }
 
-async function _readOpeningDeal(roomId, db) {
+async function _readOpeningDeal(roomId, generation, db) {
   let delay = 1000;
   for (;;) {
     try {
-      const { data, error } = await db.from('rooms').select(`status,${GAME_SNAPSHOT_FIELDS}`)
+      const { data, error } = await db.from('rooms').select(`status,game_start_id,is_matchmaking,legacy_public_code,${GAME_SNAPSHOT_FIELDS}`)
         .eq('id', roomId).abortSignal(AbortSignal.timeout(10_000)).maybeSingle();
       if (error) throw error;
+      if (data?.status === 'starting' && data.game_start_id === generation) {
+        await settleStartClaim(db, { ...data, id: roomId });
+        continue;
+      }
       return data;
     } catch (err) {
       // A lost read cannot tell the lobby whether to announce this deal or release its claim.
@@ -3166,6 +3190,7 @@ async function _readOpeningDeal(roomId, db) {
 function _registerGame(options, gs) {
   _cancelRoomReconnectTimers(options.roomCode);
   setGame(options.roomCode, gs);
+  _holdAbsentSeats(gs);
 
   const humanCount = Array.isArray(options.seats)
     ? options.seats.filter((s) => !s.isBot).length : 0;
@@ -3184,15 +3209,35 @@ function _registerGame(options, gs) {
  * @param {Object} snapshot
  * @returns {Object} Restored GameState
  */
-function recoverGame(roomCode, roomId, snapshot) {
+function recoverGame(roomCode, roomId, snapshot, seatNames) {
   if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
-  const gs = restoreGameState(snapshot, roomCode, roomId);
+  const gs = restoreGameState(snapshot, roomCode, roomId, seatNames);
   setGame(roomCode, gs);
   if (gs.status === 'active') {
+    _holdAbsentSeats(gs);
     scheduleBotTurnIfNeeded(gs);
     scheduleTurnTimerIfNeeded(gs);
   }
+  console.log(`[game-ws] Recovered game state for room ${roomCode} from Supabase`);
   return gs;
+}
+
+const _pendingRecoveries = new Map();
+
+async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
+  if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
+  if (_pendingRecoveries.has(roomCode)) return _pendingRecoveries.get(roomCode);
+  const recovery = getPublicSeatNames(db, snapshot.players)
+    .then(async seatNames => {
+      if (snapshot.status !== 'active') return recoverGame(roomCode, roomId, snapshot, seatNames);
+      snapshot.players = snapshot.players.map(player =>
+        player.isBot && !player.botReplacedAt && !_isOriginalBot(player) ? { ...player, isBot: false } : player);
+      const saved = await checkpointRecoveredGame(db, roomId, snapshot);
+      return recoverGame(roomCode, roomId, saved, seatNames);
+    })
+    .finally(() => _pendingRecoveries.delete(roomCode));
+  _pendingRecoveries.set(roomCode, recovery);
+  return recovery;
 }
 
 // ---------------------------------------------------------------------------
@@ -3260,11 +3305,11 @@ function attachGameSocketServer(httpServer) {
       // Try to recover from Supabase
       try {
         const supabase = getSupabaseClient();
-        const { data: room, error } = await supabase
+        const { data: room, error } = await readRoomWithStartRecovery(supabase, () => supabase
           .from('rooms')
           .select(`id, status, ${GAME_SNAPSHOT_FIELDS}`)
           .eq('code', roomCode)
-          .maybeSingle();
+          .maybeSingle());
 
         if (error) {
           console.error('[game-ws] Recovery read error:', error.message);
@@ -3285,7 +3330,7 @@ function attachGameSocketServer(httpServer) {
           return;
         }
 
-        if (room.status === 'starting' && _openingDeals.has(roomCode)) {
+        if (room.status === 'starting') {
           closeWithNotice(ws, 4500, 'Opening deal is still being confirmed');
           return;
         }
@@ -3305,8 +3350,7 @@ function attachGameSocketServer(httpServer) {
               closeWithNotice(ws, 4003, 'Player not in game');
               return;
             }
-            gs = recoverGame(roomCode, room.id, snapshot);
-            console.log(`[game-ws] Recovered game state for room ${roomCode} from Supabase`);
+            gs = await _recoverSavedGame(supabase, roomCode, room.id, snapshot);
           }
         } else {
           sendJson(ws, { type: 'error', code: 'GAME_NOT_FOUND', message: 'Game state not available' });
@@ -3360,12 +3404,10 @@ function attachGameSocketServer(httpServer) {
     // ── Seat reclaim ──────────────────────────────────
     // If this player has an active reconnect window, they are reclaiming their
     // seat from the temporary bot that filled in while they were disconnected.
-    const reconnectEntry = _reconnectWindows.get(playerId);
-    const inWindow = reconnectEntry?.roomCode === roomCode;
-    if (gs.status === 'active' && playerInGame?.isBot && (inWindow || recoveredIdentity || !playerInGame.botReplacedAt)) {
+    const reconnectEntry = _reconnectWindows.get(`${roomCode}:${playerId}`);
+    if (gs.status === 'active' && playerInGame?.isBot && (reconnectEntry || recoveredIdentity || !playerInGame.botReplacedAt)) {
       let identity;
-      if (inWindow) {
-        _cancelReconnectWindow(playerId);
+      if (reconnectEntry) {
         cancelReconnectWindow(roomCode, playerId);
         identity = {
           displayName: reconnectEntry.originalDisplayName,
@@ -3477,8 +3519,8 @@ function attachGameSocketServer(httpServer) {
           durationMs: BOT_DECLARATION_TAKEOVER_MS, expiresAt: takeover.expiresAt,
         });
         for (const player of gs.players) {
-          const window = _reconnectWindows.get(player.playerId);
-          if (window?.roomCode === roomCode) sendJson(ws, {
+          const window = _reconnectWindows.get(`${roomCode}:${player.playerId}`);
+          if (window) sendJson(ws, {
             type: 'player_disconnected', playerId: player.playerId,
             reconnectWindowMs: RECONNECT_WINDOW_MS, expiresAt: window.expiresAt,
           });
@@ -3493,6 +3535,7 @@ function attachGameSocketServer(httpServer) {
 
     // ── Message handler ──────────────────────────────────────────────────────
     ws.on('message', async (data) => {
+      if (getConnection(roomCode, playerId) !== ws) return;
 
       // ── Per-connection rate limiting ────────────────────────────────────────
       const rlResult = rateLimiter.check(ws);
@@ -3683,8 +3726,9 @@ function attachGameSocketServer(httpServer) {
     function _onClose() {
       rateLimiter.cleanup(ws);
       const registered = getConnection(roomCode, playerId);
-      if (registered && registered !== ws) return; // superseded by a newer socket
+      if (registered !== ws) return;
       removeConnection(roomCode, playerId);
+      removeFromReclaimQueue(roomCode, playerId);
 
       // Only human players in active games get a seat hold.
 

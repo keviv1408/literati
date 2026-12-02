@@ -183,9 +183,9 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       gameSocketServer.cancelBotTimer(ROOM_CODE);
     }
     if (gameSocketServer._cancelReconnectWindow) {
-      gameSocketServer._cancelReconnectWindow(p1Id);
-      gameSocketServer._cancelReconnectWindow(p2Id);
-      gameSocketServer._cancelReconnectWindow(p3Id);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p1Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p2Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p3Id}`);
     }
     // Nuke the entire map: handles any window created after per-player cancels.
     if (gameSocketServer._clearAllReconnectWindows) {
@@ -249,9 +249,9 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       gameSocketServer.cancelBotTimer(ROOM_CODE);
     }
     if (gameSocketServer._cancelReconnectWindow) {
-      gameSocketServer._cancelReconnectWindow(p1Id);
-      gameSocketServer._cancelReconnectWindow(p2Id);
-      gameSocketServer._cancelReconnectWindow(p3Id);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p1Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p2Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p3Id}`);
     }
     if (disconnectStore) {
       disconnectStore.cancelDisconnectTimer(ROOM_CODE, p1Id);

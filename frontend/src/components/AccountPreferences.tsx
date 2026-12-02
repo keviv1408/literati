@@ -71,9 +71,10 @@ function PreferencesForm({ profile, save }: {
         <label className="block">{t('guest.displayName')}
           <input className="mt-1 block min-h-11 w-full rounded-md border border-sage bg-felt px-3 py-2 text-paper"
             value={name} maxLength={DISPLAY_NAME_MAX_LENGTH} required
-            aria-invalid={!!nameError} aria-describedby={nameError ? 'settings-name-error' : undefined}
+            aria-invalid={!!nameError} aria-describedby={nameError ? 'nickname-audience settings-name-error' : 'nickname-audience'}
             onChange={event => { setName(event.target.value); setStatus('idle'); }} />
         </label>
+        <p id="nickname-audience" className="text-sm text-paper-muted">{t('account.nicknameAudience')}</p>
         {nameError && <p role="alert" id="settings-name-error">{nameError}</p>}
         <div className="[&>label]:grid [&>label]:gap-1 [&>label]:justify-normal">
           <LanguageControl value={language} label={t('account.defaultLanguage')}

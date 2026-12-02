@@ -121,6 +121,23 @@ describe('GET /api/stats/game-summary/:roomCode', () => {
 
   // ── Happy path ───────────────────────────────────────────────────────────────
 
+  it('returns an error while seat names are unavailable, then the current nickname for a bot-controlled member', async () => {
+    const id = 'cc060000-0000-4000-8000-000000000001';
+    const row = makeRoomRow();
+    Object.assign(row.game_state.players[0], { playerId: id, isBot: true, displayName: 'Old Provider Name' });
+    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: row });
+    mockSupabase._chain.in = jest.fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'Service unavailable' } })
+      .mockResolvedValueOnce({ data: [{ id, display_name: 'Card Shark' }] });
+
+    const failed = await request(app).get('/api/stats/game-summary/ABC123').expect(500);
+    expect(failed.body).toEqual({ error: 'Failed to load game summary' });
+    const res = await request(app).get('/api/stats/game-summary/ABC123').expect(200);
+    expect(res.body.playerSummaries[0].displayName).toBe('Card Shark');
+    expect(res.body.playerSummaries[3].displayName).toBe('Dave');
+    expect(res.text).not.toContain('Old Provider Name');
+  });
+
   it('returns 200 with playerSummaries for a completed game', async () => {
     mockSupabase._chain.maybeSingle.mockResolvedValueOnce({
       data: makeRoomRow(),

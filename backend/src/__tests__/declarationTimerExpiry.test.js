@@ -442,7 +442,7 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     setGame('DECLTO', gs);
 
     // Simulate player disconnected (in reconnect window)
-    _reconnectWindows.set('p1', {
+    _reconnectWindows.set('DECLTO:p1', {
       roomCode: 'DECLTO',
       originalDisplayName: 'P1',
       originalAvatarId: null,
@@ -477,9 +477,9 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     expect(result.timedOut).toBeFalsy();
 
     // Clean up
-    const fakeEntry = _reconnectWindows.get('p1');
+    const fakeEntry = _reconnectWindows.get('DECLTO:p1');
     if (fakeEntry?.timerId) clearTimeout(fakeEntry.timerId);
-    _reconnectWindows.delete('p1');
+    _reconnectWindows.delete('DECLTO:p1');
     removeConnection('DECLTO', 'p1');
     removeConnection('DECLTO', 'p2');
   });

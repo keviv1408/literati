@@ -68,6 +68,18 @@ function readGameSnapshot(room) {
   return snapshot;
 }
 
+async function checkpointRecoveredGame(db, roomId, snapshot) {
+  const { gameCursor, ...checkpoint } = snapshot;
+  const generation = gameCursor?.generation ?? roomId;
+  const sequence = (gameCursor?.sequence ?? 0) + 1;
+  // Claim the next sequence before serving hands: a delayed pre-restart write must win or be rejected.
+  await saveGameUpdate(db, {
+    p_room_id: roomId, p_generation: generation, p_sequence: sequence, p_write_id: randomUUID(),
+    p_event: null, p_checkpoint: checkpoint, p_status: 'in_progress',
+  });
+  return { ...checkpoint, gameCursor: { generation, sequence } };
+}
+
 function startGameJournal(gs, generation) {
   _journals.set(gs, {
     generation, sequence: -1, fields: null, historyLength: 0, pending: [], tail: Promise.resolve(),
@@ -130,4 +142,4 @@ async function saveGameSnapshot(gs, db, snapshot) {
 
 function gameGeneration(gs) { return _journals.get(gs)?.generation; }
 
-module.exports = { gameGeneration, GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot };
+module.exports = { checkpointRecoveredGame, gameGeneration, GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot };

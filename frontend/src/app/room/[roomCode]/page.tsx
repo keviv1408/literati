@@ -42,6 +42,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import NotFoundPage from '@/components/NotFoundPage';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import { abandonLobby, getRoomByCode, ApiError } from '@/lib/api';
+import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { gamePath, isAndroidBuild } from '@/lib/appPaths';
 import { trackEvent } from '@/lib/analytics';
 import { isKickedFromRoom } from '@/lib/kickedRooms';
@@ -81,12 +82,21 @@ interface PageProps {
 }
 
 export default function RoomLobbyPage({ params }: PageProps) {
-  const query = useSearchParams();
-  if (isRetiredRoomLink(query)) return <NotFoundPage />;
-  return <PlayerLobby params={params} />;
+  const retired = isRetiredRoomLink(useSearchParams());
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (retired) return;
+    let current = true;
+    params.then(({ roomCode: code }) => {
+      if (current) setRoomCode(code.toUpperCase());
+    });
+    return () => { current = false; };
+  }, [params, retired]);
+  if (retired) return <NotFoundPage />;
+  return roomCode === null ? null : <PlayerLobby key={roomCode} roomCode={roomCode} />;
 }
 
-function PlayerLobby({ params }: PageProps) {
+function PlayerLobby({ roomCode }: { roomCode: string }) {
   useLanguage();
   useCardDeck();
   const router = useRouter();
@@ -113,8 +123,9 @@ function PlayerLobby({ params }: PageProps) {
 
   const [room, setRoom] = useState<Room | null>(null);
   const [inviteLink, setInviteLink] = useState<string>();
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const [lookup, setLookup] = useState<'loading' | 'retrying' | 'ready' | 'missing' | 'error'>('loading');
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const invalidCode = !/^[A-Z0-9]{6}$/.test(roomCode);
 
   /**
    * Lobby seats derived from the live WebSocket player list.
@@ -127,47 +138,18 @@ function PlayerLobby({ params }: PageProps) {
    */
   const [seats, setSeats] = useState<Array<LobbyPlayer | null>>([]);
 
-  // Resolve async params (Next.js 15+ params are Promises)
-  const [roomCode, setRoomCode] = useState<string | null>(null);
-
   // ── Kicked-player state ────────────────────────────────────────
   /**
    * True when localStorage already marks this browser as kicked from this
    * room — checked synchronously on mount so the notice shows before any
    * network fetch.
    */
-  const [kickedOnEntry, setKickedOnEntry] = useState(false);
-
+  const [kickedOnEntry] = useState(() => isKickedFromRoom(roomCode));
   const bearerToken = reconnectStatus === 'ready' && !kickedOnEntry ? baseToken : null;
-
-  useEffect(() => {
-    params.then(({ roomCode: code }) => {
-      setRoomCode(code.toUpperCase());
-    });
-  }, [params]);
-
-  // ── Check whether already kicked (persisted from a previous session) ──────
-  useEffect(() => {
-    if (!roomCode) return;
-    if (isKickedFromRoom(roomCode)) {
-      setKickedOnEntry(true);
-      setLoading(false);
-    }
-  }, [roomCode]);
-
-  // ── Live kick listener ────────────────────────────────────────────────────
-  //
-  // sessionId is the server-assigned identity returned by useReconnect once
-  // the session is validated. Passing null while reconnecting prevents
-  // useRoomSocket from opening a WebSocket before auth is confirmed.
   const sessionId = reconnectStatus === 'ready' ? reconnectSessionId : null;
 
   const handleKickedLive = useCallback(() => {
-    // useRoomSocket already called addKickedRoom; we just stop the spinner.
-    // Also clear the room membership binding so the stored token cannot be
-    // used to sneak back into the room after being kicked.
-    if (roomCode) clearRoomMembership(roomCode);
-    setLoading(false);
+    clearRoomMembership(roomCode);
   }, [roomCode]);
 
   const {
@@ -189,12 +171,12 @@ function PlayerLobby({ params }: PageProps) {
     startGame,
     lobbyStarting,
     lastError: wsError,
+    lastErrorCode,
     errorSeq,
     stopCode,
     hostChangedEvent,
   } = useRoomSocket({
-    // Pass null when already kicked so no socket is opened unnecessarily.
-    roomCode: kickedOnEntry ? null : roomCode,
+    roomCode: !kickedOnEntry && lookup === 'ready' ? roomCode : null,
     sessionId,
     bearerToken,
     onKicked: handleKickedLive,
@@ -213,8 +195,10 @@ function PlayerLobby({ params }: PageProps) {
   // transfer), so no client-side spoofing is possible.
   const myWsPlayer = wsPlayers.find((p) => p.playerId === myPlayerId);
   const amIHostLive = myWsPlayer?.isHost ?? false;
+  // Admission can succeed after the opening claim seen by the initial HTTP lookup expires.
+  const lobbyWaiting = room?.status === 'waiting' || (room?.status === 'starting' && !!myWsPlayer);
   const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
-  const canUseLobbyVoice = room?.status === 'waiting' && wsStatus === 'connected' && voiceEnabled &&
+  const canUseLobbyVoice = lobbyWaiting && wsStatus === 'connected' && voiceEnabled &&
     hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isKicked;
   const { balance: myVoiceBalance } = useVoiceBalance(canUseLobbyVoice ? bearerToken : null);
   let voiceHelp = t('voice.lobbyHelp');
@@ -256,8 +240,8 @@ function PlayerLobby({ params }: PageProps) {
   useEffect(() => {
     if (!room || botStartRoom.current !== room.code || !myWsPlayer || wsStatus !== 'connected') return;
     botStartRoom.current = null;
-    if (amIHostLive && wsPlayers.length === 1 && room.status === 'waiting' && !lobbyStarting) _startLobbyGame();
-  }, [room, myWsPlayer, wsStatus, amIHostLive, wsPlayers.length, lobbyStarting, _startLobbyGame]);
+    if (amIHostLive && wsPlayers.length === 1 && lobbyWaiting && !lobbyStarting) _startLobbyGame();
+  }, [room, myWsPlayer, wsStatus, lobbyWaiting, amIHostLive, wsPlayers.length, lobbyStarting, _startLobbyGame]);
 
   // Reset isStarting on every server error frame (e.g. start_game rejected),
   // including a repeat of the same message.
@@ -345,60 +329,64 @@ function PlayerLobby({ params }: PageProps) {
     setSeats(newSeats);
   }, [wsPlayers, room, myPlayerId]);
 
-  // ── Fetch room data (with sessionStorage fast-path) ────────────
+  const createdRoom = useRef<ReturnType<typeof consumeCreatedRoom> | undefined>(undefined);
   useEffect(() => {
-    if (!roomCode) return;
-    // Skip the network fetch if we already know the player is kicked.
-    if (kickedOnEntry || isKicked) return;
-
-    // Basic format validation — room codes are exactly 6 alphanumeric chars
-    const ROOM_CODE_RE = /^[A-Z0-9]{6}$/;
-    if (!ROOM_CODE_RE.test(roomCode)) {
-      setNotFound(true);
-      setLoading(false);
-      return;
-    }
+    if (invalidCode || kickedOnEntry || isKicked) return;
 
     // Keep the host's lobby available while Android fetches the public link.
-    const cached = consumeCreatedRoom(roomCode);
+    if (createdRoom.current === undefined) createdRoom.current = consumeCreatedRoom(roomCode);
+    const cached = createdRoom.current;
     if (cached) {
       botStartRoom.current = cached.startWithBots ? cached.code : null;
       setRoom(cached);
       setInviteLink(undefined);
       setSeats(buildEmptySeats(cached.player_count));
-      setLoading(false);
+      setLookup('ready');
       if (!isAndroidBuild()) return;
     }
 
-    const controller = new AbortController();
-
-    getRoomByCode(roomCode, controller.signal)
-      .then(({ room: fetched, inviteLink }) => {
-        if (controller.signal.aborted) return;
-        if (cached) {
-          setInviteLink(inviteLink);
-          return;
-        }
-        // The lobby has no roster for a game that's already started.
+    return retryWithBackoff(async signal => {
+      try {
+        const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal);
+        if (signal.aborted) return true;
         if (fetched.status === 'in_progress') {
           router.replace(gamePath(fetched.code));
-          return;
+          return true;
         }
         setRoom(fetched);
         setInviteLink(inviteLink);
-        setSeats(buildEmptySeats(fetched.player_count));
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted || cached) return;
+        setLookup('ready');
+        return true;
+      } catch (err) {
+        if (signal.aborted) return true;
         if (err instanceof ApiError && err.status === 404) {
-          setNotFound(true);
+          setLookup('missing');
+          return true;
         }
-        setLoading(false);
-      });
+        return false;
+      }
+    }, {
+      attemptTimeoutMs: 15_000,
+      maxAttempts: 4,
+      onRetry: () => { if (!cached) setLookup('retrying'); },
+      onExhausted: () => { if (!cached) setLookup('error'); },
+    });
+  }, [roomCode, invalidCode, kickedOnEntry, isKicked, router, lookupAttempt]);
 
-    return () => controller.abort();
-  }, [roomCode, kickedOnEntry, isKicked, router]);
+  useEffect(() => {
+    if (stopCode === 4007 && roomCode) router.replace(gamePath(roomCode));
+  }, [stopCode, roomCode, router]);
+
+  const sessionFailures = useRef(0);
+  useEffect(() => {
+    if (reconnectStatus === 'ready') sessionFailures.current = 0;
+    if (reconnectStatus !== 'error' || lookup !== 'ready') return;
+    const timer = setTimeout(() => {
+      sessionFailures.current += 1;
+      retryReconnect();
+    }, backoffDelayMs(sessionFailures.current));
+    return () => clearTimeout(timer);
+  }, [lookup, reconnectStatus, retryReconnect]);
 
   const handleReassign = (playerId: string, teamId: Team, swapWithId?: string) => {
     if (!swapWithId && playerId === myPlayerId) {
@@ -427,10 +415,23 @@ function PlayerLobby({ params }: PageProps) {
   // These are evaluated AFTER the kicked check (handled below) to avoid
   // delaying the kicked notice with a session-validation spinner.
 
+  const roomFull = stopCode === 4009 || (reconnectStatus === 'no_session' && room && (room.players?.length ?? 0) >= room.player_count);
+  if (!kickedOnEntry && !isKicked && (invalidCode || lookup === 'missing' || stopCode === 4004 || roomFull)) {
+    const title = invalidCode ? t('game.page.invalidRoomCode') : roomFull ? t('lobby.roomFull') : t('lobby.roomNotFound');
+    const body = roomFull ? t('lobby.allSeatsTaken') : t('lobby.thisInviteLinkIsInvalidOrHas');
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper">
+        <h1 className="text-2xl font-bold">{title}</h1>
+        <p className="text-paper-muted text-sm">{body}</p>
+        <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
+      </main>
+    );
+  }
+
   // ── Reconnecting / session-validating spinner ───────────────────────────
   if (
     !kickedOnEntry && !isKicked &&
-    (reconnectStatus === 'loading' || reconnectStatus === 'reconnecting' || recovering)
+    (lookup === 'retrying' || reconnectStatus === 'loading' || reconnectStatus === 'reconnecting' || recovering || stopCode === 4007)
   ) {
     return (
       <div
@@ -473,15 +474,11 @@ function PlayerLobby({ params }: PageProps) {
   // ── Connection error (backend unreachable, or the room WS was rejected) ──
   if (
     !kickedOnEntry && !isKicked && !recovering &&
-    (reconnectStatus === 'error' || wsStatus === 'error')
+    (lookup === 'error' || reconnectStatus === 'error' || wsStatus === 'error')
   ) {
-    const retry = reconnectStatus === 'error'
-      ? retryReconnect
-      : () => {
-          // A stored room token may be the reason for the rejection.
-          if (roomCode) clearRoomMembership(roomCode);
-          window.location.reload();
-        };
+    const retry = lookup === 'error'
+      ? () => { setLookup('loading'); setLookupAttempt(attempt => attempt + 1); }
+      : retryReconnect;
     return (
       <div
         className="flex min-h-screen flex-col items-center justify-center bg-felt-glow text-paper px-4 gap-6"
@@ -492,7 +489,8 @@ function PlayerLobby({ params }: PageProps) {
           <div className="text-5xl mb-4" aria-hidden="true">📡</div>
           <h1 className="text-2xl font-bold text-paper mb-3">{t('lobby.connectionError')}</h1>
           <p className="text-paper text-sm mb-4">
-            {reconnectStatus === 'error'
+            {lookup === 'error' ? t('lobby.couldNotReachTheServerPleaseCheck')
+              : reconnectStatus === 'error'
               ? (reconnectError ?? t('lobby.couldNotReachTheServerPleaseCheck'))
               : wsError ? playerError(wsError)
               : stopCode ? t('lobby.connectionClosed', { code: stopCode }) : t('lobby.lostConnectionToTheRoom')}
@@ -519,7 +517,7 @@ function PlayerLobby({ params }: PageProps) {
   // ── No session — the landing screen is the join form itself ──────────────
   // Who invited you, who's already here, your name, Join. Setting the guest
   // name re-runs useReconnect, which then lets the room socket connect.
-  if (!kickedOnEntry && !isKicked && !notFound && !loading && reconnectStatus === 'no_session') {
+  if (!kickedOnEntry && !isKicked && lookup === 'ready' && room && reconnectStatus === 'no_session') {
     const host = room?.players?.find((p) => p.isHost);
     const handleJoin = (e: FormEvent) => {
       e.preventDefault();
@@ -643,29 +641,13 @@ function PlayerLobby({ params }: PageProps) {
   }
 
   // ── Loading skeleton ─────────────────────────────────────────────────────
-  if (loading) {
+  if (!room || lookup === 'loading') {
     return (
       <div role="status" aria-label={t('lobby.loadingRoom')} className="animate-delayed-reveal flex min-h-screen items-center justify-center bg-felt-glow text-paper">
         <div className="flex flex-col items-center gap-4 text-paper-muted">
           <CardFan />
           <span className="text-sm">{t('lobby.loadingRoom')}</span>
         </div>
-      </div>
-    );
-  }
-
-  // ── 404 state ────────────────────────────────────────────────────────────
-  if (notFound || !room) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-felt-glow text-paper px-4 gap-6">
-        <div className="text-center">
-          <div className="text-5xl mb-4" aria-hidden="true">🃏</div>
-          <h1 className="text-2xl font-bold text-paper mb-2">{t('lobby.roomNotFound')}</h1>
-          <p className="text-paper-muted text-sm">
-            {t('lobby.thisInviteLinkIsInvalidOrHas')}
-          </p>
-        </div>
-        <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
       </div>
     );
   }
@@ -708,7 +690,7 @@ function PlayerLobby({ params }: PageProps) {
       <main className="relative z-10 w-full max-w-md flex flex-col gap-4">
 
         {/* ── Reconnecting banner (roster is kept while the socket is re-established) ── */}
-        {wsPlayers.length > 0 && (wsStatus === 'connecting' || wsStatus === 'disconnected') && (
+        {(wsStatus === 'disconnected' || (wsPlayers.length > 0 && wsStatus === 'connecting')) && (
           <div
             className="
               flex items-center gap-2 px-4 py-2.5 rounded-xl
@@ -752,10 +734,10 @@ function PlayerLobby({ params }: PageProps) {
 
         <header className="flex flex-col gap-4">
           <LobbyHeading roomCode={hasStartPanel ? room.code : undefined} />
-          {room.status === 'waiting' && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
+          {lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
             <LobbyGuestBanner key={room.code} />
           )}
-          {room.status === 'waiting' && wsStatus === 'connected' && (
+          {lobbyWaiting && wsStatus === 'connected' && (
             <LobbySetting
               label={t('lobby.memoryHints')}
               description={t('lobby.reviewCluesFromEarlierAsksDuringPlay')}
@@ -764,7 +746,7 @@ function PlayerLobby({ params }: PageProps) {
               onChange={amIHostLive ? changeMemoryHints : undefined}
             />
           )}
-          {room.status === 'waiting' && wsPlayers.length > 0 && voiceEnabled != null && (
+          {lobbyWaiting && wsPlayers.length > 0 && voiceEnabled != null && (
             <LobbySetting
               label={t('voice.lobbyToggle')}
               description={hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
@@ -797,12 +779,12 @@ function PlayerLobby({ params }: PageProps) {
               </div>
               {wsError && !lobbyStarting && (
                 <p className="text-sm text-red-300" role="alert" data-testid="start-game-error">
-                  {playerError(wsError)}
+                  {playerError({ message: wsError, code: lastErrorCode })}
                 </p>
               )}
             </div>
           )}
-          {myWsPlayer && room.status === 'waiting' && !isStarting && !lobbyStarting && (
+          {myWsPlayer && lobbyWaiting && !isStarting && !lobbyStarting && (
             <LobbyTutorial />
           )}
         </header>
@@ -946,7 +928,7 @@ function PlayerLobby({ params }: PageProps) {
           </div>
         )}
 
-        {amIHostLive && room.status === 'waiting' && (
+        {amIHostLive && lobbyWaiting && (
           <>
             <button type="button" onClick={() => abandonDialog.current?.showModal()}
               className="min-h-11 rounded-xl border border-red-600 bg-red-950 px-5 py-2 text-sm font-semibold text-red-100 hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-red-300">

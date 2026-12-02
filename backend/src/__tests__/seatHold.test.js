@@ -102,13 +102,13 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(SEAT_HOLD_MS - 1);
 
     expect(h1(gs).isBot).toBe(false);
-    expect(_reconnectWindows.has('h1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(false);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected')).toBe(false);
 
     jest.advanceTimersByTime(1);
 
     expect(h1(gs).isBot).toBe(true);
-    expect(_reconnectWindows.has('h1')).toBe(true);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(true);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected' && m.playerId === 'h1')).toBe(true);
     expect(_seatHolds.size).toBe(0);
   });
@@ -124,7 +124,7 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(60_000);
 
     expect(h1(gs).isBot).toBe(false);
-    expect(_reconnectWindows.has('h1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(false);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected')).toBe(false);
     expect(_seatHolds.size).toBe(0);
   });
@@ -139,7 +139,7 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(SEAT_HOLD_MS - 20_000);
 
     expect(h1(gs).isBot).toBe(true);
-    expect(_reconnectWindows.has('h1')).toBe(true);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(true);
   });
 
   it('does nothing when the player has a registered connection at fire time', () => {
@@ -152,7 +152,7 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(SEAT_HOLD_MS);
 
     expect(h1(gs).isBot).toBe(false);
-    expect(_reconnectWindows.has('h1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(false);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected')).toBe(false);
   });
 
@@ -166,7 +166,7 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(SEAT_HOLD_MS);
 
     expect(h1(gs).isBot).toBe(false);
-    expect(_reconnectWindows.has('h1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(false);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected')).toBe(false);
     expect(getGame(ROOM)).toBe(gs);
   });
@@ -272,7 +272,7 @@ describe('seat hold', () => {
 
     // The hold fires 15 s into the 30 s countdown; then run past the countdown.
     await jest.advanceTimersByTimeAsync(SEAT_HOLD_MS - 30_000);
-    expect(_reconnectWindows.has('p1')).toBe(true);
+    expect(_reconnectWindows.has('DECLTO:p1')).toBe(true);
     await jest.advanceTimersByTimeAsync(20_000);
 
     const resultAt = observer._messages.findIndex((m) => m.type === 'declaration_result' && m.declarerId === 'p1');

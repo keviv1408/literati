@@ -16,7 +16,14 @@
  */
 
 const http      = require('http');
+const request = require('supertest');
 const WebSocket = require('ws');
+const { once } = require('node:events');
+const { _setSupabaseClient } = require('../db/supabase');
+const guests = require('../sessions/guestSessionStore');
+const room = require('../ws/roomSocketServer');
+const rematches = require('../game/pendingRematchStore');
+const app = require('../index');
 
 const ROOM_CODE = 'LOBBY1';
 const MEMBER_TOKEN = 'registered-member-token';
@@ -45,7 +52,7 @@ function deferred() {
 }
 
 describe('lobby socket lifecycle', () => {
-  let httpServer, port, wss, room, logSpy;
+  let httpServer, port, wss, logSpy, supabase;
   let hostToken, hostId, friendToken;
   let lookups = 0;
   let chain;
@@ -54,8 +61,8 @@ describe('lobby socket lifecycle', () => {
   let nextLookup = null;
   const sockets = [];
 
-  function connect(token, query = '') {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/room/${ROOM_CODE}?token=${token}${query}`);
+  function connect(token, code = ROOM_CODE) {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/room/${code}?token=${token}`);
     const client = { ws, messages: [] };
     ws.on('message', (d) => client.messages.push(JSON.parse(d.toString())));
     ws.on('error', () => {});
@@ -77,18 +84,20 @@ describe('lobby socket lifecycle', () => {
   };
 
   beforeAll((done) => {
-    jest.resetModules();
     logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 
     chain = {};
     chain.select      = jest.fn(() => chain);
     chain.eq          = jest.fn(() => chain);
     chain.update      = jest.fn(() => chain);
+    chain.in          = jest.fn(() => chain);
+    chain.order       = jest.fn(async () => ({ data: [] }));
+    chain.then        = resolve => resolve({ data: [ROOM_ROW] });
     chain.maybeSingle = jest.fn(() => {
       lookups += 1;
       return nextLookup ? nextLookup() : Promise.resolve({ data: ROOM_ROW, error: null });
     });
-    const supabase = {
+    supabase = {
       rpc: rewardRpc,
       from: jest.fn(table => table === 'user_profiles'
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: memberProfile }) }) }) }
@@ -103,19 +112,17 @@ describe('lobby socket lifecycle', () => {
         }),
       },
     };
-    require('../db/supabase')._setSupabaseClient(supabase);
+    _setSupabaseClient(supabase);
 
-    const guests = require('../sessions/guestSessionStore');
     const host   = guests.createGuestSession('Host');
     hostToken    = host.token;
     hostId       = host.session.sessionId;
     friendToken  = guests.createGuestSession('Friend').token;
     ROOM_ROW.host_guest_id = hostId;
 
-    room = require('../ws/roomSocketServer');
     room._setSupabaseClientFactory(() => supabase);
 
-    httpServer = http.createServer();
+    httpServer = http.createServer(app);
     wss = room.attachRoomSocketServer(httpServer);
     httpServer.listen(0, () => {
       port = httpServer.address().port;
@@ -130,6 +137,7 @@ describe('lobby socket lifecycle', () => {
     for (const ws of sockets.splice(0)) ws.terminate();
     await until(() => wss.clients.size === 0);
     room._resetRoomState();
+    rematches.clearPendingRematch(ROOM_CODE);
     jest.useRealTimers();
     chain.update.mockClear();
     logSpy.mockClear();
@@ -140,6 +148,196 @@ describe('lobby socket lifecycle', () => {
     wss.close();
     httpServer.close(done);
   });
+
+  const join = token => request(httpServer).post(`/api/rooms/${ROOM_CODE}/join`).set('Authorization', `Bearer ${token}`);
+
+  async function _fillLobby(count) {
+    serveRow({ ...ROOM_ROW, player_count: count });
+    const tokens = [hostToken, MEMBER_TOKEN];
+    while (tokens.length < count) tokens.push(guests.createGuestSession('Seat ' + tokens.length).token);
+    const clients = tokens.map(token => connect(token));
+    expect(await until(() => clients.every(client => has(client, 'connected')))).toBe(true);
+    return clients;
+  }
+
+  it.each([6, 8])('reserves dropped host and member seats until they can rejoin and start at %i players', async count => {
+    const [host, member] = await _fillLobby(count);
+    const original = room.getRoomPlayers(ROOM_CODE);
+    const memberTeam = original.find(player => player.userId === MEMBER_ID).teamId;
+    member.ws.terminate();
+    expect(await until(() => room.getRoomPlayers(ROOM_CODE).length === count - 1)).toBe(true);
+
+    const opponent = original.find(player => player.teamId !== memberTeam && !player.isHost);
+    host.ws.send(JSON.stringify({ type: 'reassign_team', targetId: opponent.userId, teamId: memberTeam }));
+    expect(await received(host, 'error')).toBe(true);
+    expect(host.messages.find(message => message.type === 'error').message).toContain('is full');
+    host.ws.terminate();
+    expect(await until(() => room.getRoomPlayers(ROOM_CODE).length === count - 2)).toBe(true);
+
+    expect((await join(friendToken)).status).toBe(409);
+    expect((await once(connect(friendToken).ws, 'close'))[0]).toBe(4009);
+    expect((await join(hostToken)).status).toBe(200);
+    expect((await join(MEMBER_TOKEN)).status).toBe(200);
+    const returningHost = connect(hostToken);
+    const returningMember = connect(MEMBER_TOKEN);
+    expect(await received(returningMember, 'connected')).toBe(true);
+    expect(await until(() => players(returningHost).length === count)).toBe(true);
+    expect(room.hostTransferTimers.has(ROOM_CODE)).toBe(false);
+    for (const { userId, teamId, isHost } of original) {
+      expect(players(returningHost)).toContainEqual(expect.objectContaining({ userId, teamId, isHost }));
+    }
+
+    room._setGameServer({ startGame: jest.fn() });
+    returningHost.ws.send(JSON.stringify({ type: 'start_game' }));
+    expect(await received(returningHost, 'lobby-starting')).toBe(true);
+    const { seats, botsAdded } = returningHost.messages.find(message => message.type === 'lobby-starting');
+    expect(botsAdded).toEqual([]);
+    expect(seats.map(seat => seat.playerId).sort()).toEqual(original.map(player => player.userId).sort());
+  });
+
+  it('keeps holds in each room and releases them on expiry, kick or abandonment', async () => {
+    jest.useFakeTimers({ advanceTimers: true, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    const [host, member] = await _fillLobby(6);
+    member.ws.close(1000);
+    expect(await until(() => room.getRoomPlayers(ROOM_CODE).length === 5)).toBe(true);
+    const otherCode = 'OTHER1';
+    const other = connect(MEMBER_TOKEN, otherCode);
+    expect(await received(other, 'connected')).toBe(true);
+    other.ws.terminate();
+    expect(await until(() => room.recentlyLeftLobby(MEMBER_ID, otherCode))).toBe(true);
+    expect((await join(friendToken)).status).toBe(409);
+
+    await jest.advanceTimersByTimeAsync(room.HOST_RECONNECT_WINDOW_MS);
+    expect((await join(friendToken)).status).toBe(200);
+    const friend = connect(friendToken);
+    expect(await received(friend, 'connected')).toBe(true);
+    expect((await join(MEMBER_TOKEN)).status).toBe(409);
+    const friendId = friend.messages.find(message => message.type === 'connected').userId;
+    friend.ws.terminate();
+    expect(await until(() => room.getRoomPlayers(ROOM_CODE).length === 5)).toBe(true);
+    const fromHome = token => request(httpServer).post('/api/rooms/return')
+      .set('Authorization', `Bearer ${token}`).send({ codes: [ROOM_CODE] });
+    expect((await fromHome(MEMBER_TOKEN)).body.room).toBeNull();
+    expect((await fromHome(friendToken)).body.room).toEqual({ code: ROOM_CODE, destination: 'lobby' });
+    const returningFriend = connect(friendToken);
+    expect(await received(returningFriend, 'connected')).toBe(true);
+    host.ws.send(JSON.stringify({ type: 'kick_player', targetId: friendId }));
+    expect((await once(returningFriend.ws, 'close'))[0]).toBe(4010);
+    expect((await join(friendToken)).status).toBe(403);
+    const back = connect(MEMBER_TOKEN);
+    expect(await received(back, 'connected')).toBe(true);
+
+    back.ws.terminate();
+    expect(await until(() => room.getRoomPlayers(ROOM_CODE).length === 5)).toBe(true);
+    room.closeCancelledLobby(ROOM_CODE);
+    expect(room.recentlyLeftLobby(MEMBER_ID, ROOM_CODE)).toBe(false);
+    expect(room.recentlyLeftLobby(MEMBER_ID, otherCode)).toBe(true);
+  });
+
+  it('holds pending rematch originals before any lobby socket connects', async () => {
+    const original = await _fillLobby(6);
+    const seats = room.buildSeatsFromClients(room.roomClients.get(ROOM_CODE), 6);
+    for (const client of original) client.ws.terminate();
+    expect(await until(() => !room.roomClients.has(ROOM_CODE))).toBe(true);
+    room._resetRoomState();
+    rematches.setPendingRematch(ROOM_CODE, { players: seats, playerCount: 6 });
+    expect((await join(friendToken)).status).toBe(409);
+    expect((await once(connect(friendToken).ws, 'close'))[0]).toBe(4009);
+    expect((await join(MEMBER_TOKEN)).status).toBe(200);
+    const member = connect(MEMBER_TOKEN);
+    expect(await received(member, 'connected')).toBe(true);
+    expect(players(member)[0].teamId).toBe(seats.find(seat => seat.playerId === MEMBER_ID).teamId);
+  });
+
+  it.each([6, 8])('admits exactly one last arrival and preserves replacements at a %i-seat table', async count => {
+    const row = { ...ROOM_ROW, player_count: count };
+    serveRow(row);
+    const admitted = [connect(hostToken), connect(MEMBER_TOKEN)];
+    for (let i = 2; i < count - 1; i++) admitted.push(connect(guests.createGuestSession('Seat ' + i).token));
+    await Promise.all(admitted.map(client => received(client, 'connected')));
+    const before = lookups;
+    const gate = deferred();
+    nextLookup = () => gate.promise;
+    const last = [connect(friendToken), connect(guests.createGuestSession('Challenger').token)];
+    expect(await until(() => lookups === before + 2)).toBe(true);
+    gate.resolve({ data: row });
+    expect(await until(() => last.every(client => has(client, 'connected') || has(client, 'closing')))).toBe(true);
+    const denied = last.find(client => has(client, 'closing'));
+    expect(denied.messages).toContainEqual({ type: 'closing', code: 4009, reason: 'Room is full' });
+    expect(has(denied, 'room_players')).toBe(false);
+    expect(last.filter(client => has(client, 'connected'))).toHaveLength(1);
+    const seats = room.getRoomPlayers(ROOM_CODE);
+    expect(seats).toHaveLength(count);
+    expect(seats.filter(player => player.teamId === 1)).toHaveLength(count / 2);
+    for (const token of [hostToken, MEMBER_TOKEN]) {
+      const returning = connect(token);
+      expect(await received(returning, 'room_players')).toBe(true);
+      expect(players(returning)).toEqual(seats);
+    }
+  });
+
+  it.each([
+    ['failed read', () => ({ data: null, error: { message: 'database unavailable' } }), 4500],
+    ['thrown read', () => Promise.reject(new Error('offline')), 4500],
+    ['absent room', () => ({ data: null, error: null }), 4004],
+    ['started room', () => ({ data: { ...ROOM_ROW, status: 'in_progress' } }), 4007],
+  ])('handles a %s at admission', async (_label, lookup, expectedCode) => {
+    nextLookup = lookup;
+    const joining = connect(friendToken);
+    const [code] = await once(joining.ws, 'close');
+    expect(code).toBe(expectedCode);
+    expect(has(joining, 'connected')).toBe(false);
+    expect(room.getRoomPlayers(ROOM_CODE)).toHaveLength(0);
+  });
+
+  it('retries an unavailable account verifier without replacing the existing seat', async () => {
+    const seated = connect(MEMBER_TOKEN);
+    expect(await received(seated, 'room_players')).toBe(true);
+    supabase.auth.getUser.mockResolvedValueOnce({ error: { status: 503 } });
+    const refused = connect(MEMBER_TOKEN);
+    expect((await once(refused.ws, 'close'))[0]).toBe(4500);
+    expect(has(seated, 'closing')).toBe(false);
+    const returning = connect(MEMBER_TOKEN);
+    expect(await received(returning, 'room_players')).toBe(true);
+    expect(players(returning)).toEqual(players(seated));
+  });
+
+  it('retries a join when Start froze the roster during its room lookup', async () => {
+    const gate = deferred();
+    nextLookup = () => gate.promise;
+    const before = lookups;
+    const joining = connect(friendToken);
+    expect(await until(() => lookups === before + 1)).toBe(true);
+    room._startingRooms.add(ROOM_CODE);
+    try {
+      gate.resolve({ data: ROOM_ROW });
+      expect((await once(joining.ws, 'close'))[0]).toBe(4500);
+      expect(room.getRoomPlayers(ROOM_CODE)).toHaveLength(0);
+    } finally {
+      room._startingRooms.delete(ROOM_CODE);
+    }
+  });
+
+  it('waits for a persisted opening claim and admits the same guest after it expires', async () => {
+    let row = { ...ROOM_ROW, status: 'starting', game_start_id: 'opening-deal', updated_at: new Date().toISOString() };
+    nextLookup = () => Promise.resolve({ data: row, error: null });
+
+    const joining = connect(friendToken);
+    expect(await received(joining, 'closing')).toBe(true);
+    expect(joining.messages).toContainEqual({ type: 'closing', code: 4500, reason: 'Game start is pending' });
+    expect(room.getRoomPlayers(ROOM_CODE)).toHaveLength(0);
+
+    row.updated_at = new Date(Date.now() - 65_000).toISOString();
+    chain.update.mockImplementationOnce(changes => {
+      row = { ...row, ...changes };
+      return chain;
+    });
+    const returning = connect(friendToken);
+    expect(await received(returning, 'room_players')).toBe(true);
+    expect(row).toMatchObject({ status: 'waiting', game_start_id: null });
+    expect(roster(returning)).toEqual(['Friend']);
+  });
+
 
   it('assigns the saved avatar and name on entry', async () => {
     memberProfile = { display_name: 'Renamed', avatar_id: 'avatar-6' };
@@ -346,7 +544,7 @@ describe('lobby socket lifecycle', () => {
     const member = connect(MEMBER_TOKEN);
     await received(member, 'room_players');
 
-    expect(hostFlags(member)).toEqual({ Member: true });
+    expect(hostFlags(member)).toEqual({ Player: true });
   });
 
   it('does not flag a second player the room row names while the host is connected', async () => {
@@ -357,7 +555,7 @@ describe('lobby socket lifecycle', () => {
     const member = connect(MEMBER_TOKEN);
     await received(member, 'room_players');
 
-    expect(hostFlags(member)).toEqual({ Host: true, Member: false });
+    expect(hostFlags(member)).toEqual({ Host: true, Player: false });
   });
 
   it('keeps the crown a transfer gave when that player reconnects', async () => {

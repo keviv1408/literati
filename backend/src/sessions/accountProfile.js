@@ -1,5 +1,6 @@
 const { ownsRewardAvatar, isRewardAvatar } = require('../services/rewards');
-const { accountDisplayName } = require('./accountDisplayName');
+
+const accountIdPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 async function getAccountProfile(supabase, userId, fallback) {
   try {
@@ -17,9 +18,21 @@ async function getAccountProfile(supabase, userId, fallback) {
 
 function getSocketProfile(supabase, user) {
   return getAccountProfile(supabase, user.id, {
-    displayName: accountDisplayName(user),
+    displayName: 'Player',
     avatarId: user.user_metadata?.avatar_id ?? null,
   });
 }
 
-module.exports = { getAccountProfile, getSocketProfile };
+async function getPublicSeatNames(supabase, players) {
+  // An account keeps its UUID when a bot takes over its seat.
+  const ids = players.filter(p => !p.isGuest && accountIdPattern.test(p.playerId)).map(p => p.playerId);
+  const names = new Map(ids.map(id => [id, 'Player']));
+  if (ids.length) {
+    const { data, error } = await supabase.from('user_profiles').select('id, display_name').in('id', ids);
+    if (error) throw error;
+    for (const row of data ?? []) names.set(row.id, row.display_name);
+  }
+  return names;
+}
+
+module.exports = { getAccountProfile, getSocketProfile, getPublicSeatNames };

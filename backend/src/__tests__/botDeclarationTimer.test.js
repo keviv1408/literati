@@ -376,7 +376,7 @@ describe('executeTimedOutTurn → bot declaration countdown integration', () => 
     setGame(ROOM, gs);
 
     // Mark p1 as disconnected (in reconnect window)
-    _reconnectWindows.set('p1', {
+    _reconnectWindows.set(`${ROOM}:p1`, {
       roomCode: ROOM,
       originalDisplayName: 'P1',
       originalAvatarId: null,
@@ -407,9 +407,9 @@ describe('executeTimedOutTurn → bot declaration countdown integration', () => 
     expect(ws1._messages.some((m) => m.type === 'declaration_result')).toBe(true);
 
     // Cleanup reconnect window
-    const entry = _reconnectWindows.get('p1');
+    const entry = _reconnectWindows.get(`${ROOM}:p1`);
     if (entry?.timerId) clearTimeout(entry.timerId);
-    _reconnectWindows.delete('p1');
+    _reconnectWindows.delete(`${ROOM}:p1`);
   });
 
   it('11. bot_takeover is broadcast BEFORE bot_declaration_timer', async () => {
