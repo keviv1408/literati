@@ -7,6 +7,7 @@ import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import * as Account from '@/contexts/AccountContext';
 import type { Session } from '@supabase/supabase-js';
 import Home from '@/app/page';
+import guideStyles from '@/components/home/Guide.module.css';
 import * as cardDeck from '@/lib/cardDeck';
 
 const mockPush = jest.fn();
@@ -192,6 +193,15 @@ describe('Home entry points', () => {
       }
     } finally {
       faces.mockRestore();
+    }
+  });
+
+  it('paints the artwork directly on each rounded card front', () => {
+    const { container } = render(<Home />);
+    const fronts = container.querySelectorAll<HTMLElement>(`.${guideStyles.front}`);
+    expect(fronts).toHaveLength(9);
+    for (const front of fronts) {
+      expect(front.style.backgroundImage).toContain(cardDeck.deckUrl);
     }
   });
 
