@@ -41,7 +41,7 @@ describe('Daily voice window', () => {
       name === 'unsettled_voice_windows' ? Promise.resolve({ data: [], error: null }) : rpc(name, args),
     });
     global.fetch = fetchMock;
-    process.env = { ...originalEnv, DAILY_WEBHOOK_HMAC: 'test-secret', DAILY_API_KEY: 'test-key', DAILY_DOMAIN: 'literati.daily.co' };
+    process.env = { ...originalEnv, DAILY_API_KEY: 'test-key', DAILY_DOMAIN: 'literati.daily.co' };
   });
 
   afterEach(() => {
@@ -122,8 +122,7 @@ describe('Daily voice window', () => {
     expect(rpc.mock.calls.map(([, args]) => args.p_room_code)).toEqual([roomName, roomName, changedKey]);
   });
 
-  it('recovers the player’s two minutes from meeting history without a webhook', async () => {
-    delete process.env.DAILY_WEBHOOK_HMAC;
+  it('recovers the player’s two minutes from meeting history', async () => {
     _setSupabaseClient({ rpc });
     const now = Math.floor(Date.now() / 1000);
     const window = { room_code: roomName, account_id: player.userId, grant_id: claimId,
