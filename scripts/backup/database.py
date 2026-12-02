@@ -89,7 +89,8 @@ def _capture_application(directory, env, dump, has_history):
 
 
 def _capture_auth(output, env, catalog):
-    settings = "SET datestyle = 'ISO, YMD'; SET intervalstyle = postgres; SET timezone = 'UTC'; SET extra_float_digits = 3; SET bytea_output = hex;"
+    settings = ("SET datestyle = 'ISO, YMD'; SET intervalstyle = postgres; SET timezone = 'UTC'; "
+                "SET extra_float_digits = 3; SET bytea_output = hex;")
     output.write((settings + " SET standard_conforming_strings = on;\n").encode())
     for table, columns in catalog['auth_columns'].items():
         if not catalog['tables'][table]['rows']:
@@ -100,7 +101,7 @@ def _capture_auth(output, env, catalog):
         output.write(b'COPY pg_temp.literati_auth_stage FROM STDIN;\n')
         output.flush()
         copy = (f"BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET TRANSACTION SNAPSHOT '{catalog['snapshot']}'; "
-                f"{settings} COPY (SELECT * FROM ONLY {table}) TO STDOUT; COMMIT;")
+                f"{settings} SET LOCAL row_security = off; COPY (SELECT * FROM ONLY {table}) TO STDOUT; COMMIT;")
         _run(_PSQL, env, 'Auth export', input=copy.encode(), stdout=output)
         output.write(f"\\.\nSELECT pg_temp.literati_load_auth({target});\n".encode())
 
@@ -111,7 +112,7 @@ def capture(directory):
                           stderr=subprocess.DEVNULL) as holder:
         try:
             holder.stdin.write((_SQL / 'fingerprints.sql').read_bytes())
-            holder.stdin.write(b"\nBEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL search_path = pg_catalog;\n")
+            holder.stdin.write(b"\nBEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL search_path = pg_catalog; SET LOCAL row_security = off;\n")
             holder.stdin.write((_SQL / 'capture_catalog.sql').read_bytes())
             holder.stdin.flush()
             record = holder.stdout.readline()
