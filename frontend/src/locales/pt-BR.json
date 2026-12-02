@@ -109,6 +109,7 @@
     "notFound": "Página não encontrada"
   },
   "sound": {
+    "enable": "Ativar som",
     "unmuteGame": "Ativar sons do jogo",
     "muteGame": "Silenciar sons do jogo",
     "unmute": "Ativar sons",
