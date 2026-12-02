@@ -7,6 +7,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { rateLimitHandler } = require('./middleware/rateLimitHandler');
+const { observeHealthProxy } = require('./lib/healthProxyObservation');
 
 const roomsRouter = require('./routes/rooms');
 const voiceRouter = require('./routes/voice');
@@ -61,7 +62,8 @@ app.use(
 );
 
 // ── Health check ──────────────────────────────────────────────────────────────
-app.get('/health', (_req, res) => {
+app.get('/health', (req, res) => {
+  observeHealthProxy(req);
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
