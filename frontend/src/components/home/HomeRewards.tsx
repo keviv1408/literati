@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -17,7 +18,7 @@ type Reward = RewardProgress['catalog'][number];
 
 export default function HomeRewards() {
   useLanguage();
-  const { catalog, progress, total, confirmed } = useRewards();
+  const { catalog, progress, total, confirmed, acknowledge } = useRewards();
   const [trail, setTrail] = useState(false);
   const [later, setLater] = useState(false);
   const [selected, setSelected] = useState<Reward | null>(null);
@@ -26,6 +27,7 @@ export default function HomeRewards() {
   const title = useId();
   const pending = catalog.filter(row => progress?.unseen.includes(row.id));
   const gift = selected ?? (later ? null : pending[0]);
+  const nextGift = pending.find(row => row.id !== gift?.id);
   const open = !!gift || trail;
   const collected = catalog.filter(row => progress?.owned.includes(row.id)).length;
   const next = catalog.find(row => row.games > total);
@@ -38,16 +40,15 @@ export default function HomeRewards() {
     return () => { modal.close(); button?.focus({ preventScroll: true }); };
   }, [open]);
 
+  function _markSeen() {
+    if (gift && progress?.unseen.includes(gift.id)) acknowledge(gift.id);
+  }
+
   function _close() {
+    _markSeen();
     setLater(true);
     setTrail(false);
     setSelected(null);
-  }
-
-  function _showTrail() {
-    if (!dialog.current?.open) return;
-    setSelected(null);
-    setTrail(true);
   }
 
   if (!catalog.length) return null;
@@ -59,8 +60,10 @@ export default function HomeRewards() {
     {open && <dialog ref={dialog} className={styles.dialog} aria-labelledby={title}
       onCancel={event => { event.preventDefault(); _close(); }}>
       <button type="button" className={styles.close} aria-label={t('rewards.close')} onClick={_close}>×</button>
-      {gift ? <Gift key={gift.id} reward={gift} title={title} replay={!progress?.unseen.includes(gift.id)} more={!later && pending.length > 1}
-        onDone={_showTrail} /> : <>
+      {gift ? <Gift key={gift.id} reward={gift} title={title} onOpen={() => {
+        setSelected(gift);
+        _markSeen();
+      }} onNext={!later && nextGift ? () => setSelected(nextGift) : undefined} /> : <>
         <header className={styles.trailHeader}>
           <h2 id={title}>{t('rewards.trail')}</h2>
           <p>{t('rewards.collected', { count: collected, goal: catalog.length })}</p>
@@ -99,36 +102,21 @@ export default function HomeRewards() {
   </>;
 }
 
-function Gift({ reward, title, replay, more, onDone }: {
-  reward: Reward; title: string; replay: boolean; more: boolean; onDone: () => void;
+function Gift({ reward, title, onOpen, onNext }: {
+  reward: Reward; title: string; onOpen: () => void; onNext?: () => void;
 }) {
-  const { acknowledge } = useRewards();
   const [opened, setOpened] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const creature = getLegendaryCreature(reward.id);
   const deck = reward.kind === 'deck';
   const name = rewardName(reward.id);
   useEffect(() => () => stopLegendaryVoice('unlock'), []);
 
-  async function _advance() {
-    if (!opened) {
-      setOpened(true);
-      if (creature) playLegendaryVoice(creature, 'unlock');
-      return;
-    }
-    setBusy(true);
-    setFailed(false);
-    try {
-      if (!replay) await acknowledge(reward.id);
-      onDone();
-    } catch {
-      setBusy(false);
-      setFailed(true);
-    }
+  function _unwrap() {
+    onOpen();
+    setOpened(true);
+    if (creature) playLegendaryVoice(creature, 'unlock');
   }
-  const action = opened ? t(!replay && more ? 'rewards.nextGift' : 'rewards.trail')
-    : t(deck ? 'rewards.unwrap' : 'rewards.meet');
+
   return <div className={styles.gift} data-open={opened} data-kind={reward.kind}>
     <p className={styles.milestone}>{t('rewards.milestone', { count: reward.games })}</p>
     <h2 id={title} aria-live="polite">{opened ? name : t(deck ? 'rewards.newDeck' : 'rewards.newAvatar')}</h2>
@@ -144,9 +132,12 @@ function Gift({ reward, title, replay, more, onDone }: {
         </div>}
       </div>
       {opened && creature && <p className={styles.line} role="status">{t(`rewards.${creature}.unlock`)}</p>}
-      {failed && <p role="alert">{t('account.saveFailed')}</p>}
-      <button autoFocus type="button" disabled={busy} className={styles.action} onClick={() => void _advance()}>
-        {action}</button>
+      {opened ? <>
+        <Link className={styles.action} href={`/settings?reward=${encodeURIComponent(reward.id)}#collection`}>
+          {t('rewards.collection')}</Link>
+        {onNext && <button type="button" className={styles.nextGift} onClick={onNext}>{t('rewards.nextGift')}</button>}
+      </> : <button autoFocus type="button" className={styles.action} onClick={_unwrap}>
+        {t(deck ? 'rewards.unwrap' : 'rewards.meet')}</button>}
     </div>
   </div>;
 }

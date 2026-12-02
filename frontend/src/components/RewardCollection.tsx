@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
 import { useLanguage } from '@/hooks/useLanguage';
+import type { RewardProgress } from '@/lib/api';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { DEFAULT_DECK } from '@/lib/cardDeck';
 import { t } from '@/lib/i18n';
@@ -14,6 +15,7 @@ import RewardArt, { LockIcon } from './RewardArt';
 import styles from './RewardCollection.module.css';
 
 type Props = {
+  initialReward?: RewardProgress['catalog'][number];
   rematchRoundId?: string;
   roomAvatar?: string | null;
   onAvatar?: (id: string) => void;
@@ -22,21 +24,26 @@ type Props = {
 
 export default function RewardCollection(props: Props) {
   useLanguage();
-  const [open, setOpen] = useState(false);
   const { confirmed } = useRewards();
+  const initialRewardId = props.initialReward?.id;
+  const [open, setOpen] = useState(!!initialRewardId);
+  const summary = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (initialRewardId) summary.current?.focus();
+  }, [initialRewardId]);
   return (
-    <details className={styles.collection} onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>{t('rewards.collection')}</summary>
+    <details id="collection" open={open} className={styles.collection} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary ref={summary}>{t('rewards.collection')}</summary>
       {confirmed > 0 && <p role="status">{t('rewards.saved', { count: confirmed })}</p>}
       {open && <Picker {...props} />}
     </details>
   );
 }
 
-function Picker({ onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
+function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
   const { catalog, progress, total, equip } = useRewards();
-  const [kind, setKind] = useState<'avatar' | 'deck'>('avatar');
-  const [preview, setPreview] = useState('');
+  const [kind, setKind] = useState<'avatar' | 'deck'>(initialReward?.kind ?? 'avatar');
+  const [preview, setPreview] = useState(initialReward?.id ?? '');
   const [play, setPlay] = useState(0);
   const stateId = useId();
   const [failed, setFailed] = useState(false);
