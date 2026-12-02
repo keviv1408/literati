@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 import store
+from errors import BackupError
 
 
 @unittest.skipUnless(os.environ.get("BACKUP_TEST_S3_ENDPOINT"), "requires a local S3 test server")
@@ -68,7 +69,7 @@ class SnapshotLifecycleTest(unittest.TestCase):
             store.release(self.release)
         self.assertTrue(store.existing(self.release))
         store.publish(self.source, "daily/2026-01-01")
-        with self.assertRaisesRegex(ValueError, "release"):
+        with self.assertRaisesRegex(BackupError, "release"):
             store.release("daily/2026-01-01")
         store.release(self.release)
         store.release(self.release)

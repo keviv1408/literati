@@ -9,6 +9,8 @@ import subprocess
 import tarfile
 from tempfile import TemporaryDirectory
 
+from errors import BackupError
+
 
 _PREFIX = "snapshots/"
 _SUFFIX = ".tar.gz.age"
@@ -29,7 +31,7 @@ def _valid(snapshot):
 
 def _key(snapshot):
     if not _valid(snapshot):
-        raise ValueError("Invalid snapshot ID")
+        raise BackupError("Invalid snapshot ID")
     return _PREFIX + snapshot + _SUFFIX
 
 
@@ -37,7 +39,7 @@ def _s3(operation, *args, allowed_errors=()):
     env = os.environ.copy()
     for variable in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "R2_ENDPOINT", "R2_BUCKET"):
         if not env.get(variable):
-            raise ValueError(f"{variable} is required")
+            raise BackupError(f"{variable} is required")
     env.update(AWS_PAGER="", AWS_REQUEST_CHECKSUM_CALCULATION="when_required")
     result = subprocess.run(
         ["aws", "--endpoint-url", env["R2_ENDPOINT"], "--region", "auto", "--output", "json",
@@ -49,7 +51,7 @@ def _s3(operation, *args, allowed_errors=()):
         code = match[1].decode() if match else "AWS CLI error"
         if code in allowed_errors:
             return None
-        raise RuntimeError(f"Snapshot store {operation} failed ({code})")
+        raise BackupError(f"Snapshot store {operation} failed")
     return json.loads(result.stdout or b"{}")
 
 
@@ -67,9 +69,9 @@ def _download(snapshot, path, *, allow_missing=False, expected_digest=None):
         return False
     stored_digest = result.get("Metadata", {}).get("sha256")
     if _hash(path, "sha256").hexdigest() != stored_digest:
-        raise RuntimeError("Snapshot ciphertext failed its SHA-256 check")
+        raise BackupError("Snapshot ciphertext failed its SHA-256 check")
     if expected_digest is not None and stored_digest != expected_digest:
-        raise RuntimeError("Downloaded snapshot differs from the upload")
+        raise BackupError("Downloaded snapshot differs from the upload")
     return True
 
 
@@ -113,14 +115,14 @@ def existing(snapshot):
 
 def _archive_member(member):
     if not member.isfile() and not member.isdir():
-        raise ValueError("Snapshot contains an unsupported file type")
+        raise BackupError("Snapshot contains an unsupported file type")
     return member
 
 
 def _age(*args, identity=None):
     result = subprocess.run(["age", *args], input=identity, capture_output=True)
     if result.returncode:
-        raise RuntimeError("age could not encrypt or decrypt the snapshot")
+        raise BackupError("age could not encrypt or decrypt the snapshot")
 
 
 def publish(directory, snapshot):
@@ -133,7 +135,7 @@ def publish(directory, snapshot):
         with tarfile.open(archive, "w:gz") as tar:
             children = sorted(directory.iterdir())
             if not children:
-                raise ValueError("Snapshot source is empty")
+                raise BackupError("Snapshot source is empty")
             for child in children:
                 tar.add(child, arcname=child.name, filter=_archive_member)
         _age("-r", os.environ["BACKUP_AGE_RECIPIENT"], "-o", str(ciphertext), str(archive))
@@ -158,7 +160,7 @@ def _extract_member(member, destination):
 def fetch(snapshot, directory):
     directory = Path(directory)
     if directory.is_symlink() or (directory.exists() and (not directory.is_dir() or any(directory.iterdir()))):
-        raise ValueError("Restore destination must be a new or empty directory")
+        raise BackupError("Restore destination must be a new or empty directory")
     with TemporaryDirectory(dir=directory.parent) as temp:
         workspace = Path(temp)
         ciphertext = workspace / "ciphertext"
@@ -175,13 +177,13 @@ def fetch(snapshot, directory):
 
 def release(snapshot):
     if not _RELEASE.fullmatch(snapshot):
-        raise ValueError("Only a release snapshot can be retired")
+        raise BackupError("Only a release snapshot can be retired")
     key = _key(snapshot)
     if _s3("head-object", "--key", key, allowed_errors=("404", "NotFound", "NoSuchKey")) is None:
         return
     daily = _daily_snapshots()
     if not daily:
-        raise RuntimeError("Retiring this release requires a verified daily snapshot")
+        raise BackupError("Retiring this release requires a verified daily snapshot")
     with TemporaryDirectory() as temp:
         _download(daily[0], Path(temp) / "ciphertext")
     _s3("delete-object", "--key", key)

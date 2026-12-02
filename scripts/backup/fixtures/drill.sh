@@ -49,4 +49,4 @@ scripts/backup/isolated.sh bash -euc '
   echo "Populated target refused."
 '
 python3 scripts/backup/run.py release-verified "$RELEASE_SHA"
-BACKUP_TEST_S3_ENDPOINT="$R2_ENDPOINT" python3 scripts/backup/test_store.py -v
+BACKUP_TEST_S3_ENDPOINT="$R2_ENDPOINT" python3 -m unittest discover -s scripts/backup -p 'test_*.py' -v

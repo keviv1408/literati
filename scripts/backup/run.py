@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 import database
 import media
 import store
+from errors import BackupError
 
 
 def _run():
@@ -44,7 +45,7 @@ def _run():
             store.fetch(snapshot, directory)
             manifest = json.loads((directory / "snapshot.json").read_text())
             if manifest["format"] != 1 or manifest["id"] != snapshot:
-                raise ValueError("unexpected snapshot format or selection")
+                raise BackupError("unexpected snapshot format or selection")
             print("Restoring database and comparing records.", flush=True)
             database.restore(directory)
             print("Restoring and reading back Storage objects.", flush=True)
@@ -71,7 +72,7 @@ def _run():
 if __name__ == "__main__":
     try:
         _run()
-    except database.DatabaseError as error:
+    except BackupError as error:
         sys.exit(str(error))
     except Exception:
         # Exceptions from libpq, Storage and subprocesses can include private row values or URLs.

@@ -8,12 +8,14 @@ import subprocess
 import tempfile
 from urllib.parse import parse_qsl, unquote, urlsplit
 
+from errors import BackupError
+
 
 _SQL = Path(__file__).resolve().parent
 _PSQL = ['psql', '-X', '-qAtw', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=sqlstate']
 
 
-class DatabaseError(RuntimeError):
+class DatabaseError(BackupError):
     pass
 
 
