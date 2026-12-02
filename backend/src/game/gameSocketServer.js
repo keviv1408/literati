@@ -122,7 +122,7 @@
  */
 
 const { getSocketProfile } = require('../sessions/accountProfile');
-const { WebSocketServer } = require('ws');
+const { attachSocketRoute } = require('../ws/socketRoute');
 const {
   enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
   sendGameInit, sendSpectatorInit, isSpectatorConnection,
@@ -3372,29 +3372,17 @@ function recoverGame(roomCode, roomId, snapshot) {
  * Listens at /ws/game/<ROOMCODE>?token=<bearer>.
  *
  * @param {import('http').Server} httpServer
- * @returns {WebSocketServer}
+ * @returns {import('ws').WebSocketServer}
  */
 function attachGameSocketServer(httpServer) {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = attachSocketRoute(httpServer, /^\/ws\/game\/[A-Za-z0-9]{6}$/, _connect);
 
-  // Route HTTP upgrade requests for game paths
-  httpServer.on('upgrade', (req, socket, head) => {
-    const parsed = url.parse(req.url || '', true);
-    const match = parsed.pathname.match(/^\/ws\/game\/([A-Za-z0-9]{6})$/);
-    if (!match) return; // Not a game path — let other handlers deal with it
-
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit('connection', ws, req);
-    });
-  });
-
-  // Sent on connect too, because the client's silence check starts at the first heartbeat.
-  wss.on('connection', (ws) => sendJson(ws, { type: 'heartbeat' }));
   const heartbeatTimer = setInterval(() => _broadcastHeartbeat(wss), HEARTBEAT_INTERVAL_MS);
   heartbeatTimer.unref();
   wss.on('close', () => clearInterval(heartbeatTimer));
 
-  wss.on('connection', async (ws, req) => {
+  async function _connect(ws, req) {
+    sendJson(ws, { type: 'heartbeat' });
     const parsed         = url.parse(req.url || '', true);
     const match          = parsed.pathname.match(/^\/ws\/game\/([A-Za-z0-9]{6})$/);
     const roomCode       = match ? match[1].toUpperCase() : null;
@@ -3417,6 +3405,7 @@ function attachGameSocketServer(httpServer) {
     // If neither is present/valid the connection is rejected with 4001.
 
     let user = await resolveUser(token);
+    if (ws.readyState !== 1) return;
 
     if (!user && spectatorToken) {
       // Anonymous spectator arriving via the spectator link (/spectate/<TOKEN>).
@@ -3636,6 +3625,7 @@ function attachGameSocketServer(httpServer) {
     const compact = parsed.query.updates === 'delta-v1';
     if (compact) enableCompactUpdates(ws);
     registerConnection(roomCode, playerId, ws);
+    ws.once('close', _onClose);
 
     if (isSpectator) {
       const label = playerId.startsWith('spectator_') ? 'anonymous' : playerId;
@@ -3916,7 +3906,7 @@ function attachGameSocketServer(httpServer) {
     });
 
     // ── Disconnect handler ───────────────────────────────────────────────────
-    ws.on('close', () => {
+    function _onClose() {
       rateLimiter.cleanup(ws);
       const registered = getConnection(roomCode, playerId);
       if (registered && registered !== ws) return; // superseded by a newer socket
@@ -3945,12 +3935,12 @@ function attachGameSocketServer(httpServer) {
       } else {
         console.log(`[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode}`);
       }
-    });
+    }
 
     ws.on('error', (err) => {
       console.error(`[game-ws] Error for ${isSpectator ? 'spectator' : 'player'} ${playerId} in room ${roomCode}:`, err.message);
     });
-  });
+  }
 
   return wss;
 }

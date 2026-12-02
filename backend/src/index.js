@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const http = require('http');
+const { guardUpgradeSocket } = require('./ws/socketRoute');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -155,6 +156,7 @@ if (require.main === module) {
   // Create a plain Node.js HTTP server so the WebSocket server can share
   // the same port via the 'upgrade' event.
   const httpServer = http.createServer(app);
+  httpServer.on('upgrade', guardUpgradeSocket);
 
   // Attach the game WebSocket server FIRST (path-based: /ws/game/<CODE>).
   // Handles all active gameplay messages.
