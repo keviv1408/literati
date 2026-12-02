@@ -9,12 +9,13 @@ import { rewardRequest } from '@/lib/api';
 import { receiptKeyPrefix } from '@/lib/rewardReceipts';
 
 let mockGuest = false;
+let mockAccountId = 'owner';
 let mockProfile: { profile: { default_language: string } | null; failed: boolean } | null = null;
 jest.mock('next/navigation', () => ({ useSelectedLayoutSegment: () => 'settings' }));
 
 jest.mock('@/lib/api', () => ({ rewardRequest: jest.fn() }));
 jest.mock('@/contexts/AccountContext', () => ({
-  useAccount: () => ({ session: mockGuest ? null : { user: { id: 'owner' }, access_token: 'token' } }),
+  useAccount: () => ({ session: mockGuest ? null : { user: { id: mockAccountId }, access_token: 'token' } }),
   useAccountProfile: () => mockProfile,
 }));
 
@@ -23,6 +24,9 @@ const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   mockGuest = false;
+  mockAccountId = 'owner';
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
   mockProfile = null;
   jest.useFakeTimers();
   request.mockReset().mockRejectedValue(new Error('offline'));
@@ -107,8 +111,6 @@ it('keeps gifts unseen outside home and plays a translated introduction on reque
   localStorage.setItem(receiptKeyPrefix + 'first', '1');
   const play = jest.spyOn(legendaryVoice, 'playLegendaryVoice');
   const audio = jest.spyOn(window, 'Audio');
-  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-  HTMLDialogElement.prototype.close = function () { this.open = false; };
   request.mockResolvedValueOnce({
     confirmed: 1, settled: ['first'], progress: {
       total: 15, unseen: ['avatar-14'], owned: ['avatar-14'], catalog: [{ games: 15, id: 'avatar-14', kind: 'avatar' }],
@@ -126,14 +128,49 @@ it('keeps gifts unseen outside home and plays a translated introduction on reque
   expect(request).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('dialog')).toBeNull();
   rerender(tree(true));
+  request.mockResolvedValueOnce({ ids: ['avatar-14'] });
   fireEvent.click(screen.getByRole('button', { name: '仲間に会う' }));
+  expect(request).toHaveBeenLastCalledWith('seen/avatar-14', 'token', 'POST');
   expect(screen.getByRole('heading', { name: 'Mango' })).toBeVisible();
   expect(play).toHaveBeenCalledTimes(1);
   expect(audio).not.toHaveBeenCalled();
   await act(async () => { await i18n.changeLanguage('en'); });
   expect(screen.getByRole('dialog')).toHaveTextContent('you earned yourself a partner');
   expect(play).toHaveBeenCalledTimes(1);
-  request.mockResolvedValueOnce({ ids: ['avatar-14'] });
-  await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reward trail' })); });
-  expect(request).toHaveBeenLastCalledWith('seen/avatar-14', 'token', 'POST');
+  expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Collection' }))
+    .toHaveAttribute('href', '/settings?reward=avatar-14#collection');
+});
+
+it.each(['Close', 'Unwrap the deck'])('remembers the first deck on %s while its save is offline', async action => {
+  const id = 'impossible-hotel';
+  const firstGame = {
+    total: 1, catalog: [{ id, kind: 'deck', games: 1 }], owned: [id], unseen: [id],
+    equipped: { deckId: 'classic', avatarId: 'avatar-1' },
+  };
+  const home = <RewardsProvider><HomeRewards /></RewardsProvider>;
+  request.mockResolvedValueOnce(firstGame);
+  const first = render(home);
+  await advance(0);
+  fireEvent.click(screen.getByRole('button', { name: action }));
+  expect(request).toHaveBeenLastCalledWith('seen/' + id, 'token', 'POST');
+  if (action === 'Unwrap the deck') {
+    expect(screen.getByRole('heading', { name: 'Impossible Hotel' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  }
+  expect(screen.queryByRole('dialog')).toBeNull();
+  first.unmount();
+
+  request.mockResolvedValueOnce(firstGame);
+  const refreshed = render(home);
+  await advance(0);
+  expect(screen.getByRole('button', { name: 'Reward trail' })).toBeVisible();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(request).toHaveBeenLastCalledWith('seen/' + id, 'token', 'POST');
+  refreshed.unmount();
+
+  mockAccountId = 'another-player';
+  request.mockResolvedValueOnce(firstGame);
+  render(home);
+  await advance(0);
+  expect(screen.getByRole('button', { name: 'Unwrap the deck' })).toBeVisible();
 });

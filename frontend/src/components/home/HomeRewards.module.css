@@ -10,7 +10,7 @@
   box-shadow: 0 1.5rem 6rem #00150fe0, inset 0 1px #eee1b325;
 }
 .dialog::backdrop { background: #04150fd6; }
-.dialog button:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+.dialog :is(button, a):focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
 .close {
   position: absolute; z-index: 2; top: .5rem; right: .5rem; display: grid; place-content: center;
   width: 44px; height: 44px; color: #e0dcca; line-height: 1; font-size: 1.55rem; border-radius: 50%;
@@ -81,9 +81,10 @@ li[data-state='next'] .node { color: #f3d69a; border-color: #f3d69a; box-shadow:
 .gift[data-open='true'] .parcel { pointer-events: none; visibility: hidden; }
 .line { margin: 0 auto 1rem; max-width: 29ch; color: #eee5cf; font: italic 1.1rem/1.4 Georgia, serif; text-wrap: pretty; }
 .action {
-  width: 100%; min-height: 46px; padding: .6rem; border-radius: .75rem; background: #e2c58b;
+  display: grid; place-items: center; width: 100%; min-height: 46px; padding: .6rem; border-radius: .75rem; background: #e2c58b;
   color: #193426; font-weight: 700; box-shadow: 0 2px 3px #0b241855, inset 0 1px #f5e4be;
 }
+.nextGift { min-height: 44px; margin-top: .25rem; text-decoration: underline; }
 .action:hover { background: #efd49c; }
 @media (prefers-reduced-motion: no-preference) {
   li[data-state='next'] .node { animation: mark .7s ease-out both; }

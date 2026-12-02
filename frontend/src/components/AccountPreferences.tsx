@@ -1,6 +1,8 @@
 'use client';
 
 import { lazy, Suspense, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useRewards } from '@/contexts/RewardsContext';
 import { useAccountProfile } from '@/contexts/AccountContext';
 import { t } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -18,7 +20,7 @@ export default function AccountPreferences() {
   if (!account.profile) return <p role="status">{t('shared.loading')}</p>;
   return <>
     <PreferencesForm profile={account.profile} save={account.save} />
-    <RewardCollection/>
+    <Suspense><SettingsCollection /></Suspense>
     <details className="border-t border-sage/40 pt-2"
       onToggle={event => { if (event.currentTarget.open) setOpenedTaunts(true); }}>
       <summary className="min-h-11 py-3 font-semibold">{t('taunts.title')}</summary>
@@ -27,6 +29,13 @@ export default function AccountPreferences() {
       </Suspense>}
     </details>
   </>;
+}
+
+function SettingsCollection() {
+  const rewardId = useSearchParams()?.get('reward');
+  const { catalog } = useRewards();
+  const reward = catalog.find(row => row.id === rewardId);
+  return <RewardCollection key={reward?.id} initialReward={reward} />;
 }
 
 type LoadedAccount = NonNullable<ReturnType<typeof useAccountProfile>>;

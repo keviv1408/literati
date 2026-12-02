@@ -170,6 +170,61 @@ async function playRematch(first: GameSocket, second: GameSocket) {
     .toBe(true);
 }
 
+test('remembers closed and unwrapped gifts across refreshes and opens the earned deck in Collection', async ({ page, context }) => {
+  const file = path.resolve(__dirname, '../../backend/.env');
+  test.skip(!existsSync(file), 'Requires local Supabase');
+  const env = parse(readFileSync(file));
+  test.skip(env.SUPABASE_URL !== localAuth, 'Requires local Supabase');
+  const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
+  const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
+  const email = randomUUID() + '@example.test', password = randomUUID() + 'X1!';
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) throw error;
+  const account = data.user!.id;
+  try {
+    await signIn(context, env.SUPABASE_ANON_KEY, email, password);
+    await db.query('update user_stats set games_completed=10 where user_id=$1', [account]);
+    await db.query(`insert into reward_reveals(account_id, reward_id)
+      select $1, id from reward_catalog where games <= 10 and id not in ('last-train-home', 'monsoon-matchbox')`, [account]);
+    await page.goto('/');
+    const gift = page.getByRole('dialog');
+    await expect(gift.getByText('3 games', { exact: true })).toBeVisible();
+    await gift.getByRole('button', { name: 'Close' }).click();
+    await page.reload();
+    await expect(gift.getByText('10 games', { exact: true })).toBeVisible();
+
+    const seen = '**/api/rewards/seen/monsoon-matchbox';
+    await page.route(seen, route => route.abort());
+    await gift.getByRole('button', { name: 'Unwrap the deck' }).click();
+    await expect(gift.getByRole('heading', { name: 'Monsoon Matchbox' })).toBeVisible();
+    const retry = page.waitForRequest(request => request.url().endsWith('/seen/monsoon-matchbox'));
+    await page.reload();
+    await retry;
+    const trail = page.getByRole('button', { name: 'Reward trail' });
+    await expect(trail).toBeVisible();
+    await expect(gift).toHaveCount(0);
+
+    await page.unroute(seen);
+    await page.reload();
+    await trail.click();
+    await gift.getByRole('button', { name: 'Replay Monsoon Matchbox' }).click();
+    await gift.getByRole('button', { name: 'Unwrap the deck' }).click();
+    await gift.getByRole('link', { name: 'Collection' }).click();
+    const deck = page.getByRole('region', { name: 'Preview Monsoon Matchbox', exact: true });
+    await deck.getByRole('button', { name: 'Equip', exact: true }).click();
+    await expect(deck.getByText('Equipped', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(deck.getByText('Equipped', { exact: true })).toBeVisible();
+    await expect.poll(async () => {
+      const result = await db.query('select reward_progress($1) as progress', [account]);
+      return result.rows[0].progress.unseen;
+    }).toEqual([]);
+  } finally {
+    await db.end();
+    await admin.auth.admin.deleteUser(account);
+  }
+});
+
 test('saves ten guest finishes and equips earned rewards across two browsers', async ({ browser, request }) => {
   test.setTimeout(600000);
   const envFile = path.resolve(__dirname, '../../backend/.env');
@@ -814,11 +869,14 @@ for (const [name, rewardId, milestone, introCreature] of [
         const last = await gift.getByRole('heading', { name, exact: true }).isVisible();
         if (last && kind === 'Avatars')
           await expect(gift.getByText(messages[introCreature + '/unlock'], { exact: true })).toBeVisible();
-        await gift.getByRole('button', { name: last ? 'Reward trail' : 'Open next gift' }).click();
-        if (last) break;
+        if (last) {
+          await gift.getByRole('link', { name: 'Collection' }).click();
+          break;
+        }
+        await gift.getByRole('button', { name: 'Open next gift' }).click();
       }
-      await expect(gift.getByRole('heading', { name: 'Reward trail' })).toBeVisible();
-      await ownerPage.reload();
+      await expect(ownerItem.getByText('Equipped', { exact: true })).toBeVisible();
+      await ownerPage.goto('/');
       await expect(ownerPage.getByRole('button', { name: 'Reward trail' })).toBeVisible();
       await expect(gift).toHaveCount(0);
 

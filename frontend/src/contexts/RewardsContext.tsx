@@ -9,7 +9,7 @@ const Rewards = createContext<{
   progress: RewardProgress | null;
   total: number;
   confirmed: number;
-  acknowledge: (id: string) => Promise<void>;
+  acknowledge: (id: string) => void;
   refresh: () => void;
   equip: (changes: { avatarId?: string; deckId?: string; rematchRoundId?: string }) => Promise<void>;
 }>({
@@ -17,7 +17,7 @@ const Rewards = createContext<{
   progress: null,
   total: 0,
   confirmed: 0,
-  acknowledge: async () => {},
+  acknowledge: () => {},
   refresh: () => {},
   equip: async () => {},
 });
@@ -25,12 +25,12 @@ export const useRewards = () => useContext(Rewards);
 export function RewardsProvider({ children }: { children: ReactNode }) {
   const { session } = useAccount();
   return (
-    <RewardsState key={session?.user.id ?? 'guest'} token={session?.access_token}>
+    <RewardsState key={session?.user.id ?? 'guest'} accountId={session?.user.id} token={session?.access_token}>
       {children}
     </RewardsState>
   );
 }
-function RewardsState({ children, token }: { children: ReactNode; token?: string }) {
+function RewardsState({ children, accountId, token }: { children: ReactNode; accountId?: string; token?: string }) {
   const profile = useAccountProfile();
   const waitingForProfile = !!profile && !profile.profile && !profile.failed;
   const [progress, setProgress] = useState<RewardProgress | null>(null);
@@ -38,6 +38,32 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
   const [count, setCount] = useState(0);
   const [confirmed, setConfirmed] = useState(0);
   const acknowledged = useRef(new Set<string>());
+  const seenPrefix = `literati.reward.seen.${accountId}.`;
+  const _syncSeen = useCallback(async (id: string) => {
+    if (!token) return;
+    try {
+      await rewardRequest('seen/' + encodeURIComponent(id), token, 'POST');
+    } catch {
+      // A refresh or reconnect retries locally seen gifts the server still lists as unseen.
+    }
+  }, [token]);
+
+  const _applyProgress = useCallback((next: RewardProgress) => {
+    const unseen = next.unseen.filter(id => {
+      try {
+        if (localStorage.getItem(seenPrefix + id)) acknowledged.current.add(id);
+      } catch {}
+      if (!acknowledged.current.has(id)) return true;
+      void _syncSeen(id);
+      return false;
+    });
+    setProgress({ ...next, unseen });
+  }, [seenPrefix, _syncSeen]);
+
+  const _hideGift = useCallback((id: string) => {
+    acknowledged.current.add(id);
+    setProgress(current => current && { ...current, unseen: current.unseen.filter(item => item !== id) });
+  }, []);
   const [attempt, setAttempt] = useState(0);
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   useEffect(() => {
@@ -68,7 +94,7 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
           if (pending.length > 200 && claim.settled.length) timer = setTimeout(refresh, 0);
         } else next = await rewardRequest<RewardProgress>('me', token);
         if (!active) return;
-        setProgress(next);
+        _applyProgress(next);
       } catch {
         if (active && (failures < 3 || (token && pendingReceipts().length))) {
           const delay = Math.min(5000 * 2 ** failures, 60000);
@@ -78,7 +104,9 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
       }
     }
     function onStorage(event: StorageEvent) {
-      if (event.storageArea === window.localStorage && (event.key === null || event.key.startsWith(receiptKeyPrefix))) refresh();
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key === null || event.key.startsWith(receiptKeyPrefix)) refresh();
+      if (event.newValue && event.key?.startsWith(seenPrefix)) _hideGift(event.key.slice(seenPrefix.length));
     }
     void load();
     window.addEventListener('storage', onStorage);
@@ -91,22 +119,24 @@ function RewardsState({ children, token }: { children: ReactNode; token?: string
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('reward-progress', refresh);
     };
-  }, [token, attempt, refresh, waitingForProfile]);
+  }, [token, attempt, refresh, waitingForProfile, seenPrefix, _applyProgress, _hideGift]);
   async function equip(changes: { avatarId?: string; deckId?: string; rematchRoundId?: string }) {
     if (!token) return;
-    setProgress(await rewardRequest<RewardProgress>('equipment', token, 'PATCH', changes));
+    _applyProgress(await rewardRequest<RewardProgress>('equipment', token, 'PATCH', changes));
     if (changes.avatarId) profile?.retry();
   }
-  async function acknowledge(id: string) {
-    if (!token) return;
-    await rewardRequest('seen/' + encodeURIComponent(id), token, 'POST');
-    acknowledged.current.add(id);
-    setProgress(current => current && { ...current, unseen: current.unseen.filter(item => item !== id) });
+  function acknowledge(id: string) {
+    if (!token || acknowledged.current.has(id)) return;
+    try {
+      localStorage.setItem(seenPrefix + id, '1');
+    } catch {}
+    _hideGift(id);
+    void _syncSeen(id);
   }
   return (
     <Rewards.Provider value={{
       catalog: progress?.catalog ?? catalog,
-      progress: progress && { ...progress, unseen: progress.unseen.filter(id => !acknowledged.current.has(id)) },
+      progress,
       total: progress?.total ?? count,
       confirmed, acknowledge, equip, refresh,
     }}>
