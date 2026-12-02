@@ -119,7 +119,7 @@
     "changeFailed": "Couldn’t change voice chat. Check that the lobby is still open.",
     "disabled": "Voice chat is off for this game.",
     "lobbyToggle": "Voice chat",
-    "lobbyHelp": "Signed-in players tap the green phone to join with their mic on.",
+    "lobbyHelp": "Tap the green phone to join with your mic on. Joining reserves up to 30 of your 60 monthly minutes. A different signed-in lineup can use another 30.",
     "needsPlayers": "Voice chat needs at least two signed-in players.",
     "guestBanner": "Sign in to join voice chat and set custom taunts. Play games to unlock decks and avatars.",
     "guestSignInWarning": "Signing in now leaves this lobby. To keep your seat, sign in after the game.",
