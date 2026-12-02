@@ -28,7 +28,8 @@ async function getPublicSeatNames(supabase, players) {
   const ids = players.filter(p => !p.isGuest && accountIdPattern.test(p.playerId)).map(p => p.playerId);
   const names = new Map(ids.map(id => [id, 'Player']));
   if (ids.length) {
-    const { data } = await supabase.from('user_profiles').select('id, display_name').in('id', ids);
+    const { data, error } = await supabase.from('user_profiles').select('id, display_name').in('id', ids);
+    if (error) throw error;
     for (const row of data ?? []) names.set(row.id, row.display_name);
   }
   return names;

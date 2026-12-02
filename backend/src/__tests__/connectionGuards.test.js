@@ -14,6 +14,8 @@
 const http      = require('http');
 const express   = require('express');
 const WebSocket = require('ws');
+const { applyAsk } = require('../game/gameEngine');
+const { buildPersistedSnapshot } = require('../game/gameState');
 
 const ROOM_CODE = 'GUARDS';
 const ROOM_ID   = 'room-id-guards';
@@ -29,6 +31,7 @@ function buildSupabaseMock() {
       chain[name] = jest.fn().mockReturnValue(chain);
     }
     chain.maybeSingle = jest.fn().mockResolvedValue({ data: null, error: null });
+    chain.in = jest.fn();
     auth.getUser = jest.fn().mockResolvedValue({ data: { user: null }, error: 'no-user' });
     mock.from.mockReset().mockReturnValue(chain);
     mock.rpc.mockReset().mockResolvedValue({ data: null, error: null });
@@ -389,6 +392,32 @@ describe('connection-handler guards', () => {
 
     expect(player(p1Id).isBot).toBe(false);
     expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(true);
+  });
+
+  test('a failed seat-name read leaves the saved game available for the next connection', async () => {
+    Object.assign(player(p2Id), { displayName: 'Old Provider Name', isGuest: false, guestRecoveryKey: null });
+    applyAsk(gs, p2Id, p1Id, '2_s');
+    const row = { id: ROOM_ID, status: 'in_progress', game_state: buildPersistedSnapshot(gs) };
+    gameStore.deleteGame(ROOM_CODE);
+    supabaseMock.chain.maybeSingle.mockResolvedValue({ data: row, error: null });
+    supabaseMock.chain.in
+      .mockResolvedValueOnce({ data: null, error: { message: 'Service unavailable' } })
+      .mockResolvedValueOnce({ data: [{ id: p2Id, display_name: 'Card Shark' }], error: null });
+
+    const first = await connect(`token=${p1Token}`);
+    await waitFor(() => first.messages.some(m => m.type === 'closing' || m.type === 'game_init'));
+    expect(first.messages).toContainEqual(expect.objectContaining({ type: 'closing', code: 4500 }));
+    expect(await first.closed).toBe(4500);
+    expect(first.messages.some(m => m.type === 'game_init')).toBe(false);
+    expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
+    expect(supabaseMock.rpc).not.toHaveBeenCalled();
+
+    const retry = await connect(`token=${p1Token}`);
+    await waitFor(() => retry.messages.some(m => m.type === 'game_init'));
+    const init = retry.messages.find(m => m.type === 'game_init');
+    expect(init.players.find(p => p.playerId === p2Id).displayName).toBe('Card Shark');
+    expect(init.gameState.lastMove).toContain('Card Shark asked Alice');
+    expect(JSON.stringify(init)).not.toContain('Old Provider Name');
   });
 
   test('two connections recovering the game at once end with one game object', async () => {
