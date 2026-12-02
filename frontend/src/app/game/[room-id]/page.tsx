@@ -22,6 +22,7 @@ import { useCardDeck } from '@/hooks/useCardDeck';
 import { useReconnect } from '@/hooks/useReconnect';
 import { useGameSocket, type PartialSelectionPayload } from '@/hooks/useGameSocket';
 import { useAudio } from '@/hooks/useAudio';
+import { unlockGameAudio, watchGameAudio } from '@/lib/audio';
 import { useTurnIndicator } from '@/hooks/useTurnIndicator';
 import { GameProvider } from '@/contexts/GameContext';
 import { VoiceProvider } from '@/contexts/VoiceContext';
@@ -289,7 +290,11 @@ function PlayerGame({ params }: PageProps) {
     };
   }, [roomCode, shouldLoadGameSummary]);
 
-  const { muted, toggleMute, preload, playDealSound, playAskSuccess, playAskFail, playDeclarationSuccess, playDeclarationFail } = useAudio();
+  const { muted, toggleMute, playDealSound, playAskSuccess, playAskFail, playDeclarationSuccess, playDeclarationFail } = useAudio();
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  useEffect(() => {
+    if (!muted) return watchGameAudio(setAudioBlocked);
+  }, [muted]);
 
   const getAskBubbleCardIds = useCallback((result: { targetId: string; cardId: CardId }) => {
     const activeBatch = pendingAskBatchRef.current;
@@ -683,23 +688,6 @@ function PlayerGame({ params }: PageProps) {
     };
   }, [canSend, resetAskMode, selectedAskCardIds.length, selectedAskHalfSuit, showAskInline]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const unlockAudio = () => preload();
-
-    const options: AddEventListenerOptions = { once: true, passive: true };
-    window.addEventListener('pointerdown', unlockAudio, options);
-    window.addEventListener('keydown', unlockAudio, { once: true });
-    window.addEventListener('touchstart', unlockAudio, options);
-
-    return () => {
-      window.removeEventListener('pointerdown', unlockAudio);
-      window.removeEventListener('keydown', unlockAudio);
-      window.removeEventListener('touchstart', unlockAudio);
-    };
-  }, [preload]);
-
   // ── Post-declaration seat highlight ───────────────────────────
   //
   // After a correct declaration, `postDeclarationHighlight` carries the set of
@@ -1001,13 +989,22 @@ function PlayerGame({ params }: PageProps) {
         myTeamId={myTeamId}
         wsStatus={wsStatus}
         muted={muted}
-        onToggleMute={toggleMute}
+        onToggleMute={() => {
+          if (muted) unlockGameAudio();
+          toggleMute();
+        }}
         onGoHome={handleGoHome}
         onBotSpeed={sendBotSpeed}
         guestVoiceSeat={guestVoiceSeat}
         voiceToken={gameBearerToken}
       />
 
+      {!muted && audioBlocked && (
+        <button type="button" onClick={unlockGameAudio}
+          className="relative self-center rounded-full bg-slate-800 px-4 py-1.5 text-sm font-medium text-emerald-200">
+          {t('sound.enable')}
+        </button>
+      )}
       {canJoinVoice && <VoiceAudioLayer />}
       {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code}
         players={players}

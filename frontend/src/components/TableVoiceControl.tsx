@@ -5,7 +5,7 @@ import AskSpeechBubbleOverlay, { type AskSpeechBubbleState } from '@/components/
 import type { AskResultPayload, GamePlayer } from '@/types/game';
 import { getReplyReadMs } from '@/hooks/useReactionBubble';
 import { useLanguage } from '@/hooks/useLanguage';
-import { AUDIO_SETTINGS_CHANGED, getTableAudioContext, unlockGameAudio } from '@/lib/audio';
+import { AUDIO_SETTINGS_CHANGED, getTableAudioContext } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
 import { hasTableVoice, tableSpeechClip, tableVoiceUrl } from '@/lib/tableVoice';
 
@@ -50,16 +50,6 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
     targetId: move?.targetId, target: move && getDisplayName(move.targetId),
   }));
   const readTable = useEffectEvent(() => ({ latestAskId, currentTurnId, visiblePhase: phase }));
-
-  useEffect(() => {
-    if (!active) return;
-    window.addEventListener('pointerup', unlockGameAudio, { once: true });
-    window.addEventListener('keydown', unlockGameAudio, { once: true });
-    return () => {
-      window.removeEventListener('pointerup', unlockGameAudio);
-      window.removeEventListener('keydown', unlockGameAudio);
-    };
-  }, [active]);
 
   const load = useCallback((url: string, audio: AudioContext) => {
     const cached = buffers.current.get(url);

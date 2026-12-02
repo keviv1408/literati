@@ -108,6 +108,7 @@
     "notFound": "No se encontró esta página"
   },
   "sound": {
+    "enable": "Activar sonido",
     "unmuteGame": "Activar sonidos del juego",
     "muteGame": "Silenciar sonidos del juego",
     "unmute": "Activar sonidos",

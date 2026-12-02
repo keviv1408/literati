@@ -104,6 +104,7 @@
     "notFound": "This page could not be found"
   },
   "sound": {
+    "enable": "Enable sound",
     "unmuteGame": "Unmute game sounds",
     "muteGame": "Mute game sounds",
     "unmute": "Unmute sounds",
