@@ -230,6 +230,26 @@ describe('useRoomSocket', () => {
     });
   });
 
+  it('keeps voice off until the server confirms a change and recovers from a rejected request', () => {
+    const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
+    openSocket(wsInstances[0]);
+    sendMessage(wsInstances[0], { type: 'connected', userId: 'p1' });
+    expect(result.current.voiceEnabled).toBe(false);
+
+    act(() => result.current.changeVoiceEnabled(true));
+    expect(wsInstances[0].send).toHaveBeenCalledWith(JSON.stringify({ type: 'set_voice_enabled', enabled: true }));
+    expect(result.current.voiceEnabled).toBe(false);
+    expect(result.current.voiceSaving).toBe(true);
+    sendMessage(wsInstances[0], { type: 'error', message: 'Could not change voice chat.' });
+    expect(result.current.voiceSaving).toBe(false);
+
+    act(() => result.current.changeVoiceEnabled(true));
+    sendMessage(wsInstances[0], { type: 'voice_enabled_changed', enabled: true });
+    expect(result.current.voiceSaving).toBe(false);
+    expect(result.current.voiceEnabled).toBe(true);
+    expect(result.current.lastError).toBeNull();
+  });
+
   describe('reconnect', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
@@ -242,6 +262,23 @@ describe('useRoomSocket', () => {
         instance.onclose?.({ code, reason: '' });
       });
     }
+
+    it('uses the saved voice setting on reconnect and releases an unacknowledged change', () => {
+      const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
+      openSocket(wsInstances[0]);
+      sendMessage(wsInstances[0], { type: 'connected', userId: 'p1', voiceEnabled: true });
+      expect(result.current.voiceEnabled).toBe(true);
+
+      act(() => result.current.changeVoiceEnabled(false));
+      expect(result.current.voiceSaving).toBe(true);
+      dropSocket(wsInstances[0]);
+      act(() => { jest.advanceTimersByTime(1000); });
+      openSocket(wsInstances[1]);
+      sendMessage(wsInstances[1], { type: 'connected', userId: 'p1', voiceEnabled: false });
+
+      expect(result.current.voiceSaving).toBe(false);
+      expect(result.current.voiceEnabled).toBe(false);
+    });
 
     it('reopens the socket with backoff after an abnormal close and keeps the roster', () => {
       const { result } = renderHook(() =>

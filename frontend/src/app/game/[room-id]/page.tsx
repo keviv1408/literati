@@ -1033,6 +1033,12 @@ export default function GamePage({ params }: PageProps) {
 
   const effectiveVariant = resolvedVariant;
   const effectivePlayerCount = playerCount ?? room.player_count;
+  const hasVoiceSeat = Boolean(
+    gameState?.voiceEnabled === true && gameState.status === 'active' && room.code === roomCode &&
+    !spectatorToken && myPlayer && !myPlayer.isBot && players.filter(player => !player.isBot).length >= 2,
+  );
+  const guestVoiceSeat = hasVoiceSeat && (isGuest || Boolean(myPlayer?.isGuest));
+  const canJoinVoice = hasVoiceSeat && !guestVoiceSeat && sessionId === myPlayerId;
 
   return (
     <GameProvider value={{
@@ -1046,7 +1052,7 @@ export default function GamePage({ params }: PageProps) {
       roomCode={room.code}
       bearerToken={gameBearerToken}
       isGuest={isGuest}
-      canJoin={Boolean(myPlayerId)}
+      canJoin={canJoinVoice}
     >
     <div className="flex h-[100dvh] flex-col bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950 overflow-hidden" data-testid="game-view">
       <div className="pointer-events-none fixed inset-0 overflow-hidden opacity-5 select-none" aria-hidden="true">
@@ -1062,9 +1068,10 @@ export default function GamePage({ params }: PageProps) {
         onToggleMute={toggleMute}
         onGoHome={handleGoHome}
         onBotSpeed={sendBotSpeed}
+        guestVoiceSeat={guestVoiceSeat}
       />
 
-      <VoiceAudioLayer />
+      {canJoinVoice && <VoiceAudioLayer />}
       {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code}
         players={players}
         botDelayMs={gameState?.botDelayMs} move={nextAskAnimation ?? lastVisibleAskResult} latestAskId={lastAskResult?.voiceEventId}

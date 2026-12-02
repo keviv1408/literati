@@ -2,6 +2,7 @@
 import { t } from '@/lib/i18n';
 
 import Translate from '@/components/Translate';
+import { useVoice } from '@/contexts/VoiceContext';
 
 import { useEffect, useRef, useState } from 'react';
 import type { GameWsStatus } from '@/hooks/useGameSocket';
@@ -17,6 +18,7 @@ interface GameHeaderProps {
   onToggleMute: () => void;
   onGoHome: () => void;
   onBotSpeed: (delayMs: number) => void;
+  guestVoiceSeat: boolean;
 }
 
 export function TableScore({ scores, myTeamId }: {
@@ -35,9 +37,43 @@ export function TableScore({ scores, myTeamId }: {
   );
 }
 
+function _VoiceButtons({ voice }: { voice: ReturnType<typeof useVoice> }) {
+  const inCall = voice.isJoined || voice.isLeaving;
+  const micLabel = t(voice.isMicOn ? 'voice.mute' : 'voice.unmute');
+  const joinLabel = t(voice.isJoining ? 'voice.joining' : 'voice.join');
+  return (
+    <div className="header-voice-actions">
+      {inCall ? (
+        <button type="button" className="header-button voice-button" disabled={voice.isLeaving}
+          title={micLabel} aria-label={micLabel} onClick={voice.toggleMic}>
+          <span className="voice-mic" data-muted={!voice.isMicOn} aria-hidden="true">🎙️</span>
+        </button>
+      ) : (
+        <button type="button" className="header-button voice-button" disabled={voice.isJoining}
+          aria-busy={voice.isJoining} title={joinLabel} aria-label={joinLabel} onClick={voice.joinVoice}>
+          <svg aria-hidden="true" viewBox="0 0 32 32">
+            <path fill="#65e676" d="M7.4 3.9c.9-.6 1.9-.4 2.4.5l3.4 5.4c.5.8.4 1.6-.3 2.2l-2.4 2.2a19.5 19.5 0 0 0 7.5 7.5l2.2-2.5c.6-.6 1.4-.8 2.2-.3l5.3 3.5c.9.5 1.1 1.5.6 2.4l-1.5 2.5c-.8 1.3-2.2 1.8-3.9 1.4C13 26.4 5.4 18.4 3.5 8.9c-.3-1.5.2-2.7 1.4-3.4z" />
+            <path fill="none" stroke="#86f598" strokeWidth="2.4" strokeLinecap="round" d="M19.6 8.5l.5-3.2m3.8 5.3 2.7-2.8m-.7 7 3.1-.5" />
+          </svg>
+        </button>
+      )}
+      {(inCall || voice.isJoining) && (
+        <button type="button" className="header-button voice-button" disabled={voice.isLeaving}
+          title={t('voice.leave')} aria-label={t('voice.leave')} onClick={voice.leaveVoice}>
+          <svg aria-hidden="true" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="15" fill="#ed4545" />
+            <path fill="#fff" d="M4.7 18.3c0-4.4 5.2-7 11.3-7s11.3 2.6 11.3 7v1.1c0 .7-.6 1.2-1.3 1.1l-4.3-.7c-.6-.1-1-.6-1-1.2v-2c-2.4-1.3-7-1.3-9.4 0v2c0 .6-.4 1.1-1 1.2l-4.3.7c-.7.1-1.3-.4-1.3-1.1z" />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function GameHeader({
-  gameState, myTeamId, wsStatus, muted, onToggleMute, onGoHome, onBotSpeed,
+  gameState, myTeamId, wsStatus, muted, onToggleMute, onGoHome, onBotSpeed, guestVoiceSeat,
 }: GameHeaderProps) {
+  const voice = useVoice();
   const [panel, setPanel] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -69,35 +105,40 @@ export default function GameHeader({
     <header className="player-header">
       <button type="button" onClick={onGoHome} aria-label={t('game.GameHeader.home')} className="header-button">←</button>
       <TableScore scores={gameState?.scores} myTeamId={myTeamId} />
-      <div className="header-menu" ref={menu} onBlur={(event) => {
-        if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setPanel(false);
-      }}>
-        <button type="button" ref={trigger} className="header-button"
-          aria-label={connected ? t('game.labels.gameMenu') : t('game.menuStatus', { status: status.toLowerCase() })}
-          aria-expanded={panel} aria-controls={panel ? 'game-header-panel' : undefined}
-          data-testid="game-menu-toggle" onClick={() => setPanel(!panel)}>
-          <span aria-hidden="true" className="menu-ellipsis">•••</span>
-          {!connected && <span aria-hidden="true" className="menu-connection-dot" />}
-        </button>
-        {panel && (
-          <div id="game-header-panel" className="header-panel" role="group" aria-label={t('game.GameHeader.gameControls')}>
-            <LanguageControl />
-            <MuteToggle className="header-menu-row" muted={muted} onToggle={onToggleMute} />
-            <label className="header-bot-speed">
-              <span><Translate i18nKey="game.botSpeed" values={{ count: delay / 1000 }} components={{ value: <span className="menu-value" data-testid="bot-speed-value" /> }} /></span>
-              <input type="range" min={MIN_BOT_DELAY_MS} max={MAX_BOT_DELAY_MS} step={1000} value={delay}
-                onChange={(event) => onBotSpeed(Number(event.target.value))} disabled={!connected}
-                aria-label={t('game.GameHeader.botSpeed')} data-testid="bot-speed-slider" />
-            </label>
-            {!connected && (
-              <div className="header-connection" data-testid="ws-status-indicator">
-                <span className="offline-dot" aria-hidden="true" />
-                {status}
-              </div>
-            )}
-          </div>
-        )}
+      <div className="header-actions">
+        {guestVoiceSeat && <small className="header-voice-hint">{t('voice.guestHint')}</small>}
+        {voice.canJoin && <_VoiceButtons voice={voice} />}
+        <div className="header-menu" ref={menu} onBlur={(event) => {
+          if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setPanel(false);
+        }}>
+          <button type="button" ref={trigger} className="header-button"
+            aria-label={connected ? t('game.labels.gameMenu') : t('game.menuStatus', { status: status.toLowerCase() })}
+            aria-expanded={panel} aria-controls={panel ? 'game-header-panel' : undefined}
+            data-testid="game-menu-toggle" onClick={() => setPanel(!panel)}>
+            <span aria-hidden="true" className="menu-ellipsis">•••</span>
+            {!connected && <span aria-hidden="true" className="menu-connection-dot" />}
+          </button>
+          {panel && (
+            <div id="game-header-panel" className="header-panel" role="group" aria-label={t('game.GameHeader.gameControls')}>
+              <LanguageControl />
+              <MuteToggle className="header-menu-row" muted={muted} onToggle={onToggleMute} />
+              <label className="header-bot-speed">
+                <span><Translate i18nKey="game.botSpeed" values={{ count: delay / 1000 }} components={{ value: <span className="menu-value" data-testid="bot-speed-value" /> }} /></span>
+                <input type="range" min={MIN_BOT_DELAY_MS} max={MAX_BOT_DELAY_MS} step={1000} value={delay}
+                  onChange={(event) => onBotSpeed(Number(event.target.value))} disabled={!connected}
+                  aria-label={t('game.GameHeader.botSpeed')} data-testid="bot-speed-slider" />
+              </label>
+              {!connected && (
+                <div className="header-connection" data-testid="ws-status-indicator">
+                  <span className="offline-dot" aria-hidden="true" />
+                  {status}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
+      {voice.canJoin && voice.error && <p className="header-voice-error" role="alert">{voice.error}</p>}
     </header>
   );
 }

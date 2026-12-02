@@ -436,6 +436,59 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .header-score[data-team='2'] > span:first-child,
 .header-score[data-team='1'] > span:last-child { color: #c9afea; }
 .score-divider { color: #8596a3; }
+.header-actions, .header-voice-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.header-actions { justify-self: end; }
+.header-voice-actions { min-width: 5.5rem; }
+.header-voice-hint {
+  max-width: 6rem;
+  color: #b7c6d1;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: end;
+}
+.voice-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.75rem;
+  touch-action: manipulation;
+  transition: transform 100ms ease;
+}
+.voice-button:focus-visible { outline: 2px solid #a5eddf; outline-offset: -3px; }
+.voice-button:active:enabled { transform: scale(.96); }
+.voice-button:disabled { opacity: .55; cursor: wait; }
+.voice-button svg { width: 1.65rem; height: 1.65rem; }
+.voice-mic { position: relative; font-size: 1.45rem; line-height: 1; }
+.voice-mic[data-muted='true']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -8%;
+  width: 116%;
+  height: 3px;
+  border-radius: 2px;
+  background: #ff5656;
+  box-shadow: 0 0 0 1px #0c1923;
+  transform: rotate(-48deg);
+}
+.header-voice-error {
+  grid-column: 1 / -1;
+  padding: 0.25rem 0.25rem 0.5rem;
+  color: #ffc3bb;
+  font-size: 0.8125rem;
+  text-align: end;
+}
+@media (max-width: 26rem) {
+  .player-header:has(.header-voice-actions, .header-voice-hint) { grid-template-columns: auto 1fr auto; }
+  .player-header:has(.header-voice-actions, .header-voice-hint) .header-score { justify-self: center; gap: 0.3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-button { transition: none; }
+  .voice-button:active:enabled { transform: none; }
+}
 .header-menu { position: relative; justify-self: end; }
 .menu-ellipsis { letter-spacing: 2px; font-size: 1rem; }
 .header-button:hover, .header-button[aria-expanded='true'], .header-menu-row:hover { background: #20303c; }

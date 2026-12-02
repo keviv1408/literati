@@ -31,6 +31,10 @@ jest.mock('@/components/LobbyInviteButton', () => ({
 const mockGetRoomByCode = jest.fn();
 const mockGetGuestBearerToken = jest.fn();
 const mockValidateSession = jest.fn();
+const mockSignInWithOAuth = jest.fn();
+jest.mock('@/lib/supabase/client', () => ({
+  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
+}));
 jest.mock('@/lib/api', () => {
   const actual = jest.requireActual('@/lib/api');
   return {
@@ -56,6 +60,7 @@ let mockRoster: { players: LobbyPlayer[]; myPlayerId: string | null } = {
   myPlayerId: null,
 };
 let mockLobbyStarting = false;
+const mockVoice = { voiceEnabled: false, voiceSaving: false, changeVoiceEnabled: jest.fn() };
 
 // Stands in for the real socket: idle without a full set of credentials, refused with
 // 4001 for a token the server forgot, connecting on any other new set, and otherwise
@@ -74,6 +79,9 @@ jest.mock('@/hooks/useRoomSocket', () => {
     lobbyTimer: null,
     errorSeq: 0,
     hostChangedEvent: null,
+    memoryHintsEnabled: true,
+    hintsSaving: false,
+    changeMemoryHints: jest.fn(),
   };
   return {
     useRoomSocket: (options: UseRoomSocketOptions) => {
@@ -91,6 +99,7 @@ jest.mock('@/hooks/useRoomSocket', () => {
       }, [roomCode, sessionId, bearerToken]);
       return {
         ...fixed,
+        ...mockVoice,
         ...mockRoster,
         lobbyStarting: mockLobbyStarting,
         ...state,
@@ -183,11 +192,12 @@ function _cacheStaleToken() {
   saveToken('cached-stale', Date.now() + 60 * 60_000, 'Ada', loadGuestSession()!.sessionId);
 }
 
-function _renderPage() {
-  render(
+function _renderPage(code = 'abc123', strict = false) {
+  return render(
     <GuestProvider>
-      <RoomLobbyPage params={Promise.resolve({ roomCode: 'abc123' })} />
+      <RoomLobbyPage params={Promise.resolve({ roomCode: code })} />
     </GuestProvider>,
+    { reactStrictMode: strict },
   );
 }
 
@@ -203,6 +213,8 @@ beforeEach(() => {
   mockRefusedTokens.clear();
   mockRoster = { players: mockNoPlayers, myPlayerId: null };
   mockLobbyStarting = false;
+  mockVoice.voiceEnabled = false;
+  mockVoice.voiceSaving = false;
   window.localStorage.clear();
   window.sessionStorage.clear();
   saveGuestSession('Ada');
@@ -358,6 +370,103 @@ describe('room lobby controls', () => {
 
   afterEach(() => {
     window.history.replaceState({}, '', '/');
+  });
+
+  it('keeps the voice switch off for a solo host with bots, then enables it when another human joins', async () => {
+    const host = _player('p-ada', 'Ada', true);
+    const bot = { ..._player('bot-1', 'Bot', false), isBot: true };
+    mockVoice.voiceEnabled = true;
+    await _renderLobby([host, bot]);
+    const toggle = screen.getByRole('switch', { name: 'Voice chat' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription('Voice chat needs at least two human players.');
+
+    mockRoster.players = [host, bot, _player('p-asha', 'Asha', false)];
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(toggle).toBeEnabled();
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(mockVoice.changeVoiceEnabled).toHaveBeenCalledWith(false);
+
+    mockVoice.voiceSaving = true;
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(toggle).toBeDisabled();
+    expect(screen.getByTestId('start-game-btn')).toBeDisabled();
+
+    mockVoice.voiceSaving = false;
+    _drive({ wsStatus: 'disconnected', stopCode: null });
+    expect(toggle).toBeDisabled();
+    _drive({ wsStatus: 'connected', stopCode: null });
+    fireEvent.click(screen.getByTestId('start-game-btn'));
+    expect(toggle).toBeDisabled();
+  });
+
+  it('shows a read-only voice setting to a non-host', async () => {
+    await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]);
+    expect(screen.getByText('Voice chat')).toBeVisible();
+    expect(screen.queryByRole('switch', { name: 'Voice chat' })).toBeNull();
+  });
+
+  it('keeps the voice setting locked in a matchmaking lobby', async () => {
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, is_matchmaking: true } });
+    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]);
+    expect(screen.getByRole('switch', { name: 'Voice chat' })).toBeDisabled();
+  });
+
+  it('shows the guest tip only after seating, keeps it in Strict Mode and skips it on a second room visit', async () => {
+    mockGetGuestBearerToken.mockResolvedValue('token-1');
+    const first = _renderPage('abc123', true);
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(screen.queryByRole('button', { name: 'Dismiss sign-in tip' })).toBeNull();
+
+    mockRoster = { players: [_player('p-ada', 'Ada', true)], myPlayerId: 'p-ada' };
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(await screen.findByText(/Sign in to join voice chat and set custom taunts/)).toBeVisible();
+    first.unmount();
+
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, code: 'DEF456' } });
+    _renderPage('def456', true);
+    await waitFor(() => expect(mockSocketCalls.at(-1)?.roomCode).toBe('DEF456'));
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(await screen.findByRole('switch', { name: 'Voice chat' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Dismiss sign-in tip' })).toBeNull();
+  });
+
+  it('shows the seat warning before invoking the existing sign-in flow', async () => {
+    mockSignInWithOAuth.mockResolvedValue({ error: null });
+    await _renderLobby([_player('p-ada', 'Ada', false)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+    expect(screen.getByText(/Signing in now leaves this lobby/)).toBeVisible();
+    expect(mockSignInWithOAuth).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave lobby and sign in' }));
+    expect(mockSignInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: new URL('/auth/callback', window.location.origin).href },
+    });
+  });
+
+  it('allows an Android guest to dismiss the tip without offering unavailable web sign-in', async () => {
+    process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
+    try {
+      await _renderLobby([_player('p-ada', 'Ada', false)]);
+      expect(screen.getByText(/Open literationline\.com in a browser and sign in from your profile/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss sign-in tip' }));
+      expect(screen.queryByText(/Open literationline\.com in a browser/)).toBeNull();
+    } finally {
+      delete process.env.NEXT_PUBLIC_BUILD_TARGET;
+    }
+  });
+
+  it.each([
+    [false, ''],
+    [true, '?spectate=1'],
+  ] as const)('skips the guest tip for an account seat or spectator view (guest %s, query %s)', async (isGuest, query) => {
+    await _renderLobby([{ ..._player('p-ada', 'Ada', false), isGuest }], query);
+    expect(screen.queryByRole('button', { name: 'Dismiss sign-in tip' })).toBeNull();
   });
 
   it('copies just the room code from the lobby heading', async () => {

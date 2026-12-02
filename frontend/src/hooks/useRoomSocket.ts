@@ -196,6 +196,9 @@ export interface UseRoomSocketResult {
   memoryHintsEnabled: boolean;
   hintsSaving: boolean;
   changeMemoryHints: (enabled: boolean) => void;
+  voiceEnabled: boolean;
+  voiceSaving: boolean;
+  changeVoiceEnabled: (enabled: boolean) => void;
   /**
    * Countdown timer state set when the server broadcasts 'lobby-timer-started'.
    * Null until the first player joins; cleared when the game starts.
@@ -244,6 +247,8 @@ export function useRoomSocket({
   const [wsStatus, setWsStatus] = useState<WsStatus>('idle');
   const [memoryHintsEnabled, setMemoryHintsEnabled] = useState(true);
   const [hintsSaving, setHintsSaving] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [voiceSaving, setVoiceSaving] = useState(false);
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [isKicked, setIsKicked] = useState(false);
@@ -268,6 +273,8 @@ export function useRoomSocket({
       setIsKicked(false);
       setLobbyTimer(null);
       setLobbyStarting(false);
+      setVoiceEnabled(false);
+      setVoiceSaving(false);
       setLastError(null);
       setStopCode(null);
       setHostChangedEvent(null);
@@ -325,9 +332,18 @@ export function useRoomSocket({
             setLastError(null);
           }
           break;
+        case 'voice_enabled_changed':
+          if (typeof msg.enabled === 'boolean') {
+            setVoiceEnabled(msg.enabled);
+            setVoiceSaving(false);
+            setLastError(null);
+          }
+          break;
         case 'connected': {
           setMemoryHintsEnabled(msg.memoryHintsEnabled !== false);
           setHintsSaving(false);
+          setVoiceEnabled(msg.voiceEnabled === true);
+          setVoiceSaving(false);
           const serverPlayerId =
             (msg.userId as string | undefined) ??
             (msg.playerId as string | undefined);
@@ -468,6 +484,7 @@ export function useRoomSocket({
         // e.g. "Only the host can start the game", "Team X is full", etc.
         case 'error': {
           setHintsSaving(false);
+          setVoiceSaving(false);
           const errMessage = msg.message as string | undefined;
           if (typeof errMessage === 'string') {
             setLastError(errMessage);
@@ -574,6 +591,11 @@ export function useRoomSocket({
     hintsSaving,
     changeMemoryHints(enabled) {
       if (socketRef.current?.send({ type: 'set_memory_hints', enabled })) setHintsSaving(true);
+    },
+    voiceEnabled,
+    voiceSaving,
+    changeVoiceEnabled(enabled) {
+      if (socketRef.current?.send({ type: 'set_voice_enabled', enabled })) setVoiceSaving(true);
     },
     players,
     myPlayerId,

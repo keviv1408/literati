@@ -355,20 +355,14 @@ export async function getRoomByInviteCode(
 export async function joinRoomVoice(
   roomCode: string,
   bearerToken: string,
-  guest?: { displayName: string; recoveryKey: string | null },
+  signal?: AbortSignal,
 ): Promise<VoiceJoinResponse> {
-  const submitVoiceJoin = (token: string) =>
-    apiFetch<VoiceJoinResponse>(
-      `/api/rooms/${roomCode.toUpperCase()}/voice/join`,
-      {
-        method: 'POST',
-        token,
-        body: JSON.stringify({}),
-      }
-    );
-
-  if (!guest) return submitVoiceJoin(bearerToken);
-  return _withGuestRetry(bearerToken, guest, submitVoiceJoin);
+  return apiFetch<VoiceJoinResponse>(`/api/rooms/${roomCode.toUpperCase()}/voice/join`, {
+    method: 'POST',
+    token: bearerToken,
+    body: JSON.stringify({}),
+    signal,
+  });
 }
 
 // ── Matchmaking ───────────────────────────────────────────────────────────────
