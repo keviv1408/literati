@@ -11,6 +11,7 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
+const { rateLimitHandler } = require('../middleware/rateLimitHandler');
 
 const {
   createGuestSession,
@@ -36,6 +37,7 @@ const guestCreateLimiter = rateLimit({
   max: 20,                   // max 20 guest sessions per IP per window
   standardHeaders: true,
   legacyHeaders: false,
+  handler: rateLimitHandler('guest-create', 'POST /api/auth/guest'),
   message: {
     error: 'Too Many Requests',
     message: 'Too many guest sessions created from this IP. Please try again later.',
