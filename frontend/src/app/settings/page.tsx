@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import VoiceBalance from '@/components/VoiceBalance';
 import AccountControls from '@/components/AccountControls';
 import AccountPreferences from '@/components/AccountPreferences';
 import { useAccount } from '@/contexts/AccountContext';
@@ -17,9 +18,12 @@ export default function PlayerSettingsPage() {
           <span aria-hidden="true">←</span>{t('stats.backHome')}
         </Link>
         <section className="rounded-xl border border-sage/40 bg-felt-panel p-5 sm:p-8">
-          <h1 className="mb-6 font-serif text-3xl">{t('account.playerSettings')}</h1>
+          <h1 className="mb-6 font-serif text-3xl">{t('account.playerProfile')}</h1>
           {loading ? <p role="status">{t('shared.loading')}</p>
-            : session ? <AccountPreferences key={session.user.id} />
+            : session ? <div key={session.user.id}>
+                <VoiceBalance token={session.access_token} />
+                <AccountPreferences />
+              </div>
               : <>
                   <p className="mb-3 text-paper-muted">{t('account.signInForSettings')}</p>
                   <AccountControls />

@@ -76,7 +76,7 @@ begin
     select current_month, gen_random_uuid(), 'ABC125', 1, 1800
     from generate_series(1, 297);
   insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds)
-    values (current_month, filler, 'ABC125', 1, 1783);
+    values (current_month, filler, 'ABC125', 1, 1800);
   assert public.reserve_voice_window(rival, 'ABC123') is null;
   update public.voice_windows set reserved_seconds = 1723 where account_id = filler;
 
@@ -85,6 +85,57 @@ begin
   assert (select sum(reserved_seconds) from public.voice_windows) = 540000;
   assert public.reserve_voice_window(rival, 'ABC124') is null;
   assert public.reserve_voice_window(player, 'ABC123') = jsonb_set(reservation, '{claim_id}', 'null'::jsonb);
+end;
+$$;
+
+
+do $$
+declare
+  player uuid := gen_random_uuid();
+  other_player uuid := gen_random_uuid();
+  room text;
+  grant_data jsonb;
+  connected_at bigint;
+  visit uuid;
+  report jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtext('literati.reserve_voice_window'));
+  delete from public.voice_windows;
+  assert not has_function_privilege('authenticated', 'public.voice_balance(uuid)', 'EXECUTE');
+  assert not has_table_privilege('anon', 'public.voice_call_sessions', 'SELECT');
+  assert not has_function_privilege('authenticated',
+    'public.record_voice_participation(uuid,text,uuid,numeric,numeric)', 'EXECUTE');
+  assert public.voice_balance(player)->>'remainingSeconds' = '3600';
+
+  foreach room in array array['ROOM01','ROOM02'] loop
+    grant_data := public.reserve_voice_window(player, room);
+    assert public.finish_voice_window((grant_data->>'claim_id')::uuid, true);
+    -- Move admission into the past so two real-minute calls can be tested without sleeping.
+    update public.voice_windows set expires_at = expires_at - 125, admit_until = admit_until - 125
+      where grant_id = (grant_data->>'claim_id')::uuid
+      returning expires_at - reserved_seconds + 1 into connected_at;
+    visit := gen_random_uuid();
+    perform public.record_voice_participation(player, room, visit, connected_at, null);
+    perform public.record_voice_participation(player, room, visit, connected_at, 120);
+    perform public.record_voice_participation(player, room, visit, connected_at, null);
+    perform public.record_voice_participation(player, room, visit, connected_at, 120);
+  end loop;
+
+  assert public.voice_balance(player) = '{"remainingSeconds":3360,"totalSeconds":3600}'::jsonb;
+  assert public.voice_balance(other_player)->>'remainingSeconds' = '3600';
+  assert public.reserve_voice_window(player, 'ROOM03')->>'claim_id' is not null;
+  assert public.voice_balance(player)->>'remainingSeconds' = '3360';
+
+  insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds)
+    values (date_trunc('month', now() at time zone 'UTC')::date, other_player, 'LEGACY',
+      floor(extract(epoch from now())) - 300, 1800) returning grant_id,
+        expires_at - reserved_seconds + 2 into visit, connected_at;
+  assert exists (select from public.unsettled_voice_windows(other_player, false) where grant_id = visit);
+  report := jsonb_build_array(jsonb_build_object('session_id', gen_random_uuid(),
+     'joined_at', connected_at, 'duration', 30));
+  perform public.reconcile_voice_history(visit, report);
+  perform public.reconcile_voice_history(visit, report);
+  assert public.voice_balance(other_player)->>'remainingSeconds' = '3570';
 end;
 $$;
 

@@ -31,7 +31,7 @@ async function run() {
     assert.equal(await _finish(retry.claim_id, true), true);
     assert.equal(await _finish(retry.claim_id, false), false);
 
-    const expected = { expires_at: retry.expires_at, claim_id: null };
+    const expected = { ...retry, claim_id: null };
     assert.deepEqual(await Promise.all([_reserve(), _reserve()]), [expected, expected]);
 
     const lastWindow = await Promise.all([_reserve('RACE02'), _reserve('RACE03')]);

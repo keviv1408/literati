@@ -1,7 +1,7 @@
 'use strict';
 
 const { _setSupabaseClient } = require('../db/supabase');
-const { _clearRoomCache, joinRoom } = require('../lib/daily');
+const { _clearRoomCache, getVoiceBalance, joinRoom } = require('../lib/daily');
 
 const player = {
   voiceRoomKey: 'ABC123-0123456789abcdef0123456789abcdef',
@@ -37,9 +37,11 @@ describe('Daily voice window', () => {
     rpc.mockReset();
     fetchMock.mockReset();
     _clearRoomCache();
-    _setSupabaseClient({ rpc });
+    _setSupabaseClient({ rpc: (name, args) =>
+      name === 'unsettled_voice_windows' ? Promise.resolve({ data: [], error: null }) : rpc(name, args),
+    });
     global.fetch = fetchMock;
-    process.env = { ...originalEnv, DAILY_API_KEY: 'test-key', DAILY_DOMAIN: 'literati.daily.co' };
+    process.env = { ...originalEnv, DAILY_WEBHOOK_HMAC: 'test-secret', DAILY_API_KEY: 'test-key', DAILY_DOMAIN: 'literati.daily.co' };
   });
 
   afterEach(() => {
@@ -48,8 +50,8 @@ describe('Daily voice window', () => {
     _setSupabaseClient(null);
   });
 
-  it('uses the database expiry and ejects the player when it arrives', async () => {
-    const pending = _window(claimId);
+  it('limits token admission and bounds the connected call separately', async () => {
+    const pending = { ..._window(claimId), call_seconds: 1780 };
     const expiry = pending.expires_at;
     rpc.mockResolvedValueOnce({ data: pending, error: null });
     rpc.mockResolvedValueOnce({ data: true, error: null });
@@ -78,7 +80,8 @@ describe('Daily voice window', () => {
       room_name: roomName,
       user_id: player.userId,
       exp: expiry,
-      eject_at_token_exp: true,
+      eject_at_token_exp: false,
+      eject_after_elapsed: 1780,
       start_audio_off: false,
       start_video_off: true,
       permissions: { canSend: ['audio'] },
@@ -103,6 +106,38 @@ describe('Daily voice window', () => {
     expect(tokens.map(([, options]) => JSON.parse(options.body).properties.room_name))
       .toEqual([roomName, roomName, changedKey]);
     expect(rpc.mock.calls.map(([, args]) => args.p_room_code)).toEqual([roomName, roomName, changedKey]);
+  });
+
+  it('recovers the player’s two minutes from meeting history without a webhook', async () => {
+    delete process.env.DAILY_WEBHOOK_HMAC;
+    _setSupabaseClient({ rpc });
+    const now = Math.floor(Date.now() / 1000);
+    const window = { room_code: roomName, account_id: player.userId, grant_id: claimId,
+      started_at: now - 125, expires_at: now + 1200 };
+    rpc.mockResolvedValueOnce({ data: [window] }).mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: { remainingSeconds: 3480, totalSeconds: 3600 } });
+    const participant = { participant_id: claimId, user_id: player.userId, join_time: now - 122, duration: 120 };
+    fetchMock.mockResolvedValueOnce(jsonResponse({}))
+      .mockResolvedValueOnce(jsonResponse({ data: [{ participants: [participant, { ...participant, user_id: 'other' }] }] }));
+    await expect(getVoiceBalance(player.userId)).resolves.toEqual({ remainingSeconds: 3480, totalSeconds: 3600 });
+    expect(rpc).toHaveBeenCalledWith('reconcile_voice_history', {
+      p_grant_id: claimId, p_calls: [{ session_id: claimId, joined_at: now - 122, duration: 120 }],
+    });
+  });
+
+  it('keeps a live call open when recovering missing events', async () => {
+    _setSupabaseClient({ rpc });
+    const now = Math.floor(Date.now() / 1000);
+    rpc.mockResolvedValueOnce({ data: [{ room_code: roomName, account_id: player.userId,
+      started_at: now - 122, expires_at: now + 1200 }] }).mockResolvedValueOnce({ data: null })
+      .mockResolvedValueOnce({ data: { remainingSeconds: 3480, totalSeconds: 3600 } });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ [roomName]: [{ userId: player.userId, id: claimId,
+      joinTime: new Date((now - 120) * 1000).toISOString() }] }));
+    await getVoiceBalance(player.userId);
+    expect(rpc).toHaveBeenCalledWith('record_voice_participation', {
+      p_account_id: player.userId, p_session_id: claimId, p_room_code: roomName, p_joined_at: now - 120, p_duration: null,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('upgrades an existing room to allow one connection per user', async () => {

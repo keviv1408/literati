@@ -7,6 +7,11 @@ import { i18n, selectLanguage } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api'),
+  getVoiceBalance: jest.fn().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 }),
+}));
+
 jest.mock('@/lib/supabase/client', () => ({ getSupabaseBrowserClient: jest.fn() }));
 
 function Settings() {
@@ -17,9 +22,10 @@ function Settings() {
 
 it('requires sign-in before showing private settings to a direct visitor', () => {
   render(<PlayerSettingsPage />);
-  expect(screen.getByRole('heading', { name: 'Player settings' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Player profile' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
   expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByText('Voice chat')).toBeNull();
   expect(screen.queryByText('Custom taunts')).toBeNull();
 });
 
@@ -48,21 +54,22 @@ it('saves the signed-in profile and restores its defaults with a different devic
       return { select, update };
     },
     auth: { onAuthStateChange: (callback: (event: AuthChangeEvent, session: Session) => void) => {
-      callback('SIGNED_IN', { user: { id: 'member', user_metadata: { full_name: 'Google name' } } } as Session);
+      callback('SIGNED_IN', { access_token: 'member-token', user: { id: 'member', user_metadata: { full_name: 'Google name' } } } as Session);
       return { data: { subscription: { unsubscribe: jest.fn() } } };
     } },
   };
   (getSupabaseBrowserClient as jest.Mock).mockReturnValue(client);
   const first = render(<AccountProvider><TranslationProvider><Settings /></TranslationProvider></AccountProvider>);
   const name = await screen.findByDisplayValue('Original');
+  expect(await screen.findByText('56 min of 60 min left this month')).toBeVisible();
   fireEvent.change(name, { target: { value: '  Ada  ' } });
   expect(screen.getByText('Collection')).toBeInTheDocument();
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'fr' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
   expect(i18n.resolvedLanguage).toBe('en');
   failSave = false;
-  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(i18n.resolvedLanguage).toBe('fr'));
   expect(screen.getByText('Ada')).toBeVisible();
   expect(row).toEqual({ display_name: 'Ada', avatar_id: 'avatar-1', default_language: 'fr' });
