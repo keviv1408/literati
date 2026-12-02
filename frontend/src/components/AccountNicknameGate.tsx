@@ -14,7 +14,8 @@ export default function AccountNicknameGate({ children }: { children: ReactNode 
   const path = usePathname();
   useLanguage();
   const beforePlay = path === '/' || path.startsWith('/room/') || path.startsWith('/game/');
-  if (!beforePlay || !account || (account.profile && account.profile.nickname_suggestion === null)) return children;
+  if (!beforePlay || !account || account.profile?.nickname_suggestion === null) return children;
+  if (!account.profile && account.failed) return children;
 
   return <PendingNickname account={account} roomLink={path !== '/'}>{children}</PendingNickname>;
 }
@@ -30,11 +31,7 @@ function PendingNickname({ account, roomLink, children }: {
   return (
     <main className="grid min-h-dvh place-items-center bg-felt-glow px-4 py-8 text-paper">
       <section className="w-full max-w-sm space-y-4 rounded-xl border border-sage/40 bg-felt-panel p-6">
-        {account.failed ? <>
-          <p role="alert">{t('account.nicknameUnavailable')}</p>
-          <button className="min-h-11 underline" type="button" onClick={account.retry}>{t('account.retrySettings')}</button>
-          <AccountControls />
-        </> : !account.profile ? <p role="status">{t('shared.loading')}</p> : <>
+        {!account.profile ? <p role="status">{t('shared.loading')}</p> : <>
           <NicknameForm suggestion={account.profile.nickname_suggestion ?? account.profile.display_name}
             save={name => account.save({ display_name: name })} />
           <AccountControls />

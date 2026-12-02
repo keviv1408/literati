@@ -12,6 +12,7 @@ const account = { profile, save: jest.fn(), retry: jest.fn(), failed: false };
 const view = <AccountNicknameGate><button>Play</button></AccountNicknameGate>;
 
 beforeEach(() => {
+  account.save.mockClear();
   jest.mocked(usePathname).mockReturnValue('/room/ABC123');
   jest.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as ReturnType<typeof useSearchParams>);
   jest.mocked(useAccountProfile).mockReturnValue(account);
@@ -38,6 +39,20 @@ it('waits for the signed-in profile and keeps the invite pending until the nickn
 
 it('keeps guest play available without a profile', () => {
   jest.mocked(useAccountProfile).mockReturnValue(null);
+  render(view);
+  expect(screen.getByText('Play')).toBeVisible();
+});
+
+it.each(['/', '/room/ABC123', '/game/ABC123'])('allows play on %s when the signed-in profile lookup fails', path => {
+  jest.mocked(usePathname).mockReturnValue(path);
+  jest.mocked(useAccountProfile).mockReturnValue({ ...account, profile: null, failed: true });
+  render(view);
+  expect(screen.getByText('Play')).toBeVisible();
+  expect(account.save).not.toHaveBeenCalled();
+});
+
+it('lets a retired link show its destination even with a pending nickname', () => {
+  jest.mocked(useSearchParams).mockReturnValue(new URLSearchParams('role=spectator') as ReturnType<typeof useSearchParams>);
   render(view);
   expect(screen.getByText('Play')).toBeVisible();
 });

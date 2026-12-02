@@ -411,7 +411,6 @@
     "publicNickname": "Your public nickname",
     "nicknameAudience": "Players see this name at the table, on your public profile and on the leaderboard.",
     "confirmNickname": "Use this nickname",
-    "nicknameUnavailable": "Couldn’t load your public nickname.",
     "signedIn": "Signed in",
     "monthlyVoiceBalance": "Voice time left this month",
     "voiceBalance": "{{remaining}} of {{total}} left this month",

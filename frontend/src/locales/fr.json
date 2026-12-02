@@ -415,7 +415,6 @@
     "publicNickname": "Votre pseudo public",
     "nicknameAudience": "Les joueurs voient ce nom à la table, sur votre profil public et dans le classement.",
     "confirmNickname": "Utiliser ce pseudo",
-    "nicknameUnavailable": "Impossible de charger votre pseudo public.",
     "signedIn": "Session ouverte",
     "monthlyVoiceBalance": "Temps de chat vocal restant ce mois-ci",
     "voiceBalance": "Temps restant ce mois-ci : {{remaining}} sur {{total}}",

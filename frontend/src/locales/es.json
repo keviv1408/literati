@@ -415,7 +415,6 @@
     "publicNickname": "Tu apodo público",
     "nicknameAudience": "Los jugadores ven este nombre en la mesa, en tu perfil público y en la clasificación.",
     "confirmNickname": "Usar este apodo",
-    "nicknameUnavailable": "No se pudo cargar tu apodo público.",
     "signedIn": "Sesión iniciada",
     "monthlyVoiceBalance": "Tiempo de voz restante este mes",
     "voiceBalance": "Este mes te quedan {{remaining}} de {{total}}",
