@@ -372,17 +372,18 @@ describe('room lobby controls', () => {
     window.history.replaceState({}, '', '/');
   });
 
-  it('keeps the voice switch off for a solo host with bots, then enables it when another human joins', async () => {
+  it('lets a guest host change voice only when two signed-in humans are seated', async () => {
     const host = _player('p-ada', 'Ada', true);
-    const bot = { ..._player('bot-1', 'Bot', false), isBot: true };
+    const bot = { ..._player('bot-1', 'Bot', false), isBot: true, isGuest: false };
+    const member = { ..._player('p-asha', 'Asha', false), isGuest: false };
     mockVoice.voiceEnabled = true;
-    await _renderLobby([host, bot]);
+    await _renderLobby([host, bot, member]);
     const toggle = screen.getByRole('switch', { name: 'Voice chat' });
     expect(toggle).toBeDisabled();
     expect(toggle).not.toBeChecked();
-    expect(toggle).toHaveAccessibleDescription('Voice chat needs at least two human players.');
+    expect(toggle).toHaveAccessibleDescription('Voice chat needs at least two signed-in players.');
 
-    mockRoster.players = [host, bot, _player('p-asha', 'Asha', false)];
+    mockRoster.players = [host, bot, member, { ..._player('p-lin', 'Lin', false), isGuest: false }];
     _drive({ wsStatus: 'connected', stopCode: null });
     expect(toggle).toBeEnabled();
     expect(toggle).toBeChecked();
@@ -410,7 +411,7 @@ describe('room lobby controls', () => {
 
   it('keeps the voice setting locked in a matchmaking lobby', async () => {
     mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, is_matchmaking: true } });
-    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]);
+    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)].map(player => ({ ...player, isGuest: false })));
     expect(screen.getByRole('switch', { name: 'Voice chat' })).toBeDisabled();
   });
 

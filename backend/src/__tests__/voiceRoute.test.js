@@ -39,8 +39,8 @@ function buildApp() {
 }
 
 function buildGame(players = [
-  { playerId: 'player-1', displayName: 'Alice', isBot: false },
-  { playerId: 'player-2', displayName: 'Bob', isBot: false },
+  { playerId: 'player-1', displayName: 'Alice', isBot: false, isGuest: false },
+  { playerId: 'player-2', displayName: 'Bob', isBot: false, isGuest: false },
 ]) {
   return {
     roomCode: 'ABC123',
@@ -134,8 +134,13 @@ describe('voice route', () => {
     ['completed', { status: 'completed' }],
     ['abandoned', { status: 'abandoned' }],
     ['solo with bots', { players: [
-      { playerId: 'player-1', isBot: false },
-      { playerId: 'bot-1', isBot: true },
+      { playerId: 'player-1', isBot: false, isGuest: false },
+      { playerId: 'bot-1', isBot: true, isGuest: false },
+    ] }],
+    ['one account with a guest and a bot', { players: [
+      { playerId: 'player-1', isBot: false, isGuest: false },
+      { playerId: 'guest-1', isBot: false, isGuest: true },
+      { playerId: 'bot-1', isBot: true, isGuest: false },
     ] }],
   ])('rejects a %s game before reserving any allowance', async (_, overrides) => {
     mockGetGame.mockReturnValue({ ...buildGame(), ...overrides });

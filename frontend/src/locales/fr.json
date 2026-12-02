@@ -121,7 +121,7 @@
     "disabled": "Le chat vocal est désactivé pour cette partie.",
     "lobbyToggle": "Chat vocal",
     "lobbyHelp": "Les joueurs connectés peuvent toucher le téléphone vert pour rejoindre le chat avec leur micro activé.",
-    "needsPlayers": "Il faut au moins deux joueurs humains pour utiliser le chat vocal.",
+    "needsPlayers": "Le chat vocal nécessite au moins deux joueurs connectés à leur compte.",
     "guestBanner": "Connecte-toi pour utiliser le chat vocal et personnaliser tes répliques. Joue des parties pour débloquer des jeux de cartes et des avatars.",
     "guestSignInWarning": "Si tu te connectes maintenant, tu quitteras ce salon. Pour garder ta place, connecte-toi après la partie.",
     "guestSignInAction": "Quitter le salon et me connecter",

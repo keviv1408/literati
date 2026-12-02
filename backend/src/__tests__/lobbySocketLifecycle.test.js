@@ -22,6 +22,7 @@ const WebSocket = require('ws');
 const ROOM_CODE = 'LOBBY1';
 const MEMBER_TOKEN = 'registered-member-token';
 const MEMBER_ID    = 'registered-member-id';
+const MEMBER_TWO_TOKEN = 'second-registered-member-token';
 const ROOM_ROW  = {
   id: 'room-id-lobby1', code: ROOM_CODE, host_user_id: null, status: 'waiting',
   player_count: 6, is_matchmaking: false, spectator_token: 'SPECTOK',
@@ -92,9 +93,13 @@ describe('lobby socket lifecycle', () => {
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: memberProfile }) }) }) }
         : chain),
       auth: {
-        getUser: jest.fn(async (token) => (token === MEMBER_TOKEN
-          ? { data: { user: { id: MEMBER_ID, user_metadata: { display_name: 'Member' } } }, error: null }
-          : { data: { user: null }, error: 'no-user' })),
+        getUser: jest.fn(async (token) => {
+          const user = {
+            [MEMBER_TOKEN]: { id: MEMBER_ID, user_metadata: { display_name: 'Member' } },
+            [MEMBER_TWO_TOKEN]: { id: 'member-two', user_metadata: { display_name: 'Member Two' } },
+          }[token];
+          return { data: { user: user ?? null }, error: user ? null : 'no-user' };
+        }),
       },
     };
     require('../db/supabase')._setSupabaseClient(supabase);
@@ -141,21 +146,23 @@ describe('lobby socket lifecycle', () => {
     expect(players(member)).toEqual([expect.objectContaining({ displayName: 'Renamed', avatarId: 'avatar-6' })]);
   });
 
-  it('lets the host enable voice after a second player joins and sends the choice to late arrivals', async () => {
+  it('lets a guest host enable voice once two signed-in players are seated and sends the choice to late arrivals', async () => {
     const host = connect(hostToken);
     await received(host, 'connected');
     expect(host.messages.find(m => m.type === 'connected').voiceEnabled).toBe(false);
     const toggle = JSON.stringify({ type: 'set_voice_enabled', enabled: true });
 
-    const spectator = connect(friendToken, '&role=spectator&spectator_token=SPECTOK');
+    const spectator = connect(MEMBER_TWO_TOKEN, '&role=spectator&spectator_token=SPECTOK');
     await received(spectator, 'connected');
-    host.ws.send(toggle);
-    expect(await received(host, 'error')).toBe(true);
-    expect(host.messages.find(m => m.type === 'error').message).toMatch(/two human players/);
-    expect(chain.update).not.toHaveBeenCalled();
-
     const member = connect(MEMBER_TOKEN);
     await received(member, 'connected');
+    host.ws.send(toggle);
+    expect(await received(host, 'error')).toBe(true);
+    expect(host.messages.find(m => m.type === 'error').message).toMatch(/two signed-in players/);
+    expect(chain.update).not.toHaveBeenCalled();
+
+    const secondMember = connect(MEMBER_TWO_TOKEN);
+    await received(secondMember, 'connected');
     member.ws.send(toggle);
     expect(await received(member, 'error')).toBe(true);
     expect(chain.update).not.toHaveBeenCalled();

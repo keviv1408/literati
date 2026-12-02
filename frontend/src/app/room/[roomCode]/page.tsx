@@ -58,6 +58,7 @@ import { DISPLAY_NAME_MAX_LENGTH, validateDisplayName } from '@/types/user';
 import AccountControls from '@/components/AccountControls';
 import Avatar from '@/components/Avatar';
 import type { Room, Team } from '@/types/room';
+import { hasEnoughVoicePlayers } from '@/types/game';
 import DraggableLobbyTeamColumns from '@/components/DraggableLobbyTeamColumns';
 import { LobbyStartControl, showStartPanel } from '@/components/LobbyStartControl';
 import RewardCollection from '@/components/RewardCollection';
@@ -665,7 +666,7 @@ export default function RoomLobbyPage({ params }: PageProps) {
 
   // ── Room lobby ───────────────────────────────────────────────────────────
   const isCancelled = room.status === 'completed';
-  const hasVoicePlayers = wsPlayers.filter(player => !player.isBot).length >= 2;
+  const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
   const savingSetting = hintsSaving || voiceSaving;
   const openSeats = Math.max(0, room.player_count - wsPlayers.length);
   const startLabel = openSeats === 0

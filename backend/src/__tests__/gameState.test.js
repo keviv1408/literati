@@ -268,11 +268,13 @@ describe('serializeForPlayer', () => {
 
 describe('buildPersistedSnapshot / restoreGameState', () => {
   it.each([
-    [undefined, 2, false],
-    [true, 1, false],
-    [true, 2, true],
-  ])('applies voice opt-in %s with %i human seats and restores it as %s', (voiceEnabled, humans, expected) => {
-    const seats = makeSeats().map((seat, i) => ({ ...seat, isBot: i >= humans }));
+    [undefined, 2, 0, false],
+    [true, 0, 2, false],
+    [true, 1, 0, false],
+    [true, 1, 2, false],
+    [true, 2, 1, true],
+  ])('applies voice opt-in %s with %i accounts and %i guests and restores it as %s', (voiceEnabled, accounts, guests, expected) => {
+    const seats = makeSeats().map((seat, i) => ({ ...seat, isGuest: i < guests, isBot: i >= accounts + guests }));
     const gs = makeGame({ voiceEnabled, seats });
     expect(serializePublicState(gs).voiceEnabled).toBe(expected);
     const restored = restoreGameState(buildPersistedSnapshot(gs), gs.roomCode, gs.roomId);

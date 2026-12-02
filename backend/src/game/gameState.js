@@ -51,6 +51,7 @@
  */
 
 const { createHash } = require('node:crypto');
+const { isVoicePlayer, hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot } = require('./gameJournal');
 const { buildDeck, shuffleDeck, dealCards, cardLabel } = require('./deck');
 const { buildCardToHalfSuitMap, halfSuitLabel } = require('./halfSuits');
@@ -98,7 +99,7 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
 
   // The first turn goes to the player in seat 0.
   const firstTurnPlayerId = sortedSeats[0].playerId;
-  const enableVoice = voiceEnabled === true && hasMultipleHumanPlayers(seats);
+  const enableVoice = voiceEnabled === true && hasEnoughVoicePlayers(seats);
 
   const gs = {
     roomCode,
@@ -547,12 +548,8 @@ function findReturningSeat(players, playerId, recoveryKey) {
     ?? (recoveryKey ? players.find(player => player.guestRecoveryKey === recoveryKey) : undefined);
 }
 
-function hasMultipleHumanPlayers(players) {
-  return players.filter(player => !player.isBot).length >= 2;
-}
-
 function _voiceRoomKey(roomCode, roomId, seats) {
-  const accounts = seats.filter(seat => !seat.isBot && !seat.isGuest).map(seat => seat.playerId).sort();
+  const accounts = seats.filter(isVoicePlayer).map(seat => seat.playerId).sort();
   const roster = createHash('sha256').update(JSON.stringify([roomId, accounts])).digest('hex').slice(0, 32);
   return `${roomCode.toUpperCase()}-${roster}`;
 }
@@ -561,7 +558,6 @@ module.exports = {
   GAME_SNAPSHOT_FIELDS,
   readGameSnapshot,
   findReturningSeat,
-  hasMultipleHumanPlayers,
   BOT_TURN_DELAY_MS,
   MIN_BOT_DELAY_MS,
   MAX_BOT_DELAY_MS,

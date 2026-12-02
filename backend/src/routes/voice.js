@@ -10,7 +10,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { requireRegisteredUser } = require('../middleware/auth');
 const { getGame } = require('../game/gameStore');
-const { hasMultipleHumanPlayers } = require('../game/gameState');
+const { isVoicePlayer, hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { joinRoom } = require('../lib/daily');
 
 const router = express.Router();
@@ -44,7 +44,7 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
   }
 
   const player = game.players.find(
-    (candidate) => candidate.playerId === req.user.id && !candidate.isBot && !candidate.isGuest,
+    (candidate) => candidate.playerId === req.user.id && isVoicePlayer(candidate),
   );
 
   if (!player) {
@@ -54,10 +54,10 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
     });
   }
 
-  if (game.voiceEnabled !== true || !game.voiceRoomKey || !hasMultipleHumanPlayers(game.players)) {
+  if (game.voiceEnabled !== true || !game.voiceRoomKey || !hasEnoughVoicePlayers(game.players)) {
     return res.status(409).json({
       error: 'Voice unavailable',
-      message: 'Voice requires a host-enabled game with at least two human players.',
+      message: 'Voice requires a host-enabled game with at least two signed-in players.',
     });
   }
 

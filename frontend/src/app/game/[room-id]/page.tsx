@@ -73,7 +73,7 @@ import VoiceAudioLayer from '@/components/VoiceAudioLayer';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import type { Room } from '@/types/room';
-import { cardLabel, getHalfSuitCards, halfSuitLabel } from '@/types/game';
+import { cardLabel, getHalfSuitCards, halfSuitLabel, hasEnoughVoicePlayers } from '@/types/game';
 import type { CardId, HalfSuitId, GameOverPayload, GameSummaryResponse, DeclaredSuit } from '@/types/game';
 
 const ROOM_CODE_RE = /^[A-Z0-9]{6}$/;
@@ -1035,10 +1035,10 @@ export default function GamePage({ params }: PageProps) {
   const effectivePlayerCount = playerCount ?? room.player_count;
   const hasVoiceSeat = Boolean(
     gameState?.voiceEnabled === true && gameState.status === 'active' && room.code === roomCode &&
-    !spectatorToken && myPlayer && !myPlayer.isBot && players.filter(player => !player.isBot).length >= 2,
+    !spectatorToken && myPlayer && !myPlayer.isBot && hasEnoughVoicePlayers(players),
   );
   const guestVoiceSeat = hasVoiceSeat && (isGuest || Boolean(myPlayer?.isGuest));
-  const canJoinVoice = hasVoiceSeat && !guestVoiceSeat && sessionId === myPlayerId;
+  const canJoinVoice = hasVoiceSeat && !guestVoiceSeat && myPlayer?.isGuest === false && sessionId === myPlayerId;
 
   return (
     <GameProvider value={{

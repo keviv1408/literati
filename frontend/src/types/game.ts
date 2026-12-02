@@ -46,6 +46,10 @@ export interface GamePlayer {
   isEliminated?: boolean;
 }
 
+export function hasEnoughVoicePlayers(players: ReadonlyArray<{ isGuest: boolean; isBot?: boolean }>): boolean {
+  return players.filter(player => player.isGuest === false && !player.isBot).length >= 2;
+}
+
 /** A declared half-suit with which team won it. */
 export interface DeclaredSuit {
   halfSuitId: HalfSuitId;

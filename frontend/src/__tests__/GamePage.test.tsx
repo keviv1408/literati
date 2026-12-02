@@ -686,7 +686,7 @@ describe('GamePage — in_progress game view', () => {
     const getUserMedia = jest.fn().mockResolvedValue({ getAudioTracks: () => [microphone], getTracks: () => [microphone] });
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
     const me = { ...makePlayer('me', 'Me', 1, 0), isGuest: false };
-    const other = makePlayer('other', 'Ada', 2, 1);
+    const other = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
     const init = makeGameInit('me', [me, other]);
     const local = { user_id: 'me', session_id: 'call-me', local: true, tracks: { audio: { state: 'playable' } } };
     const listeners = new Map<string, () => void>();
@@ -733,12 +733,17 @@ describe('GamePage — in_progress game view', () => {
 
   it('shows seated guests a sign-in hint only when the game enables voice', async () => {
     mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'guest', isGuest: true, displayName: 'Me', errorMessage: null, retry: jest.fn() };
-    const init = makeGameInit('me', [makePlayer('me', 'Me', 1, 0), makePlayer('other', 'Ada', 2, 1)]);
+    const guest = makePlayer('me', 'Me', 1, 0);
+    const member = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
+    const secondMember = { ...makePlayer('another', 'Lin', 1, 2), isGuest: false };
+    const init = makeGameInit('me', [guest, member]);
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
     act(() => { openWs(); sendWsMessage(init); });
     expect(screen.queryByText('Sign in to use voice')).toBeNull();
     act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }));
+    expect(screen.queryByText('Sign in to use voice')).toBeNull();
+    act(() => sendWsMessage({ type: 'game_players', players: [guest, member, secondMember] }));
     expect(screen.getByText('Sign in to use voice')).toBeVisible();
     expect(screen.queryByRole('button', { name: /join voice/i })).toBeNull();
     expect(mockJoinRoomVoice).not.toHaveBeenCalled();

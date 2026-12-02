@@ -69,6 +69,7 @@ const { blockPlayer, isBlocked, clearRoom: clearBlocklistRoom } = require('../ro
 const rateLimiter = require('./rateLimiter');
 const { closeWithNotice } = require('./closeWs');
 const { buildGameSeats, toPublicSeat } = require('../game/gameInitService');
+const { hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
 const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
@@ -2136,8 +2137,8 @@ function attachRoomSocketServer(httpServer) {
           ws.send(JSON.stringify({ type: 'error', message: `Only the host can set ${setting.label} in a private lobby.` }));
           return;
         }
-        if (message.type === 'set_voice_enabled' && message.enabled && clients.size < 2) {
-          ws.send(JSON.stringify({ type: 'error', message: 'Voice chat needs at least two human players.' }));
+        if (message.type === 'set_voice_enabled' && message.enabled && !hasEnoughVoicePlayers([...clients.values()])) {
+          ws.send(JSON.stringify({ type: 'error', message: 'Voice chat needs at least two signed-in players.' }));
           return;
         }
         void _setLobbySetting(ws, roomCode, userId, isGuest, setting, message.enabled);

@@ -121,7 +121,7 @@
     "disabled": "El chat de voz está desactivado en esta partida.",
     "lobbyToggle": "Chat de voz",
     "lobbyHelp": "Quienes hayan iniciado sesión pueden tocar el teléfono verde para unirse con el micrófono encendido.",
-    "needsPlayers": "El chat de voz necesita al menos dos jugadores humanos.",
+    "needsPlayers": "Para usar el chat de voz, al menos dos jugadores deben iniciar sesión.",
     "guestBanner": "Inicia sesión para usar el chat de voz y personalizar tus frases. Juega partidas para desbloquear barajas y avatares.",
     "guestSignInWarning": "Si inicias sesión ahora, saldrás de esta sala. Para conservar tu asiento, inicia sesión después de la partida.",
     "guestSignInAction": "Salir de la sala e iniciar sesión",
