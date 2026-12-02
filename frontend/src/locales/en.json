@@ -1002,6 +1002,16 @@
     "compactHalfSuit": "{{tier}} <suit>{{symbol}}</suit>"
   },
   "declarations": {
+    "result": {
+      "countCorrect": "{{correct}} of {{total}} correct",
+      "point": "Team {{team}} scores 1 point",
+      "missedCards": "Missed cards",
+      "card": "Card",
+      "youDeclared": "You declared",
+      "playerDeclared": "{{name}} declared",
+      "actualHolder": "Actual holder",
+      "correctGuesses": "Correct guesses"
+    },
     "DeclarationCardReveal": {
       "declaredCardsByActualHolder": "Declared cards by actual holder"
     },

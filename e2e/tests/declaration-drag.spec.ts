@@ -22,7 +22,24 @@ async function _openDeclaration(page: Page) {
   });
   await page.routeWebSocket(/\/ws\/game\//, socket => {
     socket.onMessage(message => {
-      if (JSON.parse(String(message)).type === 'ping') socket.send(JSON.stringify({ type: 'pong' }));
+      const action = JSON.parse(String(message));
+      if (action.type === 'ping') socket.send(JSON.stringify({ type: 'pong' }));
+      if (action.type === 'declare_suit') {
+        const result = {
+          declarerId: 'player-0', halfSuitId: action.halfSuitId, assignment: action.assignment,
+          winningTeam: 2, lastMove: 'Vivek declared Low Spades — incorrect! Team 2 scores',
+        };
+        const actualHolders = {
+          '1_s': 'player-0', '2_s': 'player-2', '3_s': 'player-2',
+          '4_s': 'player-2', '5_s': 'player-1', '6_s': 'player-3',
+        };
+        socket.send(JSON.stringify({ type: 'declaration_result', ...result, correct: false, newTurnPlayerId: 'player-1' }));
+        socket.send(JSON.stringify({ type: 'declarationFailed', ...result, actualHolders,
+          wrongAssignmentDiffs: Object.entries(actualHolders)
+            .filter(([card, holder]) => action.assignment[card] !== holder)
+            .map(([card, actualPlayerId]) => ({ card, actualPlayerId, claimedPlayerId: action.assignment[card] })),
+        }));
+      }
     });
     socket.send(JSON.stringify({
       type: 'game_init', myPlayerId: 'player-0', myHand: ['1_s', '3_h', '5_d', '6_c'],
@@ -75,6 +92,26 @@ async function _dragTo(page: Page, card: Locator, destination: { x: number; y: n
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test.describe(`at ${viewport.width}px`, () => {
     test.use({ viewport, hasTouch: viewport.width === 390 });
+
+    test('compares missed declarations and groups the correct guesses by holder', async ({ page }) => {
+      await _openDeclaration(page);
+      const tray = page.getByTestId('inline-declare-tray');
+      for (const rank of [2, 3, 4, 5, 6]) {
+        await tray.getByRole('button', { name: new RegExp(rank + '♠') }).click();
+        await page.getByRole('button', { name: 'Assign selected card to Pebble' }).click();
+      }
+      await tray.getByRole('button', { name: 'Confirm' }).click();
+      const reveal = page.getByRole('region', { name: 'Declared cards by actual holder' });
+      await expect(reveal.getByRole('heading', { level: 2 })).toContainText('4 of 6 correct');
+      await expect(reveal).toContainText('Team 2 scores 1 point');
+      const misses = reveal.getByRole('table', { name: 'Missed cards' });
+      await expect(misses.getByRole('columnheader')).toHaveText(['Card', 'You declared', 'Actual holder']);
+      await expect(misses.getByRole('row', { name: /5 of Spades/ }).getByRole('cell')).toHaveText(['Pebble', 'Ziggy']);
+      await expect(misses.getByRole('row', { name: /6 of Spades/ }).getByRole('cell')).toHaveText(['Pebble', 'Echo']);
+      await expect(reveal.getByRole('listitem')).toHaveText(['A♠ → Held by You', '2♠ 3♠ 4♠ → Held by Pebble']);
+      expect(await reveal.evaluate(panel => panel.scrollWidth === panel.clientWidth && panel.scrollHeight === panel.clientHeight)).toBe(true);
+      await test.info().attach('declaration-result', { body: await reveal.screenshot(), contentType: 'image/png' });
+    });
 
     test('rejects empty seats and restores the card color when unassigned', async ({ page }) => {
       await _openDeclaration(page);

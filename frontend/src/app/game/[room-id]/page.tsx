@@ -1131,15 +1131,11 @@ export default function GamePage({ params }: PageProps) {
         </div>
       )}
 
-      <LastMoveDisplay
-        message={currentLastMoveMessage}
-        players={players}
-      />
-      <DeclarationCardReveal
-        reveal={declarationReveal}
-        players={players}
-        variant={effectiveVariant}
-      />
+      {declarationReveal ? (
+        <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} />
+      ) : (
+        <LastMoveDisplay message={currentLastMoveMessage} players={players} />
+      )}
 
       {declareProgress && declareProgress.halfSuitId && declareProgress.declarerId !== myPlayerId && (
         <div className="relative z-10 px-4 py-2 border-b border-amber-800/40">

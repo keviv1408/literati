@@ -2239,9 +2239,16 @@ describe('GamePage — declaration outcome broadcast', () => {
         } });
       });
       const reveal = screen.getByRole('region', { name: 'Declared cards by actual holder' });
-      expect(within(reveal).getAllByRole('figure')).toHaveLength(6);
-      expect(screen.getByText(correct ? 'correct!' : 'incorrect!')).toBeInTheDocument();
-      if (!correct) expect(reveal.querySelector('s')).toHaveTextContent('Alice');
+      expect(reveal).toHaveTextContent(correct ? '6 of 6 correct' : '5 of 6 correct');
+      expect(within(reveal).getByRole('list')).toBeVisible();
+      if (correct) {
+        expect(within(reveal).queryByRole('table')).toBeNull();
+      } else {
+        const table = within(reveal).getByRole('table', { name: 'Missed cards' });
+        expect(within(table).getByRole('columnheader', { name: 'Alice declared' })).toBeVisible();
+        const cells = within(table).getAllByRole('cell');
+        expect(cells.map(cell => cell.textContent)).toEqual(['Alice', viewer === 'player' ? 'You' : 'Me']);
+      }
       expect(screen.queryByTestId('game-completed-view')).toBeNull();
       expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
 

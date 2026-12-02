@@ -1002,6 +1002,16 @@
     "compactHalfSuit": "<suit>{{symbol}}</suit>{{tier}}"
   },
   "declarations": {
+    "result": {
+      "countCorrect": "{{total}}枚中{{correct}}枚正解",
+      "point": "チーム{{team}}に1点",
+      "missedCards": "外れたカード",
+      "card": "カード",
+      "youDeclared": "あなたの宣言",
+      "playerDeclared": "{{name}}の宣言",
+      "actualHolder": "実際の持ち主",
+      "correctGuesses": "正解したカード"
+    },
     "DeclarationCardReveal": {
       "declaredCardsByActualHolder": "宣言したカードと実際の持ち主"
     },

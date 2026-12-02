@@ -239,8 +239,11 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           <TableScore scores={table.scores} myTeamId={1} />
           <span className={styles.practiceLabel}>{t('practice.label')}</span>
         </header>
-        <LastMoveDisplay message={lastMove} players={players} />
-        <DeclarationCardReveal reveal={stage === 'play' ? declarationResult : null} players={players} variant={TUTORIAL_VARIANT} />
+        {stage === 'play' && declarationResult ? (
+          <DeclarationCardReveal reveal={declarationResult} players={players} variant={TUTORIAL_VARIANT} viewerId="you" />
+        ) : (
+          <LastMoveDisplay message={lastMove} players={players} />
+        )}
         <DeclarationDndContext sensors={sensors} collisionDetection={declarationSeatCollision} autoScroll={false}
           onDragStart={() => setSelected(null)}
           onDragEnd={({ active, over }) => {

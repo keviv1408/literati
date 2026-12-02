@@ -473,13 +473,12 @@ describe('SpectatorView', () => {
       );
 
       const reveal = within(screen.getByRole('region', { name: 'Declared cards by actual holder' }));
-      expect(reveal.getAllByRole('figure')).toHaveLength(6);
-      const ace = reveal.getByRole('img', { name: /^a of clubs$/i }).closest('figure');
-      expect(ace).toHaveTextContent('Held by Dave');
-      expect(ace?.querySelector('s')).toHaveTextContent('Alice');
-      const two = reveal.getByRole('img', { name: /^2 of clubs$/i }).closest('figure');
-      expect(two).toHaveTextContent('Held by Bob');
-      expect(two?.querySelector('s')).toBeNull();
+      expect(reveal.getByText('4 of 6 correct')).toBeVisible();
+      const table = within(reveal.getByRole('table', { name: 'Missed cards' }));
+      expect(table.getByRole('columnheader', { name: 'Alice declared' })).toBeVisible();
+      const ace = table.getByRole('row', { name: /A of Clubs/ });
+      expect(within(ace).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Alice', 'Dave']);
+      expect(reveal.getByRole('list')).toHaveTextContent('2♣ → Held by Bob');
     });
   });
 

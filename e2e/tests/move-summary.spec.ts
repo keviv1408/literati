@@ -122,8 +122,12 @@ test('English and Japanese clients keep the same move facts across language chan
     await expect.poll(() => findFrame(_socket(actorWire), 'error')?.msg ?? Boolean(findFrame(_socket(actorWire), 'declaration_result'))).toBe(true);
     const declaration = findFrame(_socket(actorWire), 'declaration_result')!.msg;
     expect(declaration.correct).toBe(false);
-    await expect(banner).toContainText(`declared ${halfSuitLabel(declareSuitId)} — incorrect! Team ${declaration.winningTeam} scores`);
-    await expect(spectator.getByTestId('spectator-last-move')).toHaveText(await banner.innerText());
+    for (const page of [actor, spectator]) {
+      const reveal = page.getByRole('region', { name: 'Declared cards by actual holder' });
+      await expect(reveal).toContainText(halfSuitLabel(declareSuitId));
+      await expect(reveal).toContainText(`Team ${declaration.winningTeam} scores 1 point`);
+      await expect(reveal.getByRole('table', { name: 'Missed cards' })).toBeVisible();
+    }
     const rejoined = await _reconnect(actor, actorWire, 'game_init');
     expect(rejoined.gameState.lastMoveDetails).toEqual({ type: 'declaration', declarerId: model.turn, halfSuitId: declareSuitId, correct: false, winningTeam: declaration.winningTeam, timedOut: false });
     await expect(banner).toContainText('incorrect!');
