@@ -8,7 +8,7 @@ import Avatar from '@/components/Avatar';
 import AccountControls from '@/components/AccountControls';
 import LanguageControl from '@/components/LanguageControl';
 import { isAndroidBuild } from '@/lib/appPaths';
-import { AVATAR_IDS } from '@/utils/avatar';
+import { AVATAR_IDS, getLegendaryCreature } from '@/utils/avatar';
 import styles from './Guide.module.css';
 
 export default function ProfilePanel({ guestName, changeDisabled, onChangeName }: {
@@ -18,7 +18,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
 }) {
   const { session, displayName } = useAccount();
   const avatar = useAccountProfile()?.profile?.avatar_id;
-  const profileIcon = session && avatar && AVATAR_IDS.includes(avatar)
+  const profileIcon = session && avatar && (AVATAR_IDS.includes(avatar) || getLegendaryCreature(avatar))
     ? <Avatar avatarId={avatar} displayName={displayName ?? ''} variant="platform" />
     : <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
         <circle cx="12" cy="8" r="3.4" />
