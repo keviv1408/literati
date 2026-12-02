@@ -99,6 +99,7 @@ const _legacyKeys: Record<string, string> = {
   "Could not change voice chat. Check that the lobby is still open.": "voice.changeFailed",
   "Voice requires a host-enabled game with at least two human players.": "voice.disabled",
   "Voice requires a host-enabled game with at least two signed-in players.": "voice.disabled",
+  "Literati has used all its voice minutes for this month. You can still play. Voice chat returns next month.": "voice.poolExhausted",
   "There is not enough time left in the monthly voice allowance.": "voice.allowanceExhausted",
   "Please wait a moment and try joining voice again.": "voice.retryJoin",
   "The voice window expired. Try joining again.": "voice.retryJoin",

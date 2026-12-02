@@ -24,6 +24,7 @@ import type { GameSummaryResponse } from '@/types/game';
 import type { TauntOutcome, TauntSlot } from '@/types/taunts';
 
 export interface VoiceAllowance {
+  poolStatus?: 'available' | 'reserved' | 'exhausted';
   remainingSeconds: number;
   totalSeconds: number;
 }

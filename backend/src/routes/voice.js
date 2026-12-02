@@ -8,6 +8,7 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
+const { getSupabaseClient } = require('../db/supabase');
 const { requireRegisteredUser } = require('../middleware/auth');
 const { getGame } = require('../game/gameStore');
 const { isVoicePlayer, hasEnoughVoicePlayers } = require('../lib/voicePlayers');
@@ -75,9 +76,12 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
     if (client.signal.aborted) return;
 
     if (voiceSession === null) {
+      const { data: poolStatus } = await getSupabaseClient().rpc('voice_pool_status');
       return res.status(429).json({
         error: 'Voice allowance exhausted',
-        message: 'There is not enough time left in the monthly voice allowance.',
+        message: poolStatus === 'exhausted'
+          ? 'Literati has used all its voice minutes for this month. You can still play. Voice chat returns next month.'
+          : 'There is not enough time left in the monthly voice allowance.',
       });
     }
 

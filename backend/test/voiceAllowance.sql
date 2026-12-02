@@ -121,7 +121,7 @@ begin
     perform public.record_voice_participation(player, room, visit, connected_at, 120);
   end loop;
 
-  assert public.voice_balance(player) = '{"remainingSeconds":3360,"totalSeconds":3600}'::jsonb;
+  assert public.voice_balance(player) = '{"remainingSeconds":3360,"totalSeconds":3600,"poolStatus":"available"}'::jsonb;
   assert public.voice_balance(other_player)->>'remainingSeconds' = '3600';
   assert public.reserve_metered_voice_window(player, 'ROOM03')->>'claim_id' is not null;
   assert public.voice_balance(player)->>'remainingSeconds' = '3360';
@@ -237,6 +237,32 @@ begin
   assert (select sum(committed) from public.voice_window_usage(today, extract(epoch from now()), player)) = 1220;
   assert public.record_voice_participation(player, 'REJOIN', visit, started + 65, 115) = newer;
   assert public.voice_balance(player)->>'remainingSeconds' = '3485';
+end;
+$$;
+
+do $$
+declare
+  today date := date_trunc('month', now() at time zone 'UTC')::date;
+  player uuid := gen_random_uuid();
+  visit uuid;
+begin
+  delete from public.voice_windows;
+  assert not has_function_privilege('authenticated', 'public.voice_pool_status()', 'execute');
+  assert public.voice_pool_status() = 'available';
+  insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds)
+    select today, gen_random_uuid(), 'POOL01', 1800, 1800 from generate_series(1, 300);
+  assert public.voice_balance(player)->>'poolStatus' = 'reserved';
+  insert into public.voice_call_sessions (session_id, grant_id, joined_at, duration)
+    select gen_random_uuid(), grant_id, 0, 1800 from public.voice_windows;
+  assert public.voice_balance(player)->>'poolStatus' = 'exhausted';
+  select session_id into visit from public.voice_call_sessions limit 1;
+  update public.voice_call_sessions set duration = 1799.5 where session_id = visit;
+  assert public.voice_pool_status() = 'reserved';
+  update public.voice_windows set history_checked_at = 1900;
+  update public.voice_call_sessions set duration = 1799 where session_id = visit;
+  assert public.voice_pool_status() = 'available';
+  update public.voice_windows set month_start = (today - interval '1 month')::date;
+  assert public.voice_pool_status() = 'available';
 end;
 $$;
 

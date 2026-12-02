@@ -1081,6 +1081,7 @@ export default function GamePage({ params }: PageProps) {
         onGoHome={handleGoHome}
         onBotSpeed={sendBotSpeed}
         guestVoiceSeat={guestVoiceSeat}
+        voiceToken={gameBearerToken}
       />
 
       {canJoinVoice && <VoiceAudioLayer />}
