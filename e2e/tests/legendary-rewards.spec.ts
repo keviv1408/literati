@@ -804,7 +804,6 @@ for (const cast of [
       const sockets = await Promise.all(clients.map(c => enter(c.page, c.wire, hand.code)));
       for (const { page } of clients) {
         for (const player of cast) await expect(page.locator(`.speech-avatar[data-creature="${player.voice}"]`).first()).toBeVisible();
-        await expect(page.locator('.game-table-space canvas.creature-retrieval')).toHaveAttribute('data-engine', /three/, { timeout: 15000 });
         await expect(page.locator('aside').filter({ hasText: 'Unlocked' })).toHaveCount(0);
         await page.keyboard.press('Shift');
       }
@@ -873,6 +872,7 @@ for (const cast of [
         const [clips] = await Promise.all([Promise.all(captions), Promise.all(grips), hiddenBack]);
         expect(clips[0]).toEqual(clips[1]);
         for (const client of clients) {
+          await expect(client.page.locator('.game-table-space canvas.creature-retrieval')).toHaveAttribute('data-engine', /three/);
           await expect.poll(() => clips[0].every(clip => client.finished.has(result.voiceEventId + ':' + clip)), { timeout: 15000 }).toBe(true);
         }
         await expect.poll(() => !publicStateAt(socket).askHandoffFrom, { timeout: 15000 }).toBe(true);
