@@ -204,8 +204,8 @@ describe('redactUrls', () => {
       },
     }));
     expect(out?.properties).toEqual({
-      $current_url: 'https://x.test/game/ABCDEF',
-      $referrer: 'https://x.test/room/ABCDEF',
+      $current_url: 'https://x.test/game/:code',
+      $referrer: 'https://x.test/room/:code',
       player_count: 6,
     });
   });
@@ -215,8 +215,8 @@ describe('redactUrls', () => {
       $set: { $current_url: 'https://x.test/game/A?spectatorToken=s' },
       $set_once: { $initial_current_url: 'https://x.test/game/A?spectatorToken=s' },
     }));
-    expect(out?.$set).toEqual({ $current_url: 'https://x.test/game/A' });
-    expect(out?.$set_once).toEqual({ $initial_current_url: 'https://x.test/game/A' });
+    expect(out?.$set).toEqual({ $current_url: 'https://x.test/game/:code' });
+    expect(out?.$set_once).toEqual({ $initial_current_url: 'https://x.test/game/:code' });
   });
 
   it('strips them from nested exception stack frames', () => {
@@ -266,7 +266,28 @@ describe('redactUrls', () => {
     const out = redactUrls(event({
       $set_once: { $Initial_Current_URL: 'https://x.test/game/A?spectatorToken=s' },
     }));
-    expect(out?.$set_once).toEqual({ $Initial_Current_URL: 'https://x.test/game/A' });
+    expect(out?.$set_once).toEqual({ $Initial_Current_URL: 'https://x.test/game/:code' });
+  });
+
+  it('removes private routes and search terms from SDK attribution while keeping campaign and domain', () => {
+    const props = {
+      $session_entry_url: 'https://site.test/room/AB1234?secret=key',
+      $prev_pageview_pathname: '/profile/Ada%20L',
+      $initial_pathname: '/game/GAME01',
+      $pathname: '/unknown/Ada',
+      $initial_ph_keyword: 'private search',
+      utm_source: 'test', utm_medium: 'social', utm_campaign: 'launch',
+      $referring_domain: 'referrer.test',
+    };
+    const clean = {
+      $session_entry_url: 'https://site.test/room/:code', $prev_pageview_pathname: '/profile/:username',
+      $initial_pathname: '/game/:code', $pathname: '/:path',
+      utm_source: 'test', utm_medium: 'social', utm_campaign: 'launch', $referring_domain: 'referrer.test',
+    };
+    const out = redactUrls(event({ properties: { ...props, $set_once: props }, $set: props, $set_once: props }));
+    expect(out?.properties).toEqual({ ...clean, $set_once: clean });
+    expect(out?.$set).toEqual(clean);
+    expect(out?.$set_once).toEqual(clean);
   });
 
   it('passes null through', () => {

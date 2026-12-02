@@ -1,20 +1,39 @@
 'use client';
 
-import { t } from '@/lib/i18n';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
+import { trackEvent } from '@/lib/analytics';
+import { t } from '@/lib/i18n';
+import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import InAppSignInNotice from './InAppSignInNotice';
+import LegalNote from './LegalNote';
 
-export default function AccountControls({ signInOnly = false, signInLabel, onSignInFailure }: { signInOnly?: boolean; signInLabel?: string; onSignInFailure?: () => void }) {
+interface AccountControlsProps {
+  signInOnly?: boolean;
+  visible?: boolean;
+  signInLabel?: string;
+  onSignInFailure?: () => void;
+}
+
+export default function AccountControls({
+  signInOnly = false, visible = true, signInLabel, onSignInFailure,
+}: AccountControlsProps) {
   const { session, loading } = useAccount();
   const signedIn = !!session && !signInOnly;
   const [busy, setBusy] = useState(false);
   const [messageKey, setMessageKey] = useState('');
+  const [embedded, setEmbedded] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    setEmbedded(isInAppBrowser(navigator.userAgent));
+  }, []);
 
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('signin') === 'failed') {
+      trackEvent('signin_failed', { stage: 'callback' });
       setMessageKey('account.googleSignInDidnTFinishYou');
       onSignInFailure?.();
       url.searchParams.delete('signin');
@@ -23,6 +42,7 @@ export default function AccountControls({ signInOnly = false, signInLabel, onSig
   }, [onSignInFailure]);
 
   async function _changeAccount() {
+    if (!signedIn) trackEvent('signin_started');
     setBusy(true);
     setMessageKey('');
     try {
@@ -35,6 +55,7 @@ export default function AccountControls({ signInOnly = false, signInLabel, onSig
           });
       if (error) throw error;
     } catch {
+      if (!signedIn) trackEvent('signin_failed', { stage: 'start' });
       setMessageKey(signedIn ? 'account.couldnTSignOutTryAgain' : 'account.couldnTStartGoogleSignInTry');
       setBusy(false);
     }
@@ -51,13 +72,18 @@ export default function AccountControls({ signInOnly = false, signInLabel, onSig
             {t('account.myStats')}<span aria-hidden="true">›</span>
           </Link>
         </>}
-        <button type="button" onClick={_changeAccount} disabled={busy || loading}
-          className={signedIn
-            ? 'mt-1 min-h-11 border-t border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60'
-            : 'min-h-11 rounded-lg border border-sage px-4 py-2 hover:bg-felt-hover disabled:opacity-60'}>
-          {signedIn ? t('account.signOut') : signInLabel ?? t('account.signInWithGoogle')}
-        </button>
+        {embedded && !signedIn && !loading ? (
+          <InAppSignInNotice visible={visible} />
+        ) : (
+          <button type="button" onClick={_changeAccount} disabled={busy || loading || embedded === null}
+            className={signedIn
+              ? 'mt-1 min-h-11 border-t border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60'
+              : 'min-h-11 rounded-lg border border-sage px-4 py-2 hover:bg-felt-hover disabled:opacity-60'}>
+            {signedIn ? t('account.signOut') : signInLabel ?? t('account.signInWithGoogle')}
+          </button>
+        )}
       </div>
+      {!signedIn && <LegalNote />}
       {messageKey && <p role="alert">{t(messageKey)}</p>}
     </section>
   );

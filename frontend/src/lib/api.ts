@@ -13,6 +13,7 @@
  * for local development; set to the Railway/Fly.io URL in production).
  */
 
+import { trackEvent } from './analytics';
 import { getCachedToken, saveToken, clearToken } from './backendSession';
 import type {
   CreateRoomPayload,
@@ -62,6 +63,21 @@ export class ApiError extends Error {
 
 // ── Internal fetch helper ────────────────────────────────────────────────────
 
+const _apiRoutes = [
+  '/api/auth/guest', '/api/auth/register', '/api/auth/login', '/api/auth/logout', '/api/auth/refresh', '/api/auth/me',
+  '/api/rooms', '/api/rooms/return', '/api/rooms/invite/:inviteCode', '/api/rooms/:code',
+  '/api/rooms/:code/abandon', '/api/rooms/:code/voice/join', '/api/voice/balance',
+  '/api/stats/game-summary/:code', '/api/stats/leaderboard', '/api/stats/profile/by-username/:username',
+  '/api/stats/profile/:id', '/api/taunts/me', '/api/taunts/me/:outcome/:slot',
+  '/api/rewards/catalog', '/api/rewards/claim', '/api/rewards/me', '/api/rewards/guest',
+  '/api/rewards/equipment', '/api/rewards/seen/:id',
+].map(template => ({ template, pattern: new RegExp('^' + template.replace(/:\w+/g, '[^/]+') + '$') }));
+
+export function analyticsApiPath(path: string): string {
+  const pathname = path.split(/[?#]/, 1)[0];
+  return _apiRoutes.find(route => route.pattern.test(pathname))?.template ?? '/api/:unknown';
+}
+
 async function apiFetch<T>(
   path: string,
   init: RequestInit & { token?: string }
@@ -74,9 +90,20 @@ async function apiFetch<T>(
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
-  const res = await fetch(`${HTTP_API_URL}${path}`, { ...rest, headers });
+  function _reportFailure(status: number) {
+    trackEvent('api_error', { path: analyticsApiPath(path), status, method: rest.method ?? 'GET' });
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`${HTTP_API_URL}${path}`, { ...rest, headers });
+  } catch (error) {
+    if (!rest.signal?.aborted) _reportFailure(0);
+    throw error;
+  }
 
   if (!res.ok) {
+    _reportFailure(res.status);
     let body: unknown;
     try {
       body = await res.json();

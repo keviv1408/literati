@@ -1,4 +1,19 @@
 {
+  "linkPreview": {
+    "tagline": "O jogo de cartas em equipe que desafia sua memória e dedução."
+  },
+  "support": {
+    "report": "Relatar um problema",
+    "mailBody": "O que aconteceu?\n\nPágina: {{path}}"
+  },
+  "embeddedSignIn": {
+    "notice": "Não dá para entrar com o Google no navegador deste aplicativo. Abra o link no Safari ou no Chrome pelo menu do aplicativo ou copie e cole o link em um desses navegadores. Você pode continuar jogando aqui como visitante.",
+    "copy": "Copiar o link atual",
+    "manual": "Selecione e copie este link"
+  },
+  "entryLegal": {
+    "note": "Ao jogar, você aceita os <terms>termos de serviço</terms>. Consulte nossa <privacy>política de privacidade</privacy>."
+  },
   "stretchalot": {
     "milestone": "60 partidas",
     "legendary": "Avatar lendário",

@@ -1,9 +1,11 @@
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
-import { render, screen, waitFor } from '@testing-library/react';
+import { trackEvent } from '@/lib/analytics';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import LobbyInviteButton from '@/components/LobbyInviteButton';
 
+jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 jest.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: jest.fn() } }));
 jest.mock('@capacitor/share', () => ({ Share: { canShare: jest.fn(), share: jest.fn() } }));
 
@@ -40,6 +42,7 @@ it('opens the Android share sheet with the public invite link', async () => {
   await _renderInvite(LINK)();
 
   await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
+  expect(jest.mocked(trackEvent).mock.calls).toEqual([['invite_shared', { method: 'share_sheet' }]]);
   expect(mockShare).toHaveBeenCalledWith({ title: 'Play Literati', url: LINK });
   expect(mockWriteText).not.toHaveBeenCalled();
 });
@@ -62,6 +65,7 @@ it('leaves Android sharing available without copying after the share sheet is di
 
   await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(2));
   expect(mockWriteText).not.toHaveBeenCalled();
+  expect(trackEvent).not.toHaveBeenCalled();
   expect(screen.queryByText(UNAVAILABLE)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Invite friends' })).toBeEnabled();
 });
@@ -95,4 +99,18 @@ it('copies a link from the current browser origin in the web build', async () =>
 
   await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith('http://localhost/room/ABC123'));
   expect(mockIsNative).not.toHaveBeenCalled();
+  expect(jest.mocked(trackEvent).mock.calls).toEqual([['invite_shared', { method: 'clipboard' }]]);
+});
+
+it('counts a manual share only when the whole fallback link is copied', async () => {
+  mockCanShare.mockResolvedValue({ value: false });
+  mockWriteText.mockRejectedValue(new Error('denied'));
+  await _renderInvite(LINK)();
+  const input = await screen.findByRole<HTMLInputElement>('textbox');
+  input.setSelectionRange(0, 4);
+  fireEvent.copy(input);
+  expect(trackEvent).not.toHaveBeenCalled();
+  input.select();
+  fireEvent.copy(input);
+  expect(jest.mocked(trackEvent).mock.calls).toEqual([['invite_shared', { method: 'manual_copy' }]]);
 });

@@ -2,11 +2,14 @@
  * @jest-environment jsdom
  */
 
+import { trackEvent } from '@/lib/analytics';
 import type { CreateRoomPayload } from '@/types/room';
 
 const mockGetCachedToken = jest.fn<string | null, [string]>();
 const mockSaveToken = jest.fn<void, [string, number, string, string | undefined]>();
 const mockClearToken = jest.fn<void, []>();
+
+jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 
 jest.mock('@/lib/backendSession', () => ({
   getCachedToken: (...args: [string]) => mockGetCachedToken(...args),
@@ -15,6 +18,7 @@ jest.mock('@/lib/backendSession', () => ({
 }));
 
 import {
+  analyticsApiPath,
   ApiError,
   createRoom,
   getGuestBearerToken,
@@ -281,4 +285,36 @@ describe('getRoomByCode', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1]?.signal).toBe(signal);
   });
+});
+
+it.each([
+  ['/api/rooms/ABC123/voice/join', '/api/rooms/:code/voice/join'],
+  ['/api/rooms/ABC123/abandon', '/api/rooms/:code/abandon'],
+  ['/api/rooms/invite/secret?token=private', '/api/rooms/invite/:inviteCode'],
+  ['/api/stats/game-summary/ABC123', '/api/stats/game-summary/:code'],
+  ['/api/stats/profile/by-username/Ada%20L', '/api/stats/profile/by-username/:username'],
+  ['/api/stats/profile/account-id', '/api/stats/profile/:id'],
+  ['/api/rewards/seen/player-item', '/api/rewards/seen/:id'],
+  ['/api/taunts/me/given/1', '/api/taunts/me/:outcome/:slot'],
+  ['/api/stats/leaderboard?offset=13', '/api/stats/leaderboard'],
+  ['/api/private/new-endpoint/secret', '/api/:unknown'],
+])('reports only the template for %s', (path, expected) => expect(analyticsApiPath(path)).toBe(expected));
+
+it('reports sanitized HTTP and network errors without changing what callers catch', async () => {
+  const fetch = global.fetch;
+  jest.mocked(trackEvent).mockClear();
+  try {
+    const offline = new Error('private network details');
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: false, status: 403, json: async () => ({ error: 'private user details' }),
+    }).mockRejectedValueOnce(offline);
+    await expect(joinRoomVoice('ABC123', 'secret')).rejects.toMatchObject({ status: 403 });
+    await expect(getRoomByCode('ABC123')).rejects.toBe(offline);
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([
+      ['api_error', { path: '/api/rooms/:code/voice/join', method: 'POST', status: 403 }],
+      ['api_error', { path: '/api/rooms/:code', method: 'GET', status: 0 }],
+    ]);
+  } finally {
+    global.fetch = fetch;
+  }
 });

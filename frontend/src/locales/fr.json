@@ -1,4 +1,19 @@
 {
+  "linkPreview": {
+    "tagline": "Le jeu de cartes en équipe qui fait appel à la mémoire et à la déduction."
+  },
+  "support": {
+    "report": "Signaler un problème",
+    "mailBody": "Que s’est-il passé ?\n\nPage : {{path}}"
+  },
+  "embeddedSignIn": {
+    "notice": "La connexion avec Google est indisponible dans le navigateur intégré à cette application. Ouvrez ce lien dans Safari ou Chrome depuis le menu de l’application, ou copiez-le et collez-le dans votre navigateur. Vous pouvez continuer à jouer ici en tant qu’invité.",
+    "copy": "Copier le lien actuel",
+    "manual": "Sélectionnez et copiez ce lien"
+  },
+  "entryLegal": {
+    "note": "En jouant, vous acceptez les <terms>conditions d’utilisation</terms>. Consultez notre <privacy>politique de confidentialité</privacy>."
+  },
   "stretchalot": {
     "milestone": "60 parties",
     "legendary": "Avatar légendaire",

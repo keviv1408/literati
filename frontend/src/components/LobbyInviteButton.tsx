@@ -1,5 +1,6 @@
 'use client';
 
+import { trackEvent } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { isAndroidBuild } from '@/lib/appPaths';
@@ -34,6 +35,7 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
           const { Share } = await import('@capacitor/share');
           if ((await Share.canShare()).value) {
             await Share.share({ title: t('lobby.playLiterati'), url });
+            trackEvent('invite_shared', { method: 'share_sheet' });
             return;
           }
           return _copyInvite(url);
@@ -49,6 +51,7 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
     if (navigator.share) {
       try {
         await navigator.share({ title: t('lobby.playLiterati'), url });
+        trackEvent('invite_shared', { method: 'share_sheet' });
         return;
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
@@ -61,6 +64,7 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
   async function _copyInvite(url: string) {
     try {
       await navigator.clipboard.writeText(url);
+      trackEvent('invite_shared', { method: 'clipboard' });
       setManualLink('');
       setCopied(true);
     } catch {
@@ -93,6 +97,12 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
             ref={linkInput}
             readOnly
             value={manualLink}
+            onCopy={event => {
+              const field = event.currentTarget;
+              if (field.selectionStart === 0 && field.selectionEnd === manualLink.length) {
+                trackEvent('invite_shared', { method: 'manual_copy' });
+              }
+            }}
             onFocus={(event) => event.currentTarget.select()}
             className="mt-1 w-full rounded border border-sage bg-felt-inset p-2 text-paper"
           />
