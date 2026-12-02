@@ -1,4 +1,4 @@
-import { cardBackground, deckSheet } from '@/lib/cardDeck';
+import { cardBackground, deckSheet, trainCornerPaper } from '@/lib/cardDeck';
 import { cardRankLabel, SUIT_SYMBOLS, type CardRank, type CardSuit } from '@/types/game';
 
 const pips: Record<CardSuit, string> = {
@@ -21,29 +21,50 @@ export default function CardFace({ rank, suit, deckId, className = 'absolute ins
   const classic = !deckSheet(deckId);
   return (
     <span className={className} style={classic ? undefined : face}>
-      <CardMarkings rank={cardRankLabel(rank)} suit={suit} showSevenPips={!face || classic} />
+      <CardMarkings rank={rank} suit={suit} train={deckId === 'last-train-home'} showSevenPips={!face || classic} />
       {classic && <span className="absolute inset-0" style={face} />}
     </span>
   );
 }
 
-function CardMarkings({ rank, suit, showSevenPips }: { rank: string; suit: CardSuit; showSevenPips: boolean }) {
+// The train illustrations reserve different amounts of paper for each corner.
+function _trainCornerSize(rank: CardRank, suit: CardSuit, bottom: boolean): [number, number] {
+  if (rank === 7) {
+    const height = { h: 70, d: 80, c: 75, s: 60 }[suit];
+    return [suit === 'c' ? 58 : 53, height];
+  }
+  if (suit === 'd' && rank < 7) return bottom ? [rank === 4 ? 32 : 42, 39] : [54, 59];
+  if (suit === 'h' && rank > 7) return [43, 63];
+  if (suit === 's' && rank === 10 && bottom) return [52, 52];
+  return [bottom ? 52 : 56, 63];
+}
+
+function CardMarkings({ rank, suit, train, showSevenPips }: {
+  rank: CardRank; suit: CardSuit; train: boolean; showSevenPips: boolean;
+}) {
+  const label = cardRankLabel(rank);
   const ink = suit === 'h' || suit === 'd' ? '#b51d17' : '#20211d';
   const corner = (
     <g>
-      <rect x="2" y="2" width="42" height="77" rx="4" fill="#fce9c4" />
+      {!train && <rect x="2" y="2" width="42" height="77" rx="4" fill="#fce9c4" />}
       <text x="23" y="36" textAnchor="middle" fontFamily="Times New Roman, serif" fontSize="43" fontWeight="bold"
-        textLength={rank === '10' ? 38 : undefined} lengthAdjust="spacingAndGlyphs">{rank}</text>
+        textLength={rank === 10 ? 38 : undefined} lengthAdjust="spacingAndGlyphs">{label}</text>
       <path d={pips[suit]} transform="translate(5 43) scale(.36)" />
     </g>
   );
+  function _corner(bottom: boolean) {
+    if (!train) return corner;
+    const [width, height] = _trainCornerSize(rank, suit, bottom);
+    return <svg width={width} height={height} viewBox="0 0 46 80">{corner}</svg>;
+  }
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" preserveAspectRatio="none"
-      width="100%" height="100%" fill={ink} data-rank={rank} aria-hidden="true">
-      <title>{`${rank} ${SUIT_SYMBOLS[suit]}`}</title>
-      {corner}
-      <g transform="translate(200 300) rotate(180)">{corner}</g>
-      {showSevenPips && rank === '7' && sevenPips.map(([x, y]) => (
+      width="100%" height="100%" fill={ink} data-rank={label} aria-hidden="true"
+      style={train ? trainCornerPaper(rank, suit) : undefined}>
+      <title>{`${label} ${SUIT_SYMBOLS[suit]}`}</title>
+      {_corner(false)}
+      <g transform="translate(200 300) rotate(180)">{_corner(true)}</g>
+      {showSevenPips && rank === 7 && sevenPips.map(([x, y]) => (
         <g key={x + '-' + y} transform={`translate(${x} ${y}) rotate(${y > 150 ? 180 : 0})`}>
           <path d={pips[suit]} transform="scale(.37) translate(-50 -50)" />
         </g>
