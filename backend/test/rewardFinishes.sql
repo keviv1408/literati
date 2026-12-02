@@ -10,6 +10,7 @@ declare
   loser uuid := gen_random_uuid();
   quiet uuid := gen_random_uuid();
   guest uuid := gen_random_uuid();
+  claimant uuid := gen_random_uuid();
   bot uuid := gen_random_uuid();
   deleted_account uuid := gen_random_uuid();
   vote uuid := gen_random_uuid();
@@ -52,11 +53,18 @@ begin
 
   assert (select count(*) = 1 from public.reward_finishes where receipt is not null and match_generation = generation);
   assert not exists(select from public.reward_finishes where seat_player_id = bot);
+  assert (public.reward_progress(loser)->'owned') ? 'impossible-hotel';
   assert (select added = 0 from public.claim_reward_finishes(winner, array[(select receipt from public.reward_finishes where seat_player_id = guest)]));
   update public.rooms set status = 'starting', game_start_id = room where id = room;
   perform public.save_game_update(room, room, 0, gen_random_uuid(), null, '{"status":"active"}', 'in_progress');
   perform public.complete_game_update(room, room, 1, last_write, null, checkpoint, 'completed');
   assert (select games_completed = 2 from public.user_stats where user_id = loser);
   assert (select count(*) = 2 from public.reward_finishes where seat_player_id = guest and receipt is not null);
+  insert into auth.users(id) values(claimant);
+  assert (select added = 1 from public.claim_reward_finishes(claimant, array[(select receipt from public.reward_finishes where seat_player_id=guest and match_generation=room)]));
+  assert public.reward_total(claimant) = 1;
+  assert public.reward_progress(claimant)->'owned' = '["impossible-hotel"]'::jsonb;
+  update public.user_profiles set deck_id='impossible-hotel' where id=claimant;
+  assert (select added = 0 from public.claim_reward_finishes(claimant, array[(select receipt from public.reward_finishes where seat_player_id=guest and match_generation=room)]));
 end $$;
 rollback;

@@ -10,9 +10,10 @@ export function useCardDeck(deckId?:string) {
   const id = deckId ?? viewerDeck;
   preload(backUrl, { as: 'image' });
   const sheet = deckSheet(id);
-  preload(sheet, { as: 'image' });
+  if (sheet) preload(sheet, { as: 'image' });
   const [readySheet, setReadySheet] = useState<string | null>(null);
   useEffect(() => {
+    if (!sheet) return;
     let active = true;
     // A slow connection must not cost someone a turn.
     const timeout = window.setTimeout(() => setReadySheet(sheet), 2000);

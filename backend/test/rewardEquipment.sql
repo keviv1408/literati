@@ -4,7 +4,17 @@ declare
   owner uuid := gen_random_uuid();
 begin
   insert into auth.users(id,raw_user_meta_data) values(owner,'{"avatar_id":"avatar-13"}');
-  assert (select avatar_id = 'avatar-1' from public.user_profiles where id=owner);
+  assert (select avatar_id = 'avatar-1' and deck_id = 'classic' from public.user_profiles where id=owner);
+  assert not ((public.reward_progress(owner)->'owned') ? 'impossible-hotel');
+  begin
+    update public.user_profiles set deck_id='impossible-hotel' where id=owner;
+    assert false, 'Impossible Hotel equipped before the first game';
+  exception when check_violation then null;
+  end;
+  update public.user_stats set games_completed=1 where user_id=owner;
+  assert (public.reward_progress(owner)->'unseen') ? 'impossible-hotel';
+  update public.user_profiles set deck_id='impossible-hotel' where id=owner;
+  update public.user_profiles set deck_id='classic' where id=owner;
   update public.user_stats set games_completed=2 where user_id=owner;
   begin
     update public.user_profiles set deck_id='last-train-home' where id=owner;
@@ -22,7 +32,7 @@ begin
   update public.user_stats set games_completed=5 where user_id=owner;
   update public.user_profiles set avatar_id='avatar-13' where id=owner;
   assert (select deck_id='last-train-home' and avatar_id='avatar-13' from public.user_profiles where id=owner);
-  assert (select count(*)=2 from public.consume_reward_reveals(owner));
+  assert (select count(*)=3 from public.consume_reward_reveals(owner));
   assert (select count(*)=0 from public.consume_reward_reveals(owner));
   update public.user_stats set games_completed=9 where user_id=owner;
   begin
@@ -80,7 +90,7 @@ begin
     end if;
   end loop;
   assert (select array_agg(id) from public.consume_reward_reveals(owner) id) =
-    array['last-train-home','avatar-13','monsoon-matchbox','avatar-14','museum-of-small-disasters','avatar-15','one-square-of-garden','avatar-16'];
+    array['impossible-hotel','last-train-home','avatar-13','monsoon-matchbox','avatar-14','museum-of-small-disasters','avatar-15','one-square-of-garden','avatar-16'];
   assert (select count(*)=0 from public.consume_reward_reveals(owner));
 end $$;
 do $$ begin

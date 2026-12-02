@@ -11,8 +11,8 @@ import { t } from '@/lib/i18n';
 
 import { parseCard, cardRankLabel, SUIT_NAMES } from '@/types/game';
 import { useRewards } from '@/contexts/RewardsContext';
-import { backUrl, cardBackground } from '@/lib/cardDeck';
-import CardMarkings from './CardMarkings';
+import { backUrl } from '@/lib/cardDeck';
+import CardFace from './CardFace';
 import type { CardId } from '@/types/game';
 
 interface PlayingCardProps {
@@ -71,7 +71,6 @@ export default function PlayingCard({
 
   const { rank, suit } = parseCard(cardId);
   const rankStr = cardRankLabel(rank);
-  const face = cardBackground(rank, suit, deckId ?? viewerDeck);
   return (
     <div
       className={baseClasses}
@@ -87,9 +86,7 @@ export default function PlayingCard({
         }
       }}
     >
-      <div className="absolute inset-0 pointer-events-none" style={face}>
-        <CardMarkings rank={rankStr} suit={suit} showSevenPips={!face} />
-      </div>
+      <CardFace rank={rank} suit={suit} deckId={deckId ?? viewerDeck} />
     </div>
   );
 }
