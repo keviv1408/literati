@@ -19,7 +19,7 @@ export function retryWithBackoff(
     const controller = new AbortController();
     current = controller;
     deadline = setTimeout(() => {
-      controller.abort();
+      controller.abort(new DOMException('Request timed out', 'TimeoutError'));
       settle(controller, false);
     }, options.attemptTimeoutMs);
     let done: boolean;

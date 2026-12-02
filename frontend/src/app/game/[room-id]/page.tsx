@@ -8,11 +8,13 @@ import Translate from '@/components/Translate';
 
 import NotFoundPage from '@/components/NotFoundPage';
 import CardFan from '@/components/CardFan';
+import ReportProblem from '@/components/ReportProblem';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getRoomByCode, getGameSummary, ApiError } from '@/lib/api';
-import { roomPath } from '@/lib/appPaths';
+import { createApiErrorReport } from '@/lib/apiErrorReport';
+import { gamePath, roomPath } from '@/lib/appPaths';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { saveRoomMembership } from '@/lib/roomMembership';
@@ -172,12 +174,16 @@ function PlayerGame({ params }: PageProps) {
     if (roomCode === null) return;
     if (!ROOM_CODE_RE.test(roomCode)) { setInvalidFormat(true); setLoading(false); return; }
     let attempt = 0;
-    const unreachableTimer = setTimeout(() => setServerUnreachable(true), _SERVER_UNREACHABLE_MS);
+    const errors = createApiErrorReport();
+    const unreachableTimer = setTimeout(() => {
+      errors.finish();
+      setServerUnreachable(true);
+    }, _SERVER_UNREACHABLE_MS);
     const cancel = retryWithBackoff(async (signal) => {
       attempt += 1;
       if (attempt > 1) setRoomRetrying(true);
       try {
-        const { room: fetched } = await getRoomByCode(roomCode, signal);
+        const { room: fetched } = await getRoomByCode(roomCode, signal, errors.record);
         if (signal.aborted) return false;
         clearTimeout(unreachableTimer);
         if (fetched.status === 'starting') return false;
@@ -267,17 +273,19 @@ function PlayerGame({ params }: PageProps) {
 
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const errors = createApiErrorReport();
     let attempt = 0;
 
     const loadSummary = async () => {
       attempt += 1;
       try {
-        const summary = await getGameSummary(roomCode);
+        const summary = await getGameSummary(roomCode, errors.record);
         if (!cancelled) {
           setGameSummary(summary);
         }
       } catch {
-        if (cancelled || attempt >= 5) return;
+        if (cancelled) return;
+        if (attempt >= 5) { errors.finish(); return; }
         retryTimer = setTimeout(loadSummary, attempt === 1 ? 300 : 1000);
       }
     };
@@ -790,19 +798,20 @@ function PlayerGame({ params }: PageProps) {
 
   const handleGoHome = useCallback(() => router.push('/'), [router]);
 
-  if (reconnectStatus === 'session_expired') return <GameErrorView testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
-  if (invalidFormat) return <GameErrorView testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
-  if (loading && serverUnreachable) return <GameErrorView testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;
+  if (reconnectStatus === 'session_expired') return <GameErrorView roomCode={roomCode} testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
+  if (invalidFormat) return <GameErrorView roomCode={roomCode} testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
+  if (loading && serverUnreachable) return <GameErrorView roomCode={roomCode} testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;
   if (loading) return <LoadingView wakingUp={roomRetrying} />;
-  if (notFound) return <GameErrorView testId="not-found-view" emoji="🔍" title={t('game.page.roomNotFound')} body={<><Translate i18nKey="game.page.notFoundMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-emerald-400" /> }} /></>} onPrimary={handleGoHome} />;
-  if (!room) return <GameErrorView testId="generic-error-view" emoji="⚠️" title={t('game.page.somethingWentWrong')} body={t('game.messages.couldNotLoadTheGame')} onPrimary={handleGoHome} />;
+  if (notFound) return <GameErrorView roomCode={roomCode} testId="not-found-view" emoji="🔍" title={t('game.page.roomNotFound')} body={<><Translate i18nKey="game.page.notFoundMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-emerald-400" /> }} /></>} onPrimary={handleGoHome} />;
+  if (!room) return <GameErrorView roomCode={roomCode} testId="generic-error-view" emoji="⚠️" title={t('game.page.somethingWentWrong')} body={t('game.messages.couldNotLoadTheGame')} onPrimary={handleGoHome} />;
   if (room.status === 'in_progress' && (reconnectStatus === 'no_session' || (wsStatus === 'error' && stopCode === 4003 && !myPlayerId))) {
-    return <GameErrorView testId="game-already-started" emoji="🃏" title={t('lobby.gameAlreadyStarted')} body={t('lobby.seatsClosedAfterStart')} onPrimary={handleGoHome} />;
+    return <GameErrorView roomCode={roomCode} testId="game-already-started" emoji="🃏" title={t('lobby.gameAlreadyStarted')} body={t('lobby.seatsClosedAfterStart')} onPrimary={handleGoHome} />;
   }
-  if (room.status === 'cancelled') return <GameErrorView testId="cancelled-view" emoji="🚫" title={t('game.page.gameCancelled')} body={<><Translate i18nKey="game.page.cancelledMessage" values={{ code: room.code }} components={{ code: <span className="font-mono text-slate-300" /> }} /></>} onPrimary={handleGoHome} />;
+  if (room.status === 'cancelled') return <GameErrorView roomCode={roomCode} testId="cancelled-view" emoji="🚫" title={t('game.page.gameCancelled')} body={<><Translate i18nKey="game.page.cancelledMessage" values={{ code: room.code }} components={{ code: <span className="font-mono text-slate-300" /> }} /></>} onPrimary={handleGoHome} />;
   if (room.status === 'abandoned' || roomDissolved?.reason === 'all_bots') {
     return (
       <GameErrorView
+        roomCode={roomCode}
         testId="abandoned-view"
         emoji="🤖"
         title={t('game.page.gameAbandoned')}
@@ -1306,11 +1315,12 @@ function LoadingView({ wakingUp = false, label = t('game.labels.loadingGame') }:
   );
 }
 
-function GameErrorView({ emoji, title, body, onPrimary, testId }: { emoji: string; title: string; body: React.ReactNode; onPrimary: () => void; testId?: string; }) {
+function GameErrorView({ roomCode, emoji, title, body, onPrimary, testId }: { roomCode: string | null; emoji: string; title: string; body: React.ReactNode; onPrimary: () => void; testId?: string; }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950 px-4 gap-6" data-testid={testId}>
       <div className="text-center max-w-sm"><div className="text-5xl mb-4">{emoji}</div><h1 className="text-2xl font-bold text-white mb-3">{title}</h1><p className="text-slate-300 text-sm">{body}</p></div>
       <BackToHomeButton onClick={onPrimary} />
+      <ReportProblem path={gamePath(roomCode ?? '')} roomCode={roomCode} />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
 import { rewardRequest } from '@/lib/api';
+import { ignoreRetryFailure } from '@/lib/apiErrorReport';
 import { guestGiftsSeen, pendingReceipts, recordReceipt, rememberGuestGift } from '@/lib/rewardReceipts';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { rewardName, trailRewardName } from '@/lib/rewardNames';
@@ -36,7 +37,7 @@ export default function RewardResults({ token, guest, rewardReceipt, rematchRoun
     let timer: ReturnType<typeof setTimeout>;
     async function recover() {
       try {
-        const rows = await rewardRequest<{ receipt: string }[]>('guest', token!);
+        const rows = await rewardRequest<{ receipt: string }[]>('guest', token!, 'GET', undefined, ignoreRetryFailure);
         if (live) {
           rows.forEach((row) => recordReceipt(row.receipt));
           setGuestResult({ total: pendingReceipts().length, receipt: rewardReceipt ?? rows.at(-1)?.receipt });

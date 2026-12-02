@@ -4,6 +4,9 @@ import type { DropCause, SocketDrop } from '@/lib/reconnectingSocket';
 import type { PublicGameState } from '@/types/game';
 
 const _SOCKET_DROPPED_KEY = 'literati:socket-dropped';
+const _PAGE_FIELD = /(?:^|[$_])(?:url|pathname|referrer)$/i;
+const _PRIVATE_PATH = /\/(room|game|profile)(?:\/|$)/i;
+const _PUBLIC_PATH = /^\/(?:tutorial(?:\.html)?|settings(?:\.html)?|stats(?:\.html)?|privacy\.html|terms\.html|auth\/callback|avatar-preview)?\/?$/;
 const _URL_KEY = /url|href|referrer|filename/i;
 const _URL_IN_TEXT = /([a-z][a-z0-9+.-]{0,31}:\/\/[^\s?#'"`<>]*)[?#][^\s'"`<>]*/gi;
 
@@ -13,6 +16,11 @@ function _markerKey(roomCode: string): string {
 
 function _capture(event: string, props: Properties): void {
   if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
+  if (event === 'signin_started') {
+    // OAuth leaves the page before the next batched upload.
+    posthog.capture(event, props, { send_instantly: true, transport: 'sendBeacon' });
+    return;
+  }
   posthog.capture(event, props);
 }
 
@@ -22,14 +30,32 @@ function _isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
+function _pageLocation(value: string): string {
+  if (value === '$direct' || value === '') return value;
+  try {
+    const absolute = /^https?:\/\//i.test(value);
+    const url = new URL(value, 'https://localhost');
+    const section = _PRIVATE_PATH.exec(url.pathname)?.[1]?.toLowerCase();
+    let path = '/:path';
+    if (section) path = section === 'profile' ? '/profile/:username' : `/${section}/:code`;
+    else if (_PUBLIC_PATH.test(url.pathname)) path = url.pathname;
+    return absolute ? url.origin + path : path;
+  } catch {
+    return '/:path';
+  }
+}
+
 // Array elements take their array's key, so a list of URLs is cut like a single one.
 function _redact(value: unknown, key: string): unknown {
   if (typeof value === 'string') {
+    if (_PAGE_FIELD.test(key)) return _pageLocation(value);
     return _URL_KEY.test(key) ? value.split(/[?#]/, 1)[0] : value.replace(_URL_IN_TEXT, '$1');
   }
   if (Array.isArray(value)) return value.map((item) => _redact(item, key));
   if (_isPlainObject(value)) {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, _redact(v, k)]));
+    return Object.fromEntries(Object.entries(value)
+      .filter(([k]) => !/(?:^|_)ph_keyword$/.test(k))
+      .map(([k, v]) => [k, _redact(v, k)]));
   }
   return value;
 }

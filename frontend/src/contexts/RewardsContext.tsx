@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAccount, useAccountProfile } from './AccountContext';
 import { rewardRequest, type RewardProgress } from '@/lib/api';
+import { createApiErrorReport } from '@/lib/apiErrorReport';
 import { guestGiftsSeen, pendingReceipts, receiptKeyPrefix, settleReceipts } from '@/lib/rewardReceipts';
 
 const Rewards = createContext<{
@@ -79,12 +80,13 @@ function RewardsState({ children, accountId, token }: { children: ReactNode; acc
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     let failures = 0;
+    const errors = createApiErrorReport();
     async function load() {
       const pending = pendingReceipts();
       try {
         if (!token) {
           setCount(pending.length);
-          const rows = await rewardRequest<RewardProgress['catalog']>('catalog', '');
+          const rows = await rewardRequest<RewardProgress['catalog']>('catalog', '', 'GET', undefined, errors.record);
           if (active) {
             setCatalog(rows);
             setLoadedRevision(attempt);
@@ -99,7 +101,7 @@ function RewardsState({ children, accountId, token }: { children: ReactNode; acc
             settled: string[];
             confirmed: number;
             progress: RewardProgress;
-          }>('claim', token, 'POST', { receipts, seen });
+          }>('claim', token, 'POST', { receipts, seen }, errors.record);
           if (!active) return;
           settleReceipts(claim.settled);
           next = claim.progress;
@@ -108,7 +110,7 @@ function RewardsState({ children, accountId, token }: { children: ReactNode; acc
             timer = setTimeout(refresh, 0);
             return;
           }
-        } else next = await rewardRequest<RewardProgress>('me', token);
+        } else next = await rewardRequest<RewardProgress>('me', token, 'GET', undefined, errors.record);
         if (!active) return;
         _applyProgress(next);
         setLoadedRevision(attempt);
@@ -117,7 +119,7 @@ function RewardsState({ children, accountId, token }: { children: ReactNode; acc
           const delay = Math.min(5000 * 2 ** failures, 60000);
           failures++;
           timer = setTimeout(load, delay);
-        }
+        } else if (active) errors.finish();
       }
     }
     function onStorage(event: StorageEvent) {

@@ -29,7 +29,7 @@ test('an invited player returns to their own seat and hand after closing the gam
     await host.getByRole('button', { name: 'Invite friends' }).click();
     const inviteUrl = await host.locator('html').getAttribute('data-shared-url');
     if (!inviteUrl) throw new Error('The invitation did not include a URL');
-    expect(inviteUrl).toBe(host.url());
+    expect(inviteUrl).toBe(new URL('?invite=1', host.url()).href);
 
     const guest = await invitee.newPage();
     await guest.goto(inviteUrl, { waitUntil: 'domcontentloaded' });
@@ -79,7 +79,9 @@ test('an invited player returns to their own seat and hand after closing the gam
       await viewer.getByRole('button', { name: 'Back to Home' }).click();
       await expect(viewer).toHaveURL(new URL('/', inviteUrl).href);
       for (const url of [inviteUrl, gameUrl]) {
-        await viewer.goto(url + '?spectate=1');
+        const retired = new URL(url);
+        retired.searchParams.set('spectate', '1');
+        await viewer.goto(retired.href);
         await expect(viewer.getByRole('heading', { name: '404', exact: true })).toBeVisible();
         await expect(viewer.getByTestId('card-hand')).toHaveCount(0);
       }

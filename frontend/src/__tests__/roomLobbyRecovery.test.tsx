@@ -12,11 +12,14 @@ import type { LobbyPlayer, UseRoomSocketOptions, WsStatus } from '@/hooks/useRoo
 import type { Room } from '@/types/room';
 import { cacheCreatedRoom } from '@/components/CreateRoomModal';
 import { GuestProvider } from '@/contexts/GuestContext';
+import { trackEvent } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
 import { saveToken } from '@/lib/backendSession';
 import { loadGuestSession, saveGuestSession } from '@/lib/guestSession';
 import { loadRoomMembership, saveRoomMembership } from '@/lib/roomMembership';
 import RoomLobbyPage from '@/app/room/[roomCode]/page';
+
+jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock('next/navigation', () => ({
@@ -386,6 +389,8 @@ describe('room lobby invite link', () => {
     _renderPage();
     expect(await screen.findByRole('heading', { name: heading })).toBeVisible();
     expect(screen.queryByTestId('join-name-input')).toBeNull();
+    const mail = new URL(screen.getByRole('link', { name: 'Report a problem' }).getAttribute('href')!);
+    expect(mail.searchParams.get('subject')).toBe('Literati problem (ABC123)');
     expect(screen.queryByTestId('connection-error-retry-btn')).toBeNull();
     expect(mockSocketCalls.every(call => !call.roomCode)).toBe(true);
   });
@@ -454,6 +459,49 @@ describe('room lobby controls', () => {
     await _renderConnecting();
     _drive({ wsStatus: 'connected', stopCode: null });
   }
+
+  it.each([[true, 1], [false, 2], [false, 6]] as const)('counts a confirmed start once (home bots %s, humans %i)', async (fromHome, humanCount) => {
+    if (fromHome) cacheCreatedRoom(ROOM, true);
+    const host = _player('p-ada', 'Ada', true);
+    const humans = [host, ...Array.from({ length: humanCount - 1 }, (_, i) => _player('p' + i, 'Friend', false))];
+    await _renderLobby(humans);
+    if (!fromHome) fireEvent.click(screen.getByTestId('start-game-btn'));
+    expect(trackEvent).not.toHaveBeenCalled();
+    const bots = Array.from({ length: 6 - humans.length }, (_, i) => ({ ..._player('b' + i, 'Bot', false), isBot: true }));
+    mockRoster.players = [...humans, ...bots];
+    mockLobbyStarting = true;
+    _drive({ wsStatus: 'connected', stopCode: null });
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([['lobby_game_started', {
+      player_count: 6, human_count: humans.length, bot_count: bots.length, started_from_home_with_bots: fromHome,
+    }]]);
+  });
+
+  it('counts a submitted invite only on admission and leaves the start event to the host', async () => {
+    window.localStorage.clear();
+    window.history.replaceState({}, '', '/room/ABC123?invite=1');
+    _renderPage('ABC123', true);
+    fireEvent.change(await screen.findByTestId('join-name-input'), { target: { value: 'Invitee' } });
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html');
+    fireEvent.click(screen.getByTestId('join-room-btn'));
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    expect(trackEvent).not.toHaveBeenCalled();
+    mockRoster = { players: [_player('sid-1', 'Invitee', false)], myPlayerId: 'sid-1' };
+    _drive({ wsStatus: 'connected', stopCode: null });
+    mockLobbyStarting = true;
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([['invite_joined', { player_count: 6 }]]);
+  });
+
+  it.each([['?invite=1', 'new', 1], ['', 'new', 0], ['?invite=1', 'sid-0', 0]])(
+    'attributes a saved guest admitted with query %s and seat %s', async (query, id, count) => {
+      window.history.replaceState({}, '', '/room/ABC123' + query);
+      await _renderConnecting();
+      // The cached sid-0 seat represents a refresh or reconnect of an admitted player.
+      mockRoster = { players: [_player(String(id), 'Ada', false)], myPlayerId: String(id) };
+      _drive({ wsStatus: 'connected', stopCode: null });
+      expect(jest.mocked(trackEvent).mock.calls.filter(([event]) => event === 'invite_joined')).toHaveLength(count);
+    });
 
   afterEach(() => {
     window.history.replaceState({}, '', '/');

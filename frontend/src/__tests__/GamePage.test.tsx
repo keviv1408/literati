@@ -653,7 +653,7 @@ describe('GamePage — completed room', () => {
     });
     expect(await screen.findByRole('heading', {name: /team 1 wins/i})).toBeTruthy();
     await waitFor(() => {
-      expect(mockGetGameSummary).toHaveBeenCalledWith('ABC123');
+      expect(mockGetGameSummary).toHaveBeenCalledWith('ABC123', expect.any(Function));
     });
   });
 
@@ -1119,7 +1119,7 @@ describe('GamePage — room code normalisation (deep-link)', () => {
     render(<GamePage params={makeParams('def456')} />);
 
     await waitFor(() => {
-      expect(mockGetRoomByCode).toHaveBeenCalledWith('DEF456', expect.any(AbortSignal));
+      expect(mockGetRoomByCode).toHaveBeenCalledWith('DEF456', expect.any(AbortSignal), expect.any(Function));
     });
   });
 });

@@ -1,4 +1,19 @@
 {
+  "linkPreview": {
+    "tagline": "The team card game of memory and deduction."
+  },
+  "support": {
+    "report": "Report a problem",
+    "mailBody": "What happened?\n\nPage: {{path}}"
+  },
+  "embeddedSignIn": {
+    "notice": "Google sign-in is unavailable in this in-app browser. Use the app’s menu to open this link in Safari or Chrome, or copy the link and paste it there. You can keep playing here as a guest.",
+    "copy": "Copy current link",
+    "manual": "Select and copy this link"
+  },
+  "entryLegal": {
+    "note": "By playing, you agree to the <terms>Terms of Service</terms>. See our <privacy>Privacy Policy</privacy>."
+  },
   "stretchalot": {
     "milestone": "60 games",
     "legendary": "Legendary avatar",

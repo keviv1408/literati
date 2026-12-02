@@ -1,0 +1,119 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import AccountControls from '@/components/AccountControls';
+import { SignInNoticeVisit } from '@/components/InAppSignInNotice';
+import { trackEvent } from '@/lib/analytics';
+import { isInAppBrowser } from '@/lib/inAppBrowser';
+import { supportMail } from '@/lib/supportMail';
+
+const mockSignIn = jest.fn();
+jest.mock('@/lib/supabase/client', () => ({
+  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn } }),
+}));
+const mockAccount: { session: object | null; loading: boolean } = { session: null, loading: false };
+jest.mock('@/contexts/AccountContext', () => ({ useAccount: () => mockAccount }));
+jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
+
+const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+const android = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36';
+const instagram = ios + ' Instagram 332.0.0.26.90';
+const safari = ios + ' Version/17.5 Mobile/15E148 Safari/604.1';
+
+afterEach(() => {
+  mockAccount.session = null;
+  mockAccount.loading = false;
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+  delete process.env.NEXT_PUBLIC_BUILD_TARGET;
+  window.history.replaceState({}, '', '/');
+});
+
+it.each([
+  instagram, android + ' Instagram 332.0.0.26.90', ios + ' [FBAN/FBIOS;FBAV/475.0]',
+  android + ' [FB_IAB/FB4A;FBAV/475.0]', ios + ' [FBAN/MessengerForiOS;FBAV/460.0]',
+  ios + ' BytedanceWebview/d8a21c JsSdk/2.0 musical_ly_35.1.0', ios + ' Snapchat/13.2',
+  ios + ' Mobile/15E148 Line/14.11.2', android + ' LinkedInApp/4.1',
+  'Mozilla/5.0 (Linux; Android 12; Pixel 4 Build/SP1A; wv) AppleWebKit/537.36 Version/4.0 Chrome/120.0.0.0',
+])('recognizes the embedded browser in %s', ua => expect(isInAppBrowser(ua)).toBe(true));
+
+it('keeps standalone Safari, Chrome and the Android build on their usual path', () => {
+  expect(isInAppBrowser(safari)).toBe(false);
+  expect(isInAppBrowser(android)).toBe(false);
+  process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
+  expect(isInAppBrowser(instagram)).toBe(false);
+});
+
+it('counts a visible notice once and copies the current link without starting OAuth', async () => {
+  const user = userEvent.setup();
+  jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(instagram);
+  window.history.replaceState({}, '', '/room/ABC123?utm_source=friend');
+  const view = render(<AccountControls visible={false} />, { reactStrictMode: true, wrapper: SignInNoticeVisit });
+  expect(trackEvent).not.toHaveBeenCalled();
+  view.rerender(<AccountControls visible />);
+  await user.click(screen.getByRole('button', { name: 'Copy current link' }));
+  expect(await navigator.clipboard.readText()).toBe(window.location.href);
+  expect(screen.getByRole('button', { name: 'Link copied' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
+  expect(mockSignIn).not.toHaveBeenCalled();
+  view.rerender(<><AccountControls visible /><AccountControls visible /></>);
+  expect(jest.mocked(trackEvent).mock.calls).toEqual([['signin_in_app_notice_shown']]);
+  view.unmount();
+  render(<AccountControls visible />, { wrapper: SignInNoticeVisit });
+  expect(jest.mocked(trackEvent).mock.calls).toEqual([['signin_in_app_notice_shown'], ['signin_in_app_notice_shown']]);
+});
+
+it('offers the selected link when clipboard access is denied', async () => {
+  const user = userEvent.setup();
+  jest.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
+  jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(instagram);
+  render(<AccountControls />);
+  await user.click(screen.getByRole('button', { name: 'Copy current link' }));
+  const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Select and copy this link' });
+  expect(input.value).toBe(window.location.href);
+  expect(input.selectionEnd).toBe(input.value.length);
+});
+
+it('starts Google OAuth in Safari and distinguishes both failure stages', async () => {
+  jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(safari);
+  mockSignIn.mockResolvedValue({ error: new Error('private provider error') });
+  window.history.replaceState({}, '', '/?signin=failed&utm_source=friend');
+  render(<AccountControls showLegalNote />, { reactStrictMode: true });
+  expect(window.location.search).toBe('?utm_source=friend');
+  expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms.html');
+  expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy.html');
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+  expect(await screen.findByText(/Couldn’t start Google sign-in/)).toBeVisible();
+  expect(mockSignIn).toHaveBeenCalledWith({
+    provider: 'google', options: { redirectTo: window.location.origin + '/auth/callback' },
+  });
+  expect(jest.mocked(trackEvent).mock.calls).toEqual([
+    ['signin_failed', { stage: 'callback' }], ['signin_started'], ['signin_failed', { stage: 'start' }],
+  ]);
+});
+
+it('shows legal links only at signed-out account entry after hydration', () => {
+  mockAccount.loading = true;
+  const view = render(<AccountControls showLegalNote />);
+  const terms = () => screen.queryByRole('link', { name: 'Terms of Service' });
+  expect(terms()).toBeNull();
+  mockAccount.loading = false;
+  mockAccount.session = {};
+  view.rerender(<AccountControls showLegalNote />);
+  expect(terms()).toBeNull();
+  mockAccount.session = null;
+  view.rerender(<AccountControls signInOnly />);
+  expect(terms()).toBeNull();
+  view.rerender(<AccountControls showLegalNote />);
+  expect(terms()).toBeVisible();
+});
+
+it.each([
+  ['/?utm_source=private', undefined, 'Literati problem', '/'],
+  ['/room/ABC123?token=secret#anchor', 'ABC123', 'Literati problem (ABC123)', '/room/ABC123'],
+])('builds a support draft for %s', (path, code, subject, pathname) => {
+  const mail = new URL(supportMail(path!, code));
+  expect(mail.protocol).toBe('mailto:');
+  expect(mail.pathname).toBe('literati.support@gmail.com');
+  expect(mail.searchParams.get('subject')).toBe(subject);
+  expect(mail.searchParams.get('body')).toBe('What happened?\n\nPage: ' + pathname);
+});

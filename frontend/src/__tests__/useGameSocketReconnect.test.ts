@@ -141,6 +141,47 @@ function _callOrder(...fns: unknown[]): number[] {
 }
 
 describe('useGameSocket reconnect', () => {
+  it('reports a dealt rematch once across both voters, using the new seats', () => {
+    _renderPlayer();
+    const first = _latestWs();
+    _renderPlayer();
+    const second = _latestWs();
+    const players = Array.from({ length: 6 }, (_, i) => ({ playerId: 'p' + (i + 1), isBot: i >= 2 }));
+    const init = (id: string) => ({ ...GAME_INIT, myPlayerId: id, players });
+    const accepted = {
+      type: 'rematch_vote_update', majorityReached: true,
+      votes: { bot: true, p2: true, p1: true },
+      playerVotes: [
+        { playerId: 'p1', isBot: false, vote: true }, { playerId: 'p2', isBot: false, vote: true },
+        { playerId: 'bot', isBot: true, vote: true },
+      ],
+    };
+    _confirm(first, init('p1'));
+    _confirm(second, init('p2'));
+    for (const socket of [first, second]) {
+      _message(socket, accepted);
+      _message(socket, { type: 'rematch_starting' });
+    }
+    expect(trackEvent).not.toHaveBeenCalled();
+    _message(second, init('p2'));
+    expect(trackEvent).not.toHaveBeenCalled();
+    _message(first, init('p1'));
+    _message(first, init('p1'));
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([['lobby_game_started', {
+      player_count: 6, human_count: 2, bot_count: 4, started_from_home_with_bots: false,
+    }]]);
+    for (const type of ['rematch_declined', 'rematch_start']) {
+      _message(first, accepted);
+      _message(first, { type });
+      _message(first, init('p1'));
+    }
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+    _message(first, accepted);
+    _message(first, { type: 'rematch_starting' });
+    _message(first, init('p1'));
+    expect(trackEvent).toHaveBeenCalledTimes(2);
+  });
+
   it('merges consecutive state and seat changes and a reconnect replaces them', () => {
     const { result } = _renderPlayer();
     const ws = _latestWs();

@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
+import { trackEvent } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import DeclarationDndContext, { declarationSeatCollision } from '@/components/DeclarationDndContext';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -46,6 +47,7 @@ interface PracticeHandProps {
 }
 
 function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
+  const started = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const popupButton = useRef<HTMLButtonElement>(null);
   const instruction = useRef<HTMLSpanElement>(null);
@@ -104,6 +106,10 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
 
   useEffect(() => {
     dialog.current?.showModal();
+    if (!started.current) {
+      started.current = true;
+      trackEvent('tutorial_started');
+    }
   }, []);
   useEffect(() => {
     if (stage === 'play') instruction.current?.focus();
@@ -116,7 +122,10 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   }, [watching, resolving]);
   useEffect(() => {
     if (!declarationResult) return;
-    const timer = window.setTimeout(() => setStage('done'), DECLARATION_REVEAL_MS);
+    const timer = window.setTimeout(() => {
+      setStage('done');
+      trackEvent('tutorial_finished');
+    }, DECLARATION_REVEAL_MS);
     return () => window.clearTimeout(timer);
   }, [declarationResult]);
 

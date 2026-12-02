@@ -7,22 +7,23 @@ export function isRetiredRoomLink(query: Pick<URLSearchParams, 'has' | 'getAll'>
     || query.getAll('role').includes('spectator');
 }
 
-export function parsePlayerInviteUrl(input: string, webOrigin?: string): string | null {
+export function markSharedInvite(path: string): string {
+  return path + (path.includes('?') ? '&' : '?') + 'invite=1';
+}
+
+export function parseRoomJoinInput(input: string, webOrigin?: string): { code: string; shared: boolean } | null {
   const value = input.trim();
+  if (ROOM_CODE.test(value)) return { code: value.toUpperCase(), shared: false };
+  const shared = value.endsWith('?invite=1');
   // Check the pasted path before URL parsing can normalize it.
-  const match = PLAYER_INVITE_URL.exec(value);
+  const match = PLAYER_INVITE_URL.exec(shared ? value.slice(0, -'?invite=1'.length) : value);
   if (!match) return null;
 
   try {
     const { origin } = new URL(value);
     const publicOrigin = process.env.FRONTEND_URL || DEFAULT_PUBLIC_ORIGIN;
-    return origin === publicOrigin || origin === webOrigin ? match[1].toUpperCase() : null;
+    return origin === publicOrigin || origin === webOrigin ? { code: match[1].toUpperCase(), shared } : null;
   } catch {
     return null;
   }
-}
-
-export function parseRoomJoinInput(input: string, webOrigin?: string): string | null {
-  const value = input.trim();
-  return ROOM_CODE.test(value) ? value.toUpperCase() : parsePlayerInviteUrl(value, webOrigin);
 }

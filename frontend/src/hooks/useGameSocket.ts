@@ -29,6 +29,7 @@ import {
   trackSocketDropped,
   trackSocketRecovered,
 } from '@/lib/analytics';
+import { trackLobbyGameStarted } from '@/lib/trackLobbyGameStarted';
 import { DECLARATION_REVEAL_MS } from '@/lib/declarationSeatReveal';
 import { createReconnectingSocket, type ReconnectingSocket, type SocketDrop } from '@/lib/reconnectingSocket';
 import type {
@@ -427,6 +428,7 @@ export function useGameSocket({
     let countTimer: ReturnType<typeof setTimeout> | undefined;
 
     let currentState: PublicGameState | null = null;
+    let rematchReporter: string | undefined;
 
     function _applyState(state: PublicGameState) {
       if (currentState?.askHandoffFrom && !state.askHandoffFrom) _discardAskAnimations();
@@ -514,6 +516,10 @@ export function useGameSocket({
           // from a previous turn/room before the next timer event arrives.
           setTurnTimer(null);
           trackGameInit(roomCode, payload.gameState?.status, payload.playerCount);
+          if (rematchReporter && payload.gameState?.status === 'active') {
+            if (payload.myPlayerId === rematchReporter) trackLobbyGameStarted(payload.players, false);
+            rematchReporter = undefined;
+          }
           if (payload.gameState) _handleGameInit(payload.gameState.status);
           break;
         }
@@ -730,12 +736,18 @@ export function useGameSocket({
 
         case 'rematch_vote_update': {
           const payload = msg as unknown as RematchVoteUpdatePayload;
+          // The server lists votes in cast order. Only the last human yes reports the new deal.
+          rematchReporter = payload.majorityReached
+            ? Object.keys(payload.votes).reverse().find(id =>
+                payload.playerVotes.some(player => player.playerId === id && !player.isBot && player.vote === true))
+            : undefined;
           setRematchDeclined(null);
           setRematchVote(payload);
           break;
         }
 
         case 'rematch_start': {
+          rematchReporter = undefined;
           const payload = msg as unknown as RematchStartPayload;
           setRematchVote(null);
           setRematchDeclined(null);
@@ -755,6 +767,7 @@ export function useGameSocket({
         }
 
         case 'rematch_declined': {
+          rematchReporter = undefined;
           const payload = msg as unknown as RematchDeclinedPayload;
           setRematchDeclined(payload);
           setRematchVote(null);
@@ -762,6 +775,7 @@ export function useGameSocket({
         }
 
         case 'room_dissolved': {
+          rematchReporter = undefined;
           _resetAskPlayback();
           const payload = msg as unknown as RoomDissolvedPayload;
           setRoomDissolved(payload);

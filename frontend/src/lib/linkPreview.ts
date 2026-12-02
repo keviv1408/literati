@@ -8,7 +8,7 @@ export function linkPreview(title = en.app.title, description = en.app.descripti
     url: new URL('/opengraph-image', siteOrigin),
     width: 1200,
     height: 630,
-    alt: 'Literati. The team card game of memory and deduction.',
+    alt: `${en.home.literati}. ${en.linkPreview.tagline}`,
   }];
   return {
     openGraph: { type: 'website', siteName: en.home.literati, title, description, images },

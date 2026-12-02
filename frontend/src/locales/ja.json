@@ -1,4 +1,19 @@
 {
+  "linkPreview": {
+    "tagline": "記憶と推理で競うチーム対抗カードゲーム。"
+  },
+  "support": {
+    "report": "問題を報告",
+    "mailBody": "どのような問題が起きましたか？\n\nページ：{{path}}"
+  },
+  "embeddedSignIn": {
+    "notice": "このアプリ内ブラウザでは Google にログインできません。アプリのメニューから Safari または Chrome で開くか、リンクをコピーして貼り付けてください。ゲストとしてこのまま遊ぶこともできます。",
+    "copy": "現在のリンクをコピー",
+    "manual": "このリンクを選択してコピーしてください"
+  },
+  "entryLegal": {
+    "note": "プレイすると<terms>利用規約</terms>に同意したことになります。<privacy>プライバシーポリシー</privacy>もご確認ください。"
+  },
   "stretchalot": {
     "milestone": "60ゲーム",
     "legendary": "レジェンダリーアバター",

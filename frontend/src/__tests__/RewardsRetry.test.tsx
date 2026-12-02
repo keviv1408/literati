@@ -164,7 +164,7 @@ it('bounds guest catalog retries with receipts pending and restores rewards on r
   expect(screen.getByRole('status')).toHaveTextContent('1 /');
   request.mockResolvedValueOnce([{ id: 'avatar-14', kind: 'avatar', games: 15 }]);
   await act(async () => { window.dispatchEvent(new Event('online')); });
-  expect(request).toHaveBeenLastCalledWith('catalog', '');
+  expect(request).toHaveBeenLastCalledWith('catalog', '', 'GET', undefined, expect.any(Function));
   expect(screen.getByRole('status')).toHaveTextContent('1 / 15');
   expect(localStorage.getItem(receiptKeyPrefix + 'guest')).toBe('1');
 });

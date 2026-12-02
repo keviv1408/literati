@@ -19,7 +19,7 @@ import { isKickedFromRoom } from '@/lib/kickedRooms';
 import { HTTP_API_URL, getReturningRoom, type ReturningRoom } from '@/lib/api';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
 import { loadGuestSession } from '@/lib/guestSession';
-import { parseRoomJoinInput } from '@/lib/roomJoinInput';
+import { markSharedInvite, parseRoomJoinInput } from '@/lib/roomJoinInput';
 import TableGuide from '@/components/home/TableGuide';
 import GuideCard from '@/components/home/GuideCard';
 import styles from '@/components/home/Guide.module.css';
@@ -159,13 +159,15 @@ export default function Home() {
   function _joinPrivateRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const origin = isAndroidBuild() ? undefined : window.location.origin;
-    const code = parseRoomJoinInput(roomInput, origin);
-    if (!code) {
+    const join = parseRoomJoinInput(roomInput, origin);
+    if (!join) {
       setInvalidRoomInput(true);
       return;
     }
+    const { code, shared } = join;
     if (returning && returning.code !== code && !window.confirm(t('home.joinAnotherRoomAndLeaveYourCurrent'))) return;
-    router.push(returning?.code === code && returning.destination === 'game' ? gamePath(code) : roomPath(code));
+    const lobby = roomPath(code);
+    router.push(returning?.code === code && returning.destination === 'game' ? gamePath(code) : shared ? markSharedInvite(lobby) : lobby);
   }
 
   return (

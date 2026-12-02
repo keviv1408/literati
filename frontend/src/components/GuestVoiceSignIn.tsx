@@ -1,12 +1,13 @@
 'use client';
 
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
 import { siteOrigin } from '@/lib/linkPreview';
 import AccountControls from './AccountControls';
 
 export default function GuestVoiceSignIn() {
+  const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -27,11 +28,11 @@ export default function GuestVoiceSignIn() {
 
   return <>
     <button type="button" className="voice-signin-trigger" aria-haspopup="dialog"
-      onClick={() => dialog.current?.showModal()}>{label}</button>
-    <dialog ref={dialog} className="voice-signin-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}>
+      onClick={() => { dialog.current?.showModal(); setOpen(true); }}>{label}</button>
+    <dialog ref={dialog} onClose={() => setOpen(false)} className="voice-signin-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}>
       <h2 id={titleId}>{t('voice.lobbyToggle')}</h2>
       <p id={descriptionId}>{t('voice.gameSignInWarning')}</p>
-      <AccountControls signInOnly />
+      {open && <AccountControls signInOnly />}
       <button type="button" className="voice-signin-stay" onClick={() => dialog.current?.close()}>{t('voice.keepPlaying')}</button>
     </dialog>
   </>;

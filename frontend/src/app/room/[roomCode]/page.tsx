@@ -36,18 +36,23 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import { t } from '@/lib/i18n';
+import LegalNote from '@/components/LegalNote';
+import ReportProblem from '@/components/ReportProblem';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState, useCallback, useRef, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import NotFoundPage from '@/components/NotFoundPage';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import { abandonLobby, getRoomByCode, ApiError } from '@/lib/api';
+import { createApiErrorReport } from '@/lib/apiErrorReport';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
-import { gamePath, isAndroidBuild } from '@/lib/appPaths';
+import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
 import { trackEvent } from '@/lib/analytics';
+import { trackLobbyGameStarted } from '@/lib/trackLobbyGameStarted';
 import { isKickedFromRoom } from '@/lib/kickedRooms';
 import {
   saveRoomMembership,
+  loadRoomMembership,
   clearRoomMembership,
   type RoomRole,
 } from '@/lib/roomMembership';
@@ -126,6 +131,9 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   const [closeError, setCloseError] = useLocalizedMessage();
   const [joinName, setJoinName] = useState('');
   const [joinAttempted, setJoinAttempted] = useState(false);
+  const sharedInvite = useSearchParams().get('invite') === '1';
+  const [previousSeat] = useState(() => loadRoomMembership(roomCode)?.playerId);
+  const inviteCounted = useRef(false);
   const joinError = joinAttempted ? validateDisplayName(joinName) : null;
 
   const [room, setRoom] = useState<Room | null>(null);
@@ -204,6 +212,13 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   const amIHostLive = myWsPlayer?.isHost ?? false;
   // Admission can succeed after the opening claim seen by the initial HTTP lookup expires.
   const lobbyWaiting = room?.status === 'waiting' || (room?.status === 'starting' && !!myWsPlayer);
+  useEffect(() => {
+    if (!sharedInvite || inviteCounted.current || !room || !myWsPlayer || myWsPlayer.isHost ||
+        myWsPlayer.playerId === previousSeat || isKicked || kickedOnEntry || wsStatus !== 'connected') return;
+    inviteCounted.current = true;
+    trackEvent('invite_joined', { player_count: room.player_count });
+  }, [sharedInvite, myWsPlayer, previousSeat, room, isKicked, kickedOnEntry, wsStatus]);
+
   const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
   const canUseLobbyVoice = lobbyWaiting && wsStatus === 'connected' && voiceEnabled &&
     hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isKicked;
@@ -238,16 +253,19 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   const [isStarting, setIsStarting] = useState(false);
   const botStartRoom = useRef<string | null>(null);
 
-  const _startLobbyGame = useCallback(() => {
+  const startedFromHome = useRef(false);
+  const countedStart = useRef(false);
+
+  const _startLobbyGame = useCallback((fromHome = false) => {
     if (!room || !startGame()) return;
-    trackEvent('lobby_game_started', { player_count: room.player_count });
+    startedFromHome.current = fromHome;
     setIsStarting(true);
   }, [room, startGame]);
 
   useEffect(() => {
     if (!room || botStartRoom.current !== room.code || !myWsPlayer || wsStatus !== 'connected') return;
     botStartRoom.current = null;
-    if (amIHostLive && wsPlayers.length === 1 && lobbyWaiting && !lobbyStarting) _startLobbyGame();
+    if (amIHostLive && wsPlayers.length === 1 && lobbyWaiting && !lobbyStarting) _startLobbyGame(true);
   }, [room, myWsPlayer, wsStatus, lobbyWaiting, amIHostLive, wsPlayers.length, lobbyStarting, _startLobbyGame]);
 
   // Reset isStarting on every server error frame (e.g. start_game rejected),
@@ -260,6 +278,12 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   useEffect(() => {
     if (wsStatus !== 'connected') setIsStarting(false);
   }, [wsStatus]);
+
+  useEffect(() => {
+    if (!lobbyStarting || !amIHostLive || countedStart.current) return;
+    countedStart.current = true;
+    trackLobbyGameStarted(wsPlayers, startedFromHome.current);
+  }, [lobbyStarting, amIHostLive, wsPlayers]);
 
   // ── Navigate to game board when the server triggers lobby-starting ──────────
   // Fires for ALL connected clients (host + players) when the
@@ -352,9 +376,10 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
       if (!isAndroidBuild()) return;
     }
 
+    const errors = createApiErrorReport();
     return retryWithBackoff(async signal => {
       try {
-        const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal);
+        const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal, errors.record);
         if (signal.aborted) return true;
         if (fetched.status === 'in_progress') {
           router.replace(gamePath(fetched.code));
@@ -376,7 +401,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
       attemptTimeoutMs: 15_000,
       maxAttempts: 4,
       onRetry: () => { if (!cached) setLookup('retrying'); },
-      onExhausted: () => { if (!cached) setLookup('error'); },
+      onExhausted: () => { errors.finish(); if (!cached) setLookup('error'); },
     });
   }, [roomCode, invalidCode, kickedOnEntry, isKicked, router, lookupAttempt]);
 
@@ -409,12 +434,15 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
     if (lobbyClosed && roomCode) clearRoomMembership(roomCode);
   }, [lobbyClosed, roomCode]);
 
+  const report = <ReportProblem path={roomPath(roomCode)} roomCode={roomCode} />;
+
   if (closedMessage) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper" data-testid="closed-lobby">
         <h1 className="text-2xl font-bold">{t(closedMessage.title)}</h1>
         <p className="max-w-sm text-sm text-paper-muted">{t(closedMessage.body)}</p>
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
+        {report}
       </main>
     );
   }
@@ -432,6 +460,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
         <h1 className="text-2xl font-bold">{title}</h1>
         <p className="text-paper-muted text-sm">{body}</p>
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
+        {report}
       </main>
     );
   }
@@ -474,6 +503,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
         <div className="flex flex-col gap-3 w-full max-w-xs">
           <AccountControls signInOnly />
           <BackToHomeButton variant="felt" onClick={() => router.push('/')} data-testid="session-expired-home-btn" />
+          {report}
         </div>
       </div>
     );
@@ -517,6 +547,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
             {t('lobby.tryAgain')}
           </button>
           <BackToHomeButton variant="felt" onClick={() => router.push('/')} data-testid="connection-error-home-btn" />
+          {report}
         </div>
       </div>
     );
@@ -616,6 +647,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
           >
             {t('lobby.joinRoom')}
           </button>
+          <LegalNote />
           <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
         </form>
       </div>
@@ -644,6 +676,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
         </div>
 
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} data-testid="kicked-go-home" />
+        {report}
       </div>
     );
   }
@@ -770,7 +803,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
                 >
                   <button
                     type="button"
-                    onClick={_startLobbyGame}
+                    onClick={() => _startLobbyGame()}
                     disabled={savingSetting || isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
                     aria-busy={isStarting || lobbyStarting}
                     data-testid="start-game-btn"
@@ -942,6 +975,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
 
         {/* ── Back button ──────────────────────────────────────────────────── */}
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
+        {report}
       </main>
     </div>
   );

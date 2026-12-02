@@ -1,4 +1,19 @@
 {
+  "linkPreview": {
+    "tagline": "El juego de cartas por equipos que pone a prueba tu memoria y tu deducción."
+  },
+  "support": {
+    "report": "Informar de un problema",
+    "mailBody": "¿Qué ha pasado?\n\nPágina: {{path}}"
+  },
+  "embeddedSignIn": {
+    "notice": "El inicio de sesión con Google no está disponible en el navegador de esta aplicación. Abre el enlace en Safari o Chrome desde el menú de la aplicación, o cópialo y pégalo allí. Puedes seguir jugando aquí como invitado.",
+    "copy": "Copiar el enlace actual",
+    "manual": "Selecciona y copia este enlace"
+  },
+  "entryLegal": {
+    "note": "Al jugar, aceptas los <terms>términos de servicio</terms>. Consulta nuestra <privacy>política de privacidad</privacy>."
+  },
   "stretchalot": {
     "milestone": "60 partidas",
     "legendary": "Avatar legendario",
