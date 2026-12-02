@@ -131,6 +131,33 @@ describe('Home entry points', () => {
     expect(window.location.search).toBe('');
   });
 
+  it.each([
+    ['avatar-13', 'sly'],
+    ['avatar-14', 'mango'],
+    ['avatar-15', 'agent-hue'],
+    ['avatar-16', 'sir-stretchalot'],
+  ])('shows equipped %s on the profile button and in the open menu', async (avatarId, creature) => {
+    const account = jest.spyOn(Account, 'useAccount').mockReturnValue({
+      session: { user: { id: 'account-id' }, access_token: 'account-token' } as Session, displayName: 'Ada', loading: false,
+    });
+    const profile = jest.spyOn(Account, 'useAccountProfile').mockReturnValue({
+      profile: { avatar_id: avatarId, display_name: 'Ada', default_language: 'en', nickname_suggestion: null },
+      failed: false, retry: jest.fn(), save: jest.fn(),
+    });
+    try {
+      mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
+      await act(async () => { render(<Home />); });
+      const trigger = screen.getByRole('button', { name: 'Profile' });
+      const portrait = `img[src="/creatures/platform/${creature}.webp"]`;
+      expect(trigger.querySelector(portrait)).toBeVisible();
+      fireEvent.click(trigger);
+      expect(document.querySelector(`#home-profile ${portrait}`)).toBeVisible();
+    } finally {
+      account.mockRestore();
+      profile.mockRestore();
+    }
+  });
+
   it('keeps Google account controls off Android', () => {
     process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
     render(<Home />);
