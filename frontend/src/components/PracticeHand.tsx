@@ -154,7 +154,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   }
 
   function assign(card: CardId, id: string) {
-    if (!diamonds.includes(card) || state.hands.you.includes(card) || id === 'you' || !PLAYERS.some(p => p.id === id && p.teamId === 1)) return;
+    if (!diamonds.includes(card) || state.hands.you.includes(card) || id === 'you' || !players.some(p => p.playerId === id && p.teamId === 1 && p.cardCount > 0)) return;
     setAssignment(previous => ({ ...previous, [card]: id }));
     setSelected(null);
     setHint(null);
@@ -215,7 +215,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
     );
     if (picker !== 'declare') return practiceSeat;
     return (
-      <DeclareDropSeat playerId={id} name={player.displayName} isMe={id === 'you'} isOpponent={player.teamId !== 1} disabled={false}
+      <DeclareDropSeat playerId={id} name={player.displayName} isMe={id === 'you'} isOpponent={player.teamId !== 1} disabled={player.cardCount === 0}
         hasSelectedCard={!!selected} onTapZone={() => { if (selected) assign(selected, id); }}
         assignedCards={diamonds.filter(c => assignment[c] === id)}
         onRemoveCard={card => {
@@ -239,8 +239,11 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           <TableScore scores={table.scores} myTeamId={1} />
           <span className={styles.practiceLabel}>{t('practice.label')}</span>
         </header>
-        <LastMoveDisplay message={lastMove} players={players} />
-        <DeclarationCardReveal reveal={stage === 'play' ? declarationResult : null} players={players} variant={TUTORIAL_VARIANT} />
+        {stage === 'play' && declarationResult ? (
+          <DeclarationCardReveal reveal={declarationResult} players={players} variant={TUTORIAL_VARIANT} viewerId="you" />
+        ) : (
+          <LastMoveDisplay message={lastMove} players={players} />
+        )}
         <DeclarationDndContext sensors={sensors} collisionDetection={declarationSeatCollision} autoScroll={false}
           onDragStart={() => setSelected(null)}
           onDragEnd={({ active, over }) => {

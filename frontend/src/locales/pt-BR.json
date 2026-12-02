@@ -1065,6 +1065,16 @@
     "suitCount_many": "{{suit}} - {{count}} cartas"
   },
   "declarations": {
+    "result": {
+      "countCorrect": "{{correct}} de {{total}} acertos",
+      "point": "A equipe {{team}} ganha 1 ponto",
+      "missedCards": "Cartas erradas",
+      "card": "Carta",
+      "youDeclared": "Seu palpite",
+      "playerDeclared": "Palpite de {{name}}",
+      "actualHolder": "Quem tinha",
+      "correctGuesses": "Acertos"
+    },
     "DeclarationCardReveal": {
       "declaredCardsByActualHolder": "Cartas declaradas por quem realmente as tem"
     },

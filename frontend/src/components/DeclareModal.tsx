@@ -271,7 +271,7 @@ export default function DeclareModal({
   const myTeamId  = myPlayer?.teamId;
   // Sort teammates by seatIndex so the left-right order reflects the table.
   const teammates = players
-    .filter((p) => p.teamId === myTeamId)
+    .filter((p) => p.teamId === myTeamId && p.cardCount > 0 && !p.isEliminated)
     .sort((a, b) => a.seatIndex - b.seatIndex);
 
   const declaredIds    = new Set(declaredSuits.map((d) => d.halfSuitId));
@@ -409,7 +409,8 @@ export default function DeclareModal({
     const firstOther = teammates.find((p) => p.playerId !== myPlayerId);
     for (const card of cards) {
       if (!filled[card]) {
-        filled[card] = firstOther?.playerId ?? myPlayerId;
+        if (!firstOther) return;
+        filled[card] = firstOther.playerId;
       }
     }
     onConfirm(selectedSuit, filled);

@@ -135,13 +135,14 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
   await button('Assign selected card to Ana').tap();
   await expect(tray.getByRole('button', { name: /2♦, assigned to Ana/ })).toBeVisible();
   await button('Confirm').tap();
-  await expect(banner).toContainText('correct! Team 1 scores');
+  await expect(reveal).toContainText('6 of 6 correct');
+  await expect(reveal).toContainText('Team 1 scores 1 point');
   await expect(tutorial.getByTestId('game-score')).toHaveText(/Us\s*4\s*·\s*2\s*Them/);
-  await expect(reveal.getByRole('figure')).toHaveCount(6);
+  await expect(reveal.getByRole('img')).toHaveCount(6);
   for (const [rank, holder] of [['A', 'You'], ['2', 'Ana'], ['3', 'You'], ['4', 'Raj'], ['5', 'You'], ['6', 'You']]) {
-    const card = reveal.getByRole('figure').filter({ has: page.getByRole('img', { name: rank + ' of Diamonds', exact: true }) });
+    const card = reveal.getByRole('listitem').filter({ has: page.getByRole('img', { name: rank + ' of Diamonds', exact: true }) });
     await expect(card).toBeVisible();
-    await expect(card).toContainText('Held by ' + holder);
+    await expect(card).toContainText(holder);
   }
   await page.clock.fastForward(6_000);
   await expect(reveal).toBeVisible();

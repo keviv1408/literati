@@ -3,36 +3,10 @@
  */
 
 import {
-  buildDeclarationSeatRevealMap,
-  buildSuccessfulDeclarationSeatRevealMap,
+  compareDeclaration,
   DECLARATION_REVEAL_MS,
 } from '@/lib/declarationSeatReveal';
-import type { DeclarationFailedPayload, DeclarationResultPayload, GamePlayer } from '@/types/game';
-
-const PLAYERS: GamePlayer[] = [
-  {
-    playerId: 'p1',
-    displayName: 'Alice',
-    avatarId: null,
-    teamId: 1,
-    seatIndex: 0,
-    cardCount: 3,
-    isBot: false,
-    isGuest: false,
-    isCurrentTurn: false,
-  },
-  {
-    playerId: 'p2',
-    displayName: 'Bob',
-    avatarId: null,
-    teamId: 1,
-    seatIndex: 2,
-    cardCount: 3,
-    isBot: false,
-    isGuest: false,
-    isCurrentTurn: false,
-  },
-];
+import type { DeclarationFailedPayload, DeclarationResultPayload } from '@/types/game';
 
 function buildPayload(): DeclarationFailedPayload {
   return {
@@ -87,53 +61,19 @@ function buildSuccessPayload(): DeclarationResultPayload {
   };
 }
 
-describe('buildDeclarationSeatRevealMap', () => {
-  it('groups reveal cards by the actual holder', () => {
-    const revealByPlayer = buildDeclarationSeatRevealMap(
-      buildPayload(),
-      PLAYERS,
-      'remove_7s',
-    );
-
-    expect(revealByPlayer.get('p1')?.map((entry) => entry.cardId)).toEqual(['1_s', '3_s']);
-    expect(revealByPlayer.get('p2')?.map((entry) => entry.cardId)).toEqual(['2_s', '4_s', '5_s', '6_s']);
+describe('compareDeclaration', () => {
+  it('shows the claimed and actual holders for each miss and groups correct cards by holder', () => {
+    const result = compareDeclaration(buildPayload(), 'remove_7s');
+    expect(result).toMatchObject({
+      total: 6, correct: 5, missed: [{ card: '2_s', claimed: 'p1', holder: 'p2' }],
+    });
+    expect([...result.correctByHolder]).toEqual([['p1', ['1_s', '3_s']], ['p2', ['4_s', '5_s', '6_s']]]);
   });
 
-  it('marks only diffed cards as wrong and resolves the claimed player name', () => {
-    const revealByPlayer = buildDeclarationSeatRevealMap(
-      buildPayload(),
-      PLAYERS,
-      'remove_7s',
-    );
-
-    const wrongEntry = revealByPlayer.get('p2')?.find((entry) => entry.cardId === '2_s');
-    const correctEntry = revealByPlayer.get('p1')?.find((entry) => entry.cardId === '1_s');
-
-    expect(wrongEntry).toMatchObject({ isWrong: true, claimedByName: 'Alice' });
-    expect(correctEntry).toMatchObject({ isWrong: false, claimedByName: null });
-  });
-});
-
-describe('buildSuccessfulDeclarationSeatRevealMap', () => {
-  it('groups declaration cards by assigned holder', () => {
-    const revealByPlayer = buildSuccessfulDeclarationSeatRevealMap(
-      buildSuccessPayload(),
-      'remove_7s',
-    );
-
-    expect(revealByPlayer.get('p1')?.map((entry) => entry.cardId)).toEqual(['1_s', '3_s']);
-    expect(revealByPlayer.get('p2')?.map((entry) => entry.cardId)).toEqual(['2_s', '4_s', '5_s', '6_s']);
-  });
-
-  it('marks all reveal cards as correct', () => {
-    const revealByPlayer = buildSuccessfulDeclarationSeatRevealMap(
-      buildSuccessPayload(),
-      'remove_7s',
-    );
-
-    const p1Entries = revealByPlayer.get('p1') ?? [];
-    const p2Entries = revealByPlayer.get('p2') ?? [];
-    expect([...p1Entries, ...p2Entries].every((entry) => !entry.isWrong && entry.claimedByName === null)).toBe(true);
+  it('uses the confirmed assignment as the holders on a successful declaration', () => {
+    const result = compareDeclaration(buildSuccessPayload(), 'remove_7s');
+    expect(result).toMatchObject({ total: 6, correct: 6, missed: [] });
+    expect([...result.correctByHolder]).toEqual([['p1', ['1_s', '3_s']], ['p2', ['2_s', '4_s', '5_s', '6_s']]]);
   });
 });
 

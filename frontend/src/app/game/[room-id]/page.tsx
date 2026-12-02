@@ -25,7 +25,7 @@ import Translate from '@/components/Translate';
 
 import CardFan from '@/components/CardFan';
 import BackToHomeButton from '@/components/BackToHomeButton';
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getRoomByCode, getGameSummary, ApiError } from '@/lib/api';
 import { roomPath } from '@/lib/appPaths';
@@ -523,6 +523,11 @@ export default function GamePage({ params }: PageProps) {
       .map((player) => player.playerId),
   );
 
+  const declareTeammateIds = useMemo(() => players
+    .filter(p => p.teamId === myTeamId && p.playerId !== myPlayerId && p.cardCount > 0 && !p.isEliminated)
+    .sort((a, b) => a.seatIndex - b.seatIndex)
+    .map(p => p.playerId), [players, myTeamId, myPlayerId]);
+
   const resetAskMode = useCallback(() => {
     setShowAskInline(false);
     setSelectedAskHalfSuit(null);
@@ -622,14 +627,14 @@ export default function GamePage({ params }: PageProps) {
   // ── Inline declare: DnD handlers ────────────────────────────
   const assignDeclareCard = useCallback((cardId: CardId, playerId: string) => {
     if (!canSend || actionLoading || !declareSelectedSuit || myHand.includes(cardId)) return;
-    if (playerId === myPlayerId || !players.some(p => p.playerId === playerId && p.teamId === myTeamId)) return;
+    if (!declareTeammateIds.includes(playerId)) return;
     if (declareAssignment[cardId] !== playerId) {
       const next = { ...declareAssignment, [cardId]: playerId };
       setDeclareAssignment(next);
       sendDeclareProgress(declareSelectedSuit, next);
     }
     setDeclareSelectedCard(null);
-  }, [canSend, actionLoading, declareSelectedSuit, myHand, myPlayerId, players, myTeamId, declareAssignment, sendDeclareProgress]);
+  }, [canSend, actionLoading, declareSelectedSuit, myHand, declareTeammateIds, declareAssignment, sendDeclareProgress]);
 
   const handleDeclareDragEnd = useCallback(({ active, over }: DragEndEvent) => {
     if (over) assignDeclareCard(active.data.current?.cardId, String(over.id));
@@ -662,18 +667,17 @@ export default function GamePage({ params }: PageProps) {
   const handleDeclareTimerExpiry = useCallback(() => {
     if (!canSend || !declareSelectedSuit || actionLoading) return;
     const suitCards = getHalfSuitCards(declareSelectedSuit, resolvedVariant);
-    const teammates = players.filter((p) => p.teamId === myTeamId).sort((a, b) => a.seatIndex - b.seatIndex);
-    const firstOther = teammates.find((p) => p.playerId !== myPlayerId);
     const filled = { ...declareAssignment };
     for (const card of suitCards) {
       if (!filled[card]) {
-        filled[card] = firstOther?.playerId ?? myPlayerId!;
+        if (!declareTeammateIds.length) return;
+        filled[card] = declareTeammateIds[0];
       }
     }
     setActionLoading(true);
     clearIndicator();
     sendDeclare(declareSelectedSuit, filled);
-  }, [canSend, declareSelectedSuit, actionLoading, resolvedVariant, players, myTeamId, myPlayerId, declareAssignment, clearIndicator, sendDeclare]);
+  }, [canSend, declareSelectedSuit, actionLoading, resolvedVariant, declareTeammateIds, declareAssignment, clearIndicator, sendDeclare]);
 
   // ── Inline declare: derived data ─────────────────────────────
   const declareSuitCards = declareSelectedSuit ? getHalfSuitCards(declareSelectedSuit, resolvedVariant) : [];
@@ -1127,15 +1131,11 @@ export default function GamePage({ params }: PageProps) {
         </div>
       )}
 
-      <LastMoveDisplay
-        message={currentLastMoveMessage}
-        players={players}
-      />
-      <DeclarationCardReveal
-        reveal={declarationReveal}
-        players={players}
-        variant={effectiveVariant}
-      />
+      {declarationReveal ? (
+        <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} />
+      ) : (
+        <LastMoveDisplay message={currentLastMoveMessage} players={players} />
+      )}
 
       {declareProgress && declareProgress.halfSuitId && declareProgress.declarerId !== myPlayerId && (
         <div className="relative z-10 px-4 py-2 border-b border-amber-800/40">
@@ -1157,7 +1157,7 @@ export default function GamePage({ params }: PageProps) {
                 name={player.displayName}
                 assignedCards={declareSuitCards.filter(card => declareAssignment[card] === player.playerId)}
                 onRemoveCard={handleDeclareRemoveCard}
-                disabled={!canSend || actionLoading}
+                disabled={!canSend || actionLoading || !declareTeammateIds.includes(player.playerId)}
                 hasSelectedCard={!!declareSelectedCard}
                 onTapZone={() => { if (declareSelectedCard) assignDeclareCard(declareSelectedCard, player.playerId); }}
                 isMe={player.playerId === myPlayerId}

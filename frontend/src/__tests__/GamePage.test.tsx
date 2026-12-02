@@ -2239,9 +2239,16 @@ describe('GamePage — declaration outcome broadcast', () => {
         } });
       });
       const reveal = screen.getByRole('region', { name: 'Declared cards by actual holder' });
-      expect(within(reveal).getAllByRole('figure')).toHaveLength(6);
-      expect(screen.getByText(correct ? 'correct!' : 'incorrect!')).toBeInTheDocument();
-      if (!correct) expect(reveal.querySelector('s')).toHaveTextContent('Alice');
+      expect(reveal).toHaveTextContent(correct ? '6 of 6 correct' : '5 of 6 correct');
+      expect(within(reveal).getByRole('list')).toBeVisible();
+      if (correct) {
+        expect(within(reveal).queryByRole('table')).toBeNull();
+      } else {
+        const table = within(reveal).getByRole('table', { name: 'Missed cards' });
+        expect(within(table).getByRole('columnheader', { name: 'Alice declared' })).toBeVisible();
+        const cells = within(table).getAllByRole('cell');
+        expect(cells.map(cell => cell.textContent)).toEqual(['Alice', viewer === 'player' ? 'You' : 'Me']);
+      }
       expect(screen.queryByTestId('game-completed-view')).toBeNull();
       expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
 
@@ -2901,8 +2908,10 @@ describe('GamePage — while the game socket reconnects', () => {
       jest.useRealTimers();
     });
 
-    it('keeps assignments past the replaced turn clock and submits at the declaration deadline', async () => {
-      const fake = fakeGameSocket();
+    it('keeps assignments past the replaced turn clock and skips empty teammates at the declaration deadline', async () => {
+      const fake = fakeGameSocket({
+        players: players6.map(player => player.playerId === 'p2' ? { ...player, cardCount: 0 } : player),
+      });
       const update = await renderWithFake(fake, 'game-view');
       const tray = openDeclareTray();
       jest.useFakeTimers();
@@ -2915,7 +2924,9 @@ describe('GamePage — while the game socket reconnects', () => {
       expect(fake.state.sendDeclare).not.toHaveBeenCalled();
       act(() => jest.advanceTimersByTime(1000));
       expect(fake.state.sendDeclare).toHaveBeenCalledTimes(1);
-      expect(fake.state.sendDeclare).toHaveBeenCalledWith('low_s', expect.objectContaining({ '1_s': MY_PLAYER_ID, '2_s': 'p3' }));
+      expect(fake.state.sendDeclare).toHaveBeenCalledWith('low_s', {
+        '1_s': MY_PLAYER_ID, '2_s': 'p3', '3_s': 'p3', '4_s': 'p3', '5_s': 'p3', '6_s': 'p3',
+      });
     });
 
     it('keeps the ask tray open when the old deadline passes during the drop', async () => {

@@ -758,16 +758,16 @@ test('unlocks Monsoon at ten and renders the same seven in each player’s equip
         await expect(owner.page).toHaveURL(new RegExp('/game/' + hand.code + '$'));
       }
     }
-    const hand = await finalHand(db, owner.id, opponent.id, false, 'avatar-1', 'remove_2s', false);
+    const hand = await finalHand(db, owner.id, opponent.id, false, 'avatar-1', 'remove_2s', false, true);
     const [socket] = await Promise.all(clients.map(c => enter(c.page, c.wire, hand.code)));
-    expect(hand.cards[5]).toBe('7_s');
+    expect(hand.cards[2]).toBe('7_s');
     socket.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
       assignment: Object.fromEntries(hand.cards.map(card => [card, owner.id])) }));
     const reveal = (page: Page) => page.getByRole('region', { name: 'Declared cards by actual holder' });
     for (const [client, asset] of [[owner, 'monsoon-matchbox-sevens'], [opponent, '7_of_spades']] as const) {
       const atlas = client === owner ? 'monsoon-matchbox-48' : 'last-train-home-48';
-      const ace = reveal(client.page).getByLabel('A of Spades', { exact: true });
-      await expect(ace.locator(`[style*="${atlas}"]`)).toBeVisible();
+      const five = reveal(client.page).getByLabel('5 of Spades', { exact: true });
+      await expect(five.locator(`[style*="${atlas}"]`)).toBeVisible();
       const seven = reveal(client.page).getByLabel('7 of Spades', { exact: true });
       const face = seven.locator(`[style*="${asset}"]`);
       await expect(face).toBeVisible();

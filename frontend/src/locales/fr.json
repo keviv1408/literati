@@ -1035,6 +1035,16 @@
     "compactHalfSuit": "{{tier}} <suit>{{symbol}}</suit>"
   },
   "declarations": {
+    "result": {
+      "countCorrect": "{{correct}} sur {{total}} correctes",
+      "point": "L’équipe {{team}} marque 1 point",
+      "missedCards": "Cartes mal attribuées",
+      "card": "Carte",
+      "youDeclared": "Votre annonce",
+      "playerDeclared": "Annonce de {{name}}",
+      "actualHolder": "Qui l’avait",
+      "correctGuesses": "Bonnes réponses"
+    },
     "DeclarationCardReveal": {
       "declaredCardsByActualHolder": "Cartes déclarées classées par détenteur réel"
     },

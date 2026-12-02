@@ -46,7 +46,7 @@ export default function InlineDeclareTray({
       if (!(target instanceof Element) || tray.current?.contains(target)) return;
       // Releasing a dragged card over the table can generate a click there.
       if (event.detail > 0 && pressedDraggable.current) return;
-      if (target.closest('button.declare-chip') || (selectedCard && target.closest('.declare-seat[data-eligible]'))) return;
+      if (target.closest('button.declare-chip') || (selectedCard && target.closest('.declare-seat:not([data-self])'))) return;
       onCancel();
     }
     document.addEventListener('pointerdown', _pointerDown, true);
@@ -90,7 +90,7 @@ export default function InlineDeclareTray({
           return (
             <div key={cardId} className="declare-slot" data-owner={ownerId} data-ghost={inTransit || undefined}>
               {fixed ? (
-                <div className="declare-card declare-card-held" role="img" aria-label={t('declarations.fixedCard', { card: cardLabel(cardId) })}>
+                <div className="declare-card" role="img" aria-label={t('declarations.fixedCard', { card: cardLabel(cardId) })}>
                   <PlayingCard cardId={cardId} size="md" />
                 </div>
               ) : (
