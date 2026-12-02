@@ -161,6 +161,32 @@ describe('Daily voice window', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('skips the reservation if the client disconnects during room setup', async () => {
+    const client = new AbortController();
+    fetchMock.mockImplementationOnce(() => {
+      client.abort();
+      return jsonResponse(room);
+    });
+    await expect(joinRoom(player, client.signal)).rejects.toThrow();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([claimId, null])('cancels token issuance on disconnect and releases only its own claim (%s)', async (claim) => {
+    const client = new AbortController();
+    rpc.mockResolvedValueOnce({ data: _window(claim), error: null });
+    rpc.mockResolvedValue({ data: true, error: null });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room)).mockImplementationOnce((_url, { signal }) => {
+      client.abort();
+      signal.throwIfAborted();
+    });
+    await expect(joinRoom(player, client.signal)).rejects.toThrow();
+    if (claim) {
+      expect(rpc).toHaveBeenLastCalledWith('finish_voice_window', { p_claim_id: claim, p_issued: false });
+    } else {
+      expect(rpc).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('releases a new reservation when the token request times out', async () => {
     rpc.mockResolvedValueOnce({ data: _window(claimId), error: null });
     rpc.mockResolvedValueOnce({ data: true, error: null });

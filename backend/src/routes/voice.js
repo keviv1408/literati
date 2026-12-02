@@ -61,12 +61,18 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
     });
   }
 
+  const client = new AbortController();
+  const disconnect = () => client.abort();
+  res.once('close', disconnect);
+  if (res.destroyed) disconnect();
   try {
     const voiceSession = await joinRoom({
       voiceRoomKey: game.voiceRoomKey,
       userId: player.playerId,
       userName: player.displayName,
-    });
+    }, client.signal);
+
+    if (client.signal.aborted) return;
 
     if (voiceSession === null) {
       return res.status(429).json({
@@ -77,6 +83,7 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
 
     return res.status(200).json(voiceSession);
   } catch (error) {
+    if (client.signal.aborted) return;
     const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
 
     if (statusCode >= 500) {
@@ -90,6 +97,8 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
           ? error.message
           : 'Could not create a voice session right now.',
     });
+  } finally {
+    res.off('close', disconnect);
   }
 });
 

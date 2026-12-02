@@ -59,7 +59,8 @@ async function parseResponseBody(response) {
 
 async function dailyFetch(path, init = {}) {
   const { apiKey } = getConfig();
-  const signal = AbortSignal.timeout(DAILY_REQUEST_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(DAILY_REQUEST_TIMEOUT_MS);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   let response;
   let body;
   try {
@@ -204,13 +205,14 @@ async function _finishVoiceWindow(claimId, issued) {
   }
 }
 
-async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds }) {
+async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds }, signal) {
   if (expiresAtSeconds <= Math.floor(Date.now() / 1000)) {
     throw new DailyRequestError('The voice window expired. Try joining again.', 503);
   }
 
   const response = await dailyFetch('/meeting-tokens', {
     method: 'POST',
+    signal,
     body: JSON.stringify({
       properties: {
         room_name: roomName,
@@ -238,25 +240,29 @@ async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds
   };
 }
 
-async function joinRoom({ voiceRoomKey, userId, userName }) {
+async function joinRoom({ voiceRoomKey, userId, userName }, signal) {
   if (!voiceRoomKey || !userId || !userName) {
     throw new DailyRequestError('voiceRoomKey, userId, and userName are required');
   }
 
   getConfig();
+  signal?.throwIfAborted();
   const room = await ensureRoom(voiceRoomKey);
+  signal?.throwIfAborted();
   const reservation = await _reserveVoiceWindow(userId, voiceRoomKey);
   if (reservation === null) return null;
 
   const claimId = reservation.claim_id;
   let meetingToken;
   try {
+    signal?.throwIfAborted();
     meetingToken = await createMeetingToken({
       roomName: room.name,
       userId,
       userName,
       expiresAtSeconds: reservation.expires_at,
-    });
+    }, signal);
+    signal?.throwIfAborted();
   } catch (error) {
     if (claimId) {
       try {

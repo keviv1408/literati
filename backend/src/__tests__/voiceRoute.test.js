@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const { once } = require('node:events');
 const request = require('supertest');
 
 let mockUser = null;
@@ -124,7 +125,7 @@ describe('voice route', () => {
       voiceRoomKey,
       userId: 'player-1',
       userName: 'Alice',
-    });
+    }, expect.any(AbortSignal));
   });
 
   it.each([
@@ -180,6 +181,33 @@ describe('voice route', () => {
     expect(response.status).toBe(429);
     expect(response.body.error).toBe('Voice allowance exhausted');
     expect(response.body).not.toHaveProperty('meetingToken');
+  });
+
+  it('signals cancellation to the join handler when the HTTP client leaves', async () => {
+    mockGetGame.mockReturnValue(buildGame());
+    const started = new Promise(resolve => {
+      mockJoinRoom.mockImplementationOnce((_player, signal) => {
+        resolve(signal);
+        return once(signal, 'abort').then(() => null);
+      });
+    });
+    const server = buildApp().listen(0, '127.0.0.1');
+    const client = new AbortController();
+    try {
+      await once(server, 'listening');
+      const response = fetch(`http://127.0.0.1:${server.address().port}/api/rooms/ABC123/voice/join`, {
+        method: 'POST', signal: client.signal,
+      });
+      const signal = await started;
+      const disconnected = once(signal, 'abort');
+      client.abort();
+      await expect(response).rejects.toMatchObject({ name: 'AbortError' });
+      await disconnected;
+    } finally {
+      client.abort();
+      server.closeAllConnections();
+      await new Promise(resolve => server.close(resolve));
+    }
   });
 
   it('surfaces Daily configuration failures as 503', async () => {
