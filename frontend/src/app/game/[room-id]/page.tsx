@@ -237,7 +237,7 @@ export default function GamePage({ params }: PageProps) {
     postDeclarationHighlight, sendChooseNextTurn, sendBotSpeed,
     postDeclarationTimer, pendingTurnPassAck,
     retryNow,
-    receiptStored,
+    rewardReceipt,
     error: wsError,
   } = useGameSocket({
     roomCode: isGameActive ? roomCode : null,
@@ -896,7 +896,7 @@ export default function GamePage({ params }: PageProps) {
         {myPlayerId && !spectatorToken && <RewardResults
           token={reconnectBearerToken}
           guest={!!isGuest}
-          receiptStored={receiptStored}
+          rewardReceipt={rewardReceipt}
           rematchRoundId={rematchVote?.roundId}
           rewardRevision={gameOver?.rewardRevision}
         />}

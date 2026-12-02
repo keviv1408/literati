@@ -42,7 +42,30 @@ it('acknowledges only the earned gift the player finished opening', async () => 
     .send({ owner: 'other' }).expect(200, { ids: ['avatar-13'] });
   expect(from).toHaveBeenCalledWith('reward_reveals');
   expect(upsert).toHaveBeenCalledWith(
-    { account_id: 'owner', reward_id: 'avatar-13' },
+    [{ account_id: 'owner', reward_id: 'avatar-13' }],
     { onConflict: 'account_id,reward_id', ignoreDuplicates: true },
   );
+});
+
+it.each([0, 1])('carries over only owned gifts from this account’s redeemed receipts when %i receipts count toward its total', async confirmed => {
+  const mine = '00000000-0000-4000-8000-000000000001';
+  const other = '00000000-0000-4000-8000-000000000002';
+  const owned = ['impossible-hotel', 'last-train-home', 'avatar-13'];
+  const upsert = jest.fn().mockResolvedValue({ error: null });
+  const byReceipts = jest.fn().mockResolvedValue({ data: [{ receipt: mine }] });
+  const byAccount = jest.fn().mockReturnValue({ in: byReceipts });
+  getSupabaseClient.mockReturnValue({
+    auth: { getUser: async () => ({ data: { user: { id: 'owner' } } }) },
+    rpc: jest.fn().mockResolvedValueOnce({ data: [{ settled: [mine, other], confirmed }] })
+      .mockResolvedValueOnce({ data: { owned, unseen: owned } }),
+    from: table => table === 'reward_finishes'
+      ? { select: () => ({ eq: byAccount }) } : { upsert },
+  });
+  const { body } = await request(app).post('/r/claim').set('Authorization', 'Bearer member')
+    .send({ receipts: [mine, other], seen: { 'impossible-hotel': mine, 'last-train-home': other, 'avatar-16': mine } })
+    .expect(200);
+  expect(byAccount).toHaveBeenCalledWith('redeemed_by', 'owner');
+  expect(byReceipts).toHaveBeenCalledWith('receipt', [mine, other]);
+  expect(upsert).toHaveBeenCalledWith([{ account_id: 'owner', reward_id: 'impossible-hotel' }], expect.any(Object));
+  expect(body.progress).toEqual({ owned, unseen: ['last-train-home', 'avatar-13'] });
 });

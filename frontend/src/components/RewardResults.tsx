@@ -2,7 +2,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
 import { rewardRequest } from '@/lib/api';
-import { pendingReceipts, recordReceipt } from '@/lib/rewardReceipts';
+import { guestGiftsSeen, pendingReceipts, recordReceipt, rememberGuestGift } from '@/lib/rewardReceipts';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { rewardName, trailRewardName } from '@/lib/rewardNames';
 import { t } from '@/lib/i18n';
@@ -16,15 +16,15 @@ import styles from './RewardResults.module.css';
 type Props = {
   token: string | null;
   guest: boolean;
-  receiptStored?: boolean;
+  rewardReceipt?: string;
   rematchRoundId?: string;
   rewardRevision?: number;
 };
 
-export default function RewardResults({ token, guest, receiptStored, rematchRoundId, rewardRevision }: Props) {
+export default function RewardResults({ token, guest, rewardReceipt, rematchRoundId, rewardRevision }: Props) {
   const { catalog, total, progress, refresh, equip, loadedRevision } = useRewards();
   const [failed, setFailed] = useState(false);
-  const [guestResultTotal, setGuestResultTotal] = useState<number | null>(null);
+  const [guestResult, setGuestResult] = useState<{ total: number; receipt?: string }>();
   const [collectionReward, setCollectionReward] = useState<Reward>();
   useEffect(() => {
     if (!token) return;
@@ -39,11 +39,11 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
         const rows = await rewardRequest<{ receipt: string }[]>('guest', token!);
         if (live) {
           rows.forEach((row) => recordReceipt(row.receipt));
-          setGuestResultTotal(pendingReceipts().length);
+          setGuestResult({ total: pendingReceipts().length, receipt: rewardReceipt ?? rows.at(-1)?.receipt });
         }
       } catch {
         if (live) {
-          if (receiptStored) setGuestResultTotal(pendingReceipts().length);
+          if (rewardReceipt) setGuestResult({ total: pendingReceipts().length, receipt: rewardReceipt });
           timer = setTimeout(recover, 2000);
         }
       }
@@ -53,12 +53,12 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
       live = false;
       clearTimeout(timer);
     };
-  }, [guest, token, refresh, receiptStored, rewardRevision]);
+  }, [guest, token, refresh, rewardReceipt, rewardRevision]);
   const milestone = catalog.find((item) => item.games === total);
   const resultReady = rewardRevision !== undefined &&
-    (guest ? guestResultTotal !== null : loadedRevision >= rewardRevision);
+    (guest ? !!guestResult?.receipt : loadedRevision >= rewardRevision);
   const earned = guest
-    ? catalog.find(reward => reward.games === guestResultTotal)
+    ? catalog.find(reward => reward.games === guestResult?.total)
     : milestone && progress?.unseen.includes(milestone.id) ? milestone : undefined;
   const firstDeck = milestone?.games === 1 && milestone.kind === 'deck' ? rewardName(milestone.id) : null;
   const next = catalog.find((item) => item.games > total);
@@ -84,7 +84,7 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
   return (
     <section className="grid w-full gap-2 rounded-xl bg-emerald-950 p-4 text-paper">
       {resultReady && catalog.length > 0 &&
-        <SummaryGift earned={earned} onCollection={setCollectionReward} />}
+        <SummaryGift earned={earned} guestReceipt={guest ? guestResult?.receipt : undefined} onCollection={setCollectionReward} />}
       {featured && <>
         <h2 className={styles.title}>{t('rewards.trail')}</h2>
         <p className={styles.headline}>{_headline()}</p>
@@ -107,7 +107,7 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
           })}
         </ol>
       </>}
-      {guest && (guestResultTotal !== null || receiptStored) && !isAndroidBuild() && (
+      {guest && (!!guestResult || rewardReceipt) && !isAndroidBuild() && (
         <>
           {!firstDeck && next && <p>{t('rewards.signSave')}</p>}
           <AccountControls
@@ -137,18 +137,26 @@ export default function RewardResults({ token, guest, receiptStored, rematchRoun
   );
 }
 
-function SummaryGift({ earned, onCollection }: { earned?: Reward; onCollection: (reward: Reward) => void }) {
+function SummaryGift({ earned, guestReceipt, onCollection }: {
+  earned?: Reward;
+  guestReceipt?: string;
+  onCollection: (reward: Reward) => void;
+}) {
   // Only the reward from this finish belongs on this summary, even if progress changes in another tab.
-  const [gift, setGift] = useState(earned);
+  const [gift, setGift] = useState(() => guestReceipt && earned && guestGiftsSeen().has(earned.id) ? undefined : earned);
   const { acknowledge } = useRewards();
   const title = useId();
   if (!gift) return null;
 
+  const _markSeen = () => {
+    if (guestReceipt) rememberGuestGift(gift.id, guestReceipt);
+    else acknowledge(gift.id);
+  };
   return <RewardDialog title={title} onClose={() => {
-    acknowledge(gift.id);
+    _markSeen();
     setGift(undefined);
   }}>
-    <RewardGift reward={gift} title={title} onOpen={() => acknowledge(gift.id)} onCollection={() => {
+    <RewardGift reward={gift} title={title} onOpen={_markSeen} onCollection={() => {
       setGift(undefined);
       onCollection(gift);
     }} />

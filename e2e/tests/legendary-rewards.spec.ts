@@ -254,6 +254,75 @@ test('remembers closed and unwrapped gifts across refreshes and opens the earned
   }
 });
 
+for (const action of ['Close', 'Unwrap the deck', 'Leave unopened'] as const) {
+  test(`claims the first guest deck after choosing to ${action.toLowerCase()}`, async ({ page, context, browser, request }) => {
+    const file = path.resolve(__dirname, '../../backend/.env');
+    test.skip(!existsSync(file), 'Requires local Supabase');
+    const env = parse(readFileSync(file));
+    test.skip(env.SUPABASE_URL !== localAuth, 'Requires local Supabase');
+    const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
+    const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
+    const rival = await browser.newContext({ baseURL: origin });
+    const password = randomUUID() + 'X1!';
+    const users: string[] = [];
+    async function newAccount() {
+      const email = randomUUID() + '@example.test';
+      const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (error) throw error;
+      users.push(data.user!.id);
+      return { email, id: data.user!.id };
+    }
+    try {
+      const member = await newAccount(), claimant = await newAccount();
+      await signIn(rival, env.SUPABASE_ANON_KEY, member.email, password);
+      const key = randomUUID();
+      const login = await request.post(api + '/auth/guest', { data: { displayName: 'Guest', recoveryKey: key } });
+      expect(login.ok()).toBeTruthy();
+      const { session } = await login.json();
+      await context.addInitScript(key => {
+        localStorage.setItem('literati_guest_session', JSON.stringify({ type: 'guest', displayName: 'Guest', sessionId: key, createdAt: Date.now() }));
+      }, key);
+      const opponent = await rival.newPage();
+      const wire = await routeGameSocket(page), other = await routeGameSocket(opponent);
+      const hand = await finalHand(db, session.sessionId, member.id, false);
+      const [socket] = await Promise.all([enter(page, wire, hand.code), enter(opponent, other, hand.code)]);
+      socket.server!.send(JSON.stringify({ type: 'declare_suit', halfSuitId: 'low_s',
+        assignment: Object.fromEntries(hand.cards.map(card => [card, session.sessionId])) }));
+      const gift = page.getByRole('dialog');
+      await expect(gift.getByText('1 game', { exact: true })).toBeVisible({ timeout: 15000 });
+      if (action !== 'Leave unopened') await gift.getByRole('button', { name: action }).click();
+      if (action === 'Unwrap the deck') await expect(gift.getByRole('heading', { name: 'Impossible Hotel' })).toBeVisible();
+
+      if (action === 'Unwrap the deck') {
+        await page.route('**/api/rewards/claim', async route => {
+          await route.fetch();
+          await route.abort();
+        }, { times: 1 });
+      }
+      await signIn(context, env.SUPABASE_ANON_KEY, claimant.email, password);
+      const claim = page.waitForResponse(response => response.url().endsWith('/rewards/claim') && response.ok());
+      await page.goto('/');
+      const { progress } = await (await claim).json();
+      expect(progress.owned).toEqual(['impossible-hotel']);
+      expect(progress.unseen).toEqual(action === 'Leave unopened' ? ['impossible-hotel'] : []);
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Reward trail' })).toBeVisible();
+      if (action === 'Leave unopened') await expect(gift.getByRole('button', { name: 'Unwrap the deck' })).toBeVisible();
+      else await expect(gift).toHaveCount(0);
+
+      await page.goto('/settings');
+      await page.getByText('Collection', { exact: true }).click();
+      const deck = await _previewReward(page, 'Impossible Hotel', 'Decks');
+      await deck.getByRole('button', { name: 'Equip', exact: true }).click();
+      await expect(deck.getByText('Equipped', { exact: true })).toBeVisible();
+    } finally {
+      await rival.close();
+      await db.end();
+      for (const id of users) await admin.auth.admin.deleteUser(id);
+    }
+  });
+}
+
 test('saves ten guest finishes and equips earned rewards across two browsers', async ({ browser, request }) => {
   test.setTimeout(600000);
   const envFile = path.resolve(__dirname, '../../backend/.env');
@@ -299,7 +368,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
       const [socket, observer] = await Promise.all([enter(page, wire, code), enter(opponent, other, code)]);
       if (n === 1) {
         for (const newcomer of [page, opponent]) {
-          await expect(newcomer.locator('[style*="/cards/svg/"]').first()).toBeVisible();
+          await expect(newcomer.locator('[style*="/cards/svg/"]:visible').first()).toBeVisible();
         }
         await page.route('**/api/rewards/guest', (route) => route.fulfill({ status: 401, body: '{}' }));
         await spectator.goto('/game/' + code + '?spectatorToken=' + watch);
@@ -409,7 +478,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
     });
     expect(await again.json()).toMatchObject({
       added: 0,
-      progress: { total: 10, equipped: { avatarId: 'avatar-13', deckId: 'last-train-home' } },
+      progress: { total: 10, unseen: ['last-train-home', 'avatar-13'], equipped: { avatarId: 'avatar-13', deckId: 'last-train-home' } },
     });
     const fresh = await browser.newContext({ baseURL: origin });
     try {
