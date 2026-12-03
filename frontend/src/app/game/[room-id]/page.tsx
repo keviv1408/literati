@@ -274,6 +274,14 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     setRoomLoad('loading');
   }, [roomLoad, roomDissolved, stopCode]);
 
+  const awaitingAdmission = roomLoad === 'lobby' && !roomDissolved && wsStatus !== 'error' &&
+    reconnectStatus !== 'no_session' && reconnectStatus !== 'session_expired';
+  useEffect(() => {
+    if (!awaitingAdmission) return;
+    const timer = setTimeout(() => setServerUnreachable(true), _SERVER_UNREACHABLE_MS);
+    return () => clearTimeout(timer);
+  }, [awaitingAdmission]);
+
   const canSend = wsStatus === 'connected';
 
   useEffect(() => {
@@ -819,7 +827,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
 
   if (reconnectStatus === 'session_expired') return <GameErrorView roomCode={roomCode} testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
   if (invalidFormat) return <GameErrorView roomCode={roomCode} testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
-  if (loading && serverUnreachable) return <GameErrorView roomCode={roomCode} testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;
+  if ((loading || awaitingAdmission) && serverUnreachable) return <GameErrorView roomCode={roomCode} testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;
   if (loading) return <LoadingView wakingUp={roomRetrying} />;
   if (notFound) return <GameErrorView roomCode={roomCode} testId="not-found-view" emoji="🔍" title={t('game.page.roomNotFound')} body={<><Translate i18nKey="game.page.notFoundMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-emerald-400" /> }} /></>} onPrimary={handleGoHome} />;
   if (!room) return <GameErrorView roomCode={roomCode} testId="generic-error-view" emoji="⚠️" title={t('game.page.somethingWentWrong')} body={t('game.messages.couldNotLoadTheGame')} onPrimary={handleGoHome} />;

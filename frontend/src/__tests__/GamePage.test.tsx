@@ -455,6 +455,47 @@ describe('GamePage — while the backend is down', () => {
     jest.useRealTimers();
   });
 
+  it.each(['session', 'socket'])('keeps retrying a confirmed handoff stalled on the %s after the 60 s notice', async stalled => {
+    const retry = jest.fn();
+    const ready: ReconnectResult = {
+      status: 'ready', sessionId: 'p1', bearerToken: 'seat-token', isGuest: false,
+      displayName: 'Ada', errorMessage: null, retry,
+    };
+    mockReconnect = stalled === 'session' ? { ...ready, status: 'reconnecting', bearerToken: null } : ready;
+    queueOpeningDeal({ code: 'ABC123', player_count: 6, card_removal_variant: 'remove_7s' });
+    const params = makeParams('ABC123');
+    const { rerender } = render(<GamePage params={params} />);
+    await _advanceTime(0);
+    await _advanceTime(59_999);
+    expect(screen.queryByTestId('server-unreachable-view')).toBeNull();
+    await _advanceTime(1);
+    expect(screen.getByTestId('server-unreachable-view')).toBeVisible();
+
+    if (stalled === 'session') {
+      expect(lastMockWsInstance).toBeNull();
+      mockReconnect = { ...ready, status: 'error', bearerToken: null };
+      rerender(<GamePage params={params} />);
+      await _advanceTime(1_000);
+      expect(retry).toHaveBeenCalledTimes(1);
+      mockReconnect = ready;
+      rerender(<GamePage params={params} />);
+    } else {
+      const previous = lastMockWsInstance;
+      expect(previous).not.toBeNull();
+      await _advanceTime(22_000);
+      expect(lastMockWsInstance).not.toBe(previous);
+    }
+
+    expect(screen.getByTestId('server-unreachable-view')).toBeVisible();
+    act(() => {
+      openWs();
+      sendWsMessage(makeGameInit('p1', [makePlayer('p1', 'Ada', 1, 0)]));
+    });
+    expect(screen.queryByTestId('server-unreachable-view')).toBeNull();
+    expect(screen.getByTestId('game-view')).toBeVisible();
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
+  });
+
   it('loads the game once the room fetch succeeds, never showing "Something Went Wrong"', async () => {
     mockGetRoomByCode
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
