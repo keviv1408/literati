@@ -46,7 +46,7 @@ import RematchVotePanel from '@/components/RematchVotePanel';
 import ReconnectBar from '@/components/ReconnectBar';
 import RewardResults from '@/components/RewardResults';
 import GameOverScreen from '@/components/GameOverScreen';
-import { takeOpeningDeal } from '@/lib/openingDeal';
+import { takeOpeningDeal, type GameRoom } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import { hasTableVoice } from '@/lib/tableVoice';
 import TableVoiceControl from '@/components/TableVoiceControl';
@@ -59,7 +59,6 @@ import ActionModeToggle from '@/components/ActionModeToggle';
 import VoiceAudioLayer from '@/components/VoiceAudioLayer';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
-import type { Room } from '@/types/room';
 import { cardLabel, getHalfSuitCards, halfSuitLabel, hasEnoughVoicePlayers } from '@/types/game';
 import type { CardId, HalfSuitId, GameOverPayload, GameSummaryResponse, DeclaredSuit } from '@/types/game';
 
@@ -79,6 +78,11 @@ interface PageProps {
   params: Promise<{ 'room-id': string }>;
 }
 
+interface GameEntry {
+  roomCode: string;
+  openingRoom: GameRoom | null;
+}
+
 interface PendingAskBatch {
   targetPlayerId: string;
   requestedCardIds: CardId[];
@@ -94,12 +98,25 @@ function _askPartial(halfSuitId: HalfSuitId, cardIds: CardId[]): PartialSelectio
 }
 
 export default function GamePage({ params }: PageProps) {
-  const query = useSearchParams();
-  if (isRetiredRoomLink(query)) return <NotFoundPage />;
-  return <PlayerGame params={params} />;
+  const retired = isRetiredRoomLink(useSearchParams());
+  const [entry, setEntry] = useState<GameEntry | null>(null);
+  useEffect(() => {
+    if (retired) return;
+    let current = true;
+    params.then(({ 'room-id': id }) => {
+      if (!current) return;
+      const roomCode = (id ?? '').toUpperCase();
+      setEntry({ roomCode, openingRoom: takeOpeningDeal(roomCode) });
+    });
+    return () => { current = false; };
+  }, [params, retired]);
+
+  if (retired) return <NotFoundPage />;
+  if (!entry) return <LoadingView />;
+  return <PlayerGame key={entry.roomCode} {...entry} />;
 }
 
-function PlayerGame({ params }: PageProps) {
+function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   const language = useLanguage();
   const canShowCards = useCardDeck();
   const router = useRouter();
@@ -120,9 +137,10 @@ function PlayerGame({ params }: PageProps) {
     return () => clearTimeout(timer);
   }, [reconnectStatus, retrySession]);
 
-  const [roomCode, setRoomCode]           = useState<string | null>(null);
-  const [room, setRoom]                   = useState<Room | null>(null);
-  const [loading, setLoading]             = useState(true);
+  const [room, setRoom]                   = useState(openingRoom);
+  const [roomLoad, setRoomLoad] = useState<'lobby' | 'loading' | 'done'>(openingRoom ? 'lobby' : 'loading');
+  const loading = roomLoad === 'loading';
+  const openingDealPending = useRef(Boolean(openingRoom));
   const [roomRetrying, setRoomRetrying]   = useState(false);
   const [serverUnreachable, setServerUnreachable] = useState(false);
   const [invalidFormat, setInvalidFormat] = useState(false);
@@ -164,15 +182,8 @@ function PlayerGame({ params }: PageProps) {
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    params.then((resolved) => {
-      const raw = resolved['room-id'];
-      setRoomCode((raw ?? '').toUpperCase());
-    });
-  }, [params]);
-
-  useEffect(() => {
-    if (roomCode === null) return;
-    if (!ROOM_CODE_RE.test(roomCode)) { setInvalidFormat(true); setLoading(false); return; }
+    if (!loading) return;
+    if (!ROOM_CODE_RE.test(roomCode)) { setInvalidFormat(true); setRoomLoad('done'); return; }
     let attempt = 0;
     const errors = createApiErrorReport();
     const unreachableTimer = setTimeout(() => {
@@ -189,13 +200,13 @@ function PlayerGame({ params }: PageProps) {
         if (fetched.status === 'starting') return false;
         if (fetched.status === 'waiting') { router.replace(roomPath(fetched.code)); return true; }
         setRoom(fetched);
-        setLoading(false);
+        setRoomLoad('done');
         return true;
       } catch (err: unknown) {
         if (signal.aborted || !(err instanceof ApiError && err.status === 404)) return false;
         clearTimeout(unreachableTimer);
         setNotFound(true);
-        setLoading(false);
+        setRoomLoad('done');
         return true;
       }
     }, { attemptTimeoutMs: _ROOM_LOAD_ATTEMPT_MS });
@@ -203,7 +214,7 @@ function PlayerGame({ params }: PageProps) {
       cancel();
       clearTimeout(unreachableTimer);
     };
-  }, [roomCode, router]);
+  }, [roomCode, router, loading]);
 
   useEffect(() => {
     setGameSummary(null);
@@ -249,10 +260,19 @@ function PlayerGame({ params }: PageProps) {
     },
     onRematchStarting: clearPostGameState,
     onGameInit: (status) => {
+      if (roomLoad === 'lobby') setRoomLoad('done');
       // A client that was away for rematch_starting learns of the rematch from this init alone.
       if (status === 'active' && (gameOver || gameSummary || room?.status === 'completed')) clearPostGameState();
     },
   });
+
+  useEffect(() => {
+    // The room can close while the browser is navigating from the lobby.
+    if (roomLoad !== 'lobby' || roomDissolved || (stopCode !== 4004 && stopCode !== 4005)) return;
+    openingDealPending.current = false;
+    setRoom(null);
+    setRoomLoad('loading');
+  }, [roomLoad, roomDissolved, stopCode]);
 
   const canSend = wsStatus === 'connected';
 
@@ -437,11 +457,12 @@ function PlayerGame({ params }: PageProps) {
   }, [lastDeclareResult, playDeclarationSuccess, playDeclarationFail, updatePendingAskBatch]);
 
   useEffect(() => {
-    if (!roomCode || !canShowCards || !myPlayerId || !myHand.length || !takeOpeningDeal(roomCode)) return;
+    if (!openingDealPending.current || !canShowCards || !myPlayerId || !myHand.length) return;
+    openingDealPending.current = false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     setIsDealAnimating(true);
     playDealSound();
-  }, [roomCode, canShowCards, myPlayerId, myHand.length, playDealSound]);
+  }, [canShowCards, myPlayerId, myHand.length, playDealSound]);
 
   // Redirect to room lobby when rematch is accepted
   useEffect(() => {

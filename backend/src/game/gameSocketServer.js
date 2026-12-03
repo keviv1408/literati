@@ -3003,12 +3003,31 @@ function createGame(options) {
 
 const _openingDeals = new Set();
 
+const _applyOpeningTaunts = _serializeAction((roomCode, gs, recordings, db) => {
+  if (getGame(roomCode) !== gs || gs.status !== 'active') return;
+  for (const seat of recordings) {
+    const player = gs.players.find(p => p.playerId === seat.playerId);
+    player.customTaunts = seat.customTaunts;
+  }
+  broadcastStateUpdate(gs, undefined, 'game_players');
+  // Capture between moves, but let the first socket start its clock while the journal writes.
+  void persistGameState(gs, db).catch(error => console.warn('[game-ws] Could not save custom taunts:', error.message));
+});
+
+async function _loadOpeningTaunts(gs, db) {
+  const seats = await loadGameTaunts(gs.players.filter(player => !player.customTaunts), db);
+  const recordings = seats.filter(seat => seat.customTaunts);
+  if (recordings.length) await _applyOpeningTaunts(gs.roomCode, gs, recordings, db);
+}
+
 async function startGame(options, db) {
   const { roomCode } = options;
   if (_openingDeals.has(roomCode)) throw new Error('Another deal is already being saved');
   _openingDeals.add(roomCode);
   try {
-    return await _saveOpeningDeal(options, db);
+    const gs = await _saveOpeningDeal(options, db);
+    void _loadOpeningTaunts(gs, db).catch(error => console.warn('[game-ws] Could not load custom taunts:', error.message));
+    return gs;
   } finally {
     _openingDeals.delete(roomCode);
   }
@@ -3016,7 +3035,7 @@ async function startGame(options, db) {
 
 async function _saveOpeningDeal(options, db) {
   const seats = options.seats.some(seat => isRewardAvatar(seat.avatarId)) ? await validateGameAvatars(db, options.seats) : options.seats;
-  const gs = createGameState({ ...options, seats: await loadGameTaunts(seats, db) });
+  const gs = createGameState({ ...options, seats });
   const previous = getGame(options.roomCode);
   try {
     await persistGameState(gs, db);

@@ -290,6 +290,69 @@ beforeEach(() => {
 // Loading state
 // ---------------------------------------------------------------------------
 
+describe('GamePage lobby handoff', () => {
+  const room = { code: 'ABC123', player_count: 8, card_removal_variant: 'remove_2s' } as const;
+
+  it.each([false, true])('opens the authenticated socket on confirmation (guest %s), then looks up the room on re-entry', async isGuest => {
+    mockReconnect = {
+      status: 'ready', sessionId: 'p1', bearerToken: 'test-seat-token', isGuest,
+      displayName: 'Ada', errorMessage: null, retry: jest.fn(),
+    };
+    mockGetRoomByCode.mockReturnValue(new Promise(() => {}));
+    queueOpeningDeal(room);
+    const { unmount } = render(<GamePage params={makeParams(room.code)} />, { reactStrictMode: true });
+
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    const url = new URL(lastMockWsInstance!.url);
+    expect(url.pathname).toBe('/ws/game/ABC123');
+    expect(url.searchParams.get('token')).toBe('test-seat-token');
+    expect(url.searchParams.get('guestRecoveryKey')).toBe(isGuest ? mockGuestSession.sessionId : null);
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
+    act(() => sendWsMessage({ type: 'closing', code: 4003, reason: 'Player not in game' }));
+    expect(screen.getByTestId('game-already-started')).toBeVisible();
+
+    unmount();
+    lastMockWsInstance = null;
+    render(<GamePage params={makeParams(room.code)} />);
+    await waitFor(() => expect(mockGetRoomByCode).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('game-loading')).toBeVisible();
+    expect(lastMockWsInstance).toBeNull();
+  });
+
+  it('returns to the lobby if a rematch is waiting when the game socket opens', async () => {
+    queueOpeningDeal(room);
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('waiting') });
+    render(<GamePage params={makeParams(room.code)} />);
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    act(() => sendWsMessage({ type: 'closing', code: 4005, reason: 'Game not started' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/room/ABC123'));
+    expect(mockGetRoomByCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a superseded route while taking the handoff', async () => {
+    let resolveOldRoute!: (params: { 'room-id': string }) => void;
+    const oldRoute = new Promise<{ 'room-id': string }>(resolve => { resolveOldRoute = resolve; });
+    const { rerender } = render(<GamePage params={oldRoute} />);
+    queueOpeningDeal(room);
+    rerender(<GamePage params={makeParams(room.code)} />);
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    await act(async () => resolveOldRoute({ 'room-id': 'OLD123' }));
+    expect(new URL(lastMockWsInstance!.url).pathname).toBe('/ws/game/ABC123');
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
+  });
+
+  it('reads the room if the game disappears during the handoff', async () => {
+    queueOpeningDeal(room);
+    const { ApiError } = await import('@/lib/api');
+    mockGetRoomByCode.mockRejectedValue(new ApiError(404, 'Room not found'));
+    render(<GamePage params={makeParams(room.code)} />);
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
+    act(() => sendWsMessage({ type: 'closing', code: 4004, reason: 'Room not found' }));
+    expect(await screen.findByTestId('not-found-view')).toBeVisible();
+  });
+});
+
 describe('GamePage — loading state', () => {
   it('renders the loading spinner before the API resolves', async () => {
     // Keep the API pending indefinitely.
@@ -515,6 +578,7 @@ describe('GamePage — while the backend is down', () => {
       }
     };
 
+    await _advanceTime(0);
     await _advanceTime(999);
     expect(retry).not.toHaveBeenCalled();
     await _advanceTime(1);
@@ -1207,10 +1271,10 @@ function makeGameInit(
 
 describe('queued ask animations', () => {
   it('plays the queued opening deal once, even if the seat reconnects', async () => {
-    queueOpeningDeal('ABC123');
+    queueOpeningDeal({ code: 'ABC123', player_count: 6, card_removal_variant: 'remove_7s' });
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);
-    await screen.findByTestId('game-view');
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
     const init = makeGameInit('me', [makePlayer('me', 'Me', 1, 0), makePlayer('p2', 'Alice', 2, 1)]);
     act(() => { openWs(); sendWsMessage(init); });
     expect(playDealSound).toHaveBeenCalledTimes(1);

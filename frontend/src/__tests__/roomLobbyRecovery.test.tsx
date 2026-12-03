@@ -14,6 +14,7 @@ import { cacheCreatedRoom } from '@/components/CreateRoomModal';
 import { GuestProvider } from '@/contexts/GuestContext';
 import { trackEvent } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
+import { takeOpeningDeal } from '@/lib/openingDeal';
 import { saveToken } from '@/lib/backendSession';
 import { loadGuestSession, saveGuestSession } from '@/lib/guestSession';
 import { loadRoomMembership, saveRoomMembership } from '@/lib/roomMembership';
@@ -472,11 +473,16 @@ describe('room lobby controls', () => {
     await _renderLobby(humans);
     if (!fromHome) fireEvent.click(screen.getByTestId('start-game-btn'));
     expect(trackEvent).not.toHaveBeenCalled();
+    expect(takeOpeningDeal(ROOM.code)).toBeNull();
     const bots = Array.from({ length: 6 - humans.length }, (_, i) => ({ ..._player('b' + i, 'Bot', false), isBot: true }));
     mockRoster.players = [...humans, ...bots];
     mockLobbyStarting = true;
     _drive({ wsStatus: 'connected', stopCode: null });
     _drive({ wsStatus: 'connected', stopCode: null });
+    expect(mockRouter.push).toHaveBeenCalledWith('/game/ABC123');
+    expect(takeOpeningDeal(ROOM.code)).toEqual({
+      code: ROOM.code, player_count: ROOM.player_count, card_removal_variant: ROOM.card_removal_variant, status: 'in_progress',
+    });
     expect(jest.mocked(trackEvent).mock.calls).toEqual([['lobby_game_started', {
       player_count: 6, human_count: humans.length, bot_count: bots.length, started_from_home_with_bots: fromHome,
     }]]);

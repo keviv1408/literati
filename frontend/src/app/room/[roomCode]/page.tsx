@@ -299,10 +299,10 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   // host starts the game. The redirect goes to /game/<CODE> which is the
   // main game board page.
   useEffect(() => {
-    if (!lobbyStarting || !roomCode) return;
-    queueOpeningDeal(roomCode);
-    router.push(gamePath(roomCode));
-  }, [lobbyStarting, roomCode, router]);
+    if (!lobbyStarting || !room) return;
+    queueOpeningDeal(room);
+    router.push(gamePath(room.code));
+  }, [lobbyStarting, room, router]);
 
   useEffect(() => {
     if (!roomCode || !bearerToken || !myWsPlayer || wsStatus !== 'connected') return;
