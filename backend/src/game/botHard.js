@@ -3,6 +3,7 @@
 const { buildHalfSuitMap, TIEBREAKER_HALF_SUIT } = require('./halfSuits');
 const { getHand, getCardCount } = require('./gameState');
 const { chooseForcedDeclaration } = require('./botEndgameDeals');
+const { scorePartnerSignals } = require('./botHardSignals');
 
 function _minimum(gs, playerId, suit) {
   const evidence = gs.botHalfSuitPresence?.get(playerId);
@@ -118,6 +119,18 @@ function _recentPairLength(gs, botId, opponentId) {
   return length;
 }
 
+function _disclosureOnMiss(gs, botId, hand, group) {
+  const known = gs.botKnowledge?.get(botId);
+  const unlocated = group.filter(card => card.knownSeat < 0 && known?.get(card.id) !== false);
+  const concealed = unlocated.filter(card => hand.has(card.id)).length;
+  const newSuit = concealed > 0 && !_minimum(gs, botId, group[0].suit) &&
+    !group.some(card => hand.has(card.id) && card.knownSeat >= 0);
+  // Ruling out one of the last possible ranks discloses more of our hand.
+  const rankCost = concealed < unlocated.length ? Math.log2(unlocated.length / (unlocated.length - concealed)) : 0;
+  return group.map(card => (newSuit ? 0.5 : 0) +
+    (card.knownSeat < 0 && known?.get(card.id) !== false ? rankCost : 0));
+}
+
 function _signalProtectedSuit(gs, botId, hand, group, ownSuits, opponents, threats, repeats) {
   const knowledge = gs.botKnowledge?.get(botId);
   const missing = group.filter(card => !hand.has(card.id));
@@ -197,11 +210,13 @@ function decideHardMove(gs, botId, partialAsk = null) {
   }
 
   const repeats = players.map(p => _recentPairLength(gs, botId, p.playerId));
+  const signalScores = scorePartnerSignals(gs, bot, hand, cards);
   let best = null;
   let bestScore = -Infinity;
   let tied = 0;
   for (const { group, teamCount, ownCount } of ownSuits) {
-    for (const card of group) {
+    const disclosure = _disclosureOnMiss(gs, botId, hand, group);
+    for (const [index, card] of group.entries()) {
       if (hand.has(card.id) || (partialAsk?.cardId && partialAsk.cardId !== card.id)) continue;
       for (const seat of opponents) {
         const possible = card.holders.includes(seat);
@@ -210,8 +225,12 @@ function decideHardMove(gs, botId, partialAsk = null) {
         const chance = possible ? (certain ? 1 : card.chances.get(seat) ?? 1 / card.holders.length) : 0;
         const value = 2 + 0.22 * teamCount + 0.12 * ownCount + Number(teamCount === 5) +
           0.1 * Number(card.suit === TIEBREAKER_HALF_SUIT);
-        const cost = 1 + threats[seat] + 0.20 * Math.min(5, repeats[seat]);
-        const score = Number(certain) * 20 - Number(!possible) * 20 + chance * value - (1 - chance) * cost;
+        // Without evidence the opponent can ask back in this suit, privacy only breaks near ties.
+        const disclosureWeight = _minimum(gs, players[seat].playerId, card.suit) > 0 ? 0.16 : 1e-6;
+        const cost = 1 + threats[seat] + 0.20 * Math.min(5, repeats[seat]) + disclosureWeight * disclosure[index];
+        const signal = possible && !certain && !partialAsk
+          ? 0.25 * (signalScores.get(card.id) ?? 0) / (1 + threats[seat]) : 0;
+        const score = Number(certain) * 20 - Number(!possible) * 20 + chance * value - (1 - chance) * cost + signal;
         if (score < bestScore - 1e-9) continue;
         if (score > bestScore + 1e-9) tied = 0;
         tied++;

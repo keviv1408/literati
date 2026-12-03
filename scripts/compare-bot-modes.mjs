@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import bot from '../backend/src/game/botLogic.js';
 import { chooseBotAskContinuation } from '../backend/src/game/botAskBatch.js';
@@ -8,6 +10,7 @@ import { buildCardToHalfSuitMap } from '../backend/src/game/halfSuits.js';
 
 const modes = ['easy', 'medium', 'hard'];
 const variants = ['remove_7s', 'remove_8s', 'remove_2s'];
+const currentPolicy = { bot, chooseBotAskContinuation };
 
 // Match the soak runner's Mulberry32 deals on Node versions without TypeScript support.
 function _random(seed) {
@@ -63,7 +66,7 @@ function _pairRuns(history) {
   return { runs, longest };
 }
 
-function _playAsk(gs, playerId, move, stats, cardSuits, trace) {
+function _playAsk(gs, playerId, move, stats, cardSuits, trace, policy) {
   const { targetId, knownAskCardIds } = move;
   const attempted = [];
   let next = { cardId: move.cardId, isGuess: !knownAskCardIds?.length };
@@ -85,11 +88,11 @@ function _playAsk(gs, playerId, move, stats, cardSuits, trace) {
     if (trace) console.log(gs.lastMove);
     if (isGuess) break;
     assert(success, `Expected known card ${cardId} at seat ${targetId}`);
-    next = chooseBotAskContinuation(gs, playerId, targetId, attempted, knownAskCardIds);
+    next = policy.chooseBotAskContinuation(gs, playerId, targetId, attempted, knownAskCardIds);
   }
 }
 
-export function playGame(seed, team1Mode, team2Mode, trace = false) {
+export function playGame(seed, team1Mode, team2Mode, trace = false, teamPolicies = [null, currentPolicy, currentPolicy]) {
   assert(modes.includes(team1Mode) && modes.includes(team2Mode));
   const size = seed % 2 ? 6 : 8;
   const seats = Array.from({ length: size }, (_, seatIndex) => ({
@@ -109,11 +112,12 @@ export function playGame(seed, team1Mode, team2Mode, trace = false) {
     while (gs.status === 'active' && gs.moveHistory.length < 600) {
       const playerId = gs.currentTurnPlayerId;
       const team = teamOf(playerId);
+      const policy = teamPolicies[team];
       gs.botDifficulty = teamModes[team];
       const stats = teams[team];
-      const move = bot.decideBotMove(gs, playerId);
+      const move = policy.bot.decideBotMove(gs, playerId);
       if (move.action === 'ask') {
-        _playAsk(gs, playerId, move, stats, cardSuits, trace);
+        _playAsk(gs, playerId, move, stats, cardSuits, trace, policy);
       } else {
         assert.equal(move.action, 'declare');
         const { assignment, halfSuitId } = move;
@@ -127,15 +131,17 @@ export function playGame(seed, team1Mode, team2Mode, trace = false) {
         for (const id of newlyEliminated) {
           const eligible = teammates(id);
           if (!eligible.length) continue;
-          const eliminatedMode = teamModes[teamOf(id)];
-          const recipient = eliminatedMode === 'hard' ? bot.chooseBotTurnRecipient(gs, id, eligible, eliminatedMode) : eligible[0];
+          const eliminatedTeam = teamOf(id);
+          const eliminatedMode = teamModes[eliminatedTeam];
+          const recipient = eliminatedMode === 'hard'
+            ? teamPolicies[eliminatedTeam].bot.chooseBotTurnRecipient(gs, id, eligible, eliminatedMode) : eligible[0];
           assert(eligible.includes(recipient));
           gs.turnRecipients.set(id, recipient);
         }
         if (correct && gs.status === 'active' && teamModes[team] === 'hard') {
           const eligible = teammates(playerId);
           if (eligible.length) {
-            const next = bot.chooseBotTurnRecipient(gs, playerId, eligible, 'hard');
+            const next = policy.bot.chooseBotTurnRecipient(gs, playerId, eligible, 'hard');
             assert(eligible.includes(next));
             if (next !== playerId && eligible.includes(playerId)) stats.voluntaryPasses++;
             if (trace) console.log(`Claim by ${playerId}; next seat ${next} (eligible ${eligible.join(', ')})`);
@@ -157,8 +163,27 @@ export function playGame(seed, team1Mode, team2Mode, trace = false) {
   }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const [deals = '12', first, second] = process.argv.slice(2);
+function _run(args) {
+  if (args[0] === '--against') {
+    const [, checkout, count, start = '1'] = args;
+    const deals = Number(count);
+    const firstSeed = Number(start);
+    const end = firstSeed + deals;
+    assert(checkout && Number.isSafeInteger(deals) && deals > 0 &&
+      Number.isSafeInteger(firstSeed) && firstSeed > 0 && Number.isSafeInteger(end),
+      'Usage: --against <baseline checkout> <deal count> [first seed]');
+    const fromBaseline = createRequire(resolve(checkout, 'backend/package.json'));
+    const baseline = { bot: fromBaseline('./src/game/botLogic.js'), ...fromBaseline('./src/game/botAskBatch.js') };
+    for (let seed = firstSeed; seed < end; seed++) {
+      for (const candidateTeam of [1, 2]) {
+        const policies = candidateTeam === 1 ? [null, currentPolicy, baseline] : [null, baseline, currentPolicy];
+        const result = playGame(seed, 'hard', 'hard', false, policies);
+        console.log(JSON.stringify({ ...result, candidateTeam }));
+      }
+    }
+    return;
+  }
+  const [deals = '12', first, second] = args;
   assert(Number.isSafeInteger(+deals) && +deals > 0, 'Give a positive integer deal count');
   const firstModes = first ? [first] : modes;
   const secondModes = second ? [second] : modes;
@@ -168,3 +193,5 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     }
   }
 }
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) _run(process.argv.slice(2));
