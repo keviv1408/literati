@@ -847,7 +847,7 @@ describe('team signaling intent memory', () => {
     expect(move.botAskNarration).toEqual({ reason: 'known_holder' });
   });
 
-  it('mirrors a teammate\'s failed card ask before switching to a different card in the same suit', () => {
+  it('takes a known card from the chosen opponent before acting on a teammate’s uncertain signal', () => {
     const hands = new Map([
       ['p1', new Set(['8_h', '9_h'])],
       ['p2', new Set(['10_h'])],
@@ -863,12 +863,10 @@ describe('team signaling intent memory', () => {
 
     const move = decideBotMove(gs, 'p1');
     expect(move.action).toBe('ask');
-    expect(move.cardId).toBe('12_h');
-    expect(move.botAskNarration).toEqual({
-      reason: 'teammate_signal_followup',
-      sourcePlayerId: 'p2',
-      focusCardId: '12_h',
-    });
+    expect(move.targetId).toBe('p5');
+    expect(move.cardId).toBe('13_h');
+    expect(move.knownAskCardIds).toEqual(['13_h']);
+    expect(move.botAskNarration).toEqual({ reason: 'known_holder' });
   });
 
   it('only switches away from the teammate\'s signaled card once it already holds that card', () => {

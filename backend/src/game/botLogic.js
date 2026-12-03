@@ -1086,18 +1086,30 @@ function _findSignalAskInHalfSuits(gs, askerId, validOpponents, halfSuitIds, hal
  * Decide the next move for a bot player.
  *
  * Returns either:
- *   { action: 'ask', targetId, cardId }
+ *   { action: 'ask', targetId, cardId, knownAskCardIds? }
  *   { action: 'declare', halfSuitId, assignment: { [cardId]: playerId } }
  *   { action: 'pass' }   (fallback — should be rare)
  *
  * @param {Object} gs - GameState
  * @param {string} botId - The bot's player ID
- * @returns {{ action: string, targetId?: string, cardId?: string, halfSuitId?: string, assignment?: Object }}
+ * @returns {{ action: string, targetId?: string, cardId?: string, knownAskCardIds?: string[], halfSuitId?: string, assignment?: Object }}
  */
 function decideBotMove(gs, botId, difficulty = gs.botDifficulty) {
   if (difficulty === 'hard') return decideHardMove(gs, botId);
   if (difficulty === 'easy') return _decideEasyMove(gs, botId);
-  return _decideMediumMove(gs, botId);
+  const move = _decideMediumMove(gs, botId);
+  if (move.action !== 'ask') return move;
+
+  const suit = buildHalfSuitMap(gs.variant).get(cardHalfSuit(gs, move.cardId));
+  const hand = getHand(gs, botId);
+  const ordered = [move.cardId, ...suit.filter(card => card !== move.cardId)];
+  const knownAskCardIds = ordered.filter(card =>
+    !hand.has(card) && _getEffectiveKnowledge(gs, botId, move.targetId, card) === true);
+  if (!knownAskCardIds.length) return move;
+  if (knownAskCardIds[0] === move.cardId) return { ...move, knownAskCardIds };
+
+  // A teammate's signal can suggest a guess while the same opponent holds a proven card.
+  return { ...move, cardId: knownAskCardIds[0], knownAskCardIds, botAskNarration: { reason: 'known_holder' } };
 }
 
 function _decideEasyMove(gs, botId, partialAsk = null) {

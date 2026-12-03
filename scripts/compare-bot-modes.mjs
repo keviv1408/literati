@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import bot from '../backend/src/game/botLogic.js';
+import { chooseBotAskContinuation } from '../backend/src/game/botAskBatch.js';
 import engine from '../backend/src/game/gameEngine.js';
 import { createGameState, getPlayerTeam } from '../backend/src/game/gameState.js';
 import { buildCardToHalfSuitMap } from '../backend/src/game/halfSuits.js';
@@ -20,7 +21,7 @@ function _random(seed) {
 }
 
 function _stats() {
-  return { asks: 0, hits: 0, threatMisses: 0, declarations: 0, correct: 0, voluntaryPasses: 0 };
+  return { asks: 0, hits: 0, multiAsks: 0, finalGuesses: 0, threatMisses: 0, declarations: 0, correct: 0, voluntaryPasses: 0 };
 }
 
 function _threatSuits(gs, targetId, cardSuits) {
@@ -62,6 +63,32 @@ function _pairRuns(history) {
   return { runs, longest };
 }
 
+function _playAsk(gs, playerId, move, stats, cardSuits, trace) {
+  const { targetId, knownAskCardIds } = move;
+  const attempted = [];
+  let next = { cardId: move.cardId, isGuess: !knownAskCardIds?.length };
+  while (next) {
+    const { cardId, isGuess } = next;
+    const legal = engine.validateAsk(gs, playerId, targetId, cardId);
+    assert(legal.valid, legal.error);
+    assert.equal(cardSuits.get(cardId), cardSuits.get(move.cardId));
+    const threats = _threatSuits(gs, targetId, cardSuits);
+    const { success } = engine.applyAsk(gs, playerId, targetId, cardId);
+    bot.updateKnowledgeAfterAsk(gs, playerId, targetId, cardId, success);
+    bot.updateTeamIntentAfterAsk(gs, playerId, cardId, success);
+    attempted.push(cardId);
+    stats.asks++;
+    stats.hits += Number(success);
+    if (attempted.length === 2) stats.multiAsks++;
+    if (attempted.length > 1 && isGuess) stats.finalGuesses++;
+    if (!success && threats.length && !threats.includes(cardSuits.get(cardId))) stats.threatMisses++;
+    if (trace) console.log(gs.lastMove);
+    if (isGuess) break;
+    assert(success, `Expected known card ${cardId} at seat ${targetId}`);
+    next = chooseBotAskContinuation(gs, playerId, targetId, attempted, knownAskCardIds);
+  }
+}
+
 export function playGame(seed, team1Mode, team2Mode, trace = false) {
   assert(modes.includes(team1Mode) && modes.includes(team2Mode));
   const size = seed % 2 ? 6 : 8;
@@ -86,16 +113,7 @@ export function playGame(seed, team1Mode, team2Mode, trace = false) {
       const stats = teams[team];
       const move = bot.decideBotMove(gs, playerId);
       if (move.action === 'ask') {
-        const { cardId, targetId } = move;
-        const legal = engine.validateAsk(gs, playerId, targetId, cardId);
-        assert(legal.valid, legal.error);
-        const threats = _threatSuits(gs, targetId, cardSuits);
-        const { success } = engine.applyAsk(gs, playerId, targetId, cardId);
-        bot.updateKnowledgeAfterAsk(gs, playerId, targetId, cardId, success);
-        bot.updateTeamIntentAfterAsk(gs, playerId, cardId, success);
-        stats.asks++;
-        stats.hits += Number(success);
-        if (!success && threats.length && !threats.includes(cardSuits.get(cardId))) stats.threatMisses++;
+        _playAsk(gs, playerId, move, stats, cardSuits, trace);
       } else {
         assert.equal(move.action, 'declare');
         const { assignment, halfSuitId } = move;
@@ -124,8 +142,8 @@ export function playGame(seed, team1Mode, team2Mode, trace = false) {
             gs.currentTurnPlayerId = next;
           }
         }
+        if (trace) console.log(gs.lastMove);
       }
-      if (trace) console.log(gs.lastMove);
     }
     assert.equal(gs.status, 'completed',
       `Deal ${seed}, ${team1Mode} vs ${team2Mode}: still active after ${gs.moveHistory.length} moves. Last move: ${gs.lastMove}`);

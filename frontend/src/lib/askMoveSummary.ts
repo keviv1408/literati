@@ -44,37 +44,28 @@ export function advanceAskMoveBatch(
   result: AskResultPayload,
 ): AskMoveBatch {
   const { cardIds: requestedCardIds, hasExplicitBatch } = _getRequestedCardIds(result);
+  // A bot reveals its next rank only after the preceding asks have succeeded.
+  const extendsAttemptedCards = currentBatch && result.animation?.checkMs === 0 &&
+    currentBatch.successfulCardIds.length === currentBatch.requestedCardIds.length &&
+    requestedCardIds.at(-1) === result.cardId &&
+    _arraysEqual(currentBatch.successfulCardIds, requestedCardIds.slice(0, -1));
   const canAppend =
     currentBatch &&
     currentBatch.askerId === result.askerId &&
     currentBatch.targetId === result.targetId &&
     currentBatch.deniedCardIds.length === 0 &&
     !currentBatch.successfulCardIds.includes(result.cardId) &&
-    (
-      currentBatch.hasExplicitBatch || hasExplicitBatch
-        ? _arraysEqual(currentBatch.requestedCardIds, requestedCardIds)
-        : true
-    );
+    ((!currentBatch.hasExplicitBatch && !hasExplicitBatch) ||
+      _arraysEqual(currentBatch.requestedCardIds, requestedCardIds) || extendsAttemptedCards);
 
-  const nextBatch = canAppend
-    ? {
-        ...currentBatch,
-        requestedCardIds: [...currentBatch.requestedCardIds],
-        successfulCardIds: [...currentBatch.successfulCardIds],
-        deniedCardIds: [...currentBatch.deniedCardIds],
-      }
-    : {
-        askerId: result.askerId,
-        targetId: result.targetId,
-        requestedCardIds: [...requestedCardIds],
-        hasExplicitBatch,
-        successfulCardIds: [],
-        deniedCardIds: [],
-      };
-
-  if (!nextBatch.hasExplicitBatch && !nextBatch.requestedCardIds.includes(result.cardId)) {
-    nextBatch.requestedCardIds.push(result.cardId);
-  }
+  const nextBatch: AskMoveBatch = {
+    askerId: result.askerId,
+    targetId: result.targetId,
+    requestedCardIds: canAppend && !hasExplicitBatch ? [...currentBatch.requestedCardIds, result.cardId] : requestedCardIds,
+    hasExplicitBatch,
+    successfulCardIds: canAppend ? [...currentBatch.successfulCardIds] : [],
+    deniedCardIds: [],
+  };
 
   if (result.success) {
     nextBatch.successfulCardIds.push(result.cardId);
@@ -95,6 +86,7 @@ export function buildAskMoveSummary(
     : attemptedCardIds;
   const inProgress =
     requestedCardIds.length > attemptedCardIds.length &&
+    requestedCardIds.at(-1) !== lastResult.cardId &&
     lastResult.success &&
     lastResult.newTurnPlayerId === lastResult.askerId &&
     batch.deniedCardIds.length === 0;
