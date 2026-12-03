@@ -1,7 +1,9 @@
 'use strict';
 
 const { getSupabaseClient } = require('../db/supabase');
-const { decideBotMove } = require('../game/botLogic');
+const { decideBotMove, updateKnowledgeAfterAsk } = require('../game/botLogic');
+const { buildDeck } = require('../game/deck');
+const { applyAsk } = require('../game/gameEngine');
 const { createGameState } = require('../game/gameState');
 const { setGame, getGame, registerConnection, _clearAll } = require('../game/gameStore');
 const { scheduleBotTurnIfNeeded, sendGameInit, _cancelAskHandoff, cancelTurnTimer, cancelBotTimer } = require('../game/gameSocketServer');
@@ -56,6 +58,31 @@ describe('server-controlled multi-card asks', () => {
   async function _finishPlayback() {
     await jest.advanceTimersByTimeAsync(gs.askHandoff.playbackEndsAt - Date.now());
   }
+
+  it.each(['easy', 'medium', 'hard'])('%s takes back the two diamonds its opponent just won', async difficulty => {
+    gs.botDifficulty = difficulty;
+    decideBotMove.mockImplementation(jest.requireActual('../game/botLogic').decideBotMove);
+    gs.hands.set(bot, new Set(['10_d', '11_d', '12_d']));
+    gs.hands.set(opponent, new Set(['8_d', '2_h']));
+    gs.hands.set('seat4', new Set(['3_c']));
+    const placed = new Set([...gs.hands.values()].flatMap(hand => [...hand]));
+    buildDeck(gs.variant).filter(id => !placed.has(id)).forEach((card, i) => {
+      gs.hands.get(seats[1 + i % 5].playerId).add(card);
+    });
+    gs.currentTurnPlayerId = opponent;
+    for (const cardId of ['11_d', '12_d', '13_d']) {
+      const { success } = applyAsk(gs, opponent, bot, cardId);
+      updateKnowledgeAfterAsk(gs, opponent, bot, cardId, success);
+    }
+    expect(gs.currentTurnPlayerId).toBe(bot);
+    scheduleBotTurnIfNeeded(gs);
+    await jest.advanceTimersByTimeAsync(gs.botDelayMs);
+    await _finishPlayback();
+    const asks = _asks();
+    expect(asks.map(result => result.cardId).sort()).toEqual(['11_d', '12_d']);
+    expect(asks.every(result => result.targetId === opponent && result.success)).toBe(true);
+    expect(asks[1].batchCardIds).toEqual(asks.map(result => result.cardId));
+  });
 
   it.each([false, true])('keeps the final guess private until it is asked (success %s)', async success => {
     if (success) {
