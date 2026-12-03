@@ -182,6 +182,7 @@ it('discards late stats completion from a previous game', () => {
 
 it('keeps the ballot ready when the host retries a failed start claim', async () => {
   const gs = makeGame('ABC123');
+  gs.botDifficulty = 'hard';
   gs.status = 'completed';
   setGame(gs.roomCode, gs);
   const messages = [];
@@ -202,7 +203,9 @@ it('keeps the ballot ready when the host retries a failed start claim', async ()
     handleRematchInitiate(gs.roomCode, 'p1', approved.roundId),
   ]);
   expect(getGame(gs.roomCode).status).toBe('active');
-  expect(messages.filter(message => message.type === 'game_init')).toHaveLength(1);
+  expect(messages.filter(message => message.type === 'game_init')).toMatchObject([
+    { gameState: { botDifficulty: 'hard' } },
+  ]);
 });
 
 it('gives an absent rematch guest the full hold before a bot takes their seat', async () => {

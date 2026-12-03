@@ -460,6 +460,17 @@
     "player": "Jugador"
   },
   "lobby": {
+    "botDifficulty": "Dificultad de los bots",
+    "botLevels": {
+      "easy": "Fácil",
+      "medium": "Media",
+      "hard": "Difícil"
+    },
+    "botLevelHelp": {
+      "easy": "Busca cartas que ha visto hace poco.",
+      "medium": "Sigue las pistas de su equipo para completar medios palos.",
+      "hard": "Rastrea quién tiene cada carta y valora a quién darle el turno."
+    },
     "roomFull": "La sala está llena",
     "allSeatsTaken": "Todos los asientos de esta sala están ocupados.",
     "gameAlreadyStarted": "La partida ya empezó",

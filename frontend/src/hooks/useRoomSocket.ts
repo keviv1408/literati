@@ -47,6 +47,7 @@
  * sends 'you-were-kicked' to this client.
  */
 
+import { BOT_DIFFICULTIES, type BotDifficulty } from '@/types/game';
 import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { addKickedRoom } from '@/lib/kickedRooms';
@@ -191,7 +192,9 @@ export interface UseRoomSocketResult {
    * 'in_progress', and broadcasts 'lobby-starting' to all connected clients.
    * No-ops silently when the socket is not OPEN.
    */
-  startGame: () => boolean;
+  startGame: (botDifficulty?: BotDifficulty) => boolean;
+  rematchBotDifficulty?: BotDifficulty;
+  changeRematchBotDifficulty: (difficulty: BotDifficulty) => boolean;
   memoryHintsEnabled: boolean;
   hintsSaving: boolean;
   changeMemoryHints: (enabled: boolean) => void;
@@ -246,6 +249,7 @@ export function useRoomSocket({
 }: UseRoomSocketOptions): UseRoomSocketResult {
   const [wsStatus, setWsStatus] = useState<WsStatus>('idle');
   const [memoryHintsEnabled, setMemoryHintsEnabled] = useState(true);
+  const [rematchBotDifficulty, setRematchBotDifficulty] = useState<BotDifficulty>();
   const [hintsSaving, setHintsSaving] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState<boolean | null>(null);
   const [voiceSaving, setVoiceSaving] = useState(false);
@@ -273,6 +277,7 @@ export function useRoomSocket({
       setIsKicked(false);
       setLobbyTimer(null);
       setLobbyStarting(false);
+      setRematchBotDifficulty(undefined);
       setVoiceEnabled(null);
       setVoiceSaving(false);
       setLastError(null);
@@ -336,7 +341,13 @@ export function useRoomSocket({
             setLastError(null);
           }
           break;
+        case 'rematch_bot_difficulty_changed': {
+          const difficulty = BOT_DIFFICULTIES.find(mode => mode === msg.botDifficulty);
+          if (difficulty) setRematchBotDifficulty(difficulty);
+          break;
+        }
         case 'connected': {
+          setRematchBotDifficulty(BOT_DIFFICULTIES.find(mode => mode === msg.botDifficulty));
           setMemoryHintsEnabled(msg.memoryHintsEnabled !== false);
           setHintsSaving(false);
           setVoiceEnabled(typeof msg.voiceEnabled === 'boolean' ? msg.voiceEnabled : null);
@@ -576,8 +587,8 @@ export function useRoomSocket({
    * with the final seat list to all connected clients.
    * No-ops silently when the socket is not OPEN.
    */
-  const startGame = useCallback((): boolean => {
-    return socketRef.current?.send({ type: 'start_game' }) ?? false;
+  const startGame = useCallback((botDifficulty?: BotDifficulty): boolean => {
+    return socketRef.current?.send({ type: 'start_game', botDifficulty }) ?? false;
   }, []);
 
   return {
@@ -601,6 +612,12 @@ export function useRoomSocket({
     setAvatar,
     emit,
     startGame,
+    rematchBotDifficulty,
+    changeRematchBotDifficulty(difficulty) {
+      const sent = socketRef.current?.send({ type: 'set_rematch_bot_difficulty', botDifficulty: difficulty }) ?? false;
+      if (sent) setRematchBotDifficulty(difficulty);
+      return sent;
+    },
     lobbyTimer,
     lobbyStarting,
     lastError: lastError?.message ?? null,

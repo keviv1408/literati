@@ -101,6 +101,7 @@ function initRematch(roomCode, players, onTimeout, gameConfig = {}) {
     roomId:      gameConfig.roomId      ?? null,
     variant:     gameConfig.variant     ?? null,
     playerCount: gameConfig.playerCount ?? null,
+    botDifficulty: gameConfig.botDifficulty,
   });
 
   return getVoteSummary(code);
@@ -227,6 +228,7 @@ function getRematchGameConfig(roomCode) {
     roomId:      state.roomId,
     variant:     state.variant,
     playerCount: state.playerCount,
+    botDifficulty: state.botDifficulty,
     // Return a shallow copy of the players array so callers cannot mutate the store.
     players:     [...state.players],
   };

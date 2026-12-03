@@ -147,6 +147,7 @@ export default function Home() {
         bearerToken: account?.access_token,
         recoveryKey: guest?.sessionId ?? null,
         startWithBots: true,
+        botDifficulty: 'hard',
       });
       router.push(roomPath(room.code));
     } catch (error) {

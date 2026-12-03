@@ -241,6 +241,20 @@ describe('useRoomSocket', () => {
     expect(result.current.startGame()).toBe(true);
   });
 
+  it('sends a rematch difficulty update and reflects settings from other lobby sockets', () => {
+    const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
+    const ws = wsInstances[0];
+    expect(result.current.changeRematchBotDifficulty('easy')).toBe(false);
+    openSocket(ws);
+    sendMessage(ws, { type: 'connected', userId: 'p1', botDifficulty: 'hard' });
+    expect(result.current.rematchBotDifficulty).toBe('hard');
+    act(() => { expect(result.current.changeRematchBotDifficulty('easy')).toBe(true); });
+    expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ type: 'set_rematch_bot_difficulty', botDifficulty: 'easy' }));
+    expect(result.current.rematchBotDifficulty).toBe('easy');
+    sendMessage(ws, { type: 'rematch_bot_difficulty_changed', botDifficulty: 'medium' });
+    expect(result.current.rematchBotDifficulty).toBe('medium');
+  });
+
   it('keeps voice off until the server confirms a change and recovers from a rejected request', () => {
     const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
     openSocket(wsInstances[0]);

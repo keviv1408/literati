@@ -167,7 +167,7 @@ describe('Home entry points', () => {
     expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
   });
 
-  it('creates the bot game with the signed-in account even when a guest identity exists', async () => {
+  it('starts a Hard bot game with the signed-in account even when a guest identity exists', async () => {
     mockGuest = { displayName: 'Old guest', sessionId: 'old-key' };
     const account = jest.spyOn(Account, 'useAccount').mockReturnValue({
       session: { user: { id: 'account-id' }, access_token: 'account-token' } as Session,
@@ -199,7 +199,7 @@ describe('Home entry points', () => {
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play with bots' })); });
       expect(mockCreatePrivateLobby).toHaveBeenCalledWith(6, 'Ada', {
-        bearerToken: 'account-token', recoveryKey: null, startWithBots: true,
+        bearerToken: 'account-token', recoveryKey: null, startWithBots: true, botDifficulty: 'hard',
       });
       expect(mockPush).toHaveBeenCalledWith('/room/ABC123');
     } finally {

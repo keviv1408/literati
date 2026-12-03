@@ -456,6 +456,17 @@
     "player": "プレイヤー"
   },
   "lobby": {
+    "botDifficulty": "ボットの強さ",
+    "botLevels": {
+      "easy": "やさしい",
+      "medium": "ふつう",
+      "hard": "むずかしい"
+    },
+    "botLevelHelp": {
+      "easy": "最近見たカードを中心に探します。",
+      "medium": "味方の質問を手がかりに、ハーフスートをそろえます。",
+      "hard": "カードの持ち主を推理し、次に誰に手番を渡すかを考えます。"
+    },
     "roomFull": "ルームは満席です",
     "allSeatsTaken": "このルームの席はすべて埋まっています。",
     "gameAlreadyStarted": "対局はすでに始まっています",

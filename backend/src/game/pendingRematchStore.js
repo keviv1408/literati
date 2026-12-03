@@ -42,6 +42,7 @@
  * @property {PendingPlayerSettings[]} players       — full player roster from the finished game
  * @property {string}                  variant       — card-removal variant ('remove_2s'|…)
  * @property {number}                  playerCount   — 6 or 8
+ * @property {'easy'|'medium'|'hard'}   botDifficulty
  * @property {number}                  createdAt     — epoch ms when the snapshot was taken
  */
 
@@ -64,6 +65,7 @@ const _pending = new Map();
 function setPendingRematch(roomCode, settings) {
   _pending.set(roomCode.toUpperCase(), {
     ...settings,
+    botDifficulty: settings.botDifficulty ?? 'medium',
     createdAt: Date.now(),
   });
 }

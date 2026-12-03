@@ -28,8 +28,9 @@ const {
   generateUniqueRoomCode,
   generateInviteCode,
 } = require('../utils/roomCode');
-const { findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
+const { BOT_DIFFICULTIES, findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
 const { getGame } = require('../game/gameStore');
+const { getPendingRematch } = require('../game/pendingRematchStore');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const { roomClients, isLobbyFullFor, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
 const { requireAuth, extractBearerToken } = require('../middleware/auth');
@@ -594,6 +595,10 @@ router.get('/:code/blocklist', requireAuth, async (req, res) => {
  */
 router.post('/:code/start', requireAuth, async (req, res) => {
   const { code } = req.params;
+  const botDifficulty = req.body?.botDifficulty;
+  if (botDifficulty !== undefined && !BOT_DIFFICULTIES.includes(botDifficulty)) {
+    return res.status(400).json({ error: 'Choose an available bot difficulty.' });
+  }
 
   // ── Validate room code format ──────────────────────────────────────────────
   if (!code || typeof code !== 'string' || code.length !== 6) {
@@ -696,6 +701,7 @@ router.post('/:code/start', requireAuth, async (req, res) => {
       roomCode,
       roomId:      room.id,
       variant:     room.card_removal_variant,
+      botDifficulty: botDifficulty ?? getPendingRematch(roomCode)?.botDifficulty,
       memoryHintsEnabled: claimed.memory_hints_enabled,
       voiceEnabled: claimed.voice_enabled,
       playerCount,

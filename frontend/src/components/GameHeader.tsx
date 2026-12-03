@@ -127,6 +127,11 @@ export default function GameHeader({
             <div id="game-header-panel" className="header-panel" role="group" aria-label={t('game.GameHeader.gameControls')}>
               <LanguageControl />
               <MuteToggle className="header-menu-row" muted={muted} onToggle={onToggleMute} />
+              {gameState?.botDifficulty && (
+                <div className="header-menu-row">
+                  {t('lobby.botDifficulty')} <span className="menu-value">{t(`lobby.botLevels.${gameState.botDifficulty}`)}</span>
+                </div>
+              )}
               <label className="header-bot-speed">
                 <span><Translate i18nKey="game.botSpeed" values={{ count: delay / 1000 }} components={{ value: <span className="menu-value" data-testid="bot-speed-value" /> }} /></span>
                 <input type="range" min={MIN_BOT_DELAY_MS} max={MAX_BOT_DELAY_MS} step={1000} value={delay}

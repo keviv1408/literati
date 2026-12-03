@@ -34,6 +34,8 @@ const {
   isHalfSuitDeclared,
 } = require('./gameState');
 const { validateAsk, validateDeclaration } = require('./gameEngine');
+const { decideHardMove } = require('./botHard');
+const { chooseInformedClaimRecipient } = require('./botClaimRecipient');
 
 const TEAM_SIGNAL_MAX_STRENGTH = 6;
 const TEAM_SIGNAL_SUCCESS_BOOST = 3;
@@ -1092,7 +1094,102 @@ function _findSignalAskInHalfSuits(gs, askerId, validOpponents, halfSuitIds, hal
  * @param {string} botId - The bot's player ID
  * @returns {{ action: string, targetId?: string, cardId?: string, halfSuitId?: string, assignment?: Object }}
  */
-function decideBotMove(gs, botId) {
+function decideBotMove(gs, botId, difficulty = gs.botDifficulty) {
+  if (difficulty === 'hard') return decideHardMove(gs, botId);
+  if (difficulty === 'easy') return _decideEasyMove(gs, botId);
+  return _decideMediumMove(gs, botId);
+}
+
+function _decideEasyMove(gs, botId, partialAsk = null) {
+  const hand = getHand(gs, botId);
+  if (gs.status !== 'active' || gs.currentTurnPlayerId !== botId || !hand.size) {
+    return partialAsk ? null : { action: 'pass' };
+  }
+  const teamId = getPlayerTeam(gs, botId);
+  const teamPlayers = getTeamPlayers(gs, teamId);
+  const opponents = gs.players.filter(p => p.teamId !== teamId && getCardCount(gs, p.playerId) > 0);
+  const history = gs.moveHistory ?? [];
+  const recent = history.slice(-6);
+  const available = [];
+  const liveSuits = [...buildHalfSuitMap(gs.variant)].filter(([suit]) => !isHalfSuitDeclared(gs, suit));
+  const dangerous = new Set(opponents.filter(p => liveSuits.some(([suit]) =>
+    _getVisibleHalfSuitMinimumCount(gs, botId, p.playerId, suit) >= 3)).map(p => p.playerId));
+  const lastPair = recent.slice(-2);
+
+  for (const [suit, cards] of liveSuits) {
+    const ownCount = cards.filter(card => hand.has(card)).length;
+    if (!ownCount || (partialAsk && partialAsk.halfSuitId !== suit)) continue;
+    const teamCount = Math.max(_getVisibleTeamHalfSuitMinimumCount(gs, botId, teamPlayers, suit),
+      _getVisibleTeamHalfSuitCount(gs, botId, teamPlayers, suit));
+    if (!partialAsk && teamCount === cards.length) {
+      const assignments = _searchPublicAssignments(gs, botId, suit, cards, teamPlayers, {}, 2);
+      if (assignments.length === 1) return { action: 'declare', halfSuitId: suit, assignment: assignments[0] };
+      // Opponents cannot take a card back once our team owns the entire suit.
+      continue;
+    }
+    for (const { playerId } of opponents) {
+      const looping = lastPair.length === 2 && lastPair.every(m => m.type === 'ask' && !m.success &&
+        ((m.askerId === botId && m.targetId === playerId) || (m.askerId === playerId && m.targetId === botId)));
+      const shownCount = _getVisibleHalfSuitMinimumCount(gs, botId, playerId, suit);
+      const recentInterest = recent.some(m => m.type === 'ask' && m.askerId === playerId && cards.includes(m.cardId));
+      const weight = ownCount ** 2 * (1 + 5 * shownCount) * (recentInterest ? 3 : 1);
+      for (const card of cards) {
+        if (hand.has(card) || (partialAsk?.cardId && card !== partialAsk.cardId)) continue;
+        if (_isKnownMissing(gs, botId, playerId, card)) continue;
+        const obvious = _getKnown(gs, playerId, card) === true && recent.some(m =>
+          m.type === 'ask' && m.success && m.askerId === playerId && m.cardId === card);
+        available.push({
+          move: { action: 'ask', targetId: playerId, cardId: card },
+          obvious, weight,
+          priority: obvious ? 3 : (looping ? 0 : 1) + (dangerous.has(playerId) ? 0 : 1),
+        });
+      }
+    }
+  }
+  if (!available.length) return partialAsk ? null : _decideMediumMove(gs, botId);
+  const best = Math.max(...available.map(candidate => candidate.priority));
+  const choices = available.filter(candidate => candidate.priority === best);
+  let draw = Math.random() * choices.reduce((sum, candidate) => sum + candidate.weight, 0);
+  const chosen = choices.find(candidate => (draw -= candidate.weight) < 0) ?? choices.at(-1);
+  return _withBotAskNarration(chosen.move, chosen.obvious ? 'known_holder' : 'priority_guess');
+}
+
+function chooseBotTurnRecipient(gs, declarerId, eligibleIds, difficulty = gs.botDifficulty) {
+  const team = getPlayerTeam(gs, declarerId);
+  const eligible = eligibleIds.filter(id => getPlayerTeam(gs, id) === team && getCardCount(gs, id) > 0);
+  const incumbent = eligible.includes(gs.currentTurnPlayerId) ? gs.currentTurnPlayerId : eligible[0];
+  if (difficulty !== 'hard' || eligible.length < 2) return incumbent ?? null;
+
+  let best = incumbent;
+  let bestOpportunity = -1;
+  let bestLastTurn = Infinity;
+  const history = gs.moveHistory ?? [];
+  const liveSuits = [...buildHalfSuitMap(gs.variant)].filter(([suit]) => !isHalfSuitDeclared(gs, suit));
+  for (const id of eligible) {
+    // A teammate's hand stays private even when we choose who gets the turn.
+    const observer = id === declarerId ? declarerId : null;
+    let opportunity = 0;
+    for (const [suit, cards] of liveSuits) {
+      const held = _getVisibleHalfSuitMinimumCount(gs, observer, id, suit);
+      if (!held) continue;
+      const holders = cards.map(card => _getVisibleKnownHolder(gs, observer, card));
+      const knownSteals = holders.filter(holder => holder && getPlayerTeam(gs, holder) === 3 - team).length;
+      const canClaim = held === cards.length || holders.every(holder => holder && getPlayerTeam(gs, holder) === team);
+      const canSweep = held + knownSteals === cards.length;
+      const rank = canClaim ? 100 : canSweep ? 70 + knownSteals : knownSteals ? 30 + knownSteals + held : held;
+      opportunity = Math.max(opportunity, rank);
+    }
+    const lastTurn = history.findLastIndex(move => (move.askerId ?? move.declarerId) === id);
+    if (opportunity > bestOpportunity || (opportunity === bestOpportunity && lastTurn < bestLastTurn)) {
+      best = id;
+      bestOpportunity = opportunity;
+      bestLastTurn = lastTurn;
+    }
+  }
+  return chooseInformedClaimRecipient(gs, declarerId, eligible, best);
+}
+
+function _decideMediumMove(gs, botId) {
   const botTeam    = getPlayerTeam(gs, botId);
   const teammates  = getTeamPlayers(gs, botTeam).filter((p) => p.playerId !== botId);
   const opponents  = gs.players.filter((p) => getPlayerTeam(gs, p.playerId) !== botTeam);
@@ -1518,6 +1615,12 @@ function _completeAsk(gs, playerId, partial, halfSuitsMap) {
     return decideBotMove(gs, playerId);
   }
 
+  if (gs.botDifficulty === 'hard' || gs.botDifficulty === 'easy') {
+    const decide = gs.botDifficulty === 'hard' ? decideHardMove : _decideEasyMove;
+    const selected = decide(gs, playerId, partial);
+    if (selected) return selected;
+  }
+
   const botTeam        = getPlayerTeam(gs, playerId);
   const opponents      = gs.players.filter((p) => getPlayerTeam(gs, p.playerId) !== botTeam);
   const validOpponents = opponents.filter((p) => getCardCount(gs, p.playerId) > 0);
@@ -1608,6 +1711,7 @@ function _shuffle(arr) {
 
 module.exports = {
   decideBotMove,
+  chooseBotTurnRecipient,
   completeBotFromPartial,
   updateKnowledgeAfterAsk,
   updateKnowledgeAfterDeclaration,

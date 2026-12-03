@@ -14,6 +14,7 @@
  * display instantly without an additional API round-trip.
  */
 
+import type { BotDifficulty } from '@/types/game';
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import { t } from '@/lib/i18n';
@@ -47,17 +48,17 @@ export function getCreatedRoomCacheKey(code: string): string {
 }
 
 /** Persist a freshly created room to sessionStorage (tab-scoped). */
-export function cacheCreatedRoom(room: Room, startWithBots = false): void {
+export function cacheCreatedRoom(room: Room, startWithBots = false, botDifficulty?: BotDifficulty): void {
   if (typeof window === 'undefined') return;
   try {
-    sessionStorage.setItem(getCreatedRoomCacheKey(room.code), JSON.stringify(startWithBots ? { ...room, startWithBots } : room));
+    sessionStorage.setItem(getCreatedRoomCacheKey(room.code), JSON.stringify(startWithBots ? { ...room, startWithBots, botDifficulty } : room));
   } catch {
     // sessionStorage unavailable — non-fatal; lobby will fetch via API
   }
 }
 
 /** Read and clear the cached room (one-shot consumption). */
-export function consumeCreatedRoom(code: string): (Room & { startWithBots?: boolean }) | null {
+export function consumeCreatedRoom(code: string): (Room & { startWithBots?: boolean; botDifficulty?: BotDifficulty }) | null {
   if (typeof window === 'undefined') return null;
   const key = getCreatedRoomCacheKey(code);
   try {
@@ -70,17 +71,18 @@ export function consumeCreatedRoom(code: string): (Room & { startWithBots?: bool
   }
 }
 
-export async function createPrivateLobby(playerCount: 6 | 8, displayName: string, { bearerToken, recoveryKey, startWithBots = false }: {
+export async function createPrivateLobby(playerCount: 6 | 8, displayName: string, { bearerToken, recoveryKey, startWithBots = false, botDifficulty }: {
   bearerToken?: string;
   recoveryKey: string | null;
   startWithBots?: boolean;
+  botDifficulty?: BotDifficulty;
 }) {
   const { room } = await createRoom({ playerCount, cardRemovalVariant: 'remove_7s' }, displayName, bearerToken, recoveryKey);
   trackEvent('private_room_created', {
     player_count: room.player_count,
     card_removal_variant: room.card_removal_variant,
   });
-  cacheCreatedRoom(room, startWithBots);
+  cacheCreatedRoom(room, startWithBots, botDifficulty);
   return room;
 }
 
