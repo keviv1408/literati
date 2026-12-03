@@ -6,7 +6,7 @@ const { buildDeck } = require('../game/deck');
 const { applyAsk } = require('../game/gameEngine');
 const { createGameState } = require('../game/gameState');
 const { setGame, getGame, registerConnection, _clearAll } = require('../game/gameStore');
-const { scheduleBotTurnIfNeeded, sendGameInit, _cancelAskHandoff, cancelTurnTimer, cancelBotTimer } = require('../game/gameSocketServer');
+const { handleAskCard, scheduleBotTurnIfNeeded, sendGameInit, _cancelAskHandoff, cancelTurnTimer, cancelBotTimer } = require('../game/gameSocketServer');
 
 jest.mock('../db/supabase', () => ({ getSupabaseClient: jest.fn() }));
 jest.mock('../game/botLogic', () => ({ ...jest.requireActual('../game/botLogic'), decideBotMove: jest.fn() }));
@@ -94,12 +94,14 @@ describe('server-controlled multi-card asks', () => {
     }
   });
 
-  it.each(['medium', 'hard'])('%s takes back the two known diamonds as one multi-ask', async difficulty => {
+  it.each(['medium', 'hard'])('%s shows both publicly collected diamonds from the start of the takeback', async difficulty => {
     await _startDiamondTakeback(difficulty);
     const asks = _asks();
-    expect(asks.map(result => result.cardId).sort()).toEqual(['11_d', '12_d']);
+    const order = asks.map(result => result.cardId);
+    expect([...order].sort()).toEqual(['11_d', '12_d']);
     expect(asks.every(result => result.targetId === opponent && result.success)).toBe(true);
-    expect(asks[1].batchCardIds).toEqual(asks.map(result => result.cardId));
+    expect(asks.map(result => result.batchCardIds)).toEqual([order, order]);
+    expect(asks[0].animation.checkMs).toBeGreaterThan(0);
     expect(asks[1].animation.checkMs).toBe(0);
   });
 
@@ -120,12 +122,44 @@ describe('server-controlled multi-card asks', () => {
     expect(_asks()[2]).toMatchObject({ askerId: bot, targetId: opponent, cardId: '13_d',
       batchCardIds: ['11_d', '12_d', '13_d'], success });
     expect(_asks().slice(1).map(frame => frame.animation.checkMs)).toEqual([0, 0]);
+    expect(_asks()[2].animation.replyMs).toBeGreaterThanOrEqual(1000);
     await _finishPlayback();
     expect(_asks()).toHaveLength(3);
     expect(rpc).toHaveBeenCalledTimes(3);
     expect(decideBotMove).toHaveBeenCalledTimes(2);
     expect(gs.currentTurnPlayerId).toBe(success ? bot : opponent);
     expect([...gs.hands.get(bot)]).toEqual(success ? ['10_d', '11_d', '12_d', '13_d'] : ['10_d', '11_d', '12_d']);
+  });
+
+  it('extends the fan past a private deduction only once that rank has been asked', async () => {
+    gs.hands.get('seat3').delete('13_d');
+    gs.hands.get(opponent).add('13_d');
+    gs.botKnowledge.set(opponent, new Map([['11_d', true], ['13_d', true]]));
+    const order = ['11_d', '12_d', '13_d'];
+    await _start(order);
+    expect(_asks()[0].batchCardIds).toBeUndefined();
+    expect(JSON.stringify(_asks()[0])).not.toMatch(/12_d|13_d/);
+
+    await _finishPlayback();
+    expect(_asks()[1]).toMatchObject({ cardId: '12_d', batchCardIds: order, success: true });
+    expect(_asks()[1].animation.replyMs).toBeGreaterThanOrEqual(1000);
+    await _finishPlayback();
+    expect(_asks()[2]).toMatchObject({ cardId: '13_d', batchCardIds: order, success: true });
+    expect(_asks()[2].animation.replyMs).toBeLessThan(_asks()[1].animation.replyMs);
+  });
+
+  it('holds the announced ranks when a human reclaims the bot seat during playback', async () => {
+    const order = ['11_d', '12_d'];
+    gs.botKnowledge.set(opponent, new Map(order.map(card => [card, true])));
+    await _start(order);
+    expect(_asks()[0].batchCardIds).toEqual(order);
+    gs.players[0].isBot = false;
+    await handleAskCard(roomCode, bot, opponent, order[1], order, ws);
+    expect(frames.at(-1)).toMatchObject({ type: 'error', code: 'ASK_RESOLVING' });
+    await _finishPlayback();
+    expect(_asks()).toHaveLength(1);
+    expect(gs.hands.get(opponent).has(order[1])).toBe(true);
+    expect(gs.askHandoff).toBeUndefined();
   });
 
   it.each([true, false])('keeps an uncertain opening ask to one card (success %s)', async success => {
@@ -162,7 +196,10 @@ describe('server-controlled multi-card asks', () => {
   });
 
   it.each(['miss', 'empty target', 'reclaimed seat'])('cancels unplayed cards on %s', async reason => {
-    if (reason === 'miss') gs.hands.get(opponent).delete('11_d');
+    if (reason === 'miss') {
+      gs.hands.get(opponent).delete('11_d');
+      gs.botKnowledge.set(opponent, new Map([['12_d', true]]));
+    }
     if (reason === 'empty target') gs.hands.set(opponent, new Set(['11_d']));
     await _start();
     if (reason === 'reclaimed seat') gs.players[0].isBot = false;
