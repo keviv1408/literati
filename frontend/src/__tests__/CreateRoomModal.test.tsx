@@ -70,13 +70,18 @@ const MOCK_ROOM: Room = {
 
 function renderModal(props: Partial<React.ComponentProps<typeof CreateRoomModal>> = {}) {
   const onClose = jest.fn();
+  const onHostConflict = jest.fn();
   return {
     onClose,
+    onHostConflict,
     ...render(
       <CreateRoomModal
         open={true}
         displayName="TestPlayer"
         onClose={onClose}
+        canCreate
+        confirmLeaveSeat={false}
+        onHostConflict={onHostConflict}
         {...props}
       />
     ),
@@ -188,7 +193,7 @@ describe('CreateRoomModal — form phase', () => {
       expect(screen.getByRole('alert')).toBeDefined();
       expect(screen.getByText('Server error')).toBeDefined();
     });
-    const props = { displayName: 'TestPlayer', onClose };
+    const props = { displayName: 'TestPlayer', onClose, canCreate: true, confirmLeaveSeat: false, onHostConflict: jest.fn() };
     rerender(<CreateRoomModal {...props} open={false} />);
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(<CreateRoomModal {...props} open />);
@@ -220,35 +225,18 @@ describe('CreateRoomModal lobby entry', () => {
 // ---------------------------------------------------------------------------
 
 describe('CreateRoomModal — 409 conflict', () => {
-  it('navigates to the lobby when 409 contains an existing waiting room', async () => {
-    mockCreateRoom.mockRejectedValueOnce(
-      new ApiError(409, 'Conflict', {
-        existingRoom: { code: 'EXIST1', status: 'waiting' },
-      })
-    );
-    const { onClose } = renderModal();
-    await act(async () => {
-      fireEvent.click(screen.getByText('Create Room'));
-    });
-    await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith('/room/EXIST1');
-      expect(onClose).toHaveBeenCalled();
-    });
-  });
-
-  it('navigates to the game when 409 contains an in-progress room', async () => {
-    mockCreateRoom.mockRejectedValueOnce(
-      new ApiError(409, 'Conflict', {
-        existingRoom: { code: 'EXIST1', status: 'in_progress' },
-      })
-    );
-    const { onClose } = renderModal();
-    await act(async () => {
-      fireEvent.click(screen.getByText('Create Room'));
-    });
-    await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith('/game/EXIST1');
-      expect(onClose).toHaveBeenCalled();
-    });
+  it.each([
+    ['waiting', 'lobby'],
+    ['in_progress', 'game'],
+  ])('offers the existing %s room without navigating', async (status, destination) => {
+    mockPush.mockClear();
+    mockCreateRoom.mockRejectedValueOnce(new ApiError(409, 'Conflict', {
+      existingRoom: { code: 'EXIST1', status },
+    }));
+    const { onClose, onHostConflict } = renderModal();
+    fireEvent.click(screen.getByRole('button', { name: 'Create Room' }));
+    await waitFor(() => expect(onHostConflict).toHaveBeenCalledWith({ code: 'EXIST1', destination }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });

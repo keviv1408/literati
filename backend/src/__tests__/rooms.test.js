@@ -49,6 +49,7 @@ describe('POST /api/rooms', () => {
   let app;
   let mockSupabase;
   let originalFrontendUrl;
+  let generateRoomCode;
 
   beforeEach(() => {
     originalFrontendUrl = process.env.FRONTEND_URL;
@@ -61,12 +62,14 @@ describe('POST /api/rooms', () => {
     // Re-set mock after module reset
     const { _setSupabaseClient: set } = require('../db/supabase');
     set(mockSupabase);
+    generateRoomCode = jest.spyOn(require('../utils/roomCode'), 'generateRoomCode');
     app = require('../index');
   });
 
   afterEach(() => {
     if (originalFrontendUrl === undefined) delete process.env.FRONTEND_URL;
     else process.env.FRONTEND_URL = originalFrontendUrl;
+    generateRoomCode.mockRestore();
     jest.clearAllMocks();
     const { _clearStore } = require('../sessions/guestSessionStore');
     _clearStore();
@@ -214,17 +217,6 @@ describe('POST /api/rooms', () => {
       error: null,
     });
 
-    // Existing active room check: none found
-    mockSupabase._chain.maybeSingle
-      .mockResolvedValueOnce({ data: null, error: null }) // uniqueness check
-      .mockResolvedValueOnce({ data: null, error: null }); // existing room check
-
-    // Room code uniqueness: no collision
-    mockSupabase._chain.maybeSingle.mockResolvedValueOnce({
-      data: null,
-      error: null,
-    });
-
     // Insert: returns the new room
     mockSupabase._chain.single.mockResolvedValueOnce({
       data: fakeRoom,
@@ -238,6 +230,9 @@ describe('POST /api/rooms', () => {
       .set('Authorization', 'Bearer valid-token')
       .send({ playerCount: 6, cardRemovalVariant: 'remove_7s' });
 
+    expect(mockSupabase.from.mock.calls).toEqual([['rooms'], ['rooms']]);
+    expect(mockSupabase._chain.limit).toHaveBeenCalledWith(1);
+    expect(mockSupabase._chain.insert).toHaveBeenCalledTimes(1);
     expect(res.status).toBe(201);
     expect(res.body).toHaveProperty('room');
     expect(res.body.room.host_user_id).toBe(fakeUserId);
@@ -252,13 +247,63 @@ describe('POST /api/rooms', () => {
     expect(res.body.inviteLink).toBe('https://literationline.com/room/ABC123');
   });
 
+  describe('inserting the room', () => {
+    const collision = { code: '23505', message: 'duplicate key value violates unique constraint "rooms_code_unique"' };
+    const createRoom = () => request(app).post('/api/rooms')
+      .set('Authorization', 'Bearer valid-token')
+      .send({ playerCount: 6, cardRemovalVariant: 'remove_7s' });
+
+    beforeEach(() => {
+      mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'host' } } });
+    });
+
+    it('stops before inserting if the active host check fails', async () => {
+      mockSupabase._chain.limit.mockResolvedValue({ error: { message: 'could not read rooms' } });
+
+      const res = await createRoom();
+
+      expect(res.status).toBe(500);
+      expect(res.body.error).toBe('Failed to validate room eligibility');
+      expect(mockSupabase._chain.insert).not.toHaveBeenCalled();
+    });
+
+    it('inserts with a fresh code after a collision and returns the winning room', async () => {
+      generateRoomCode.mockReturnValueOnce('AAAAAA').mockReturnValueOnce('BBBBBB');
+      const chain = mockSupabase._chain;
+      chain.single
+        .mockResolvedValueOnce({ error: collision })
+        .mockResolvedValueOnce({ data: { code: 'BBBBBB' } });
+
+      const res = await createRoom();
+
+      expect(res.status).toBe(201);
+      expect(res.body.room.code).toBe('BBBBBB');
+      expect(res.body.inviteLink).toMatch(/\/room\/BBBBBB$/);
+      expect(chain.insert.mock.calls.map(([room]) => room.code)).toEqual(['AAAAAA', 'BBBBBB']);
+      expect(chain.limit).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [collision, 10, 'Failed to generate room code'],
+      [{ code: '23505', message: 'duplicate key value violates unique constraint "rooms_invite_code_unique"' }, 1, 'Failed to create room'],
+      [{ code: '42501', message: 'permission denied' }, 1, 'Failed to create room'],
+    ])('handles %j after %i insert(s)', async (error, attempts, message) => {
+      mockSupabase._chain.single.mockResolvedValue({ error });
+
+      const res = await createRoom();
+
+      expect(res.status).toBe(500);
+      expect(res.body.error).toBe(message);
+      expect(mockSupabase._chain.insert).toHaveBeenCalledTimes(attempts);
+    });
+  });
+
   it('insert payload includes only the player invite code', async () => {
     const fakeUserId = 'user-insert-check';
     mockSupabase.auth.getUser.mockResolvedValue({
       data: { user: { id: fakeUserId } },
       error: null,
     });
-    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: null, error: null });
     mockSupabase._chain.single.mockResolvedValue({
       data: {
         id: 'room-id',
@@ -419,7 +464,6 @@ describe('POST /api/rooms', () => {
   it('stores a guest host in host_guest_id and leaves host_user_id null', async () => {
     const { createGuestSession } = require('../sessions/guestSessionStore');
     const { token, session } = createGuestSession('Guest Host');
-    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: null, error: null });
     mockSupabase._chain.single.mockResolvedValueOnce({
       data: { id: 'guest-room-id', code: 'GUEST1', host_user_id: null, host_guest_id: session.sessionId },
       error: null,
@@ -442,7 +486,6 @@ describe('POST /api/rooms', () => {
       data: { user: { id: fakeUserId } },
       error: null,
     });
-    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: null, error: null });
     mockSupabase._chain.single.mockResolvedValueOnce({
       data: { id: 'room-id', code: 'AABBCC', host_user_id: fakeUserId, host_guest_id: null },
       error: null,
@@ -506,7 +549,6 @@ describe('POST /api/rooms', () => {
     const { createGuestSession } = require('../sessions/guestSessionStore');
     const { token, session } = createGuestSession('Guest Host');
     mockSupabase._chain.limit.mockResolvedValueOnce({ data: [], error: null });
-    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: null, error: null });
     mockSupabase._chain.single.mockResolvedValueOnce({
       data: { id: 'new-guest-room-id', code: 'NEW123', host_user_id: null, host_guest_id: session.sessionId },
       error: null,
@@ -532,8 +574,6 @@ describe('POST /api/rooms', () => {
         data: { user: { id: 'user-' + variant } },
         error: null,
       });
-      mockSupabase._chain.maybeSingle
-        .mockResolvedValue({ data: null, error: null });
       mockSupabase._chain.single.mockResolvedValue({
         data: {
           id: 'room-id',
@@ -567,7 +607,6 @@ describe('POST /api/rooms', () => {
       data: { user: { id: userId } },
       error: null,
     });
-    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: null, error: null });
     mockSupabase._chain.single.mockResolvedValue({
       data: {
         id: 'room-id',

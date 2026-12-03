@@ -24,7 +24,7 @@ const roomCreationLimiter = rateLimit({
 });
 const { getSupabaseClient } = require('../db/supabase');
 const {
-  generateUniqueRoomCode,
+  generateRoomCode,
   generateInviteCode,
 } = require('../utils/roomCode');
 const { BOT_DIFFICULTIES, findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
@@ -41,6 +41,8 @@ const {
 } = require('../rooms/roomBlocklist');
 const { toPublicSeat } = require('../game/gameInitService');
 const roomHost = require('../rooms/roomHost');
+
+const MAX_ROOM_CODE_ATTEMPTS = 10;
 
 function isRoomHost(room, user) {
   return roomHost.isRoomHost(room, user.isGuest ? user.sessionId : user.id);
@@ -253,43 +255,44 @@ router.post('/', roomCreationLimiter, requireAuth, async (req, res) => {
     return res.status(500).json({ error: 'Internal server error' });
   }
 
-  // ── Generate unique room code + secure tokens ────────────────────────────────
-  let roomCode;
-  let inviteCode;
-  try {
-    roomCode = await generateUniqueRoomCode(supabase);
-    inviteCode = generateInviteCode();
-  } catch (err) {
-    console.error('Error generating room code or tokens:', err);
-    return res.status(500).json({ error: 'Failed to generate room code' });
-  }
-
-  // ── Persist room to Supabase ─────────────────────────────────────────────────
-  try {
-    const { data: room, error: insertError } = await supabase
-      .from('rooms')
-      .insert({
-        code: roomCode,
-        invite_code: inviteCode,
-        ...hostIds,
-        player_count: Number(playerCount),
-        card_removal_variant: cardRemovalVariant,
-        status: ROOM_STATUS.WAITING,
-      })
-      .select('id, code, invite_code, host_user_id, host_guest_id, player_count, card_removal_variant, status, created_at, updated_at')
-      .single();
-
-    if (insertError) {
-      console.error('Error inserting room:', insertError);
-      return res.status(500).json({ error: 'Failed to create room' });
+  for (let attempt = 0; attempt < MAX_ROOM_CODE_ATTEMPTS; attempt++) {
+    let roomCode;
+    let inviteCode;
+    try {
+      roomCode = generateRoomCode();
+      inviteCode = generateInviteCode();
+    } catch (err) {
+      console.error('Error generating room code or tokens:', err);
+      return res.status(500).json({ error: 'Failed to generate room code' });
     }
 
-    // ── Build convenience URLs for the host ────────────────────────────────────
-    return res.status(201).json({ room, inviteLink: _inviteLink(room.code) });
-  } catch (err) {
-    console.error('Unexpected error creating room:', err);
-    return res.status(500).json({ error: 'Internal server error' });
+    try {
+      const { data: room, error } = await supabase
+        .from('rooms')
+        .insert({
+          code: roomCode,
+          invite_code: inviteCode,
+          ...hostIds,
+          player_count: Number(playerCount),
+          card_removal_variant: cardRemovalVariant,
+          status: ROOM_STATUS.WAITING,
+        })
+        .select('id, code, invite_code, host_user_id, host_guest_id, player_count, card_removal_variant, status, created_at, updated_at')
+        .single();
+
+      if (error?.code === '23505' && error.message?.includes('"rooms_code_unique"')) continue;
+      if (error) {
+        console.error('Error inserting room:', error);
+        return res.status(500).json({ error: 'Failed to create room' });
+      }
+      return res.status(201).json({ room, inviteLink: _inviteLink(room.code) });
+    } catch (err) {
+      console.error('Unexpected error creating room:', err);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
   }
+  console.error(`Unable to generate unique room code after ${MAX_ROOM_CODE_ATTEMPTS} attempts`);
+  return res.status(500).json({ error: 'Failed to generate room code' });
 });
 
 router.get('/active', (_req, res) => res.sendStatus(404));

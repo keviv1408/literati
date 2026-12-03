@@ -394,6 +394,7 @@
   },
   "home": {
     "tagline": "Remember who took the card.<break/><emphasis>Ask for it back.</emphasis>",
+    "resumeGame": "Resume game · {{code}}",
     "returnGame": "Return to game · {{code}}",
     "returnRoom": "Return to lobby · {{code}}",
     "returnHostedLobby": "Return to hosted lobby · {{code}}",

@@ -399,6 +399,7 @@
   },
   "home": {
     "tagline": "Lembre quem pegou a carta.<break/><emphasis>Peça de volta.</emphasis>",
+    "resumeGame": "Retomar a partida · {{code}}",
     "returnGame": "Voltar à partida · {{code}}",
     "returnRoom": "Voltar à sala de espera · {{code}}",
     "returnHostedLobby": "Voltar à sala que você organiza · {{code}}",

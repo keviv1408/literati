@@ -45,6 +45,7 @@ import NotFoundPage from '@/components/NotFoundPage';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import { abandonLobby, getRoomByCode, ApiError } from '@/lib/api';
 import { createApiErrorReport } from '@/lib/apiErrorReport';
+import { takeCreatedRoomSession, type CreatedRoomSession } from '@/lib/createdRoomSession';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
 import { trackEvent } from '@/lib/analytics';
@@ -96,35 +97,33 @@ function _closedLobbyMessage(status: Room['status'] | undefined, stopCode: numbe
 
 export default function RoomLobbyPage({ params }: PageProps) {
   const retired = isRetiredRoomLink(useSearchParams());
-  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [entry, setEntry] = useState<{ roomCode: string; hostSession: CreatedRoomSession | null } | null>(null);
   useEffect(() => {
     if (retired) return;
     let current = true;
     params.then(({ roomCode: code }) => {
-      if (current) setRoomCode(code.toUpperCase());
+      if (!current) return;
+      const roomCode = code.toUpperCase();
+      setEntry({ roomCode, hostSession: takeCreatedRoomSession(roomCode) });
     });
     return () => { current = false; };
   }, [params, retired]);
   if (retired) return <NotFoundPage />;
-  return roomCode === null ? null : <PlayerLobby key={roomCode} roomCode={roomCode} />;
+  return entry && <PlayerLobby key={entry.roomCode} {...entry} />;
 }
 
-function PlayerLobby({ roomCode }: { roomCode: string }) {
+function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession: CreatedRoomSession | null }) {
   useLanguage();
   useCardDeck();
   const router = useRouter();
 
-  // ── Session validation / auto-reconnect ────────────────────────
-  // useReconnect validates the stored session (guest bearer token or Supabase
-  // JWT) against the backend before the WebSocket can connect. This prevents
-  // the socket hook from attempting a connection with a stale or expired token.
   const {
     status: reconnectStatus,
     sessionId: reconnectSessionId,
     bearerToken: baseToken,
     errorMessage: reconnectError,
     retry: retryReconnect,
-  } = useReconnect();
+  } = useReconnect(hostSession);
 
   const { setGuestName } = useGuest();
   const abandonDialog = useRef<HTMLDialogElement>(null);

@@ -52,6 +52,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
 import { clearToken, getCachedToken } from '@/lib/backendSession';
+import type { CreatedRoomSession } from '@/lib/createdRoomSession';
 import { getGuestBearerToken, validateSession, ApiError, type MeResponse } from '@/lib/api';
 import { ignoreRetryFailure } from '@/lib/apiErrorReport';
 
@@ -110,18 +111,33 @@ const _EMPTY_SESSION = {
   errorMessage: null,
 };
 
-export function useReconnect(): ReconnectResult {
+export function useReconnect(createdHost: CreatedRoomSession | null = null): ReconnectResult {
   useLanguage();
   const { session: account, loading: accountLoading } = useAccount();
   const { guestSession } = useGuest();
   const accountToken = account?.access_token;
   const identity = accountToken && account?.user.id ? account.user.id : guestSession;
-  const [source, setSource] = useState({ identity, accountToken });
-  const [validated, setValidated] = useState<Omit<ReconnectResult, 'retry'> | null>(null);
+  const [source, setSource] = useState(() => ({
+    identity,
+    accountToken,
+    fromCreate: !!createdHost && !accountLoading && (typeof identity === 'string'
+      ? createdHost.sessionId === identity && createdHost.bearerToken === accountToken
+      : !!identity && createdHost.recoveryKey === identity.sessionId && createdHost.displayName === identity.displayName),
+  }));
+  const [validated, setValidated] = useState<Omit<ReconnectResult, 'retry'> | null>(() =>
+    source.fromCreate && createdHost ? {
+      status: 'ready',
+      sessionId: createdHost.sessionId,
+      bearerToken: createdHost.bearerToken,
+      displayName: createdHost.displayName,
+      isGuest: typeof identity !== 'string',
+      errorMessage: null,
+    } : null
+  );
   const [retryCounter, setRetryCounter] = useState(0);
 
   if (source.identity !== identity || source.accountToken !== accountToken) {
-    setSource({ identity, accountToken });
+    setSource({ identity, accountToken, fromCreate: false });
     // Keep a verified account connected while its replacement token is validated.
     if (source.identity !== identity || validated?.status !== 'ready') setValidated(null);
   }
@@ -132,7 +148,7 @@ export function useReconnect(): ReconnectResult {
   }, []);
 
   useEffect(() => {
-    if (accountLoading || !identity) return;
+    if (accountLoading || !identity || (source.fromCreate && retryCounter === 0)) return;
     let cancelled = false;
 
     if (typeof identity === 'string') {
@@ -208,7 +224,7 @@ export function useReconnect(): ReconnectResult {
     }
 
     return () => { cancelled = true; };
-  }, [accountLoading, identity, accountToken, retryCounter]);
+  }, [accountLoading, identity, accountToken, retryCounter, source.fromCreate]);
 
   if (accountLoading) return { ..._EMPTY_SESSION, status: 'loading', retry };
   if (!identity || (typeof identity !== 'string' && !identity.displayName)) {

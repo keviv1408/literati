@@ -42,7 +42,8 @@ export interface Room {
    * Present on all GET /api/rooms/:code responses and the POST 201 response.
    */
   invite_code: string;
-  host_user_id: string;
+  host_user_id: string | null;
+  host_guest_id?: string | null;
   player_count: 6 | 8;
   card_removal_variant: CardRemovalVariant;
   status: RoomStatus;

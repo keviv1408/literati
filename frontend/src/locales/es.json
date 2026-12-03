@@ -398,6 +398,7 @@
   },
   "home": {
     "tagline": "Recuerda quién se llevó la carta.<break/><emphasis>Pídela de vuelta.</emphasis>",
+    "resumeGame": "Reanudar la partida · {{code}}",
     "returnGame": "Volver a la partida · {{code}}",
     "returnRoom": "Volver a la sala de espera · {{code}}",
     "returnHostedLobby": "Volver a la sala que creaste · {{code}}",

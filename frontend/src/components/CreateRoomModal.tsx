@@ -29,8 +29,8 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { createRoom, ApiError } from '@/lib/api';
-import { gamePath, roomPath } from '@/lib/appPaths';
+import { createRoom, ApiError, type ReturningRoom } from '@/lib/api';
+import { roomPath } from '@/lib/appPaths';
 import { trackEvent } from '@/lib/analytics';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
@@ -95,26 +95,25 @@ interface CreateRoomModalProps {
   displayName: string;
   /** Called when the modal should be hidden (cancel or post-success). */
   onClose: () => void;
-}
-
-function getExistingRoomPath(existingRoom: {
-  code: string;
-  status?: RoomStatus;
-}): string {
-  return existingRoom.status === 'in_progress'
-    ? gamePath(existingRoom.code)
-    : roomPath(existingRoom.code);
+  canCreate: boolean;
+  confirmLeaveSeat: boolean;
+  onHostConflict: (room: ReturningRoom | null) => void;
+  children?: React.ReactNode;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function CreateRoomModal({ open, displayName, onClose }: CreateRoomModalProps) {
-  return open ? <CreateRoomForm displayName={displayName} onClose={onClose} /> : null;
+export default function CreateRoomModal({ open, ...props }: CreateRoomModalProps) {
+  return open ? <CreateRoomForm {...props} /> : null;
 }
 
 function CreateRoomForm({
   displayName,
   onClose,
+  canCreate,
+  confirmLeaveSeat,
+  onHostConflict,
+  children,
 }: Omit<CreateRoomModalProps, 'open'>) {
   const router = useRouter();
   const { session: account } = useAccount();
@@ -148,7 +147,8 @@ function CreateRoomForm({
   const handleSubmit = useCallback(
     async (e: FormEvent) => {
       e.preventDefault();
-      if (isSubmitting) return;
+      if (isSubmitting || !canCreate) return;
+      if (confirmLeaveSeat && !window.confirm(t('home.createAnotherRoomAndLeaveYourCurrent'))) return;
 
       setError(null);
       setIsSubmitting(true);
@@ -163,18 +163,11 @@ function CreateRoomForm({
       } catch (err) {
         if (err instanceof ApiError) {
           if (err.status === 409) {
-            // Host already has an active room — route to lobby or game based
-            // on the current room status.
-            const existing = (err.body as {
-              existingRoom?: { code: string; status?: RoomStatus };
-            })
-              ?.existingRoom;
-            if (existing?.code) {
-              onClose();
-              router.push(getExistingRoomPath(existing));
-              return;
-            }
-            setError(() => t('rooms.youAlreadyHaveAnActiveRoomRejoin'));
+            const existing = (err.body as { existingRoom?: { code: string; status?: RoomStatus } })?.existingRoom;
+            onHostConflict(existing?.code ? {
+              code: existing.code,
+              destination: existing.status === 'in_progress' ? 'game' : 'lobby',
+            } : null);
           } else {
             setError(() => playerError(err));
           }
@@ -184,7 +177,7 @@ function CreateRoomForm({
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, playerCount, displayName, guestSession, account, onClose, router, setError]
+    [isSubmitting, canCreate, confirmLeaveSeat, onHostConflict, playerCount, displayName, guestSession, account, onClose, router, setError]
   );
 
   return createPortal(
@@ -320,6 +313,10 @@ function CreateRoomForm({
             </div>
           </fieldset>
 
+          <fieldset disabled={isSubmitting} aria-live="polite" className="grid gap-2 empty:hidden mb-4 text-sm text-paper">
+            {children}
+          </fieldset>
+
           {/* ── Error message ─────────────────────────────────────────────── */}
           {error && (
             <p
@@ -350,7 +347,7 @@ function CreateRoomForm({
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !canCreate}
               className="
                 flex-1 py-3 px-4 rounded-xl font-semibold text-sm
                 enabled:cursor-pointer bg-copper enabled:hover:bg-copper-hover

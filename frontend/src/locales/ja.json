@@ -394,6 +394,7 @@
   },
   "home": {
     "tagline": "誰がカードを取ったか覚えておこう。<break/><emphasis>次は、その人に要求しよう。</emphasis>",
+    "resumeGame": "対局を再開（{{code}}）",
     "returnGame": "対局に戻る（{{code}}）",
     "returnRoom": "ロビーに戻る（{{code}}）",
     "returnHostedLobby": "自分がホストのロビーに戻る（{{code}}）",

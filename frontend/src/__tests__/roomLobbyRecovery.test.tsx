@@ -10,7 +10,7 @@ import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import type { LobbyPlayer, UseRoomSocketOptions, WsStatus } from '@/hooks/useRoomSocket';
 import type { Room } from '@/types/room';
-import { cacheCreatedRoom } from '@/components/CreateRoomModal';
+import { cacheCreatedRoom, createPrivateLobby } from '@/components/CreateRoomModal';
 import { GuestProvider } from '@/contexts/GuestContext';
 import { trackEvent } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
@@ -32,6 +32,12 @@ jest.mock('@/components/LobbyInviteButton', () => ({
   default: ({ inviteLink }: { inviteLink?: string }) => <div>invite:{inviteLink ?? 'none'}</div>,
 }));
 
+let mockAccount: { user: { id: string }; access_token: string } | null = null;
+jest.mock('@/contexts/AccountContext', () => ({
+  ...jest.requireActual('@/contexts/AccountContext'),
+  useAccount: () => ({ session: mockAccount, loading: false, displayName: mockAccount ? 'Ada' : null }),
+}));
+
 const mockGetRoomByCode = jest.fn();
 const mockGetVoiceBalance = jest.fn();
 const mockGetGuestBearerToken = jest.fn();
@@ -45,6 +51,7 @@ jest.mock('@/lib/api', () => {
   const actual = jest.requireActual('@/lib/api');
   return {
     ApiError: actual.ApiError,
+    createRoom: actual.createRoom,
     getVoiceBalance: (...args: unknown[]) => mockGetVoiceBalance(...args),
     invalidateGuestToken: actual.invalidateGuestToken,
     getRoomByCode: (...args: unknown[]) => mockGetRoomByCode(...args),
@@ -216,6 +223,7 @@ async function _renderConnecting() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockAccount = null;
   mockStartGame.mockReturnValue(true);
   mockSocketCalls.length = 0;
   mockRefusedTokens.clear();
@@ -233,6 +241,86 @@ beforeEach(() => {
   // clearAllMocks keeps once-queues, so a value a case left unused would leak into the next.
   mockGetGuestBearerToken.mockReset();
   mockGetGuestBearerToken.mockResolvedValueOnce('token-1');
+});
+
+describe('the session from a successful Create', () => {
+  const originalFetch = global.fetch;
+  afterEach(() => { global.fetch = originalFetch; });
+
+  async function _createLobby(isGuest: boolean) {
+    const recoveryKey = isGuest ? loadGuestSession()!.sessionId : null;
+    const token = isGuest ? 'guest-created' : 'account-created';
+    const id = isGuest ? 'guest-host' : 'account-host';
+    if (isGuest) saveToken(token, Date.now() + 3_600_000, 'Ada', recoveryKey);
+    else mockAccount = { user: { id }, access_token: token };
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ room: { ...ROOM, host_guest_id: isGuest ? id : null, host_user_id: isGuest ? null : id } }),
+    });
+    await createPrivateLobby(6, 'Ada', { recoveryKey, bearerToken: isGuest ? undefined : token });
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/rooms'), expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer ' + token }),
+    }));
+    return { id, token };
+  }
+
+  it.each([true, false])('opens the socket with the Create token and waits for the server seat (guest %s)', async (isGuest) => {
+    const { id, token } = await _createLobby(isGuest);
+    mockValidateSession.mockImplementation(() => new Promise(() => {}));
+    const page = _renderPage('abc123', true);
+
+    await waitFor(() => expect(mockSocketCalls.at(-1)).toMatchObject({ roomCode: ROOM.code, sessionId: id, bearerToken: token }));
+    expect(mockValidateSession).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('start-game-btn')).not.toBeInTheDocument();
+
+    mockRoster = { myPlayerId: id, players: [{ playerId: id, displayName: 'Ada', avatarId: null, isGuest, isHost: true }] };
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(screen.getByTestId('start-game-btn')).toBeEnabled();
+
+    page.unmount();
+    _renderPage();
+    await waitFor(() => expect(mockValidateSession).toHaveBeenCalledWith(token, expect.any(Function)));
+    expect(_lastToken()).toBeNull();
+  });
+
+  it('validates an account again when its Create token is refused', async () => {
+    const { token } = await _createLobby(false);
+    mockRefusedTokens.add(token);
+    mockValidateSession.mockRejectedValue(new ApiError(401, 'Expired'));
+    _renderPage();
+
+    expect(await screen.findByTestId('session-expired-screen')).toBeVisible();
+    expect(mockValidateSession).toHaveBeenCalledWith(token, expect.any(Function));
+    expect(screen.queryByTestId('start-game-btn')).not.toBeInTheDocument();
+  });
+
+  it('registers the guest again when its Create token is refused', async () => {
+    const { token } = await _createLobby(true);
+    mockRefusedTokens.add(token);
+    _renderPage();
+
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    expect(mockGetGuestBearerToken).toHaveBeenCalledTimes(1);
+    expect(mockValidateSession).toHaveBeenCalledWith('token-1', expect.any(Function));
+  });
+
+  it('uses the current guest after the creator changes identity', async () => {
+    const { token } = await _createLobby(true);
+    saveGuestSession('Lin');
+    _renderPage();
+
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    expect(mockSocketCalls.map(call => call.bearerToken)).not.toContain(token);
+  });
+
+  it('validates a direct link to a different room', async () => {
+    const { token } = await _createLobby(false);
+    mockValidateSession.mockImplementation(() => new Promise(() => {}));
+    _renderPage('DEF456');
+
+    await waitFor(() => expect(mockValidateSession).toHaveBeenCalledWith(token, expect.any(Function)));
+    expect(_lastToken()).toBeNull();
+  });
 });
 
 describe('room lobby recovery from a refused token', () => {
