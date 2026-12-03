@@ -29,7 +29,7 @@ async function _schema(sql) {
   // These two superseded definitions conflict with the schema used by the application.
   const ignored = new Set(['002_create_user_profiles.sql', '003_oauth_auto_profile.sql']);
   const files = readdirSync(migrations).sort().filter(file => file.endsWith('.sql')
-    && file <= '20261202083521_account_privacy.sql' && !ignored.has(file));
+    && file <= '20261203063841_avatar_taunt_recordings.sql' && !ignored.has(file));
   for (const file of files) {
     try {
       await sql.query(readFileSync(path.join(migrations, file), 'utf8'));
@@ -67,13 +67,18 @@ async function _savedGame(sql, api, owner) {
 }
 
 async function _media(sql, api, owner) {
-  const audioPath = owner + '/' + randomUUID() + '.wav';
+  const token = randomUUID();
+  const audioPath = owner + '/' + token + '.wav';
   const wav = new WaveFile();
   wav.fromScratch(1, 24000, '16', Int16Array.from({ length: 2400 }, (_, i) => 600 * Math.sin(i / 10)));
   const upload = await api.storage.from('custom-taunts').upload(audioPath, wav.toBuffer(), { contentType: 'audio/wav' });
   if (upload.error) throw upload.error;
-  await sql.query(`insert into public.user_taunts(user_id,outcome,slot,text,avatar_id,audio_path,generation_count)
-    values ($1,'given',0,'Practice round','avatar-1',$2,1)`, [owner, audioPath]);
+  const { rows: [lease] } = await sql.query(
+    "select public.begin_taunt_save($1,'given',0,'Practice round','avatar-1',$2)->>'status' as status", [owner, token]);
+  assert.equal(lease.status, 'reserved');
+  const { rows: [saved] } = await sql.query(
+    "select public.complete_taunt_save($1,'given',0,'Practice round','avatar-1',$2,$3)->>'status' as status", [owner, audioPath, token]);
+  assert.equal(saved.status, 'saved');
 }
 
 async function _seed() {

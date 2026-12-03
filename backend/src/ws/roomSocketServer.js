@@ -77,7 +77,6 @@ const { closeWithNotice, rejectSpectatorConnection } = require('./closeWs');
 const { buildGameSeats, toPublicSeat } = require('../game/gameInitService');
 const { hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { getSupabaseClient } = require('../db/supabase');
-const { loadGameTaunts } = require('../services/customTaunts');
 const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
 const { getGame } = require('../game/gameStore');
 const { BOT_DIFFICULTIES } = require('../game/gameState');
@@ -1227,7 +1226,7 @@ async function handleStartGame(ctx, { botDifficulty } = {}) {
         botDifficulty: botDifficulty ?? getPendingRematch(roomCode)?.botDifficulty,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         voiceEnabled: claimed.voice_enabled,
-        seats: await loadGameTaunts(allSeats, getSupabase()),
+        seats: allSeats,
       }, getSupabase());
     } catch (err) {
       await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
@@ -1418,8 +1417,9 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     for (const player of originalPlayers) {
       if (player.isBot) continue;
       const client = clients.get(player.playerId);
+      const { customTaunts, ...seat } = player;
       occupiedSeats.set(player.seatIndex, {
-        ...player,
+        ...seat,
         displayName: client?.displayName ?? player.displayName,
         avatarId: client?.avatarId ?? player.avatarId,
       });

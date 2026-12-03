@@ -44,7 +44,7 @@ async function generateTaunt(text, avatarId, recordCost) {
         headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY, 'Content-Type': 'application/json', Accept: 'audio/pcm' },
         body: JSON.stringify({
           text,
-          model_id: avatarId === 'avatar-7' || avatarId === 'avatar-10' ? 'eleven_v4' : 'eleven_v4_turbo',
+          model_id: 'eleven_v4_turbo',
           language_code: 'en',
         }),
         signal: AbortSignal.timeout(30_000),
