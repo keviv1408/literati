@@ -20,10 +20,13 @@ async function _previewReward(page: Page, name: string, kind: 'Avatars' | 'Decks
   return page.getByRole('region', { name: 'Preview ' + name, exact: true });
 }
 
-async function _expectAnimeSevens(container: Locator) {
-  for (const suit of ['Hearts', 'Diamonds', 'Clubs', 'Spades']) {
-    const face = container.getByLabel('7 of ' + suit, { exact: true });
-    await expect(face.locator('[style*="saturday-morning-sevens"]')).toBeVisible();
+async function _expectDeckArt(container: Locator, deckId: string, mode: 'thumbnail' | 'fan') {
+  const names = mode === 'thumbnail' ? ['Q of Hearts'] : ['A of Spades', '7 of Diamonds', 'Q of Hearts'];
+  await expect(container.locator('[data-kind="deck"] [role="img"]')).toHaveCount(names.length);
+  for (const name of names) {
+    const sheet = name === '7 of Diamonds' ? 'sevens' : '48';
+    const face = container.getByLabel(name, { exact: true });
+    await expect(face.locator(`[style*="${deckId}-${sheet}"]`)).toBeVisible();
   }
 }
 
@@ -949,15 +952,11 @@ for (const [name, rewardId, milestone, introCreature] of [
       await ownerPage.getByText('Collection', { exact: true }).click();
       const ownerItem = await _previewReward(ownerPage, name, kind);
       if (kind === 'Decks') {
-        const sample = ownerItem;
-        if (rewardId === 'saturday-morning') {
-          await _expectAnimeSevens(sample);
-        } else {
-          await expect(sample.locator(`[style*="${rewardId}-48"]`)).toHaveCount(2);
-          await expect(sample.getByLabel('7 of Diamonds', { exact: true }).locator(`[style*="${rewardId}-sevens"]`)).toBeVisible();
-        }
+        const thumbnail = ownerPage.getByRole('button', { name: 'Preview ' + name, exact: true });
+        await _expectDeckArt(thumbnail, rewardId, 'thumbnail');
+        await _expectDeckArt(ownerItem, rewardId, 'fan');
         const previewPath = testInfo.outputPath(rewardId + '.png');
-        await sample.screenshot({ path: previewPath });
+        await ownerItem.screenshot({ path: previewPath });
         await testInfo.attach(rewardId, { path: previewPath, contentType: 'image/png' });
       }
       await ownerItem.getByRole('button', { name: 'Equip', exact: true }).click();
@@ -975,7 +974,7 @@ for (const [name, rewardId, milestone, introCreature] of [
         if (last && kind === 'Avatars')
           await expect(gift.getByText(messages[introCreature + '/unlock'], { exact: true })).toBeVisible();
         if (last) {
-          if (rewardId === 'saturday-morning') await _expectAnimeSevens(gift);
+          if (kind === 'Decks') await _expectDeckArt(gift, rewardId, 'fan');
           await gift.getByRole('link', { name: 'Collection' }).click();
           break;
         }
@@ -985,9 +984,9 @@ for (const [name, rewardId, milestone, introCreature] of [
       await ownerPage.goto('/');
       await expect(ownerPage.getByRole('button', { name: 'Reward trail' })).toBeVisible();
       await expect(gift).toHaveCount(0);
-      if (rewardId === 'saturday-morning') {
+      if (kind === 'Decks') {
         await ownerPage.getByRole('button', { name: 'Reward trail' }).click();
-        await _expectAnimeSevens(gift.getByRole('listitem').filter({ hasText: name }));
+        await _expectDeckArt(gift.getByRole('listitem').filter({ hasText: name }), rewardId, 'thumbnail');
         await gift.getByRole('button', { name: 'Close' }).click();
       }
 
@@ -1023,10 +1022,8 @@ for (const [name, rewardId, milestone, introCreature] of [
           await expect(item.getByText(messages[introCreature + '/preview'], { exact: true })).toBeVisible();
           await expect(item.locator('iframe')).toHaveCount(0);
           await expect(item.locator('[data-creature="' + introCreature + '"]')).toBeVisible();
-        } else if (rewardId === 'saturday-morning') {
-          await _expectAnimeSevens(item);
         } else {
-          await expect(item.locator(`[style*="${rewardId}-sevens"]`)).toBeVisible();
+          await _expectDeckArt(item, rewardId, 'fan');
         }
         await expect(item.getByRole('button', { name: 'Equip', exact: true })).toHaveCount(0);
         await expect(guestPage.getByRole('button', { name: 'Sign in to equip' })).toBeVisible();

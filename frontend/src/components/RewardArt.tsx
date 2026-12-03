@@ -20,13 +20,11 @@ export default function RewardArt({ id, kind, mode = 'thumbnail' }: Props) {
     </div>;
   }
   const legendary = getLegendaryCreature(id);
-  const sevens = id === 'saturday-morning';
-  const cards = sevens ? ['7_h', '7_d', '7_c', '7_s'] : mode === 'thumbnail' ? ['12_h'] : ['1_s', '7_d', '12_h'];
   return (
     <div aria-hidden="true" className={styles.art} data-kind={kind} data-mode={mode}>
       {kind === 'deck' ? (
-        <div className={sevens ? styles.sevens : styles.fan}>
-          {cards.map(card => (
+        <div className={styles.fan}>
+          {(mode === 'thumbnail' ? ['12_h'] : ['1_s', '7_d', '12_h']).map(card => (
             <div key={card}><PlayingCard cardId={card} deckId={id} /></div>
           ))}
         </div>

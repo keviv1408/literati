@@ -37,9 +37,6 @@ li[data-state='earned'] .node { background: #e2c88f; color: #16382d; border-colo
 .trail li[data-state='next'] { background: #234739; }
 li[data-state='next'] .node { color: #f3d69a; border-color: #f3d69a; box-shadow: 0 0 0 3px #556346; }
 .rowArt { width: 3rem; height: 3.2rem; }
-.sevens .rowText { grid-column: 2 / 4; grid-row: 1; }
-.sevens .replay { grid-column: 4; grid-row: 1; }
-.sevens .rowArt { grid-column: 2 / -1; grid-row: 2; width: min(100%, 18rem); height: 6rem; }
 .rowText { min-width: 0; display: grid; gap: .14rem; padding-block: .15rem; }
 .rowText strong { font-weight: 600; line-height: 1.2; text-wrap: pretty; }
 .rowText small, .milestone { font-size: .7rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; font-variant-numeric: tabular-nums; color: #deca9f; }

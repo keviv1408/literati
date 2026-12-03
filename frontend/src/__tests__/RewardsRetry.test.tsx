@@ -69,7 +69,7 @@ it.each([60, 61])('shows the completed trail for a signed-in player after %i gam
   expect(within(trail).queryByText('Next unlock')).toBeNull();
 });
 
-it.each([30, 31])('shows the four Saturday Morning sevens on the trail after %i games', async total => {
+it.each([30, 31])('shows the Saturday Morning thumbnail on the trail after %i games', async total => {
   const catalog = [
     { id: 'museum-of-small-disasters', kind: 'deck', games: 25 },
     { id: 'saturday-morning', kind: 'deck', games: 30 },
@@ -89,11 +89,30 @@ it.each([30, 31])('shows the four Saturday Morning sevens on the trail after %i 
   rows.forEach((row, i) => expect(within(row).getByText(visibleGames[i] + ' games')).toBeVisible());
   const anime = within(trail).getByText('Saturday Morning').closest('li')!;
   expect(within(anime).getByText('Collected')).toBeVisible();
-  for (const suit of ['Hearts', 'Diamonds', 'Clubs', 'Spades']) {
-    expect(within(anime).getByLabelText('7 of ' + suit)).toBeVisible();
-  }
+  const thumbnail = within(anime).getByLabelText('Q of Hearts');
+  expect(thumbnail).toBeVisible();
+  expect(within(anime).getAllByRole('img', { hidden: true })).toEqual([thumbnail]);
   const next = within(trail).getByText('Next unlock').closest('li')!;
   expect(within(next).getByText('40 games')).toBeVisible();
+});
+
+it('uses the same three-card fan for the Saturday Morning reveal and collection preview', async () => {
+  const deck = { id: 'saturday-morning', kind: 'deck', games: 30 };
+  request.mockResolvedValue({
+    total: 30, catalog: [deck], owned: [deck.id], unseen: [deck.id],
+    equipped: { avatarId: 'avatar-1', deckId: 'classic' },
+  });
+  render(<RewardsProvider><RewardResults token="token" guest={false} rewardRevision={0} /></RewardsProvider>);
+  await advance(0);
+  const gift = screen.getByRole('dialog');
+  fireEvent.click(within(gift).getByRole('button', { name: 'Unwrap the deck' }));
+  const fan = ['A of Spades', '7 of Diamonds', 'Q of Hearts'];
+  const _cardNames = (container: HTMLElement) => within(container).getAllByRole('img', { hidden: true })
+    .map(card => card.getAttribute('aria-label'));
+  expect(_cardNames(gift)).toEqual(fan);
+  fireEvent.click(within(gift).getByRole('button', { name: 'Collection' }));
+  expect(_cardNames(screen.getByRole('region', { name: 'Preview Saturday Morning' }))).toEqual(fan);
+  expect(_cardNames(screen.getByRole('button', { name: 'Preview Saturday Morning' }))).toEqual(['Q of Hearts']);
 });
 
 it.each([3, 4])('uses the finished game’s total of %i to decide whether to show a gift', async total => {
