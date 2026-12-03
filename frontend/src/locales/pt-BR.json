@@ -661,7 +661,6 @@
     "invitedBy": "{{name}} convidou você",
     "playerCount": "{{count}} jogadores",
     "teamSizes": "{{size}} contra {{size}}",
-    "youAlreadyHaveAnActiveRoomRejoin": "Você já tem uma sala ativa. Volte a ela primeiro.",
     "couldNotReachTheServerPleaseTry": "Não foi possível acessar o servidor. Tente de novo.",
     "createPrivateRoom": "Criar sala privada",
     "numberOfPlayers": "Número de jogadores",

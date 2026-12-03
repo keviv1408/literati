@@ -643,7 +643,6 @@
     "invitedBy": "{{name}} t’invite à jouer",
     "playerCount": "{{count}} joueurs",
     "teamSizes": "{{size}} contre {{size}}",
-    "youAlreadyHaveAnActiveRoomRejoin": "Tu as déjà un salon actif. Rejoins-le d’abord.",
     "couldNotReachTheServerPleaseTry": "Impossible de joindre le serveur. Réessaie.",
     "createPrivateRoom": "Créer un salon privé",
     "numberOfPlayers": "Nombre de joueurs",
