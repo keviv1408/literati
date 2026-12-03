@@ -70,6 +70,28 @@ it('shows each bot rank only when attempted and keeps earlier hits when the last
   expect(result.current).toMatchObject({ requestedCardIds: ['1_h', '2_h', '3_h'], successfulCardIds: ['1_h', '2_h'], deniedCardIds: ['3_h'] });
 });
 
+it('keeps earlier hits when the bot reveals more than one card on a continuation', () => {
+  const first = { ...ask, batchCardIds: undefined };
+  const { result, rerender } = renderHook((props: Props) => useLastMoveRibbon({ ...props, players: [] }), {
+    initialProps: { lastAsk: first, reply: first } as Props,
+  });
+  const animation = { checkMs: 0, replyMs: 400, motionMs: 2000 };
+  const second = { ...ask, cardId: '2_h', animation };
+  rerender({ lastAsk: second, reply: second });
+  expect(result.current).toMatchObject({
+    requestedCardIds: ['1_h', '2_h', '3_h'], successfulCardIds: ['1_h', '2_h'], inProgress: true,
+  });
+  const third = { ...second, cardId: '3_h' };
+  rerender({ lastAsk: third, reply: third });
+  expect(result.current).toMatchObject({ successfulCardIds: ['1_h', '2_h', '3_h'], inProgress: false });
+
+  const guess = { ...third, cardId: '4_h', batchCardIds: ['1_h', '2_h', '3_h', '4_h'], success: false, newTurnPlayerId: 'b' };
+  rerender({ lastAsk: guess, reply: guess });
+  expect(result.current).toMatchObject({
+    requestedCardIds: guess.batchCardIds, successfulCardIds: ['1_h', '2_h', '3_h'], deniedCardIds: ['4_h'], inProgress: false,
+  });
+});
+
 it('starts a separate summary for a fresh human selection against the same opponent', () => {
   const first = { ...ask, batchCardIds: undefined };
   const { result, rerender } = renderHook((props: Props) => useLastMoveRibbon({ ...props, players: [] }), {

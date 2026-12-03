@@ -1740,6 +1740,19 @@ function sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds) {
   return sanitizedCardIds.length > 1 ? sanitizedCardIds : undefined;
 }
 
+function _publicBotAskCards(gs, targetId, { attempted, known }, success) {
+  const cards = [...attempted];
+  if (success) {
+    const publicHoldings = gs.botKnowledge.get(targetId);
+    // Stop at the first private deduction so the fan never announces a hidden rank or skips ahead.
+    for (const card of known.slice(attempted.length)) {
+      if (publicHoldings?.get(card) !== true) break;
+      cards.push(card);
+    }
+  }
+  return cards.length > 1 ? cards : undefined;
+}
+
 function _cancelAskHandoff(gs) {
   if (!gs) return;
   clearTimeout(gs.askHandoff?.timer);
@@ -1764,10 +1777,11 @@ const _continueBotBatch = _serializeAction(async (roomCode, gs, handoff, release
 function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success, botBatch) {
   const speed = gs.botDelayMs ?? BOT_TURN_DELAY_MS;
   const previous = gs.askHandoff;
-  const { checkMs, replyMs, motionMs, pauseMs } = getAskTiming(speed, Boolean(previous), success);
+  const newlyShownCard = Boolean(previous && botBatch && !previous.batch?.includes(cardId));
+  const { checkMs, replyMs, motionMs, pauseMs } = getAskTiming(speed, Boolean(previous), success, newlyShownCard);
   const now = Date.now();
   const playbackEndsAt = Math.max(now, previous?.playbackEndsAt ?? now) + checkMs + replyMs + motionMs;
-  const nextCardId = success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
+  const nextCardId = !botBatch && success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
   const roomCode = gs.roomCode;
   clearTimeout(previous?.timer);
   const release = () => {
@@ -1880,11 +1894,9 @@ async function _handleAskCard(
   cancelBotDeclarationTimer(roomCode);
   cancelPostDeclarationTimer(roomCode);
 
-  // An unasked rank can disclose the bot's hand even if the batch stops early.
   let publicBatchCardIds;
   if (botBatch) {
     botBatch = { ...botBatch, attempted: [...botBatch.attempted, cardId] };
-    if (botBatch.attempted.length > 1) publicBatchCardIds = botBatch.attempted;
   } else {
     publicBatchCardIds = continuesFan ? held.batch : sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds);
   }
@@ -1900,6 +1912,7 @@ async function _handleAskCard(
   await _commitDraft(gs, draft);
   const changedHands = success ? new Set([askerId, targetId]) : new Set();
 
+  if (botBatch) publicBatchCardIds = _publicBotAskCards(gs, targetId, botBatch, success);
   const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success, botBatch);
   const voiceEventId = crypto.randomUUID();
   const serverTime = Date.now();

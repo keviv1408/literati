@@ -44,11 +44,11 @@ export function advanceAskMoveBatch(
   result: AskResultPayload,
 ): AskMoveBatch {
   const { cardIds: requestedCardIds, hasExplicitBatch } = _getRequestedCardIds(result);
-  // A bot reveals its next rank only after the preceding asks have succeeded.
+  // A bot can reveal more of its request after the previously shown cards transfer.
   const extendsAttemptedCards = currentBatch && result.animation?.checkMs === 0 &&
     currentBatch.successfulCardIds.length === currentBatch.requestedCardIds.length &&
-    requestedCardIds.at(-1) === result.cardId &&
-    _arraysEqual(currentBatch.successfulCardIds, requestedCardIds.slice(0, -1));
+    requestedCardIds[currentBatch.successfulCardIds.length] === result.cardId &&
+    currentBatch.successfulCardIds.every((cardId, index) => requestedCardIds[index] === cardId);
   const canAppend =
     currentBatch &&
     currentBatch.askerId === result.askerId &&
