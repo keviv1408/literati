@@ -886,6 +886,7 @@ export function useGameSocket({
     };
 
     const socket = createReconnectingSocket({
+      kind: 'game',
       getUrl: () => toWsUrl(roomCode, tokenRef.current, guestRecoveryKey),
       onMessage,
       onStatus: (status, stop) => {

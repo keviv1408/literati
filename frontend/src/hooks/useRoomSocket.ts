@@ -512,6 +512,7 @@ export function useRoomSocket({
 
     // The helper reconnects on its own, including after a socket that went silent without a close.
     const socket = createReconnectingSocket({
+      kind: 'lobby',
       getUrl: () => `${roomUrl}?token=${encodeURIComponent(tokenRef.current ?? '')}`,
       onMessage,
       onStatus: (status, stop) => {

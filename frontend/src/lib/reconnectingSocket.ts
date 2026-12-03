@@ -1,4 +1,4 @@
-import { createRetryTimer, socketBackoffDelayMs } from '@/lib/backoff';
+import { createRetryTimer, socketBackoffDelayMs, type SocketKind } from '@/lib/backoff';
 
 export const ADMISSION_TIMEOUT_MS = 15_000;
 export const HEARTBEAT_DEAD_MS = 35_000;
@@ -8,6 +8,7 @@ export type SocketStatus = 'connecting' | 'connected' | 'reconnecting' | 'error'
 export type DropCause = 'close' | 'heartbeat';
 export interface SocketDrop { closeCode: number | null; detectedBy: DropCause }
 export interface ReconnectingSocketOptions {
+  kind: SocketKind;
   getUrl: () => string;
   onMessage: (msg: Record<string, unknown>) => void;
   onStatus: (status: SocketStatus, stop?: { code: number; reason: string }) => void;
@@ -37,7 +38,7 @@ function _parse(data: unknown): Record<string, unknown> | null {
 }
 
 export function createReconnectingSocket(options: ReconnectingSocketOptions): ReconnectingSocket {
-  const { getUrl, onMessage, onStatus, onDrop } = options;
+  const { kind, getUrl, onMessage, onStatus, onDrop } = options;
   let current: WebSocket | null = null;
   let confirmed = false;
   let armed = false;
@@ -141,20 +142,20 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
     setStatus('reconnecting');
     // A callback above may have called close().
     if (stopped) return;
-    retry.schedule(socketBackoffDelayMs(failures++));
+    retry.schedule(socketBackoffDelayMs(failures++, kind));
   }
 
   function retryWithNewCredentials() {
     if (stopped || !unauthorized || getUrl() === handshakeUrl) return;
     unauthorized = false;
     setStatus('connecting');
-    if (!stopped) retry.schedule(socketBackoffDelayMs(failures++));
+    if (!stopped) retry.schedule(socketBackoffDelayMs(failures++, kind));
   }
 
   function wake(event: Event) {
     if (current && armed && Date.now() - lastMessageAt > RESUME_STALE_MS) onSilence();
-    // A network change gets one fast retry per outage, even if online events repeat.
-    else if (event.type === 'online' && !expedited) expedited = retry.wake();
+    else if (kind === 'lobby' && event.type === 'online' && !expedited) expedited = retry.wake();
+    if (kind === 'game') retry.retryNow();
   }
 
   function onVisibilityChange(event: Event) {

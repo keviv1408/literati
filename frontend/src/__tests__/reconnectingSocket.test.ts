@@ -72,6 +72,7 @@ function _start(overrides: Partial<ReconnectingSocketOptions> = {}) {
   const onStatus = jest.fn();
   const onDrop = jest.fn();
   const socket = createReconnectingSocket({
+    kind: 'lobby',
     getUrl: () => WS_URL,
     onMessage,
     onStatus,
@@ -230,11 +231,13 @@ describe('createReconnectingSocket', () => {
   });
 
   it.each([
-    [0, [500, 1000, 2000, 4000, 8000, 15_000, 15_000]],
-    [0.999999, [1000, 2000, 4000, 8000, 16_000, 30_000, 30_000]],
-  ] as const)('keeps socket retries spread through sustained failure (random %s)', (random, delays) => {
+    ['lobby', 0, [500, 1000, 2000, 4000, 8000, 15_000, 15_000]],
+    ['lobby', 0.999999, [1000, 2000, 4000, 8000, 16_000, 30_000, 30_000]],
+    ['game', 0, [500, 1000, 2000, 3000, 3000]],
+    ['game', 0.999999, [1000, 2000, 4000, 6000, 6000]],
+  ] as const)('keeps %s retries spread through sustained failure (random %s)', (kind, random, delays) => {
     jest.mocked(Math.random).mockReturnValue(random);
-    const { socket, onStatus, onDrop } = _start();
+    const { socket, onStatus, onDrop } = _start({ kind });
     _serverClose(_confirmLatest(socket), 1006);
 
     for (const delay of delays) {
@@ -248,6 +251,69 @@ describe('createReconnectingSocket', () => {
 
     expect(onDrop).toHaveBeenCalledTimes(1);
     expect(_statuses(onStatus)).toEqual(['connecting', 'connected', 'reconnecting']);
+  });
+
+  it.each(['opening', 'open'])('retries a stalled %s game attempt by 37 s into a 45 s seat hold', (state) => {
+    const { socket } = _start({ kind: 'game' });
+    const droppedAt = Date.now();
+    _serverClose(_confirmLatest(socket), 1006);
+    for (const delay of [1000, 2000]) {
+      jest.advanceTimersByTime(delay);
+      _serverClose(_latest(), 4500);
+    }
+    jest.advanceTimersByTime(4000);
+    const refused = _latest();
+    jest.advanceTimersByTime(2999);
+    _serverClose(refused, 4500);
+    jest.advanceTimersByTime(6000);
+
+    const stalled = _latest();
+    if (state === 'open') _open(stalled);
+    // The route returns 1 ms after this attempt, without a browser wake event.
+    expect(Date.now() - droppedAt).toBe(15_999);
+    jest.advanceTimersByTime(1);
+    const routeBackAt = Date.now();
+    jest.advanceTimersByTime(ADMISSION_TIMEOUT_MS - 2);
+    if (state === 'open') _receive(stalled, { type: 'heartbeat' });
+    expect(stalled.close).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(stalled.close).toHaveBeenCalledWith(1000);
+    jest.advanceTimersByTime(5999);
+    expect(_latest()).toBe(stalled);
+    jest.advanceTimersByTime(1);
+    expect(_latest()).not.toBe(stalled);
+    expect(Date.now() - routeBackAt).toBe(20_999);
+    expect(Date.now() - droppedAt).toBe(36_999);
+    _confirmLatest(socket);
+    expect(socket.send({ type: 'ask_card' })).toBe(true);
+  });
+
+  it('retries a waiting game immediately on visible and on every online event', () => {
+    const { socket } = _start({ kind: 'game' });
+    _serverClose(_confirmLatest(socket), 1006);
+    _fireVisibility('hidden');
+    expect(wsInstances).toHaveLength(1);
+    _fireVisibility('visible');
+    expect(wsInstances).toHaveLength(2);
+    _serverClose(_latest(), 4500);
+    _fireOnline();
+    expect(wsInstances).toHaveLength(3);
+    _serverClose(_latest(), 4500);
+    _fireOnline();
+    expect(wsInstances).toHaveLength(4);
+    _fireOnline();
+    _fireVisibility('visible');
+    expect(wsInstances).toHaveLength(4);
+  });
+
+  it.each<Trigger>(['visible', 'online'])('replaces a stale game socket immediately on %s', trigger => {
+    const { socket } = _start({ kind: 'game' });
+    const stale = _confirmLatest(socket);
+    _receive(stale, { type: 'heartbeat' });
+    jest.advanceTimersByTime(21_000);
+    _trigger(trigger, socket);
+    expect(stale.close).toHaveBeenCalledWith(1000);
+    expect(wsInstances).toHaveLength(2);
   });
 
   it('allows one faster retry on network recovery while repeated wakes preserve sustained backoff', () => {

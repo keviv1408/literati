@@ -22,8 +22,8 @@ export const RESTART_WAIT_MS = [2_000, 15_000] as const;
 export const BACK_WITHIN_MS = {
   cut: 5_000, // worst seen 1.2 s
   freeze: 3_000, // worst seen 0.6 s
-  refuse: 32_000, // A prolonged refusal can end just as the next 30 s backoff begins.
-  restart: 40_000, // After a cold restart the first socket also restores the game from the database.
+  refuse: 12_000, // Includes the game socket's capped retry and the new admission.
+  restart: 20_000, // After a cold restart the first socket also restores the game from the database.
 };
 export const DEADLINE_MARGIN_MS = 10_000;
 export const MAX_SEATS_DOWN = 2;

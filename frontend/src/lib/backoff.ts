@@ -9,8 +9,11 @@ export function backoffDelayMs(attempt: number): number {
   return _jitteredDelayMs(attempt, 10_000);
 }
 
-export function socketBackoffDelayMs(attempt: number): number {
-  return _jitteredDelayMs(attempt, 30_000);
+export type SocketKind = 'lobby' | 'game';
+
+export function socketBackoffDelayMs(attempt: number, kind: SocketKind): number {
+  // Game seats expire after 45 seconds, so they need a shorter retry window.
+  return _jitteredDelayMs(attempt, kind === 'game' ? 6_000 : 30_000);
 }
 
 export function createRetryTimer(run: () => void) {
