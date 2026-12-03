@@ -674,24 +674,29 @@ describe('room lobby controls', () => {
     expect(screen.queryByTestId('start-game-btn')).toBeNull();
   });
 
-  it('shows the start button to the player the server flags host', async () => {
+  it('starts a new host lobby on Medium without changing the selector', async () => {
     await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]);
 
-    expect(await screen.findByRole('button', { name: 'Start with 4 bots' })).toBeEnabled();
+    expect(await screen.findByRole('radio', { name: 'Medium' })).toBeChecked();
     expect(screen.queryByTestId('waiting-for-host')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Start with 4 bots' }));
+    expect(mockStartGame).toHaveBeenCalledWith('medium');
   });
 
-  it('starts with the difficulty the host picked using the keyboard', async () => {
+  it.each([
+    ['{ArrowLeft}', 'Easy', 'easy'],
+    ['{ArrowRight}', 'Hard', 'hard'],
+  ])('starts with the difficulty the host picked using %s', async (key, label, difficulty) => {
     const user = userEvent.setup();
     await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]);
-    const easy = await screen.findByRole('radio', { name: 'Easy' });
-    expect(easy).toBeChecked();
-    easy.focus();
-    await user.keyboard('{ArrowRight}');
-    expect(screen.getByRole('radio', { name: 'Medium' })).toBeChecked();
+    const medium = await screen.findByRole('radio', { name: 'Medium' });
+    medium.focus();
+    await user.keyboard(key);
+    const selected = screen.getByRole('radio', { name: label });
+    expect(selected).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Start with 4 bots' }));
-    expect(mockStartGame).toHaveBeenCalledWith('medium');
-    expect(easy).toBeDisabled();
+    expect(mockStartGame).toHaveBeenCalledWith(difficulty);
+    expect(selected).toBeDisabled();
   });
 
   it.each([

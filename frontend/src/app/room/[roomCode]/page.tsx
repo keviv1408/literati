@@ -255,7 +255,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
    */
   const [isStarting, setIsStarting] = useState(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState<BotDifficulty>();
-  const botDifficulty = rematchBotDifficulty ?? selectedDifficulty ?? 'easy';
+  const botDifficulty = rematchBotDifficulty ?? selectedDifficulty ?? 'medium';
   function _selectBotDifficulty(mode: BotDifficulty) {
     if (rematchBotDifficulty !== undefined) changeRematchBotDifficulty(mode);
     else setSelectedDifficulty(mode);
