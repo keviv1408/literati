@@ -50,29 +50,31 @@ function _askReply(move: AskResultPayload, players: readonly GamePlayer[], langu
   if (hasTableVoice(language) && (language !== 'fr' || (move.batchCardIds?.length ?? 0) < 2)) {
     const target = players.find(player => player.playerId === move.targetId);
     const kind = move.success ? 'given' : 'denied';
-    const custom = language === 'en' && !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind].filter(taunt =>
+    const custom = language === 'en' && !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind]?.filter(taunt =>
       taunt.avatarId === target.avatarId && (AVATAR_IDS.includes(taunt.avatarId) || getLegendaryCreature(taunt.avatarId)) && taunt.text && taunt.audioUrl,
-    ) : undefined;
-    if (custom?.length) {
-      const taunt = custom[seed % custom.length];
-      return { line: taunt.text, replyAudioUrl: taunt.audioUrl };
-    }
+    ) ?? [] : [];
     const creature = target ? getAvatarCreature(target.avatarId, target.displayName) : 'raccoon';
     const folder = move.success ? 'given' : 'deny';
-    if (hasLegendaryVoice(creature)) {
-      const index = (move.voiceEventId ? hashString(move.voiceEventId) : seed) % 10;
+    const legendary = hasLegendaryVoice(creature);
+    const replies = legendary ? undefined : language === 'en'
+      ? (creature !== 'raccoon' ? avatarReplies[creature][kind] : undefined)
+      : { ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast, 'pt-BR': portugueseVoices }[language][creature][kind];
+    const stockCount = legendary ? 10 : (replies?.length ?? lines.length);
+    const replySeed = (legendary || custom.length > 0) && move.voiceEventId ? hashString(move.voiceEventId) : seed;
+    const index = replySeed % (stockCount + custom.length);
+    if (index >= stockCount) {
+      const taunt = custom[index - stockCount];
+      return { line: taunt.text, replyAudioUrl: taunt.audioUrl };
+    }
+    if (legendary) {
       if (language !== 'en' || (move.batchCardIds?.length ?? 0) >= 2) return { line: t(lines[index % lines.length]) };
       const replyClip = `${creature}/${folder}/${kind}_lines${index}`;
       return { line: legendaryCaption(replyClip), replyClip };
     }
-    const replies = language === 'en'
-      ? (creature !== 'raccoon' ? avatarReplies[creature][kind] : undefined)
-      : { ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast, 'pt-BR': portugueseVoices }[language][creature][kind];
     if (replies) {
-      const index = seed % replies.length;
       return { line: replies[index], replyClip: `${creature}/${folder}/${kind}_lines${index}` };
     }
-    const key = lines[seed % lines.length];
+    const key = lines[index];
     return { line: t(key), replyClip: 'amuro/' + folder + '/' + key.split('.').pop() };
   }
   const key = lines[seed % (lines.length + 1)];

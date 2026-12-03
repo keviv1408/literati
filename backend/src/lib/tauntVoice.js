@@ -25,10 +25,14 @@ function _error(message, statusCode, code) {
   return Object.assign(new Error(message), { statusCode, code });
 }
 
-async function generateTaunt(text, avatarId) {
+async function generateTaunt(text, avatarId, recordCost) {
   const voiceId = VOICES[avatarId];
-  if (!voiceId) throw _error('Choose a valid avatar.', 400);
+  if (!voiceId) {
+    await recordCost?.(0);
+    throw _error('Choose a valid avatar.', 400);
+  }
   if (!process.env.ELEVENLABS_API_KEY) {
+    await recordCost?.(0);
     throw _error('Custom voice generation is not configured.', 503);
   }
   let pcm;
@@ -46,9 +50,22 @@ async function generateTaunt(text, avatarId) {
         signal: AbortSignal.timeout(30_000),
       },
     );
-    if (!response.ok) throw new Error('Provider rejected generation');
+    const cost = response.headers?.get('character-cost');
+    if (recordCost && typeof cost === 'string' && /^\d+(?:\.\d+)?$/.test(cost)) {
+      const credits = Math.ceil(Number(cost));
+      if (Number.isSafeInteger(credits)) await recordCost(credits);
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      const code = body?.detail?.code ?? body?.detail?.status;
+      if (response.status === 402 || code === 'insufficient_credits' || code === 'quota_exceeded') {
+        throw _error('Literati is out of recording credits. Try again later.', 503, 'recording_credits_unavailable');
+      }
+      throw new Error('Provider rejected generation');
+    }
     pcm = Buffer.from(await response.arrayBuffer());
-  } catch (_err) {
+  } catch (error) {
+    if (error?.code === 'recording_credits_unavailable') throw error;
     throw _error('Voice generation failed. Please try again.', 502);
   }
   if (pcm.length === 0 || pcm.length % 2 !== 0) {

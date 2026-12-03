@@ -249,29 +249,33 @@ describe('useReactionBubble', () => {
     } finally { await act(async () => { await i18n.changeLanguage('en'); }); }
   });
 
-  it.each([true, false])('replaces stock with matching snapshot custom text and audio (success=%s)', success => {
+  it.each([true, false])('mixes both custom recordings with every stock reply (success=%s)', success => {
     mountSeat('t', {});
-    const target = {
-      playerId: 't', displayName: 'Target', avatarId: 'avatar-3', teamId: 2 as const, seatIndex: 0,
+    const kind = success ? 'given' : 'denied';
+    const custom = ['First!', 'Second!'].map((text, slot) => ({
+      text, avatarId: 'avatar-3', audioUrl: `https://media.test/${kind}-${slot}.wav`,
+    }));
+    const target: GamePlayer = {
+      playerId: 't', displayName: 'Target', avatarId: 'avatar-3', teamId: 2, seatIndex: 0,
       cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false,
-      customTaunts: {
-        given: [{ text: 'Enjoy!', avatarId: 'avatar-3', audioUrl: 'https://media.test/given.wav' }],
-        denied: [{ text: 'Dream on!', avatarId: 'avatar-3', audioUrl: 'https://media.test/denied.wav' }],
-      },
+      customTaunts: { given: [], denied: [], [kind]: custom },
     };
-    const ask = { ...deniedAsk, success };
     const { result, rerender } = renderHook(
-      ({ players }) => useReactionBubble(ask, null, players), { initialProps: { players: [target] } },
+      ({ ask, player }) => useReactionBubble(ask, null, [player]),
+      { initialProps: { ask: { ...deniedAsk, success, voiceEventId: 'a' }, player: target } },
     );
-    act(() => jest.advanceTimersByTime(0));
-    expect(result.current).toMatchObject({ text: success ? 'Enjoy!' : 'Dream on!', replyAudioUrl: `https://media.test/${success ? 'given' : 'denied'}.wav` });
-    rerender({ players: [{ ...target, customTaunts: { ...target.customTaunts } }] });
-    expect(result.current?.text).toBe(success ? 'Enjoy!' : 'Dream on!');
-    rerender({ players: [{ ...target, avatarId: 'avatar-4' }] });
-    expect(result.current?.text).not.toBe(success ? 'Enjoy!' : 'Dream on!');
-    expect(result.current).toHaveProperty('replyClip');
-    rerender({ players: [{ ...target, customTaunts: { given: [], denied: [] } }] });
-    expect(result.current).toHaveProperty('replyClip');
+    const seen = new Map<string, string | undefined>();
+    for (const voiceEventId of 'abcdefg') {
+      rerender({ ask: { ...deniedAsk, success, voiceEventId }, player: target });
+      act(() => jest.advanceTimersByTime(0));
+      const reply = result.current!;
+      if (reply.variant !== kind) throw Error('Missing reply');
+      seen.set(reply.text, reply.replyAudioUrl ?? reply.replyClip);
+    }
+    const stock = replies.frog[kind].map((line, index) => [
+      line, `frog/${success ? 'given' : 'deny'}/${kind}_lines${index}`,
+    ]);
+    expect(Object.fromEntries(seen)).toEqual(Object.fromEntries([...stock, ...custom.map(taunt => [taunt.text, taunt.audioUrl])]));
   });
 
   it('ignores custom lines with missing recordings and preserves localized replies', async () => {
@@ -281,11 +285,16 @@ describe('useReactionBubble', () => {
       cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false,
       customTaunts: { given: [], denied: [{ text: 'Nope!', avatarId: 'avatar-3', audioUrl: '' }] },
     };
-    const { result, rerender } = renderHook(({ player }) => useReactionBubble(deniedAsk, null, [player]), { initialProps: { player: target } });
+    const ask = { ...deniedAsk, voiceEventId: 'turn-j' };
+    const { result, rerender } = renderHook(({ player }) => useReactionBubble(ask, null, [player]), { initialProps: { player: target } });
     act(() => jest.advanceTimersByTime(0));
     expect(result.current?.text).not.toBe('Nope!');
     rerender({ player: { ...target, customTaunts: { given: [], denied: [{ text: 'Nope!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' }] } } });
     expect(result.current?.text).toBe('Nope!');
+    const recording = { text: 'Nope!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' };
+    rerender({ player: { ...target, avatarId: 'avatar-4', customTaunts: { given: [], denied: [recording] } } });
+    expect(result.current?.text).not.toBe('Nope!');
+    rerender({ player: { ...target, customTaunts: { given: [], denied: [recording] } } });
     try {
       await act(async () => { await i18n.changeLanguage('ja'); });
       expect(result.current?.text).not.toBe('Nope!');
@@ -299,7 +308,8 @@ describe('useReactionBubble', () => {
       cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false, [flag]: true,
       customTaunts: { given: [], denied: [{ text: 'Private voice!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' }] },
     };
-    const { result } = renderHook(() => useReactionBubble(deniedAsk, null, [target]));
+    const ask = { ...deniedAsk, voiceEventId: 'turn-j' };
+    const { result } = renderHook(() => useReactionBubble(ask, null, [target]));
     act(() => jest.advanceTimersByTime(0));
     expect(result.current?.text).not.toBe('Private voice!');
     expect(result.current).toHaveProperty('replyClip');

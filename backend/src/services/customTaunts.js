@@ -8,8 +8,8 @@ const BUCKET = 'custom-taunts';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLUMNS = 'user_id,outcome,slot,text,avatar_id,audio_path,generation_month,generation_count';
 
-function _error(message, statusCode = 503) {
-  return Object.assign(new Error(message), { statusCode });
+function _error(message, statusCode = 503, code) {
+  return Object.assign(new Error(message), { statusCode, code });
 }
 
 function _calendar() {
@@ -90,6 +90,7 @@ async function saveTaunt(input, supabase) {
   const params = { p_user_id: userId, p_outcome: outcome, p_slot: slot, p_text: text, p_avatar_id: avatarId, p_token: token };
   const begin = await _rpc(supabase, 'begin_taunt_save', params);
   if (begin?.status === 'busy') throw _error('This taunt is already being saved. Please wait.', 409);
+  if (begin?.status === 'site_quota') throw _error('Literati has reached its shared recording limit. Try again later.', 429, 'site_recording_limit');
   if (begin?.status === 'quota') throw _error('This slot has used all four recordings this month.', 429);
   if (begin?.status === 'unchanged' || begin?.status === 'cleared') {
     const saved = (await getTauntSlots(userId, supabase)).find((item) => item.outcome === outcome && item.slot === slot);
@@ -98,11 +99,22 @@ async function saveTaunt(input, supabase) {
   }
   if (begin?.status !== 'reserved') throw _error('Could not reserve this taunt. Please try again.');
   const path = `${userId}/${token}.wav`;
+  async function _recordCost(credits) {
+    try {
+      await _rpc(supabase, 'settle_taunt_credits', { p_token: token, p_credits: credits });
+    } catch {
+      // An unconfirmed settlement leaves the original hold in place.
+      console.warn('[taunts] Could not settle the reported recording cost.');
+    }
+  }
+  let generationRequested = false;
   let uploadAttempted = false;
   try {
+    if (begin.budget_reserved !== true) throw _error('Recording is temporarily unavailable. Try again later.');
     const previous = (await getTauntSlots(userId, supabase)).find((item) => item.outcome === outcome && item.slot === slot);
     const reservedMonth = _calendar().month;
-    const audio = await generateTaunt(text, avatarId);
+    generationRequested = true;
+    const audio = await generateTaunt(text, avatarId, _recordCost);
     const audioUrl = _audioUrl(path, supabase);
     uploadAttempted = true;
     const { error } = await supabase.storage.from(BUCKET).upload(path, audio, { contentType: 'audio/wav', upsert: false });
@@ -114,6 +126,7 @@ async function saveTaunt(input, supabase) {
     await _cleanupOldAudio(userId, supabase);
     return saved;
   } catch (error) {
+    if (begin.budget_reserved && !generationRequested) await _recordCost(0);
     try {
       const cancellation = await supabase.rpc('cancel_taunt_save', { p_user_id: userId, p_outcome: outcome, p_slot: slot, p_token: token });
       // Only cancellation proves completion never published this token's audio.

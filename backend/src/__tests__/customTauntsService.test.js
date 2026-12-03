@@ -17,7 +17,7 @@ beforeEach(() => {
   const query = { abortSignal: jest.fn().mockReturnThis(), lt: jest.fn().mockReturnThis(), eq: jest.fn().mockReturnThis(), in: jest.fn().mockReturnThis(), order: jest.fn().mockReturnThis(), then: (resolve) => Promise.resolve({ data: rows, error: null }).then(resolve) };
   storage = { getPublicUrl: jest.fn((path) => ({ data: { publicUrl: `https://storage/${path}` } })), upload: jest.fn().mockResolvedValue({ error: null }), remove: jest.fn().mockResolvedValue({ error: null }), list: jest.fn().mockResolvedValue({ data: [], error: null }) };
   const retiredQuery = { ...query, then: (resolve) => Promise.resolve({ data: retired, error: null }).then(resolve) };
-  db = { from: jest.fn((table) => ({ select: jest.fn(() => table === 'retired_taunt_audio' ? retiredQuery : query), delete: jest.fn(() => retiredQuery) })), storage: { from: jest.fn(() => storage) }, rpc: jest.fn(async (name) => ({ data: name === 'begin_taunt_save' ? { status: 'reserved', previous_path: row.audio_path } : name === 'complete_taunt_save' ? { status: 'saved' } : true, error: null })) };
+  db = { from: jest.fn((table) => ({ select: jest.fn(() => table === 'retired_taunt_audio' ? retiredQuery : query), delete: jest.fn(() => retiredQuery) })), storage: { from: jest.fn(() => storage) }, rpc: jest.fn(async (name) => ({ data: name === 'begin_taunt_save' ? { status: 'reserved', budget_reserved: true, previous_path: row.audio_path } : name === 'complete_taunt_save' ? { status: 'saved' } : true, error: null })) };
   generateTaunt.mockReset().mockResolvedValue(Buffer.from('wav'));
 });
 afterEach(() => jest.useRealTimers());
@@ -32,7 +32,7 @@ it('returns four fixed slots with UTC calendar allowance', async () => {
 });
 it('reserves, generates, uploads a versioned WAV, and finalizes', async () => {
   const saved = await saveTaunt(input, db);
-  expect(generateTaunt).toHaveBeenCalledWith('New line', 'avatar-2');
+  expect(generateTaunt).toHaveBeenCalledWith('New line', 'avatar-2', expect.any(Function));
   const begin = db.rpc.mock.calls.find(([name]) => name === 'begin_taunt_save')[1];
   const complete = db.rpc.mock.calls.find(([name]) => name === 'complete_taunt_save')[1];
   expect(begin).toMatchObject({ p_user_id: USER, p_outcome: 'given', p_slot: 0, p_text: 'New line', p_avatar_id: 'avatar-2' });
@@ -57,7 +57,7 @@ it.each([['busy', 409], ['quota', 429]])('maps %s without spending credits', asy
 it.each(['provider', 'upload', 'finalize'])('cancels %s failure and preserves the old recording', async (failure) => {
   if (failure === 'provider') generateTaunt.mockRejectedValue(Object.assign(new Error('Failed'), { statusCode: 502 }));
   if (failure === 'upload') storage.upload.mockResolvedValue({ error: new Error('upload failed') });
-  if (failure === 'finalize') db.rpc.mockImplementation(async (name) => ({ data: name === 'begin_taunt_save' ? { status: 'reserved' } : name === 'cancel_taunt_save' ? true : { status: 'stale' }, error: null }));
+  if (failure === 'finalize') db.rpc.mockImplementation(async (name) => ({ data: name === 'begin_taunt_save' ? { status: 'reserved', budget_reserved: true } : name === 'cancel_taunt_save' ? true : { status: 'stale' }, error: null }));
   await expect(saveTaunt(input, db)).rejects.toHaveProperty('statusCode');
   expect(db.rpc).toHaveBeenCalledWith('cancel_taunt_save', expect.objectContaining({ p_user_id: USER }));
   expect(storage.remove).not.toHaveBeenCalledWith([row.audio_path]);
@@ -94,7 +94,7 @@ it('fails soft and never queries for only guests or bots', async () => {
 
 it('never deletes audio published by a completion whose response was lost', async () => {
   db.rpc.mockImplementation(async (name, params) => {
-    if (name === 'begin_taunt_save') return { data: { status: 'reserved' }, error: null };
+    if (name === 'begin_taunt_save') return { data: { status: 'reserved', budget_reserved: true }, error: null };
     if (name === 'complete_taunt_save') {
       rows = [{ ...row, text: params.p_text, audio_path: params.p_audio_path }];
       return { data: null, error: new Error('lost response') };
@@ -116,6 +116,7 @@ it('releases the lease if loading the reserved quota fails before generation', a
   db.from.mockImplementation(() => { throw new Error('read unavailable'); });
   await expect(saveTaunt(input, db)).rejects.toHaveProperty('statusCode');
   expect(generateTaunt).not.toHaveBeenCalled();
+  expect(db.rpc).toHaveBeenCalledWith('settle_taunt_credits', expect.objectContaining({ p_credits: 0 }));
   expect(db.rpc).toHaveBeenCalledWith('cancel_taunt_save', expect.objectContaining({ p_user_id: USER }));
 });
 
@@ -131,7 +132,7 @@ it('shows the new UTC month allowance when generation crosses the month boundary
 
 it('preserves a published clip retired by another save before a lost completion response is handled', async () => {
   db.rpc.mockImplementation(async (name, params) => {
-    if (name === 'begin_taunt_save') return { data: { status: 'reserved' }, error: null };
+    if (name === 'begin_taunt_save') return { data: { status: 'reserved', budget_reserved: true }, error: null };
     if (name === 'complete_taunt_save') {
       retired = [{ audio_path: params.p_audio_path }];
       rows = [];
@@ -145,7 +146,7 @@ it('preserves a published clip retired by another save before a lost completion 
 
 it.each(['false', 'error', 'throw', 'unknown'])('preserves uploaded audio when lease cancellation is %s', async (failure) => {
   db.rpc.mockImplementation(async (name) => {
-    if (name === 'begin_taunt_save') return { data: { status: 'reserved' }, error: null };
+    if (name === 'begin_taunt_save') return { data: { status: 'reserved', budget_reserved: true }, error: null };
     if (name === 'complete_taunt_save') return { data: null, error: new Error('uncertain completion') };
     if (failure === 'throw') throw new Error('cancel transport failed');
     return { data: failure === 'false' ? false : null, error: failure === 'error' ? new Error('cancel failed') : null };
@@ -188,5 +189,24 @@ it.each(['avatar-13', 'avatar-14', 'avatar-15', 'avatar-16'])('checks %s ownersh
   expect(generateTaunt).not.toHaveBeenCalled();
   db.rpc.mockResolvedValueOnce({ data: { owned: [avatarId] } });
   await saveTaunt({ ...input, avatarId }, db);
-  expect(generateTaunt).toHaveBeenCalledWith('New line', avatarId);
+  expect(generateTaunt).toHaveBeenCalledWith('New line', avatarId, expect.any(Function));
+});
+
+it('fails closed before synthesis when the database has not reserved the site budget', async () => {
+  db.rpc.mockResolvedValueOnce({ data: { status: 'reserved' }, error: null });
+  await expect(saveTaunt(input, db)).rejects.toMatchObject({ statusCode: 503 });
+  expect(generateTaunt).not.toHaveBeenCalled();
+  expect(db.rpc.mock.calls.map(([name]) => name)).toEqual(['begin_taunt_save', 'cancel_taunt_save']);
+});
+
+it('settles the provider cost even if storage rejects the generated audio', async () => {
+  generateTaunt.mockImplementationOnce(async (text, avatarId, recordCost) => {
+    await recordCost(7);
+    return Buffer.from('recorded');
+  });
+  storage.upload.mockResolvedValueOnce({ error: new Error('storage unavailable') });
+  await expect(saveTaunt(input, db)).rejects.toMatchObject({ statusCode: 502 });
+  const reservation = db.rpc.mock.calls[0][1];
+  expect(db.rpc).toHaveBeenCalledWith('settle_taunt_credits', { p_token: reservation.p_token, p_credits: 7 });
+  expect(db.rpc.mock.calls.map(([name]) => name)).toEqual(['begin_taunt_save', 'settle_taunt_credits', 'cancel_taunt_save']);
 });

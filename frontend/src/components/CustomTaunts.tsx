@@ -38,7 +38,10 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string | 
 
   return <section className="space-y-4 pt-2" aria-label={t('taunts.title')}>
     <p className="text-sm text-paper/70">{t('taunts.description')}</p>
-    <p className="text-sm text-paper/70">{t('taunts.avatarHelp')}</p>
+    <details className="text-xs text-paper/70">
+      <summary className="w-fit cursor-pointer">{t('taunts.recordingRules')}</summary>
+      <p className="mt-1">{t('taunts.avatarHelp')}</p>
+    </details>
     {!avatarId || !(getLegendaryCreature(avatarId) || AVATAR_IDS.includes(avatarId)) ? <p role="status">{t('taunts.chooseAvatar')}</p> : null}
     {failed ? <button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{t('taunts.retry')}</button>
       : !slots ? <p role="status">{t('shared.loading')}</p>
@@ -48,8 +51,11 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string | 
 
 function _saveError(cause: unknown): string {
   if (!(cause instanceof ApiError)) return t('taunts.saveFailed');
-  if (cause.status === 429 && (cause.body as { code?: string } | undefined)?.code === 'save_rate_limited') return t('taunts.rateLimited');
-  if (cause.status === 502 && (cause.body as { code?: string } | undefined)?.code === 'audio_too_long') return t('taunts.tooLongAudio');
+  const code = (cause.body as { code?: string } | undefined)?.code;
+  if (code === 'site_recording_limit') return t('taunts.siteLimit');
+  if (code === 'recording_credits_unavailable') return t('taunts.creditsUnavailable');
+  if (cause.status === 429 && code === 'save_rate_limited') return t('taunts.rateLimited');
+  if (cause.status === 502 && code === 'audio_too_long') return t('taunts.tooLongAudio');
   const key = ({ 400: 'invalid', 403: 'signIn', 409: 'busy', 429: 'quota', 502: 'generationFailed', 503: 'unavailable' } as Record<number, string>)[cause.status];
   return t(`taunts.${key ?? 'saveFailed'}`);
 }
@@ -87,9 +93,7 @@ function SlotEditor({ initial, token, avatarId, preview }: {
   }, [resetTime, now]);
   const label = t(saved.outcome === 'given' ? 'taunts.given' : 'taunts.denied', { number: saved.slot + 1 });
   const id = `taunt-${saved.outcome}-${saved.slot}`;
-  const currentDate = new Date(now);
-  const resetDate = resetPassed ? new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth() + 1, 1)) : new Date(saved.resetAt);
-  const reset = new Intl.DateTimeFormat(language, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(resetDate);
+  const reset = remaining === 0 && new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(resetTime);
 
   async function replay(url: string) {
     try { await preview(url); }
@@ -122,9 +126,9 @@ function SlotEditor({ initial, token, avatarId, preview }: {
     <input id={id} value={text} disabled={pending} aria-invalid={invalid} aria-describedby={`${id}-help`}
       onChange={event => { setText(event.target.value); setError(null); setStatus(null); }}
       className="block w-full rounded-md border border-sage bg-felt px-2 py-1 text-paper disabled:opacity-60" />
-    <p id={`${id}-help`} className="text-xs text-paper/70">{t('taunts.characters', { count })} · {t('taunts.remaining', { remaining, date: reset })}</p>
+    <p id={`${id}-help`} className="text-xs text-paper/70">{t('taunts.characters', { count })} · {t('taunts.remaining', { remaining })}</p>
     {invalid && <p role="alert" className="text-sm">{t('taunts.invalid')}</p>}
-    {quotaReached && <p className="text-sm">{t('taunts.quota')}</p>}
+    {reset && <p className="text-sm">{t('taunts.reset', { date: reset })}</p>}
     {saved.audioUrl && saved.avatarId !== avatarId && <p className="text-sm">{t('taunts.avatarMismatch')}</p>}
     <div className="flex gap-2">
       <button type="submit" disabled={pending || invalid || !validAvatar || quotaReached}

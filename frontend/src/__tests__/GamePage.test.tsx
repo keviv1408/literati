@@ -1265,13 +1265,13 @@ describe('queued ask animations', () => {
     jest.useFakeTimers();
     try {
       act(() => sendWsMessage({
-        type: 'ask_result', voiceEventId: success ? 'test-move' : 'test-move1', serverTime: Date.now(),
+        type: 'ask_result', voiceEventId: custom && language === 'en' ? 'turn-j' : (success ? 'test-move' : 'test-move1'), serverTime: Date.now(),
         askerId: 'me', targetId: 'p2', cardId: '5_h', success,
         newTurnPlayerId: success ? 'me' : 'p2', lastMove: '5',
       }));
       await _advanceTime(20);
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
-      const askFolder = language === 'en' && success ? 'ask-1' : 'ask';
+      const askFolder = language === 'en' && (success || custom) ? 'ask-1' : 'ask';
       expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/gecko/${askFolder}/5_h.mp3`);
       if (language === 'en' && success) expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('Alice, pass the 5♥ up here?');
       if (language === 'pt-BR') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent(/será que você tem o cinco de copas\?/i);
