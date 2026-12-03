@@ -904,28 +904,12 @@
     },
     "question": {
       "named": "{{name}}, can I have the <cards/>?",
-      "unnamed": "Can I have the <cards/>?",
-      "namedWithLeadIn": "{{leadIn}}. {{name}}, can I have the <cards/>?",
-      "unnamedWithLeadIn": "{{leadIn}}. Can I have the <cards/>?"
+      "unnamed": "Can I have the <cards/>?"
     },
     "cardInHand": "{{card}}, in hand",
     "deselectCard": "Deselect {{card}}",
     "selectCard": "Select {{card}}",
     "allCardsHeld": "You already hold every card in {{halfSuit}}.",
-    "leadIns": {
-      "locking_in": "Locking in",
-      "pretty_sure": "Pretty sure",
-      "following_clues": "Following clues",
-      "reading_signals": "Reading signals",
-      "closing_in": "Closing in",
-      "pressing_now": "Pressing now",
-      "highly_likely": "Highly likely",
-      "best_guess": "Best guess",
-      "testing_waters": "Testing waters",
-      "worth_probing": "Worth probing",
-      "just_guessing": "Just guessing",
-      "last_resort": "Last resort"
-    },
     "pickMissingCards": "Pick one or more missing cards from <halfSuit>{{halfSuit}}</halfSuit>. Click anywhere outside to cancel.",
     "chooseOpponent": "Choose an opponent to ask for <card>{{card}}</card>",
     "chooseOpponentWithSuit": "Choose an opponent to ask for <card>{{card}}</card><halfSuit> ({{halfSuit}})</halfSuit>",

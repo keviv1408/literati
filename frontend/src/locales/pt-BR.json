@@ -945,28 +945,12 @@
     },
     "question": {
       "named": "{{name}}, você tem <cards/>?",
-      "unnamed": "Você tem <cards/>?",
-      "namedWithLeadIn": "{{leadIn}}. {{name}}, você tem <cards/>?",
-      "unnamedWithLeadIn": "{{leadIn}}. Você tem <cards/>?"
+      "unnamed": "Você tem <cards/>?"
     },
     "cardInHand": "{{card}}, na mão",
     "deselectCard": "Desmarcar {{card}}",
     "selectCard": "Selecionar {{card}}",
     "allCardsHeld": "Você já tem todas as cartas do {{halfSuit}}.",
-    "leadIns": {
-      "locking_in": "É essa",
-      "pretty_sure": "Quase certeza",
-      "following_clues": "Seguindo as pistas",
-      "reading_signals": "Lendo os sinais",
-      "closing_in": "Está quase",
-      "pressing_now": "Hora de pressionar",
-      "highly_likely": "É bem provável",
-      "best_guess": "Meu melhor palpite",
-      "testing_waters": "Testando o terreno",
-      "worth_probing": "Vale conferir",
-      "just_guessing": "Só um palpite",
-      "last_resort": "Última tentativa"
-    },
     "pickMissingCards": "Escolha uma ou mais cartas que faltam do <halfSuit>{{halfSuit}}</halfSuit>. Clique fora para cancelar.",
     "chooseOpponent": "Escolha um adversário para pedir <card>{{card}}</card>",
     "chooseOpponentWithSuit": "Escolha um adversário para pedir <card>{{card}}</card><halfSuit> ({{halfSuit}})</halfSuit>",

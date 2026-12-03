@@ -928,28 +928,12 @@
     },
     "question": {
       "named": "{{name}}, tu as <cards/> ?",
-      "unnamed": "Tu as <cards/> ?",
-      "namedWithLeadIn": "{{leadIn}}. {{name}}, tu as <cards/> ?",
-      "unnamedWithLeadIn": "{{leadIn}}. Tu as <cards/> ?"
+      "unnamed": "Tu as <cards/> ?"
     },
     "cardInHand": "{{card}}, en main",
     "deselectCard": "Désélectionner {{card}}",
     "selectCard": "Sélectionner {{card}}",
     "allCardsHeld": "Tu as déjà toutes les cartes de la demi-couleur {{halfSuit}}.",
-    "leadIns": {
-      "locking_in": "Je me lance",
-      "pretty_sure": "Ça doit être ça",
-      "following_clues": "Je suis les indices",
-      "reading_signals": "Je décode les signes",
-      "closing_in": "Ça se précise",
-      "pressing_now": "On accélère",
-      "highly_likely": "Il y a de grandes chances",
-      "best_guess": "C’est ma meilleure piste",
-      "testing_waters": "Je tente le coup",
-      "worth_probing": "Ça vaut le coup d’essayer",
-      "just_guessing": "Au hasard",
-      "last_resort": "Dernier recours"
-    },
     "pickMissingCards": "Choisis une ou plusieurs cartes manquantes de la demi-couleur <halfSuit>{{halfSuit}}</halfSuit>. Clique à l’extérieur pour annuler.",
     "chooseOpponent": "Choisis un adversaire à qui demander <card>{{card}}</card>",
     "chooseOpponentWithSuit": "Choisis un adversaire à qui demander <card>{{card}}</card><halfSuit> ({{halfSuit}})</halfSuit>",

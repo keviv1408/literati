@@ -154,3 +154,49 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
   await button('Return to home').tap();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('plays the asking and answering avatars in face-up practice', async ({ page }) => {
+  const finished: string[] = [];
+  page.on('console', message => {
+    if (!message.text().startsWith('[table-voice] ')) return;
+    const event = JSON.parse(message.text().slice('[table-voice] '.length));
+    if (event.event === 'ended' && !event.interrupted) finished.push(event.clip);
+  });
+
+  await page.goto('/tutorial');
+  const tutorial = page.getByRole('dialog');
+  const button = (name: string) => tutorial.getByRole('button', { name, exact: true });
+  await button('Lets Go!').tap();
+  await button('Ana').tap();
+  await button('Got it').tap();
+  await button('Understood!').tap();
+  await button('Try asking in a game').tap();
+
+  const playback = await page.evaluateHandle(() => {
+    const counter = { starts: 0 };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      counter.starts++;
+      start.apply(this, args);
+    };
+    return counter;
+  });
+
+  async function ask(card: string, target: string) {
+    await button('Low Diamonds').tap();
+    await button(`Select ${card}`).tap();
+    await tutorial.getByRole('button', { name: new RegExp(target + ', ask target') }).tap();
+  }
+
+  await ask('6♦', 'Maya');
+  await expect.poll(() => finished, { timeout: 10_000 }).toEqual([
+    'frog/ask/6_d', expect.stringMatching(/^butterfly\/given\//),
+  ]);
+  await ask('2♦', 'Lin');
+  await expect.poll(() => finished.slice(2), { timeout: 30_000 }).toEqual([
+    'frog/ask/2_d', expect.stringMatching(/^octopus\/deny\//),
+    'octopus/ask/9_c', expect.stringMatching(/^beetle\/given\//),
+    'octopus/ask/8_c', expect.stringMatching(/^frog\/deny\//),
+  ]);
+  expect(await playback.evaluate(counter => counter.starts)).toBe(8);
+});

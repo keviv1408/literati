@@ -9,11 +9,11 @@ import { englishAskVariant, hasLegendaryVoice } from './tableVoice';
 export { hasTableVoice, slyAskClip, slyCaption, tableSpeechClip, tableVoiceUrl, voiceFolder } from './tableVoice';
 
 export function askQuestionKey(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>) {
-  return 'asks.question.' + (bubble.questionKey ?? 'unnamed') + (bubble.leadIn ? 'WithLeadIn' : '');
+  return bubble.targetName ? 'asks.question.named' : 'asks.question.unnamed';
 }
 
 export function englishAskParts(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, creature: CreatureKind) {
-  const { cards, targetName, leadIn } = bubble;
+  const { cards, targetName } = bubble;
   if (hasLegendaryVoice(creature) || cards.length !== 1) return;
   const variant = englishAskVariant(bubble, creature);
   const quickAsk = creature === 'raccoon' ? undefined : avatarAsks[creature];
@@ -23,5 +23,5 @@ export function englishAskParts(bubble: Extract<AskSpeechBubbleState, { variant:
   const [opening, ending] = template
     .replace('{article}', rank === 1 || rank === 8 ? 'an' : 'a').split(/\{card\}/i);
   const address = targetName ? targetName + ', ' + opening.replace(/^(?!I\b)[A-Z]/, first => first.toLowerCase()) : opening;
-  return [leadIn ? leadIn + '. ' + address : address, ending];
+  return [address, ending];
 }
