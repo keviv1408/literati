@@ -43,7 +43,7 @@ export default function Home() {
   const [invalidRoomInput, setInvalidRoomInput] = useState(false);
   const mounted = useHydrated();
 
-  const [check, setCheck] = useState<{ identity: string; room: ReturningRoom | null; hosting: boolean; hostedLobby?: string; failed?: boolean } | null>(null);
+  const [check, setCheck] = useState<{ identity: string; room: ReturningRoom | null; hosting: boolean; hostedLobby?: string; status?: 'checking' | 'failed' } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const recordHostConflict = useRef<((identity: string, room: ReturningRoom | null) => void) | null>(null);
   const identity = accountLoading ? undefined : account?.user.id ?? guestSession?.sessionId;
@@ -51,7 +51,8 @@ export default function Home() {
   const isCreateRoomOpen = Boolean(identity && pickerIdentity === identity);
   const current = check?.identity === identity ? check : null;
   const returning = current?.room;
-  const checking = Boolean(identity && !current);
+  const checking = Boolean(identity && (!current || current.status === 'checking'));
+  const checkFailed = current?.status === 'failed';
   const hostedLobby = current?.hostedLobby;
 
   useEffect(() => {
@@ -72,7 +73,20 @@ export default function Home() {
     recordHostConflict.current = (hostIdentity, room) => {
       if (hostIdentity !== session.identity) return;
       latest++;
-      _recordRoomCheck({ room, hosting: true });
+      hasResult = true;
+      clearTimeout(timer);
+      setCheck(previous => {
+        const known = previous?.identity === hostIdentity ? previous : null;
+        if (!room) {
+          return { ...known, identity: hostIdentity, room: known?.room ?? null, hosting: true, status: 'checking' };
+        }
+        if (room.destination === 'lobby' && known?.room && known.room.code !== room.code) {
+          return { identity: hostIdentity, hosting: true, room: known.room, hostedLobby: room.code };
+        }
+        return { identity: hostIdentity, hosting: true, room };
+      });
+      if (room) timer = setTimeout(refreshWhenVisible, 15000);
+      else setAttempt(value => value + 1);
     };
 
     async function refresh() {
@@ -86,7 +100,10 @@ export default function Home() {
       } catch {
         if (request !== latest) return;
         if (hasResult) timer = setTimeout(refreshWhenVisible, 15000);
-        else setCheck({ identity: session.identity, room: null, hosting: false, failed: true });
+        else setCheck(previous => ({
+          ...(previous?.identity === session.identity ? previous : { identity: session.identity, room: null, hosting: false }),
+          status: 'failed',
+        }));
       }
     }
 
@@ -173,6 +190,11 @@ export default function Home() {
     router.push(returning?.code === code && returning.destination === 'game' ? gamePath(code) : shared ? markSharedInvite(lobby) : lobby);
   }
 
+  function _retryRoomCheck() {
+    setCheck(previous => previous && { ...previous, status: 'checking' });
+    setAttempt(value => value + 1);
+  }
+
   const roomActions = (
     <>
       {returning && (
@@ -197,8 +219,8 @@ export default function Home() {
           {t('home.returnHostedLobby', { code: hostedLobby })}
         </button>
       )}
-      {current?.failed && (
-        <button type="button" onClick={() => { setCheck(null); setAttempt(value => value + 1); }} className="rounded-xl border border-amber-600 p-3 text-amber-200">
+      {checkFailed && (
+        <button type="button" onClick={_retryRoomCheck} className="rounded-xl border border-amber-600 p-3 text-amber-200">
           {t('home.couldnTCheckYourRoomRetry')}
         </button>
       )}
@@ -216,7 +238,7 @@ export default function Home() {
         <HomeRewards />
         <ProfilePanel
           guestName={mounted && !accountLoading && !account && hasName ? guestSession?.displayName : undefined}
-          changeDisabled={checking || Boolean(current?.failed)}
+          changeDisabled={checking || checkFailed}
           onChangeName={() => {
             if (!returning || window.confirm(t('home.changingYourNameStartsANewGuest'))) clearGuest();
           }}
@@ -265,7 +287,7 @@ export default function Home() {
                   className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-emerald-300"
                 />
                 <button
-                  disabled={accountLoading || checking || current?.failed}
+                  disabled={accountLoading || checking || checkFailed}
                   type="submit"
                   className="shrink-0 rounded-lg border border-sage bg-transparent px-3 py-2.5 text-sm font-semibold text-paper hover:bg-felt-hover"
                 >
@@ -311,7 +333,7 @@ export default function Home() {
         <CreateRoomModal
           open={isCreateRoomOpen}
           displayName={displayName}
-          canCreate={Boolean(current && !current.failed && !current.hosting)}
+          canCreate={Boolean(current && !current.status && !current.hosting)}
           confirmLeaveSeat={Boolean(returning)}
           onHostConflict={(room) => identity && recordHostConflict.current?.(identity, room)}
           onClose={() => setPickerIdentity(null)}
