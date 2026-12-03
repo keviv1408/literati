@@ -10,7 +10,13 @@ import { getVoiceBalance } from '@/lib/api';
 import { isMuted, setMuted } from '@/lib/audio';
 import { i18n, selectLanguage } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
+import { signInCallbackUrl } from '@/lib/signInReturn';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+
+jest.mock('next/navigation', () => ({
+  ...jest.requireActual('next/navigation'),
+  usePathname: () => window.location.pathname,
+}));
 
 jest.mock('@/lib/api', () => ({
   ...jest.requireActual('@/lib/api'),
@@ -69,6 +75,46 @@ it('mutes a playing avatar immediately and keeps game sounds muted when the prof
     play.mockRestore();
     pause.mockRestore();
   }
+});
+
+it.each(['leave the lobby', 'reload the page'])('defers the broadcast account in the guest lobby until you %s', action => {
+  let notify!: (event: AuthChangeEvent, session: Session | null) => void;
+  const account = { access_token: 'member-token', user: { id: 'member' } } as Session;
+  let currentSession: Session | null = null;
+  const select = jest.fn();
+  (getSupabaseBrowserClient as jest.Mock).mockReturnValue({
+    auth: { onAuthStateChange: (callback: typeof notify) => {
+      notify = callback;
+      callback('INITIAL_SESSION', currentSession);
+      return { data: { subscription: { unsubscribe: jest.fn() } } };
+    } },
+    from: select,
+  });
+  function Identity() {
+    const { session } = useAccount();
+    return <span>{session?.user.id || 'guest'}</span>;
+  }
+  const view = () => <AccountProvider><Identity /></AccountProvider>;
+  window.history.pushState(null, '', '/room/ABC123');
+  const app = render(view());
+  signInCallbackUrl();
+  currentSession = account;
+  act(() => notify('SIGNED_IN', account));
+  expect(screen.getByText('guest')).toBeVisible();
+  expect(select).not.toHaveBeenCalled();
+
+  if (action === 'reload the page') {
+    app.unmount();
+    render(view());
+  } else {
+    window.history.pushState(null, '', '/');
+    app.rerender(view());
+    expect(screen.getByText('member')).toBeVisible();
+    window.history.pushState(null, '', '/room/ABC123');
+    app.rerender(view());
+  }
+  expect(screen.getByText('member')).toBeVisible();
+  window.history.replaceState(null, '', '/');
 });
 
 it.each(['Original', '   '])('saves the signed-in profile from nickname %j and restores its defaults with a different device language', async initialName => {

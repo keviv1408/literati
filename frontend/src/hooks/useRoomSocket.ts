@@ -51,6 +51,9 @@ import { BOT_DIFFICULTIES, type BotDifficulty } from '@/types/game';
 import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { addKickedRoom } from '@/lib/kickedRooms';
+import { loadGuestSession } from '@/lib/guestSession';
+import { getCachedToken } from '@/lib/backendSession';
+import { loadRoomMembership } from '@/lib/roomMembership';
 import { API_URL } from '@/lib/api';
 import { createReconnectingSocket, type ReconnectingSocket } from '@/lib/reconnectingSocket';
 
@@ -321,6 +324,11 @@ export function useRoomSocket({
       setWsStatus('error');
     };
 
+    const membership = loadRoomMembership(roomCode);
+    const guest = sessionId && membership && membership.playerId !== sessionId ? loadGuestSession() : null;
+    const cachedGuest = guest && getCachedToken(guest.displayName, guest.sessionId);
+    let guestToken = cachedGuest !== tokenRef.current ? cachedGuest : null;
+
     const onMessage = (msg: Record<string, unknown>) => {
       switch (msg.type) {
         // ── Auth confirmed — record our server identity ──────────────────────
@@ -354,6 +362,7 @@ export function useRoomSocket({
           setVoiceSaving(false);
           const serverPlayerId = msg.userId ?? msg.playerId;
           if (typeof serverPlayerId !== 'string' || !serverPlayerId) break;
+          guestToken = null;
           setMyPlayerId(serverPlayerId);
           // The server attaches its message handler right after sending this, so earlier sends would be lost.
           socket.confirm();
@@ -524,7 +533,8 @@ export function useRoomSocket({
     // The helper reconnects on its own, including after a socket that went silent without a close.
     const socket = createReconnectingSocket({
       kind: 'lobby',
-      getUrl: () => `${roomUrl}?token=${encodeURIComponent(tokenRef.current ?? '')}`,
+      getUrl: () => `${roomUrl}?token=${encodeURIComponent(tokenRef.current ?? '')}${guestToken ? '&resumeGuest=1' : ''}`,
+      getInitialMessage: () => guestToken ? { guestToken } : null,
       onMessage,
       onStatus: (status, stop) => {
         if (status === 'error' && stop) failWith(stop.code, stop.reason);

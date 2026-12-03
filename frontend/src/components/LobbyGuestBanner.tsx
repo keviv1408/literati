@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import AccountControls from '@/components/AccountControls';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
 
@@ -17,7 +16,6 @@ export default function LobbyGuestBanner() {
       return true;
     }
   });
-  const [showSignIn, setShowSignIn] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -39,19 +37,6 @@ export default function LobbyGuestBanner() {
           <span aria-hidden="true">✕</span>
         </button>
       </div>
-      {!android && (
-        <>
-          <button type="button" aria-expanded={showSignIn} aria-controls="lobby-guest-sign-in"
-            onClick={() => setShowSignIn(open => !open)}
-            className="min-h-11 rounded-lg px-2 text-start font-semibold text-sage hover:bg-felt-hover focus-visible:outline-2 focus-visible:outline-sage">
-            {t('account.signInWithGoogle')}
-          </button>
-          <div id="lobby-guest-sign-in" hidden={!showSignIn} className="space-y-2 pb-2">
-            <p className="text-pretty text-xs text-paper-muted">{t('voice.guestSignInWarning')}</p>
-            {showSignIn && <AccountControls signInOnly signInLabel={t('voice.guestSignInAction')} />}
-          </div>
-        </>
-      )}
     </aside>
   );
 }

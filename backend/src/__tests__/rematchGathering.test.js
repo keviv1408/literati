@@ -270,6 +270,40 @@ describe('_startRematchGatheringCountdown', () => {
 // ---------------------------------------------------------------------------
 
 describe('notifyRematchPlayerJoined', () => {
+  test('counts a guest who rejoins as an account and keeps the original deadline', () => {
+    const ws = addConnection('SIGNIN', 'other');
+    _startRematchGatheringCountdown('SIGNIN', [makeHuman('guest'), makeHuman('other')]);
+    const { expiresAt } = getMessages(ws, 'rematch_gathering')[0];
+    jest.advanceTimersByTime(TIMER_TICK_INTERVAL_MS);
+
+    notifyRematchPlayerJoined('SIGNIN', 'account', 'guest');
+
+    const update = getMessages(ws, 'rematch_gathering').at(-1);
+    expect(update).toMatchObject({
+      reconnectedPlayerIds: ['account'], pendingPlayerIds: ['other'], totalCount: 2, expiresAt,
+    });
+    jest.advanceTimersByTime(expiresAt - Date.now());
+    expect(getMessages(ws, 'rematch_gathering').at(-1)).toMatchObject({
+      expired: true, reconnectedPlayerIds: ['account'], pendingPlayerIds: ['other'],
+    });
+  });
+
+  test('completes early when a rejoined guest signs into another expected account', () => {
+    const ws = addConnection('MERGED', 'account');
+    _startRematchGatheringCountdown('MERGED', [makeHuman('guest'), makeHuman('account')]);
+    notifyRematchPlayerJoined('MERGED', 'guest');
+
+    notifyRematchPlayerJoined('MERGED', 'account', 'guest');
+
+    const finalMessage = getMessages(ws, 'rematch_gathering').at(-1);
+    expect(finalMessage).toMatchObject({
+      allRejoined: true, reconnectedCount: 1, reconnectedPlayerIds: ['account'],
+      pendingPlayerIds: [], totalCount: 1,
+    });
+    jest.advanceTimersByTime(REMATCH_GATHER_TIMEOUT_MS);
+    expect(getMessages(ws, 'rematch_gathering').at(-1)).toEqual(finalMessage);
+  });
+
   test('9. marks player as reconnected, re-broadcasts updated state', () => {
     const ws = addConnection('REJOIN1', 'h1');
     const players = [makeHuman('h1'), makeHuman('h2')];

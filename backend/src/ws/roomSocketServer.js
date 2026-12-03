@@ -60,17 +60,20 @@
  * 4009 — Room is full
  * 4011 — Game completed
  * 4012 — Game abandoned
+ * 4013 - Guest seat moved to the signed-in tab
  * 4500 — Temporary admission failure
  * 4010 — Kicked by host
  */
 
 const { ownsRewardAvatar, isRewardAvatar } = require('../services/rewards');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
+const { once } = require('node:events');
+const { readForSocket } = require('./socketRead');
 const { resolveSocketIdentity } = require('../sessions/socketIdentity');
 const { attachSocketRoute } = require('./socketRoute');
 const url = require('url');
 const ROOM_SOCKET_PATH = /^\/ws\/room\/([A-Za-z0-9]{6})$/;
-const { updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
+const { getGuestSession, updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
 const { blockPlayer, isBlocked, clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const rateLimiter = require('./rateLimiter');
 const { closeWithNotice, rejectSpectatorConnection } = require('./closeWs');
@@ -173,6 +176,7 @@ const roomMeta = new Map();
  * NOTE: The actual timer/tick machinery is managed by hostDisconnectTimer.js.
  */
 const hostTransferTimers = new Map();
+const _hostSignIns = new Map();
 
 /**
  * Map<roomCode, ReturnType<typeof setTimeout>>
@@ -282,12 +286,12 @@ function _clearDepartures(roomCode) {
   departedLobbies.delete(roomCode);
 }
 
-function _rememberDeparture(roomCode, { userId, teamId }) {
+function _rememberDeparture(roomCode, { userId, teamId, avatarId }) {
   if (!departedLobbies.has(roomCode)) departedLobbies.set(roomCode, new Map());
   // Home can offer a return for twelve hours, but the seat is exclusive only during the reconnect window.
   const timer = setTimeout(() => _forgetDeparture(roomCode, userId), 12 * 60 * 60 * 1000);
   timer.unref?.();
-  departedLobbies.get(roomCode).set(userId, { teamId, reservedUntil: Date.now() + HOST_RECONNECT_WINDOW_MS, timer });
+  departedLobbies.get(roomCode).set(userId, { teamId, avatarId, reservedUntil: Date.now() + HOST_RECONNECT_WINDOW_MS, timer });
 }
 
 function recentlyLeftLobby(playerId, roomCode) {
@@ -400,6 +404,15 @@ function _cancelHostTransferTimer(roomCode) {
   console.log(`[RoomWS] Host-disconnect timer cancelled for room "${roomCode}".`);
 }
 
+function _updateWaitingHost(roomCode, previousHostId, previousHostIsGuest, columns) {
+  let query = getSupabase().from('rooms').update(columns)
+    .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false);
+  query = previousHostId
+    ? query.eq(previousHostIsGuest ? 'host_guest_id' : 'host_user_id', previousHostId)
+    : query.is('host_user_id', null).is('host_guest_id', null);
+  return query.select('code').maybeSingle();
+}
+
 async function _executeHostTransfer(roomCode, previousHostId = null, previousHostIsGuest = false) {
   const clients = roomClients.get(roomCode);
   if (!clients?.size) return;
@@ -407,12 +420,7 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
   let newHostId = candidateId;
   let newHostIsGuest = candidate.isGuest;
   try {
-    let query = getSupabase().from('rooms').update(hostColumns(candidateId, candidate.isGuest))
-      .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false);
-    query = previousHostId
-      ? query.eq(previousHostIsGuest ? 'host_guest_id' : 'host_user_id', previousHostId)
-      : query.is('host_user_id', null).is('host_guest_id', null);
-    const { data, error } = await query.select('code').maybeSingle();
+    const { data, error } = await _updateWaitingHost(roomCode, previousHostId, previousHostIsGuest, hostColumns(candidateId, candidate.isGuest));
     if (error) throw error;
     if (!data) {
       // An earlier transfer may have committed even though its response was lost.
@@ -431,13 +439,19 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
     return;
   }
 
+  _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest);
+}
+
+function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
   const lookup = pendingRoomLookups.get(roomCode);
   if (lookup) Object.assign(lookup.changes, hostColumns(newHostId, newHostIsGuest));
-  if (roomClients.get(roomCode) !== clients || !clients.size) return;
+  if (roomClients.get(roomCode) !== clients || !clients?.size) return;
   for (const [id, entry] of clients) entry.isHost = id === newHostId;
   const newHostEntry = clients.get(newHostId);
   if (!newHostEntry) {
+    if (hostTransferTimers.get(roomCode)?.previousHostId !== newHostId) _cancelHostTransferTimer(roomCode);
     _startHostTransferTimer(roomCode, newHostId, newHostIsGuest);
+    broadcast(roomCode, { type: 'room_players', players: getRoomPlayers(roomCode) });
     return;
   }
   _cancelHostTransferTimer(roomCode);
@@ -455,6 +469,33 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
     players:       getRoomPlayers(roomCode),
 
   });
+}
+
+async function _restoreGuestHost(roomCode, signIn) {
+  if (_hostSignIns.get(roomCode) !== signIn) return;
+  const { guestId, userId } = signIn;
+  try {
+    // The account write can commit even if the incoming socket or the database response disappears.
+    const restored = await _updateWaitingHost(roomCode, userId, false, hostColumns(guestId, true));
+    if (restored.error) throw restored.error;
+    let current = { status: 'waiting', ...hostColumns(guestId, true) };
+    if (!restored.data) {
+      const result = await getSupabase().from('rooms').select('status, host_user_id, host_guest_id')
+        .eq('code', roomCode).maybeSingle();
+      if (result.error) throw result.error;
+      current = result.data;
+    }
+    if (_hostSignIns.get(roomCode) !== signIn) return;
+    if (current?.status === 'waiting') {
+      _publishRoomHost(roomCode, roomClients.get(roomCode), storedHostId(current), Boolean(current.host_guest_id));
+    }
+    _hostSignIns.delete(roomCode);
+  } catch (err) {
+    console.error('[RoomWS] Could not restore guest host:', roomCode, err.message);
+    if (_hostSignIns.get(roomCode) !== signIn) return;
+    signIn.timer = setTimeout(() => _restoreGuestHost(roomCode, signIn), HEARTBEAT_INTERVAL_MS);
+    signIn.timer.unref?.();
+  }
 }
 
 /**
@@ -794,7 +835,7 @@ async function handleSetAvatar(ctx, message) {
 
   if (entry.avatarId === avatarId) return;
 
-  if (!entitled && Array.from(clients.values()).some(player => player.avatarId === avatarId)) {
+  if (!entitled && Array.from(_occupiedLobbySeats(roomCode, clients).values()).some(player => player.avatarId === avatarId)) {
     ws.send(JSON.stringify({ type: 'error', message: 'Avatar already taken' }));
     return;
   }
@@ -1543,8 +1584,15 @@ function attachRoomSocketServer(httpServer) {
     // ── Resolve identity from bearer token ─────────────────────────────────
     const admissionOrder = ++nextAdmission;
     let userInfo;
+    let previousGuestId;
     try {
+      if (parsed.query.resumeGuest === '1') {
+        // A guest token proves seat ownership without putting another credential in the URL.
+        const [frame] = await readForSocket(ws, signal => once(ws, 'message', { signal }));
+        previousGuestId = getGuestSession(JSON.parse(frame).guestToken)?.sessionId;
+      }
       userInfo = await resolveUserFromToken(token, ws);
+      if (userInfo?.isGuest) previousGuestId = null;
     } catch {
       if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not verify session');
       return;
@@ -1554,14 +1602,6 @@ function attachRoomSocketServer(httpServer) {
       closeWithNotice(ws, 4001, 'Unauthorized');
       return;
     }
-
-    const {
-      userId,
-      displayName,
-      avatarId = null,
-      isGuest,
-      guestRecoveryKey = null,
-    } = userInfo;
 
     // ── Verify room exists and is joinable ──────────────────────────────────
 
@@ -1574,20 +1614,47 @@ function attachRoomSocketServer(httpServer) {
       }
     };
     ws.once('close', forgetLookup);
-    let dbRoom;
+    let signIn;
     try {
       const stored = await lookup.result;
+      if (ws.readyState !== 1) return;
+      if (previousGuestId && _hostSignIns.has(roomCode)) throw new Error('Host sign-in pending');
       // Host transfers and setting changes can commit while the shared row is in flight.
-      dbRoom = stored && { ...stored, ...lookup.changes };
+      const dbRoom = stored && { ...stored, ...lookup.changes };
+      const { userId } = userInfo;
+      if (previousGuestId && dbRoom?.host_guest_id === previousGuestId &&
+          dbRoom.status === 'waiting' && !dbRoom.is_matchmaking && !_startingRooms.has(roomCode) &&
+          !isBlocked(roomCode, userId) && !isBlocked(roomCode, previousGuestId)) {
+        // A host who already timed out cannot take the crown back from the next host.
+        signIn = { userId, guestId: previousGuestId };
+        _hostSignIns.set(roomCode, signIn);
+        const columns = hostColumns(userId, false);
+        const { data, error } = await _updateWaitingHost(roomCode, previousGuestId, true, columns);
+        if (_hostSignIns.get(roomCode) !== signIn) return;
+        if (error) throw error;
+        if (!data) {
+          _hostSignIns.delete(roomCode);
+          throw new Error('Retry host lookup');
+        }
+        Object.assign(dbRoom, columns);
+      }
+      if (_admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder) && signIn) {
+        Object.assign(lookup.changes, hostColumns(userId, false));
+        _hostSignIns.delete(roomCode);
+      }
     } catch {
       if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not look up room');
       return;
     } finally {
+      if (signIn) await _restoreGuestHost(roomCode, signIn);
       ws.off('close', forgetLookup);
       forgetLookup();
     }
+  }
 
+  function _admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder) {
     if (ws.readyState !== 1 /* OPEN */) return;
+    const { userId, displayName, avatarId = null, isGuest, guestRecoveryKey = null } = userInfo;
     if (!dbRoom || dbRoom.is_matchmaking) {
       closeWithNotice(ws, 4004, 'Room not found');
       return;
@@ -1608,14 +1675,16 @@ function attachRoomSocketServer(httpServer) {
       return;
     }
 
-    if (isBlocked(roomCode, userId)) {
+    if (isBlocked(roomCode, userId) || (previousGuestId && isBlocked(roomCode, previousGuestId))) {
       closeWithNotice(ws, 4010, 'Kicked by host');
       return;
     }
     const playerCount = dbRoom.player_count || 6;
     const occupied = _occupiedLobbySeats(roomCode);
+    const guestSeat = occupied.get(previousGuestId);
     // Keep this check and clients.set synchronous so two joins cannot take the last seat.
-    if (isLobbyFullFor(roomCode, playerCount, userId, occupied)) {
+    const seatId = guestSeat && !occupied.has(userId) ? previousGuestId : userId;
+    if (isLobbyFullFor(roomCode, playerCount, seatId, occupied)) {
       closeWithNotice(ws, 4009, 'Room is full');
       return;
     }
@@ -1627,18 +1696,35 @@ function attachRoomSocketServer(httpServer) {
       closeWithNotice(ws, 4006, 'This room was opened in another tab or window');
       return;
     }
+    const lobbyAvatarId = occupied.get(userId)?.avatarId ?? guestSeat?.avatarId ?? chooseLobbyAvatar(avatarId, occupied.values());
+    if (guestSeat) {
+      const previous = clients.get(previousGuestId);
+      clients.delete(previousGuestId);
+      if (previous) closeWithNotice(previous.ws, 4013, 'Continue in the tab where you signed in');
+      _forgetDeparture(roomCode, previousGuestId);
+      const rematch = getPendingRematch(roomCode)?.players;
+      const seat = rematch?.find(player => player.playerId === previousGuestId);
+      if (seat) {
+        if (rematch.some(player => player.playerId === userId)) {
+          rematch.splice(rematch.indexOf(seat), 1);
+        } else {
+          Object.assign(seat, { playerId: userId, isGuest: false, displayName, avatarId: lobbyAvatarId });
+          delete seat.guestRecoveryKey;
+        }
+      }
+    }
     roomMeta.set(roomCode, { playerCount });
 
     // ── Determine host status ───────────────────────────────────────────────
     // A reconnecting player keeps the crown the lobby gave them, even after a transfer the row may not reflect yet.
     let isHost;
     if (existingEntry) {
-      isHost = existingEntry.isHost;
+      isHost = existingEntry.isHost || (!!previousGuestId && dbRoom.host_user_id === userId && !_hasConnectedHost(clients));
     } else {
       isHost = isRoomHost(dbRoom, userId) && !_hasConnectedHost(clients);
     }
 
-    const teamId = occupied.get(userId)?.teamId ?? autoAssignTeam(occupied, playerCount);
+    const teamId = occupied.get(userId)?.teamId ?? guestSeat?.teamId ?? autoAssignTeam(occupied, playerCount);
     _forgetDeparture(roomCode, userId);
 
     // ── Register client ─────────────────────────────────────────────────────
@@ -1649,7 +1735,7 @@ function attachRoomSocketServer(httpServer) {
       admissionOrder,
       userId,
       displayName,
-      avatarId: existingEntry?.avatarId ?? chooseLobbyAvatar(avatarId, clients.values()),
+      avatarId: lobbyAvatarId,
       isGuest,
       isHost,
       teamId,
@@ -1691,7 +1777,7 @@ function attachRoomSocketServer(httpServer) {
     try {
       const gameServer = _getGameServer();
       if (gameServer && typeof gameServer.notifyRematchPlayerJoined === 'function') {
-        gameServer.notifyRematchPlayerJoined(roomCode, userId);
+        gameServer.notifyRematchPlayerJoined(roomCode, userId, guestSeat ? previousGuestId : undefined);
       }
     } catch (err) {
       // Non-fatal — gathering timer is best-effort
@@ -1841,6 +1927,7 @@ function attachRoomSocketServer(httpServer) {
         `[RoomWS] Error for user="${userId}" room="${roomCode}": ${err.message}`,
       );
     });
+    return true;
   }
 
   return wss;
@@ -1855,6 +1942,8 @@ function attachRoomSocketServer(httpServer) {
  * Used in tests to reset state between cases.
  */
 function _resetRoomState() {
+  for (const signIn of _hostSignIns.values()) clearTimeout(signIn.timer);
+  _hostSignIns.clear();
   for (const timer of _closureChecks.values()) clearTimeout(timer);
   _closureChecks.clear();
   for (const code of departedLobbies.keys()) _clearDepartures(code);
@@ -1902,6 +1991,8 @@ async function reconcileLobbyClosure(code) {
 }
 
 function closeCancelledLobby(code) {
+  clearTimeout(_hostSignIns.get(code)?.timer);
+  _hostSignIns.delete(code);
   _clearDepartures(code);
   clearTimeout(_closureChecks.get(code));
   _closureChecks.delete(code);

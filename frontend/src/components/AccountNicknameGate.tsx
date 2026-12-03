@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useAccountProfile } from '@/contexts/AccountContext';
+import { useAccount, useAccountProfile } from '@/contexts/AccountContext';
+import { useRoomSocket } from '@/hooks/useRoomSocket';
+import { loadRoomMembership } from '@/lib/roomMembership';
 import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import { isRetiredRoomLink } from '@/lib/roomJoinInput';
@@ -17,19 +19,27 @@ export default function AccountNicknameGate({ children }: { children: ReactNode 
   if (!beforePlay || !account || account.profile?.nickname_suggestion === null) return children;
   if (!account.profile && account.failed) return children;
 
-  return <PendingNickname account={account} roomLink={path !== '/'}>{children}</PendingNickname>;
+  return <PendingNickname account={account} path={path}>{children}</PendingNickname>;
 }
 
-function PendingNickname({ account, roomLink, children }: {
+function ReturningLobbySeat({ roomCode }: { roomCode: string }) {
+  const { session } = useAccount();
+  useRoomSocket({ roomCode, sessionId: session?.user.id ?? null, bearerToken: session?.access_token });
+  return null;
+}
+
+function PendingNickname({ account, path, children }: {
   account: NonNullable<ReturnType<typeof useAccountProfile>>;
-  roomLink: boolean;
+  path: string;
   children: ReactNode;
 }) {
   const query = useSearchParams();
-  if (roomLink && isRetiredRoomLink(query)) return children;
+  if (path !== '/' && isRetiredRoomLink(query)) return children;
+  const lobby = /^\/room\/([a-z0-9]{6})\/?$/i.exec(path)?.[1].toUpperCase();
 
   return (
     <main className="grid min-h-dvh place-items-center bg-felt-glow px-4 py-8 text-paper">
+      {lobby && loadRoomMembership(lobby) && <ReturningLobbySeat roomCode={lobby} />}
       <section className="w-full max-w-sm space-y-4 rounded-xl border border-sage/40 bg-felt-panel p-6">
         {!account.profile ? <p role="status">{t('shared.loading')}</p> : <>
           <NicknameForm suggestion={account.profile.nickname_suggestion ?? account.profile.display_name}
