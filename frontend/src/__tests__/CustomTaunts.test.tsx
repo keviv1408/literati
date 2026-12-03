@@ -38,7 +38,7 @@ it('saves using the saved avatar, previews once and replays without another gene
   expect(saveMyTaunt).toHaveBeenCalledWith('signed-in', 'given', 0, { text: 'Enjoy!', avatarId: 'avatar-3' });
   await act(async () => { finish({ slot: { ...slots[0], text: 'Enjoy!', avatarId: 'avatar-3', audioUrl: 'https://media.test/enjoy.wav', remaining: 3 } }); });
   expect(input).toHaveValue('Enjoy!');
-  expect(within(form).getByText(/3 recordings left/)).toBeVisible();
+  expect(within(form).getByText(/3 of 4 recordings left/)).toBeVisible();
   expect(play).toHaveBeenCalledTimes(1);
   expect(audio).toHaveBeenCalledWith('https://media.test/enjoy.wav');
   fireEvent.click(within(form).getByRole('button', { name: 'Replay' }));
@@ -86,7 +86,7 @@ it.each([400, 403, 409, 429, 502, 503])('retains saved recording and quota on HT
   fireEvent.change(input, { target: { value: 'New' } });
   fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
   expect(await within(form).findByRole('alert')).not.toHaveTextContent('server detail');
-  expect(within(form).getByText(/4 recordings left/)).toBeVisible();
+  expect(within(form).getByText(/4 of 4 recordings left/)).toBeVisible();
   fireEvent.click(within(form).getByRole('button', { name: 'Replay' }));
   expect(audio).toHaveBeenCalledWith('https://media.test/old.wav');
 });
@@ -132,10 +132,12 @@ it('renews a depleted allowance at the UTC month boundary while edits stay open'
     const form = input.closest('form')!;
     fireEvent.change(input, { target: { value: 'Next month!' } });
     expect(within(form).getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(within(form).getByText('You can record again on Dec 1 (UTC).')).toBeVisible();
     act(() => { jest.advanceTimersByTime(1001); });
     expect(input).toHaveValue('Next month!');
     expect(within(form).getByRole('button', { name: 'Save' })).toBeEnabled();
-    expect(within(form).getByText(/4 recordings left/)).toHaveTextContent('Jan 1, 2027');
+    expect(within(form).getByText(/4 of 4 recordings left/)).toBeVisible();
+    expect(within(form).queryByText(/record again on/)).toBeNull();
   } finally { jest.useRealTimers(); }
 });
 
@@ -194,5 +196,23 @@ it('explains the hourly request limit separately from monthly recording quota', 
   fireEvent.change(input, { target: { value: 'Enjoy!' } });
   fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
   expect(await within(form).findByRole('alert')).toHaveTextContent('Try again in an hour');
-  expect(within(form).getByText(/4 recordings left/)).toBeVisible();
+  expect(within(form).getByText(/4 of 4 recordings left/)).toBeVisible();
+});
+
+it.each([
+  [503, 'recording_credits_unavailable', 'Literati is out of recording credits'],
+  [429, 'site_recording_limit', 'Literati has reached its shared recording limit'],
+] as const)('explains %s %s and keeps the draft and saved audio', async (status, code, message) => {
+  jest.mocked(getMyTaunts).mockResolvedValue({ slots: [{ ...slots[0], text: 'Old', avatarId: 'avatar-3', audioUrl: 'https://media.test/old.wav' }, ...slots.slice(1)] });
+  jest.mocked(saveMyTaunt).mockRejectedValue(new ApiError(status, 'provider details', { code }));
+  render(<CustomTaunts avatarId="avatar-3" />);
+  const input = await screen.findByRole('textbox', { name: 'When I give a card 1' });
+  const form = input.closest('form')!;
+  fireEvent.change(input, { target: { value: 'New line' } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+  expect(await within(form).findByRole('alert')).toHaveTextContent(message);
+  expect(input).toHaveValue('New line');
+  expect(within(form).getByText(/4 of 4 recordings left/)).toBeVisible();
+  fireEvent.click(within(form).getByRole('button', { name: 'Replay' }));
+  expect(audio).toHaveBeenCalledWith('https://media.test/old.wav');
 });

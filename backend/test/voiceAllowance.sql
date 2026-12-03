@@ -19,10 +19,7 @@ begin
   reservation := public.reserve_metered_voice_window(player, roster_a);
   assert public.finish_voice_window((reservation->>'claim_id')::uuid, true);
   assert public.reserve_metered_voice_window(player, roster_a) = jsonb_set(reservation, '{claim_id}', 'null'::jsonb);
-  reservation := public.reserve_metered_voice_window(player, roster_b);
-  assert (reservation->>'claim_id') is not null;
-  assert public.finish_voice_window((reservation->>'claim_id')::uuid, true);
-  assert (select count(*) from public.voice_windows where account_id = player) = 2;
+  assert public.reserve_metered_voice_window(player, roster_b) is null;
 end;
 $$;
 
@@ -49,7 +46,7 @@ begin
 
   insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds, claim_id, claim_until) values
     ((current_month - interval '1 month')::date, player, 'ABC123', 1, 1800, null, null),
-    (current_month, player, 'ABC123', 1, 1800, null, null),
+    (current_month, player, 'ABC123', 1, 9000, null, null),
     (current_month, player, 'ABC123', 2, 1740, null, null),
     (current_month, player, 'ABC123', next_month_epoch, 1800, abandoned_claim, 1);
 
@@ -60,7 +57,7 @@ begin
   assert public.reserve_metered_voice_window(player, 'ABC123') = '{"retry":true}'::jsonb;
   assert not public.finish_voice_window(abandoned_claim, true);
   assert public.finish_voice_window(failed_claim, false);
-  assert (select sum(reserved_seconds) from public.voice_windows where account_id = player) = 3540;
+  assert (select sum(reserved_seconds) from public.voice_windows where account_id = player) = 10740;
 
   reservation := public.reserve_metered_voice_window(player, 'ABC123');
   retry_claim := (reservation->>'claim_id')::uuid;
@@ -69,12 +66,12 @@ begin
   assert public.finish_voice_window(retry_claim, true);
   assert not public.finish_voice_window(retry_claim, false);
   assert public.reserve_metered_voice_window(player, 'ABC123') = jsonb_set(reservation, '{claim_id}', 'null'::jsonb);
-  assert (select sum(reserved_seconds) from public.voice_windows where account_id = player) = 3600;
+  assert (select sum(reserved_seconds) from public.voice_windows where account_id = player) = 10800;
   assert public.reserve_metered_voice_window(player, 'ABC124') is null;
 
   insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds)
     select current_month, gen_random_uuid(), 'ABC125', 1, 1800
-    from generate_series(1, 297);
+    from generate_series(1, 293);
   insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds)
     values (current_month, filler, 'ABC125', 1, 1800);
   assert public.reserve_metered_voice_window(rival, 'ABC123') is null;
@@ -96,6 +93,7 @@ declare
   room text;
   grant_data jsonb;
   connected_at bigint;
+  duration_seconds integer;
   visit uuid;
   report jsonb;
 begin
@@ -105,26 +103,39 @@ begin
   assert not has_table_privilege('anon', 'public.voice_call_sessions', 'SELECT');
   assert not has_function_privilege('authenticated',
     'public.record_voice_participation(uuid,text,uuid,numeric,numeric,numeric)', 'EXECUTE');
-  assert public.voice_balance(player)->>'remainingSeconds' = '3600';
+  assert public.voice_balance(player)->>'remainingSeconds' = '10800';
 
   foreach room in array array['ROOM01','ROOM02'] loop
+    duration_seconds := case when room = 'ROOM01' then 3600 else 900 end;
     grant_data := public.reserve_metered_voice_window(player, room);
     assert public.finish_voice_window((grant_data->>'claim_id')::uuid, true);
-    -- Move admission into the past so two real-minute calls can be tested without sleeping.
-    update public.voice_windows set expires_at = expires_at - 125, admit_until = admit_until - 125
+    assert (grant_data->>'call_seconds')::integer =
+      case when room = 'ROOM01' then 10800 - 20 else 7200 - 20 end;
+    update public.voice_windows set expires_at = expires_at - duration_seconds - 5,
+      admit_until = admit_until - duration_seconds - 5
       where grant_id = (grant_data->>'claim_id')::uuid
       returning expires_at - reserved_seconds + 1 into connected_at;
     visit := gen_random_uuid();
+    report := jsonb_build_array(jsonb_build_object('session_id', visit, 'joined_at', connected_at, 'duration', 120));
+    perform public.reconcile_voice_history((grant_data->>'claim_id')::uuid, report);
     perform public.record_voice_participation(player, room, visit, connected_at, null);
-    perform public.record_voice_participation(player, room, visit, connected_at, 120);
+    assert (select reported_duration from public.voice_call_sessions where session_id = visit) = 120;
+    perform public.record_voice_participation(player, room, visit, connected_at, null, duration_seconds);
+    assert public.reserve_metered_voice_window(player, 'RIVAL1') is null;
+    assert (select sum(app_committed) from public.voice_window_usage(date_trunc('month', now() at time zone 'UTC')::date,
+      extract(epoch from now()), player)) = 10800;
+    perform public.record_voice_participation(player, room, visit, connected_at, duration_seconds);
     perform public.record_voice_participation(player, room, visit, connected_at, null);
-    perform public.record_voice_participation(player, room, visit, connected_at, 120);
+    perform public.record_voice_participation(player, room, visit, connected_at, duration_seconds);
+    if room = 'ROOM01' then
+      assert public.voice_balance(player)->>'remainingSeconds' = '7200';
+    end if;
   end loop;
 
-  assert public.voice_balance(player) = '{"remainingSeconds":3360,"totalSeconds":3600,"poolStatus":"available"}'::jsonb;
-  assert public.voice_balance(other_player)->>'remainingSeconds' = '3600';
+  assert public.voice_balance(player) = '{"remainingSeconds":6300,"totalSeconds":10800,"poolStatus":"available"}'::jsonb;
+  assert public.voice_balance(other_player)->>'remainingSeconds' = '10800';
   assert public.reserve_metered_voice_window(player, 'ROOM03')->>'claim_id' is not null;
-  assert public.voice_balance(player)->>'remainingSeconds' = '3360';
+  assert public.voice_balance(player)->>'remainingSeconds' = '6300';
 
   insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds)
     values (date_trunc('month', now() at time zone 'UTC')::date, other_player, 'LEGACY',
@@ -135,7 +146,7 @@ begin
      'joined_at', connected_at, 'duration', 30));
   perform public.reconcile_voice_history(visit, report);
   perform public.reconcile_voice_history(visit, report);
-  assert public.voice_balance(other_player)->>'remainingSeconds' = '3570';
+  assert public.voice_balance(other_player)->>'remainingSeconds' = '10770';
 end;
 $$;
 
@@ -152,7 +163,7 @@ begin
     values (today, player, 'MISSED', started + 1220, 1220, grant_key, started + 20);
   perform public.record_voice_participation(player, 'MISSED', visit, started + 1, null);
   perform public.reconcile_voice_history(grant_key, '[]');
-  assert public.voice_balance(player)->>'remainingSeconds' = '3600';
+  assert public.voice_balance(player)->>'remainingSeconds' = '10800';
   perform public.record_voice_participation(player, 'MISSED', visit, started + 1, null, 90);
   perform public.reconcile_voice_history(grant_key, '[]');
   select * into totals from public.voice_window_usage(today, extract(epoch from now()), player);
@@ -174,20 +185,20 @@ begin
   delete from public.voice_windows;
   started := floor(extract(epoch from clock_timestamp()));
   legacy := public.reserve_voice_window(player, 'OLDNEW');
-  assert (legacy->>'expires_at')::bigint between started + 1200 and started + 1201 and not (legacy ? 'call_seconds');
+  assert (legacy->>'expires_at')::bigint between started + 10800 and started + 10801 and not (legacy ? 'call_seconds');
   assert public.finish_voice_window((legacy->>'claim_id')::uuid, true);
   metered := public.reserve_metered_voice_window(player, 'OLDNEW');
   assert metered = jsonb_set(legacy, '{claim_id}', 'null'::jsonb);
 
   player := gen_random_uuid();
   metered := public.reserve_metered_voice_window(player, 'NEWOLD');
-  assert metered->>'call_seconds' = '1200' and (metered->>'expires_at')::bigint <= started + 21;
+  assert metered->>'call_seconds' = '10780' and (metered->>'expires_at')::bigint <= started + 21;
   assert public.reserve_voice_window(player, 'NEWOLD') = '{"retry":true}'::jsonb;
   assert public.finish_voice_window((metered->>'claim_id')::uuid, true);
   legacy := public.reserve_voice_window(player, 'NEWOLD');
-  assert not (legacy ? 'call_seconds') and (legacy->>'expires_at')::bigint between started + 1200 and started + 1201;
+  assert not (legacy ? 'call_seconds') and (legacy->>'expires_at')::bigint between started + 10800 and started + 10801;
   metered := public.reserve_metered_voice_window(player, 'NEWOLD');
-  assert not (metered ? 'call_seconds') and (metered->>'expires_at')::bigint between started + 1200 and started + 1201;
+  assert not (metered ? 'call_seconds') and (metered->>'expires_at')::bigint between started + 10800 and started + 10801;
   assert (select count(*) from public.voice_windows where account_id = player) = 1;
   assert not has_function_privilege('anon', 'public.reserve_voice_window(uuid,text)', 'EXECUTE');
 end;
@@ -204,12 +215,12 @@ begin
   foreach balance in array array[1, 20, 21, 59, 60, 61, 79, 80, 81] loop
     delete from public.voice_windows;
     insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds)
-      values (today, player, 'SPENT1', 1, 1800), (today, player, 'SPENT2', 1, 1800 - balance);
+      values (today, player, 'SPENT1', 1, 9000), (today, player, 'SPENT2', 1, 1800 - balance);
     grant_data := public.reserve_metered_voice_window(player, 'FINAL1');
     select reserved_seconds into strict funded from public.voice_windows
       where grant_id = (grant_data->>'claim_id')::uuid;
     if balance < 80 then
-      assert not (grant_data ? 'call_seconds') and funded = least(balance, 60);
+      assert not (grant_data ? 'call_seconds') and funded = balance;
       assert (grant_data->>'expires_at')::bigint =
         (select expires_at from public.voice_windows where grant_id = (grant_data->>'claim_id')::uuid);
     else
@@ -236,7 +247,7 @@ begin
   perform public.reconcile_voice_history(older, '[]');
   assert (select sum(committed) from public.voice_window_usage(today, extract(epoch from now()), player)) = 1220;
   assert public.record_voice_participation(player, 'REJOIN', visit, started + 65, 115) = newer;
-  assert public.voice_balance(player)->>'remainingSeconds' = '3485';
+  assert public.voice_balance(player)->>'remainingSeconds' = '10685';
 end;
 $$;
 

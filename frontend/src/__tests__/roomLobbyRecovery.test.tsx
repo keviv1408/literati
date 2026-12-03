@@ -544,12 +544,12 @@ describe('room lobby controls', () => {
 
   it('shows an exhausted host their own limit and keeps the room voice switch on', async () => {
     mockVoice.voiceEnabled = true;
-    mockGetVoiceBalance.mockResolvedValue({ remainingSeconds: 0, totalSeconds: 3600 });
+    mockGetVoiceBalance.mockResolvedValue({ remainingSeconds: 0, totalSeconds: 10800 });
     const members = [_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]
       .map(player => ({ ...player, isGuest: false }));
     await _renderLobby(members);
     const toggle = screen.getByRole('switch', { name: 'Voice chat' });
-    await waitFor(() => expect(toggle).toHaveAccessibleDescription(/You’ve used all 60 voice minutes this month/));
+    await waitFor(() => expect(toggle).toHaveAccessibleDescription(/You’ve used all 180 voice minutes this month/));
     expect(mockGetVoiceBalance).toHaveBeenCalledWith('token-1', expect.any(AbortSignal));
     expect(toggle).toBeChecked();
     expect(toggle).toBeEnabled();
@@ -563,7 +563,7 @@ describe('room lobby controls', () => {
       .map(player => ({ ...player, isGuest: false })));
     await waitFor(() => expect(mockGetVoiceBalance).toHaveBeenCalled());
     expect(screen.getByText(/Only time in the call counts/)).toBeVisible();
-    expect(screen.queryByText(/You’ve used all 60/)).toBeNull();
+    expect(screen.queryByText(/You’ve used all 180/)).toBeNull();
   });
 
   it.each([

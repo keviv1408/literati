@@ -51,7 +51,7 @@ describe('Daily voice window', () => {
   });
 
   it('limits token admission and bounds the connected call separately', async () => {
-    const pending = { ..._window(claimId), call_seconds: 1200 };
+    const pending = { ..._window(claimId), call_seconds: 10780 };
     const expiry = pending.expires_at;
     rpc.mockResolvedValueOnce({ data: pending, error: null });
     rpc.mockResolvedValueOnce({ data: true, error: null });
@@ -81,7 +81,7 @@ describe('Daily voice window', () => {
       user_id: player.userId,
       exp: expiry,
       eject_at_token_exp: false,
-      eject_after_elapsed: 1200,
+      eject_after_elapsed: 10780,
       start_audio_off: false,
       start_video_off: true,
       permissions: { canSend: ['audio'] },

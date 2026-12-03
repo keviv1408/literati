@@ -60,3 +60,17 @@ it.each([
   await generateTaunt('Try again!', avatarId);
   expect(global.fetch.mock.calls[0][0]).toContain(`/${voiceId}?`);
 });
+
+it.each([['4', 4], ['5.5', 6], ['0', 0], ['90', 90]])('reports the provider cost %s even if the audio is too long', async (header, expected) => {
+  const recordCost = jest.fn();
+  global.fetch.mockResolvedValue(new Response(new ArrayBuffer(144002), { headers: { 'character-cost': header } }));
+  await expect(generateTaunt('Hi', 'avatar-1', recordCost)).rejects.toMatchObject({ code: 'audio_too_long' });
+  expect(recordCost).toHaveBeenCalledWith(expected);
+});
+
+it.each([null, '', '-5', 'invalid', '999999999999999999999'])('keeps the reservation on an unknown provider cost %s', async header => {
+  const recordCost = jest.fn();
+  global.fetch.mockResolvedValue(new Response(new ArrayBuffer(4800), { headers: header === null ? {} : { 'character-cost': header } }));
+  await expect(generateTaunt('Hi', 'avatar-1', recordCost)).resolves.toBeInstanceOf(Buffer);
+  expect(recordCost).not.toHaveBeenCalled();
+});

@@ -91,12 +91,42 @@ it('limits PUT to 12 attempts per account per hour, leaving reads and other acco
 it('returns configuration failure and releases the reservation without revealing secrets', async () => {
   const key = process.env.ELEVENLABS_API_KEY;
   delete process.env.ELEVENLABS_API_KEY;
-  db.rpc.mockImplementation(async (name) => ({ data: name === 'begin_taunt_save' ? { status: 'reserved' } : true, error: null }));
+  db.rpc.mockImplementation(async (name) => ({ data: name === 'begin_taunt_save' ? { status: 'reserved', budget_reserved: true } : true, error: null }));
   try {
     const response = await request(app).put('/api/taunts/me/given/0').set('Authorization', 'Bearer registered').send({ text: 'Hello', avatarId: 'avatar-1' });
     expect(response.status).toBe(503);
+    expect(db.rpc).toHaveBeenCalledWith('settle_taunt_credits', expect.objectContaining({ p_credits: 0 }));
     expect(db.rpc).toHaveBeenCalledWith('cancel_taunt_save', expect.objectContaining({ p_user_id: USER }));
   } finally {
     if (key !== undefined) process.env.ELEVENLABS_API_KEY = key;
   }
+});
+
+it.each([
+  [402, { code: 'insufficient_credits' }],
+  [401, { status: 'quota_exceeded' }],
+])('releases the slot and reports exhausted provider credits for HTTP %i', async (status, detail) => {
+  const key = process.env.ELEVENLABS_API_KEY;
+  process.env.ELEVENLABS_API_KEY = 'test-key';
+  jest.spyOn(global, 'fetch').mockResolvedValue(Response.json({ detail: { ...detail, message: 'private provider details' } }, { status }));
+  db.rpc.mockImplementation(async (name) => ({ data: name === 'begin_taunt_save' ? { status: 'reserved', budget_reserved: true } : true, error: null }));
+  try {
+    const response = await request(app).put('/api/taunts/me/given/0').set('Authorization', 'Bearer registered').send({ text: 'Hello', avatarId: 'avatar-1' });
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ code: 'recording_credits_unavailable', error: 'Literati is out of recording credits. Try again later.' });
+    expect(db.rpc.mock.calls.map(([name]) => name)).toEqual(['begin_taunt_save', 'cancel_taunt_save']);
+  } finally {
+    if (key === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = key;
+  }
+});
+
+it('returns a distinct site-wide limit before sending anything to the provider', async () => {
+  db.rpc.mockResolvedValueOnce({ data: { status: 'site_quota' }, error: null });
+  const provider = jest.spyOn(global, 'fetch');
+  const response = await request(app).put('/api/taunts/me/given/0').set('Authorization', 'Bearer registered').send({ text: 'Hello', avatarId: 'avatar-1' });
+  expect(response.status).toBe(429);
+  expect(response.body.code).toBe('site_recording_limit');
+  expect(provider).not.toHaveBeenCalled();
+  expect(db.rpc).toHaveBeenCalledTimes(1);
 });
