@@ -80,6 +80,7 @@ function createStandin() {
   const rows = [];
   const updates = new Map();
   const guestFinishes = new Map();
+  const tauntSnapshots = new Map();
   const unknown = [];
   const refused = [];
   let lastStamp = 0;
@@ -292,6 +293,26 @@ function createStandin() {
         throw _unknown('this guest finish query');
       const found = [...guestFinishes.values()].flat().filter(row => row[filter] === value.slice(3));
       return [200, found.map(row => Object.fromEntries(columns.split(',').map(column => [column, row[column]])))];
+    }
+    if (line === 'POST /rest/v1/rpc/capture_game_taunts') {
+      const { p_room_id, p_generation, p_recordings } = _body(raw);
+      if (!UUID.test(p_room_id) || !UUID.test(p_generation)) throw _error(400, '22P02', 'Invalid room or generation');
+      const room = rows.find(row => row.id === p_room_id);
+      if (room?.status !== 'in_progress' || room.game_generation !== p_generation) return [200, null];
+      if (tauntSnapshots.get(p_room_id)?.generation !== p_generation) {
+        if (!Array.isArray(p_recordings)) throw _error(400, '23514', 'Expected an array of recordings');
+        tauntSnapshots.set(p_room_id, { generation: p_generation, recordings: p_recordings });
+      }
+      return [200, tauntSnapshots.get(p_room_id).recordings];
+    }
+    if (line === 'GET /rest/v1/game_taunt_snapshots') {
+      const query = url.searchParams;
+      const roomId = query.get('room_id'), generation = query.get('generation');
+      if (query.get('select') !== 'recordings' || !roomId?.startsWith('eq.') || !UUID.test(roomId.slice(3)) ||
+          !generation?.startsWith('eq.') || !UUID.test(generation.slice(3)))
+        throw _unknown('this taunt snapshot query');
+      const snapshot = tauntSnapshots.get(roomId.slice(3));
+      return [200, snapshot?.generation === generation.slice(3) ? [{ recordings: snapshot.recordings }] : []];
     }
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
     if (line === 'POST /rest/v1/rpc/close_game_rematch' || line === 'POST /rest/v1/rpc/approve_game_rematch') {
