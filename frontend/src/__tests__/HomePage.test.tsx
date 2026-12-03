@@ -125,6 +125,7 @@ describe('Home entry points', () => {
     expect(trigger.querySelector('[data-creature]')).toBeNull();
     fireEvent.click(trigger);
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mute game sounds' })).toBeVisible();
     expect(screen.queryByText(/spoken taunts/)).toBeNull();
     expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
     expect(screen.getByRole('button', { name: /Google/ })).toBeVisible();
@@ -170,6 +171,7 @@ describe('Home entry points', () => {
     render(<Home />);
     fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mute game sounds' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
   });

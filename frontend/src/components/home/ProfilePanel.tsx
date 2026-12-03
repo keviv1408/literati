@@ -7,6 +7,7 @@ import { useAccount, useAccountProfile } from '@/contexts/AccountContext';
 import Avatar from '@/components/Avatar';
 import AccountControls from '@/components/AccountControls';
 import LanguageControl from '@/components/LanguageControl';
+import MuteToggle from '@/components/MuteToggle';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { AVATAR_IDS, getLegendaryCreature } from '@/utils/avatar';
 import styles from './Guide.module.css';
@@ -71,6 +72,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
           </div>
         )}
         {!session && <LanguageControl />}
+        {open && <MuteToggle className="my-2 flex min-h-11 w-full items-center gap-2 border border-sage px-3" />}
         {!isAndroidBuild() && <AccountControls showLegalNote visible={open} onSignInFailure={showSignInError} />}
       </div>
     </div>

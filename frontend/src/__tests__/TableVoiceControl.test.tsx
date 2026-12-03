@@ -200,6 +200,39 @@ it('plays an available reply even when the question recording is still loading',
   expect(sources).toHaveLength(1);
 });
 
+it('stops an interrupted question and plays the same turn’s reply after returning', async () => {
+  const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const props = { ..._props('RETURN'), ..._ask('RETURN', 'one', '4_d') };
+  const view = render(<TableVoiceControl {...props} />);
+  await act(async () => {});
+  hidden.mockReturnValue(true);
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(sources[0].stop).toHaveBeenCalled();
+  hidden.mockReturnValue(false);
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(sources).toHaveLength(1);
+  const reply = { seat, variant: 'given' as const, text: '', replyClip: 'amuro/given/given_lines1' };
+  view.rerender(<TableVoiceControl {...props} bubble={reply} />);
+  await act(async () => {});
+  expect(_clipLabels()).toEqual(['/sounds/table/en/amuro/ask/4_d.mp3', '/sounds/table/en/amuro/given/given_lines1.mp3']);
+});
+
+it('skips moves received while the table is hidden without replaying them on return', async () => {
+  const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const props = _props('HIDDEN');
+  const view = render(<TableVoiceControl {...props} />);
+  hidden.mockReturnValue(true);
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  view.rerender(<TableVoiceControl {...props} {..._ask('HIDDEN', 'missed', '3_d')} />);
+  await act(async () => {});
+  expect(fetchMock).not.toHaveBeenCalled();
+  hidden.mockReturnValue(false);
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  view.rerender(<TableVoiceControl {...props} {..._ask('HIDDEN', 'live', '5_d')} />);
+  await act(async () => {});
+  expect(_clipLabels()).toEqual(['/sounds/table/en/amuro/ask/5_d.mp3']);
+});
+
 it.each(['muted', 'volume', 'locked', 'batch', 'superseded', 'declaration'])('suppresses playback for %s', async safeguard => {
   const props = { ..._props(safeguard), ..._ask(safeguard, 'test', '4_d') };
   if (safeguard === 'muted') props.muted = true;

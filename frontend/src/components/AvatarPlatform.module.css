@@ -57,6 +57,16 @@
 .option:hover:enabled:not([aria-pressed='true']) { background-color: #10b98116; }
 .option:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 1px; }
 .option .platform { width: 100%; height: auto; aspect-ratio: 1; }
+.caption {
+  grid-column: 1 / -1;
+  padding: .25rem .5rem 0;
+  color: var(--color-paper-muted);
+  font-size: .85rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: pretty;
+}
+.caption strong { display: block; color: var(--color-paper); }
 @media (prefers-reduced-motion: no-preference) {
   .figurine {
     background-image: var(--denied-frames);

@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import AvatarPicker from '@/components/AvatarPicker';
+import RewardCollection from '@/components/RewardCollection';
 import { CREATURE_NAMES } from '@/components/creatures/kind';
 import { setMuted } from '@/lib/audio';
+import intros from '@/locales/en-avatar-intros.json';
 import { AVATAR_VOICES } from '../../test/avatarVoices';
 
 afterEach(() => {
@@ -24,16 +26,38 @@ it('selects each avatar and plays its own recording, including on a repeat tap',
   for (const [id, creature, voice] of [...AVATAR_VOICES, AVATAR_VOICES[11]]) {
     const option = screen.getByRole('button', { name: CREATURE_NAMES[creature] });
     fireEvent.click(option);
+    view.rerender(<AvatarPicker value={id} onChange={select} />);
     expect(option).toHaveAttribute('data-shaking');
-    const clip = '/sounds/table/en/' + voice + '/preview.mp3';
+    expect(screen.getByText(intros[creature])).toBeVisible();
+    const clip = '/sounds/table/en/' + voice + '/intro.mp3';
     expect(select).toHaveBeenLastCalledWith(id);
     expect(play.mock.contexts.at(-1)).toHaveAttribute('src', clip);
     expect(existsSync(path.join(process.cwd(), 'public', clip))).toBe(true);
   }
   expect(play).toHaveBeenCalledTimes(13);
-  expect(new Set(play.mock.contexts).size).toBe(1);
   view.unmount();
-  expect(pause).toHaveBeenCalledTimes(1);
+  expect(pause.mock.contexts).toContain(play.mock.contexts.at(-1));
+});
+
+it('replaces the quick-picker introduction when a collection preview starts and stops it on the deck tab', () => {
+  const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  const pause = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  render(<>
+    <AvatarPicker value="avatar-3" onChange={jest.fn()} />
+    <RewardCollection initialReward={{ kind: 'avatar', id: 'avatar-3', games: 0 }} />
+  </>);
+  expect(play).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Frog', exact: true }));
+  const quickPreview = play.mock.contexts.at(-1);
+  fireEvent.click(screen.getByRole('button', { name: 'Preview Penguin' }));
+  const collectionPreview = play.mock.contexts.at(-1);
+  expect(pause.mock.contexts).toContain(quickPreview);
+  expect(collectionPreview).toHaveAttribute('src', '/sounds/table/en/penguin/intro.mp3');
+  const spotlight = screen.getByRole('region', { name: 'Preview Penguin' });
+  expect(within(spotlight).getByText(intros.penguin)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Decks' }));
+  expect(pause.mock.contexts).toContain(collectionPreview);
+  expect(play).toHaveBeenCalledTimes(2);
 });
 
 it('keeps taken avatars disabled and lets muted players choose silently', () => {
@@ -46,4 +70,26 @@ it('keeps taken avatars disabled and lets muted players choose silently', () => 
   fireEvent.click(screen.getByRole('button', { name: 'Frog' }));
   expect(select).toHaveBeenCalledWith('avatar-3');
   expect(play).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('keeps the latest caption through delayed room updates (reduced motion %s)', reducedMotion => {
+  const originalMatchMedia = window.matchMedia;
+  window.matchMedia = jest.fn().mockReturnValue({ matches: reducedMotion });
+  setMuted(true);
+  try {
+    const select = jest.fn();
+    const picker = (id: string) => <AvatarPicker value={id} onChange={select} />;
+    const view = render(picker('avatar-1'));
+    const frog = screen.getByRole('button', { name: 'Frog' });
+    fireEvent.click(frog);
+    fireEvent.animationEnd(frog);
+    expect(screen.getByText(intros.frog)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Penguin' }));
+    view.rerender(picker('avatar-3'));
+    expect(screen.getByText(intros.penguin)).toBeVisible();
+    view.rerender(picker('avatar-12'));
+    expect(screen.getByText(intros.butterfly)).toBeVisible();
+  } finally {
+    window.matchMedia = originalMatchMedia;
+  }
 });

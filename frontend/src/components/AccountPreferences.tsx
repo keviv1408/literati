@@ -9,6 +9,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { DISPLAY_NAME_MAX_LENGTH, validateDisplayName } from '@/types/user';
 import RewardCollection from './RewardCollection';
 import LanguageControl from './LanguageControl';
+import MuteToggle from './MuteToggle';
 
 const CustomTaunts = lazy(() => import('./CustomTaunts'));
 
@@ -21,6 +22,7 @@ export default function AccountPreferences() {
   if (!account.profile) return <p role="status">{t('shared.loading')}</p>;
   return <>
     <PreferencesForm profile={account.profile} save={account.save} />
+    <MuteToggle className="flex min-h-11 w-full items-center gap-2 border border-sage px-3" />
     <Suspense><SettingsCollection /></Suspense>
     <details className="settings-disclosure"
       onToggle={event => { if (event.currentTarget.open) setOpenedTaunts(true); }}>

@@ -64,11 +64,11 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    playback.current = controller;
+    playback.current = document.hidden ? null : new AbortController();
     const playing = sources.current;
     const stop = () => {
-      controller.abort();
+      playback.current?.abort();
+      playback.current = null;
       clearTimeout(clearCaptionTimer.current);
       setSpoken(null);
       for (const node of playing.keys()) node.stop();
@@ -78,7 +78,10 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
       for (const gain of playing.values()) gain.gain.value = soundManager.volume;
     };
     window.addEventListener(AUDIO_SETTINGS_CHANGED, updateVolume);
-    const onVisibilityChange = () => { if (document.hidden) stop(); };
+    const onVisibilityChange = () => {
+      if (document.hidden) stop();
+      else playback.current ??= new AbortController();
+    };
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener(AUDIO_SETTINGS_CHANGED, updateVolume);
@@ -88,7 +91,8 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
   }, [active, language, isBatch, roomCode, latestAskId, declarationActive, moveKey]);
 
   useEffect(() => {
-    if (!active || !phase || soundManager.volume === 0) return;
+    const signal = playback.current?.signal;
+    if (!signal || !active || !phase || soundManager.volume === 0) return;
     const origin = readMove();
     if (declarationActive || (latestAskId && eventId !== latestAskId)) {
       _trace('skipped', { ...origin, phase, reason: 'superseded', ...readTable() });
@@ -103,9 +107,8 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
       _trace('silent', { ...origin, phase, reason: 'audio-locked' });
       return;
     }
-    const signal = playback.current?.signal;
     const { caption, replyReadMs } = readCue();
-    if (!signal || !caption) return;
+    if (!caption) return;
     const line = { bubble: caption, moveKey };
     const queued = performance.now();
     _trace('queued', { ...origin, phase, clip });
