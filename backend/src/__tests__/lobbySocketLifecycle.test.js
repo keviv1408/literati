@@ -23,6 +23,8 @@ const { _setSupabaseClient } = require('../db/supabase');
 const guests = require('../sessions/guestSessionStore');
 const room = require('../ws/roomSocketServer');
 const rematches = require('../game/pendingRematchStore');
+const { handleRematchInitiate, _cancelRematchGathering } = require('../game/gameSocketServer');
+const { setGame, deleteGame, registerConnection, removeConnection } = require('../game/gameStore');
 const app = require('../index');
 
 const ROOM_CODE = 'LOBBY1';
@@ -460,6 +462,68 @@ describe('lobby socket lifecycle', () => {
     expect(await received(returning, 'room_players')).toBe(true);
     expect(players(returning)).toEqual(players(seated));
   });
+
+  it.each(['fresh reset', 'confirmed readback', 'resumed reset'])(
+    'discards the completed lobby read before announcing a %s', async path => {
+      const completed = { ...ROOM_ROW, status: 'completed', host_user_id: MEMBER_ID, host_guest_id: null };
+      const waiting = { ...completed, status: 'waiting' };
+      const slow = deferred();
+      nextLookup = () => slow.promise;
+      const before = lookups;
+      const early = connect(friendToken);
+      expect(await until(() => lookups === before + 1)).toBe(true);
+      const [oldSignal] = chain.abortSignal.mock.lastCall;
+      const gameHost = { readyState: 1, send: jest.fn() };
+      const abortedAtBroadcast = [];
+      gameHost.send.mockImplementation(raw => {
+        if (JSON.parse(raw).type === 'rematch_start') abortedAtBroadcast.push(oldSignal.aborted);
+      });
+      setGame(ROOM_CODE, {
+        roomCode: ROOM_CODE, roomId: completed.id, status: 'completed', playerCount: 6, variant: 'remove_2s',
+        players: [MEMBER_ID, 'absent-player'].map((playerId, index) => ({ playerId, teamId: index + 1, seatIndex: index, isBot: false })),
+      });
+      registerConnection(ROOM_CODE, MEMBER_ID, gameHost);
+      try {
+        chain.single = jest.fn().mockResolvedValueOnce({ data: completed });
+        if (path === 'fresh reset') {
+          chain.maybeSingle.mockResolvedValueOnce({ data: { id: waiting.id } });
+        } else {
+          chain.maybeSingle.mockResolvedValueOnce({ error: new Error('reset response lost') });
+          chain.maybeSingle.mockResolvedValueOnce(path === 'resumed reset'
+            ? { error: new Error('readback unavailable') } : { data: waiting });
+        }
+        await handleRematchInitiate(ROOM_CODE, MEMBER_ID, gameHost);
+        if (path === 'resumed reset') {
+          expect(oldSignal.aborted).toBe(false);
+          expect(abortedAtBroadcast).toEqual([]);
+          chain.single.mockResolvedValueOnce({ data: waiting });
+          await handleRematchInitiate(ROOM_CODE, MEMBER_ID, gameHost);
+        }
+        expect(abortedAtBroadcast).toEqual([true]);
+        expect(await received(early, 'closing')).toBe(true);
+        expect(early.messages.find(m => m.type === 'closing').code).toBe(4500);
+
+        const fresh = deferred();
+        nextLookup = () => fresh.promise;
+        const host = connect(MEMBER_TOKEN);
+        expect(await until(() => lookups === before + 2)).toBe(true);
+        slow.resolve({ data: completed });
+        await new Promise(resolve => setImmediate(resolve));
+        const retry = connect(friendToken);
+        expect(await received(retry, 'heartbeat')).toBe(true);
+        expect(lookups - before).toBe(2);
+        fresh.resolve({ data: waiting });
+        expect(await until(() => players(host).length === 2 && players(retry).length === 2)).toBe(true);
+        expect(players(host).find(p => p.isHost).userId).toBe(MEMBER_ID);
+        expect(players(host)).toEqual(players(retry));
+      } finally {
+        slow.resolve({ data: completed });
+        removeConnection(ROOM_CODE, MEMBER_ID);
+        deleteGame(ROOM_CODE);
+        _cancelRematchGathering(ROOM_CODE);
+      }
+    }
+  );
 
   it('retries a join when Start froze the roster during its room lookup', async () => {
     const gate = deferred();

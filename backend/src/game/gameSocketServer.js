@@ -2720,12 +2720,14 @@ async function handleRematchInitiate(roomCode, playerId, ws) {
     rematchStartPayload.playerCount = previousSettings.playerCount;
   }
 
+  const roomWS = _getRoomSocketServer();
+  // A read started before the reset can still report the previous game as completed.
+  roomWS?.closePendingRoomLookup(roomCode, 4500, 'Lobby reopened for rematch');
   console.log(`[game-ws] Host ${playerId} initiated rematch for room ${roomCode}`);
   broadcastToGame(roomCode, rematchStartPayload);
   // Start 30-second gathering countdown to track reconnecting players.
   if (gs) { _startRematchGatheringCountdown(roomCode, gs.players); }
 
-  const roomWS = _getRoomSocketServer();
   if (roomWS && typeof roomWS.startRematchBotFillTimer === 'function') {
     roomWS.startRematchBotFillTimer(roomCode);
   }

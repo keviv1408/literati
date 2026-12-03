@@ -504,6 +504,14 @@ const ROOM_LOOKUP_TIMEOUT_MS = 10_000;
 const pendingRoomLookups = new Map();
 const _closureChecks = new Map();
 
+function closePendingRoomLookup(roomCode, closeCode, reason) {
+  const lookup = pendingRoomLookups.get(roomCode);
+  if (!lookup) return;
+  pendingRoomLookups.delete(roomCode);
+  lookup.controller.abort();
+  for (const ws of lookup.sockets) closeWithNotice(ws, closeCode, reason);
+}
+
 function _joinRoomLookup(roomCode, ws) {
   let lookup = pendingRoomLookups.get(roomCode);
   if (!lookup) {
@@ -1876,12 +1884,7 @@ function closeCancelledLobby(code) {
   _clearDepartures(code);
   clearTimeout(_closureChecks.get(code));
   _closureChecks.delete(code);
-  const lookup = pendingRoomLookups.get(code);
-  if (lookup) {
-    pendingRoomLookups.delete(code);
-    lookup.controller.abort();
-    for (const ws of lookup.sockets) closeWithNotice(ws, 4005, 'Lobby closed');
-  }
+  closePendingRoomLookup(code, 4005, 'Lobby closed');
   cancelRematchBotFillTimer(code);
   clearPendingRematch(code);
   _getGameServer()._cancelRematchGathering?.(code);
@@ -1898,6 +1901,7 @@ module.exports = {
   ROOM_SOCKET_PATH,
   reconcileLobbyClosure,
   closeCancelledLobby,
+  closePendingRoomLookup,
   attachRoomSocketServer,
   recentlyLeftLobby,
   isLobbyFullFor,
