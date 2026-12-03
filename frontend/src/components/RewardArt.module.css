@@ -25,6 +25,17 @@
   transform-origin: 50% 84%;
 }
 .fan > div > div { width: 100%; height: 100%; transition: none; }
+.art:has(> .sevens) { container-type: size; }
+.sevens {
+  display: grid; grid-template-columns: repeat(2, auto); align-content: center; justify-content: center;
+  gap: 2cqh 1.5cqw;
+}
+.sevens > div { width: min(46cqw, 31cqh); aspect-ratio: 2 / 3; }
+.sevens > div > div { width: 100%; height: 100%; transition: none; }
+@container (min-aspect-ratio: 4 / 3) {
+  .sevens { grid-template-columns: repeat(4, auto); }
+  .sevens > div { width: min(23cqw, 64cqh); }
+}
 .fan > div:first-child:not(:only-child) { --offset: -44%; --tilt: -15deg; }
 .fan > div:nth-child(2) { --offset: 44%; --tilt: 15deg; }
 .art[data-mode='thumbnail'] .fan > div { transform: rotate(-7deg); }

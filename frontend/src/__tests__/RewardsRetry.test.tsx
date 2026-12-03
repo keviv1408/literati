@@ -53,19 +53,24 @@ it('bounds progress reads and refreshes only for receipt storage changes', async
 
 it.each([60, 61])('shows the completed trail for a signed-in player after %i games', async total => {
   const catalog = [
+    { id: 'saturday-morning', kind: 'deck', games: 30 },
     { id: 'avatar-15', kind: 'avatar', games: 40 },
     { id: 'one-square-of-garden', kind: 'deck', games: 50 },
     { id: 'avatar-16', kind: 'avatar', games: 60 },
   ];
   request.mockResolvedValue({
     total, catalog, owned: catalog.map(reward => reward.id), unseen: [],
-    equipped: { avatarId: 'avatar-16', deckId: 'one-square-of-garden' },
+    equipped: { avatarId: 'avatar-16', deckId: 'saturday-morning' },
   });
   render(<RewardsProvider><RewardResults token="token" guest={false} /></RewardsProvider>);
   await advance(0);
   expect(screen.getByText('Congratulations! You’ve unlocked every reward.')).toBeVisible();
   const trail = screen.getByRole('list', { name: 'Reward trail' });
-  expect(within(trail).getAllByText('Collected')).toHaveLength(3);
+  expect(within(trail).getAllByText('Collected')).toHaveLength(4);
+  const anime = within(trail).getByText('Saturday Morning').closest('li')!;
+  for (const suit of ['Hearts', 'Diamonds', 'Clubs', 'Spades']) {
+    expect(within(anime).getByLabelText('7 of ' + suit)).toBeVisible();
+  }
   expect(within(trail).queryByText('Next unlock')).toBeNull();
 });
 

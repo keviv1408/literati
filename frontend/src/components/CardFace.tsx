@@ -21,7 +21,7 @@ export default function CardFace({ rank, suit, deckId, className = 'absolute ins
   const classic = !deckSheet(deckId);
   return (
     <span className={className} style={classic ? undefined : face}>
-      <CardMarkings rank={rank} suit={suit} train={deckId === 'last-train-home'} showSevenPips={!face || classic} />
+      <CardMarkings rank={rank} suit={suit} deckId={deckId} showSevenPips={!face || classic} />
       {classic && <span className="absolute inset-0" style={face} />}
     </span>
   );
@@ -39,17 +39,19 @@ function _trainCornerSize(rank: CardRank, suit: CardSuit, bottom: boolean): [num
   return [bottom ? 52 : 56, 63];
 }
 
-function CardMarkings({ rank, suit, train, showSevenPips }: {
-  rank: CardRank; suit: CardSuit; train: boolean; showSevenPips: boolean;
+function CardMarkings({ rank, suit, deckId, showSevenPips }: {
+  rank: CardRank; suit: CardSuit; deckId?: string; showSevenPips: boolean;
 }) {
+  const train = deckId === 'last-train-home';
+  const inkOverArt = deckId === 'saturday-morning';
   const label = cardRankLabel(rank);
   const ink = suit === 'h' || suit === 'd' ? '#b51d17' : '#20211d';
   const corner = (
-    <g>
-      {!train && <rect x="2" y="2" width="42" height="77" rx="4" fill="#fce9c4" />}
+    <g stroke={inkOverArt ? '#ffedce' : undefined} strokeLinejoin="round" paintOrder="stroke fill">
+      {!train && !inkOverArt && <rect x="2" y="2" width="42" height="77" rx="4" fill="#fce9c4" />}
       <text x="23" y="36" textAnchor="middle" fontFamily="Times New Roman, serif" fontSize="43" fontWeight="bold"
-        textLength={rank === 10 ? 38 : undefined} lengthAdjust="spacingAndGlyphs">{label}</text>
-      <path d={pips[suit]} transform="translate(5 43) scale(.36)" />
+        strokeWidth="4" textLength={rank === 10 ? 38 : undefined} lengthAdjust="spacingAndGlyphs">{label}</text>
+      <path d={pips[suit]} transform="translate(5 43) scale(.36)" strokeWidth="11" />
     </g>
   );
   function _corner(bottom: boolean) {
