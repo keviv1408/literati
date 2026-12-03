@@ -151,11 +151,11 @@ describe('Home entry points', () => {
     expect(screen.getByRole('button', { name: /Google/ })).toBeVisible();
   });
 
-  it('opens the profile and announces an unsuccessful Google return', () => {
+  it('opens the profile and announces an unsuccessful sign-in return', () => {
     window.history.replaceState({}, '', '/?signin=failed');
     render(<Home />);
     expect(screen.getByRole('button', { name: 'Profile' })).toHaveFocus();
-    expect(screen.getByRole('alert')).toHaveTextContent('Google sign-in didn’t finish');
+    expect(screen.getByRole('alert')).toHaveTextContent('Sign-in didn’t finish');
     expect(window.location.search).toBe('');
   });
 

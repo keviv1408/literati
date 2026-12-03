@@ -78,6 +78,7 @@ import LobbyHeading from '@/components/LobbyHeading';
 import LobbyInviteButton from '@/components/LobbyInviteButton';
 import LobbyTutorial from '@/components/LobbyTutorial';
 import LobbySetting from '@/components/LobbySetting';
+import LobbyVoiceSignIn from '@/components/LobbyVoiceSignIn';
 import LobbyGuestBanner from '@/components/LobbyGuestBanner';
 import { buildEmptySeats } from '@/types/lobby';
 import type { LobbyPlayer } from '@/types/lobby';
@@ -799,11 +800,15 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           {lobbyWaiting && wsPlayers.length > 0 && voiceEnabled != null && (
             <LobbySetting
               label={t('voice.lobbyToggle')}
-              description={hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
+              description={myWsPlayer?.isGuest ? t('voice.guestHelp') : hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
+              showStatus={!myWsPlayer?.isGuest || (amIHostLive && hasVoicePlayers)}
               enabled={hasVoicePlayers && voiceEnabled}
               disabled={!hasVoicePlayers || savingSetting || wsStatus !== 'connected' || isStarting || lobbyStarting}
               onChange={amIHostLive ? changeVoiceEnabled : undefined}
-            />
+            >
+              {myWsPlayer?.isGuest && <LobbyVoiceSignIn roomCode={roomCode} isHost={amIHostLive}
+                disabled={wsStatus !== 'connected' || isStarting || lobbyStarting} />}
+            </LobbySetting>
           )}
           <div className="flex flex-col gap-3" data-testid="start-game-panel">
             {amIHostLive && lobbyWaiting && (

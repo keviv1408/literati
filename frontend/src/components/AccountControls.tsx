@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useAccount } from '@/contexts/AccountContext';
 import { trackEvent } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { currentLobbyCode, signInCallbackUrl } from '@/lib/signInReturn';
 import InAppSignInNotice from './InAppSignInNotice';
 import LegalNote from './LegalNote';
 
@@ -26,6 +28,10 @@ export default function AccountControls({
   const signedIn = !!session && !signInOnly;
   const [busy, setBusy] = useState(false);
   const [messageKey, setMessageKey] = useState('');
+  const [choosing, setChoosing] = useState(false);
+  const [emailStep, setEmailStep] = useState<'closed' | 'enter' | 'sent'>('closed');
+  const [email, setEmail] = useState('');
+  const emailId = useId();
   const hydrated = useHydrated();
   const embedded = hydrated && isInAppBrowser(navigator.userAgent);
 
@@ -33,7 +39,7 @@ export default function AccountControls({
     const url = new URL(window.location.href);
     if (url.searchParams.get('signin') === 'failed') {
       trackEvent('signin_failed', { stage: 'callback' });
-      setMessageKey('account.googleSignInDidnTFinishYou');
+      setMessageKey('account.signInIncomplete');
       onSignInFailure?.();
       url.searchParams.delete('signin');
       window.history.replaceState(window.history.state, '', url);
@@ -44,22 +50,54 @@ export default function AccountControls({
     if (!signedIn) trackEvent('signin_started');
     setBusy(true);
     setMessageKey('');
+    let tab: Window | null = null;
     try {
+      if (!signedIn && currentLobbyCode()) {
+        tab = window.open('about:blank', '_blank');
+        if (tab) tab.opener = null;
+      }
       const { auth } = getSupabaseBrowserClient();
-      const { error } = signedIn
+      const result = signedIn
         ? await auth.signOut({ scope: 'local' })
         : await auth.signInWithOAuth({
             provider: 'google',
-            options: { redirectTo: new URL('/auth/callback', window.location.origin).href },
+            options: { redirectTo: signInCallbackUrl(), ...(tab && { skipBrowserRedirect: true }) },
           });
-      if (error) throw error;
+      if (result.error) throw result.error;
+      if (tab && 'data' in result && result.data.url) {
+        tab.location.replace(result.data.url);
+        setBusy(false);
+      }
     } catch {
+      tab?.close();
       if (!signedIn) trackEvent('signin_failed', { stage: 'start' });
       setMessageKey(signedIn ? 'account.couldnTSignOutTryAgain' : 'account.couldnTStartGoogleSignInTry');
       setBusy(false);
     }
   }
 
+  async function _sendLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setMessageKey('');
+    trackEvent('signin_started');
+    try {
+      const { error } = await getSupabaseBrowserClient().auth.signInWithOtp({
+        email: email.trim(),
+        options: { emailRedirectTo: signInCallbackUrl(), shouldCreateUser: true },
+      });
+      if (error) throw error;
+      setEmailStep('sent');
+    } catch {
+      trackEvent('signin_failed', { stage: 'start' });
+      setMessageKey('account.emailSendFailed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const buttonClass = 'flex min-h-11 items-center justify-center gap-3 rounded-lg border border-sage px-3 py-2 font-medium hover:bg-felt-hover disabled:opacity-60';
   return (
     <section aria-label={t('account.playerAccount')} className="space-y-2 text-sm text-paper">
       <div className="grid">
@@ -71,16 +109,42 @@ export default function AccountControls({
             {t('account.myStats')}<span aria-hidden="true">›</span>
           </Link>
         </>}
-        {embedded && !signedIn && !loading ? (
-          <InAppSignInNotice visible={visible} />
-        ) : (
+        {signedIn ? (
           <button type="button" onClick={_changeAccount} disabled={busy || loading || !hydrated}
-            className={signedIn
-              ? 'mt-1 min-h-11 border-t border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60'
-              : 'min-h-11 rounded-lg border border-sage px-4 py-2 hover:bg-felt-hover disabled:opacity-60'}>
-            {signedIn ? t('account.signOut') : signInLabel ?? t('account.signInWithGoogle')}
+            className="mt-1 min-h-11 border-t border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60">
+            {t('account.signOut')}
           </button>
-        )}
+        ) : embedded && !loading ? <InAppSignInNotice visible={visible} />
+          : signInLabel && !choosing ? (
+            <button type="button" className={buttonClass} disabled={loading || !hydrated}
+              onClick={() => setChoosing(true)}>{signInLabel}</button>
+          ) : <div className="grid gap-2">
+            <button type="button" onClick={_changeAccount} disabled={busy || loading || !hydrated}
+              className={buttonClass + ' border-[#747775] bg-white text-[#1f1f1f] hover:bg-[#f2f2f2]'}>
+              <Image unoptimized src="/icons/google-g.svg" width="20" height="20" alt="" />
+              {t('account.signInWithGoogle')}
+            </button>
+            {emailStep === 'closed' ? (
+              <button type="button" className={buttonClass} disabled={busy || loading || !hydrated}
+                onClick={() => setEmailStep('enter')}>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                  <rect x="2.5" y="4.5" width="19" height="15" rx="3" /><path d="m4 7 8 6 8-6" />
+                </svg>
+                {t('account.signInWithEmail')}
+              </button>
+            ) : emailStep === 'enter' ? (
+              <form className="grid gap-2" onSubmit={_sendLink}>
+                <label htmlFor={emailId}>{t('account.emailAddress')}</label>
+                <input id={emailId} type="email" name="email" autoComplete="email" required autoFocus
+                  value={email} onChange={event => setEmail(event.target.value)} disabled={busy}
+                  className="min-h-11 min-w-0 rounded-lg border border-sage bg-felt-inset px-3 text-base" />
+                <button className={buttonClass} type="submit" disabled={busy || !email.trim()}>{t('account.sendLink')}</button>
+              </form>
+            ) : <>
+              <p role="status">{t('account.checkEmail', { email: email.trim() })}</p>
+              <button type="button" className={buttonClass} onClick={() => setEmailStep('enter')}>{t('account.changeEmail')}</button>
+            </>}
+          </div>}
       </div>
       {showLegalNote && hydrated && !loading && !session && <LegalNote />}
       {messageKey && <p role="alert">{t(messageKey)}</p>}

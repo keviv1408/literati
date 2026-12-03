@@ -154,8 +154,7 @@
     "lobbyOutOfMinutes": "Você já usou os 180 minutos de voz deste mês. Pode continuar jogando. Seus minutos serão renovados no mês que vem.",
     "needsPlayers": "Para usar o chat de voz, pelo menos dois jogadores precisam entrar em suas contas.",
     "guestBanner": "Entre na sua conta para usar o chat de voz e personalizar suas provocações. Jogue partidas para desbloquear baralhos e avatares.",
-    "guestSignInWarning": "Se entrar na conta agora, você sairá desta sala. Para manter seu lugar, entre na conta depois da partida.",
-    "guestSignInAction": "Sair da sala e entrar na conta",
+    "guestSignInWarning": "Mantenha esta sala aberta enquanto entra na conta. Se você ficar desconectado por um minuto, outro jogador poderá se tornar o anfitrião.",
     "dismissGuestBanner": "Fechar a dica de login",
     "join": "Entrar no chat com o microfone ligado",
     "joining": "Entrando no chat de voz…",
@@ -163,7 +162,7 @@
     "unmute": "Ativar microfone",
     "leave": "Sair do chat de voz",
     "signInButton": "Entrar para falar",
-    "gameSignInWarning": "Se entrar na sua conta agora, você sairá desta partida. Para usar o chat de voz, entre com o Google antes de participar da próxima partida.",
+    "gameSignInWarning": "Entrar na conta faz você sair desta partida. Entre antes da próxima para usar o chat de voz.",
     "keepPlaying": "Continuar jogando",
     "guestHint": "Entre na sua conta para usar o chat de voz",
     "microphoneUnavailable": "Microfone indisponível. Confira o microfone e as permissões do navegador e tente de novo.",
@@ -175,7 +174,9 @@
     "sessionFailed": "Não foi possível iniciar o chat de voz agora.",
     "unavailable": "Chat de voz indisponível",
     "credentialsMissing": "O chat de voz está indisponível porque faltam as credenciais da sala nesta sessão.",
-    "seatRequired": "O chat de voz estará disponível quando seu lugar na mesa estiver conectado."
+    "seatRequired": "O chat de voz estará disponível quando seu lugar na mesa estiver conectado.",
+    "guestHelp": "Entre para usar o microfone. O chat de voz fica disponível quando dois jogadores entram nas suas contas.",
+    "memberSignInHelp": "Mantenha esta sala aberta enquanto entra na conta para voltar à sua equipe."
   },
   "cardLabels": {
     "suits": {
@@ -461,14 +462,20 @@
     "avatarTaken": "Outro jogador está usando esse avatar.",
     "signedInAs": "Conectado como {{name}}",
     "playingAs": "Jogando como <name>{{name}}</name>",
-    "googleSignInDidnTFinishYou": "O acesso com o Google não foi concluído. Você pode tentar de novo.",
     "couldnTSignOutTryAgain": "Não foi possível sair da conta. Tente de novo.",
     "couldnTStartGoogleSignInTry": "Não foi possível iniciar o acesso com o Google. Tente de novo.",
     "playerAccount": "Conta de jogador",
     "myStats": "Minhas estatísticas",
     "signOut": "Sair da conta",
     "signInWithGoogle": "Entrar com o Google",
-    "player": "Jogador"
+    "player": "Jogador",
+    "signInWithEmail": "Entrar com e-mail",
+    "emailAddress": "Endereço de e-mail",
+    "sendLink": "Enviar link de acesso",
+    "checkEmail": "Confira a mensagem enviada para {{email}} e abra o link neste navegador para entrar.",
+    "changeEmail": "Alterar e-mail ou reenviar",
+    "emailSendFailed": "Não foi possível enviar o link. Confira o endereço e tente novamente em um minuto.",
+    "signInIncomplete": "O login não foi concluído. Tente novamente no navegador onde você começou."
   },
   "lobby": {
     "botDifficulty": "Dificuldade dos bots",

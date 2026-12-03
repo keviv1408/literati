@@ -1,6 +1,8 @@
+import type { NextRequest } from 'next/server';
+import { SIGN_IN_ROOM_COOKIE } from '@/lib/signInReturn';
 import { getSupabaseServerClient } from '@/lib/supabase/server';
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
   let signedIn = false;
@@ -14,8 +16,14 @@ export async function GET(request: Request) {
     }
   }
 
+  const room = request.cookies.get(SIGN_IN_ROOM_COOKIE)?.value;
+  const destination = room && /^[A-Z0-9]{6}$/.test(room) ? `/room/${room}` : '/';
   return new Response(null, {
     status: 303,
-    headers: { Location: signedIn ? '/' : '/?signin=failed', 'Cache-Control': 'private, no-store' },
+    headers: {
+      Location: signedIn ? destination : destination + '?signin=failed',
+      'Cache-Control': 'private, no-store',
+      'Set-Cookie': `${SIGN_IN_ROOM_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`,
+    },
   });
 }

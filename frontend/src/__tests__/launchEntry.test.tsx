@@ -7,8 +7,9 @@ import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { supportMail } from '@/lib/supportMail';
 
 const mockSignIn = jest.fn();
+const mockSendLink = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
-  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn } }),
+  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn, signInWithOtp: mockSendLink } }),
 }));
 const mockAccount: { session: object | null; loading: boolean } = { session: null, loading: false };
 jest.mock('@/contexts/AccountContext', () => ({ useAccount: () => mockAccount }));
@@ -89,6 +90,21 @@ it('starts Google OAuth in Safari and distinguishes both failure stages', async 
   expect(jest.mocked(trackEvent).mock.calls).toEqual([
     ['signin_failed', { stage: 'callback' }], ['signin_started'], ['signin_failed', { stage: 'start' }],
   ]);
+});
+
+it('requests a signup link and lets the player retry after a delivery failure', async () => {
+  const user = userEvent.setup();
+  mockSendLink.mockResolvedValueOnce({ error: new Error('delivery unavailable') }).mockResolvedValueOnce({ error: null });
+  render(<AccountControls />);
+  await user.click(screen.getByRole('button', { name: 'Sign in with email' }));
+  await user.type(screen.getByLabelText('Email address'), 'player@example.test');
+  await user.click(screen.getByRole('button', { name: 'Send sign-in link' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t send the link');
+  await user.click(screen.getByRole('button', { name: 'Send sign-in link' }));
+  expect(mockSendLink).toHaveBeenLastCalledWith({
+    email: 'player@example.test', options: { emailRedirectTo: window.location.origin + '/auth/callback', shouldCreateUser: true },
+  });
+  expect(await screen.findByRole('status')).toHaveTextContent('player@example.test');
 });
 
 it('shows legal links only at signed-out account entry after hydration', () => {

@@ -66,11 +66,13 @@
 
 const { ownsRewardAvatar, isRewardAvatar } = require('../services/rewards');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
+const { once } = require('node:events');
+const { readForSocket } = require('./socketRead');
 const { resolveSocketIdentity } = require('../sessions/socketIdentity');
 const { attachSocketRoute } = require('./socketRoute');
 const url = require('url');
 const ROOM_SOCKET_PATH = /^\/ws\/room\/([A-Za-z0-9]{6})$/;
-const { updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
+const { getGuestSession, updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
 const { blockPlayer, isBlocked, clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const rateLimiter = require('./rateLimiter');
 const { closeWithNotice, rejectSpectatorConnection } = require('./closeWs');
@@ -1543,8 +1545,15 @@ function attachRoomSocketServer(httpServer) {
     // ── Resolve identity from bearer token ─────────────────────────────────
     const admissionOrder = ++nextAdmission;
     let userInfo;
+    let previousGuestId;
     try {
+      if (parsed.query.resumeGuest === '1') {
+        // A guest token proves seat ownership without putting another credential in the URL.
+        const [frame] = await readForSocket(ws, signal => once(ws, 'message', { signal }));
+        previousGuestId = getGuestSession(JSON.parse(frame).guestToken)?.sessionId;
+      }
       userInfo = await resolveUserFromToken(token, ws);
+      if (userInfo?.isGuest) previousGuestId = null;
     } catch {
       if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not verify session');
       return;
@@ -1579,6 +1588,27 @@ function attachRoomSocketServer(httpServer) {
       const stored = await lookup.result;
       // Host transfers and setting changes can commit while the shared row is in flight.
       dbRoom = stored && { ...stored, ...lookup.changes };
+      if (previousGuestId && dbRoom?.host_guest_id === previousGuestId &&
+          dbRoom.status === 'waiting' && !dbRoom.is_matchmaking && !_startingRooms.has(roomCode) &&
+          !isBlocked(roomCode, userId) && !isBlocked(roomCode, previousGuestId)) {
+        // A host who already timed out cannot take the crown back from the next host.
+        const columns = hostColumns(userId, false);
+        const { data, error } = await getSupabase().from('rooms').update(columns)
+          .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false)
+          .eq('host_guest_id', previousGuestId).select('code').maybeSingle();
+        if (error || !data) throw new Error('Retry host lookup');
+        Object.assign(lookup.changes, columns);
+        Object.assign(dbRoom, columns);
+        const clients = roomClients.get(roomCode);
+        const formerHost = clients?.get(previousGuestId);
+        if (formerHost) formerHost.isHost = false;
+        const accountSeat = clients?.get(userId);
+        if (accountSeat) accountSeat.isHost = true;
+        if (ws.readyState !== 1 && clients?.size && !_hasConnectedHost(clients)) {
+          _cancelHostTransferTimer(roomCode);
+          _startHostTransferTimer(roomCode, userId);
+        }
+      }
     } catch {
       if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not look up room');
       return;
@@ -1608,14 +1638,16 @@ function attachRoomSocketServer(httpServer) {
       return;
     }
 
-    if (isBlocked(roomCode, userId)) {
+    if (isBlocked(roomCode, userId) || (previousGuestId && isBlocked(roomCode, previousGuestId))) {
       closeWithNotice(ws, 4010, 'Kicked by host');
       return;
     }
     const playerCount = dbRoom.player_count || 6;
     const occupied = _occupiedLobbySeats(roomCode);
+    const guestSeat = occupied.get(previousGuestId);
     // Keep this check and clients.set synchronous so two joins cannot take the last seat.
-    if (isLobbyFullFor(roomCode, playerCount, userId, occupied)) {
+    const seatId = guestSeat && !occupied.has(userId) ? previousGuestId : userId;
+    if (isLobbyFullFor(roomCode, playerCount, seatId, occupied)) {
       closeWithNotice(ws, 4009, 'Room is full');
       return;
     }
@@ -1627,18 +1659,34 @@ function attachRoomSocketServer(httpServer) {
       closeWithNotice(ws, 4006, 'This room was opened in another tab or window');
       return;
     }
+    if (guestSeat) {
+      const previous = clients.get(previousGuestId);
+      clients.delete(previousGuestId);
+      if (previous) closeWithNotice(previous.ws, 4006, 'This room was opened in another tab or window');
+      _forgetDeparture(roomCode, previousGuestId);
+      const rematch = getPendingRematch(roomCode)?.players;
+      const seat = rematch?.find(player => player.playerId === previousGuestId);
+      if (seat) {
+        if (rematch.some(player => player.playerId === userId)) {
+          rematch.splice(rematch.indexOf(seat), 1);
+        } else {
+          Object.assign(seat, { playerId: userId, isGuest: false, displayName, avatarId });
+          delete seat.guestRecoveryKey;
+        }
+      }
+    }
     roomMeta.set(roomCode, { playerCount });
 
     // ── Determine host status ───────────────────────────────────────────────
     // A reconnecting player keeps the crown the lobby gave them, even after a transfer the row may not reflect yet.
     let isHost;
     if (existingEntry) {
-      isHost = existingEntry.isHost;
+      isHost = existingEntry.isHost || (!!guestSeat && dbRoom.host_user_id === userId && !_hasConnectedHost(clients));
     } else {
       isHost = isRoomHost(dbRoom, userId) && !_hasConnectedHost(clients);
     }
 
-    const teamId = occupied.get(userId)?.teamId ?? autoAssignTeam(occupied, playerCount);
+    const teamId = occupied.get(userId)?.teamId ?? guestSeat?.teamId ?? autoAssignTeam(occupied, playerCount);
     _forgetDeparture(roomCode, userId);
 
     // ── Register client ─────────────────────────────────────────────────────
@@ -1649,7 +1697,7 @@ function attachRoomSocketServer(httpServer) {
       admissionOrder,
       userId,
       displayName,
-      avatarId: existingEntry?.avatarId ?? chooseLobbyAvatar(avatarId, clients.values()),
+      avatarId: existingEntry?.avatarId ?? guestSeat?.avatarId ?? chooseLobbyAvatar(avatarId, clients.values()),
       isGuest,
       isHost,
       teamId,

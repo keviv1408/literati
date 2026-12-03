@@ -149,8 +149,7 @@
     "lobbyOutOfMinutes": "You’ve used all 180 voice minutes this month. You can still play. Your voice minutes reset next month.",
     "needsPlayers": "Voice chat needs at least two signed-in players.",
     "guestBanner": "Sign in to join voice chat and set custom taunts. Play games to unlock decks and avatars.",
-    "guestSignInWarning": "Signing in now leaves this lobby. To keep your seat, sign in after the game.",
-    "guestSignInAction": "Leave lobby and sign in",
+    "guestSignInWarning": "Keep this lobby open while you sign in. If you disconnect for a minute, another player can become host.",
     "dismissGuestBanner": "Dismiss sign-in tip",
     "join": "Join voice with microphone on",
     "joining": "Joining voice…",
@@ -158,7 +157,7 @@
     "unmute": "Unmute microphone",
     "leave": "Leave voice",
     "signInButton": "Sign in for voice",
-    "gameSignInWarning": "Signing in leaves this game. To use voice chat, sign in with Google before joining your next game.",
+    "gameSignInWarning": "Signing in leaves this game. Sign in before your next game to use voice chat.",
     "keepPlaying": "Keep playing",
     "guestHint": "Sign in to use voice",
     "microphoneUnavailable": "Microphone unavailable. Check your microphone and browser permissions, then try again.",
@@ -170,7 +169,9 @@
     "sessionFailed": "Could not create a voice session right now.",
     "unavailable": "Voice unavailable",
     "credentialsMissing": "Voice is unavailable because this session is missing room credentials.",
-    "seatRequired": "Voice will be available once your player seat is connected."
+    "seatRequired": "Voice will be available once your player seat is connected.",
+    "guestHelp": "Sign in to use your microphone. Voice chat needs two signed-in players.",
+    "memberSignInHelp": "Keep this lobby open while you sign in to return to your team."
   },
   "cardLabels": {
     "suits": {
@@ -456,14 +457,20 @@
     "avatarTaken": "Another player has that avatar.",
     "signedInAs": "Signed in as {{name}}",
     "playingAs": "Playing as <name>{{name}}</name>",
-    "googleSignInDidnTFinishYou": "Google sign-in didn’t finish. You can try again.",
     "couldnTSignOutTryAgain": "Couldn’t sign out. Try again.",
     "couldnTStartGoogleSignInTry": "Couldn’t start Google sign-in. Try again.",
     "playerAccount": "Player account",
     "myStats": "My stats",
     "signOut": "Sign out",
     "signInWithGoogle": "Sign in with Google",
-    "player": "Player"
+    "player": "Player",
+    "signInWithEmail": "Sign in with email",
+    "emailAddress": "Email address",
+    "sendLink": "Send sign-in link",
+    "checkEmail": "Check {{email}} for your link. Open it in this browser to finish signing in.",
+    "changeEmail": "Try another email or resend",
+    "emailSendFailed": "Couldn’t send the link. Check your email address and try again in a minute.",
+    "signInIncomplete": "Sign-in didn’t finish. Try again in the browser where you started."
   },
   "lobby": {
     "botDifficulty": "Bot difficulty",

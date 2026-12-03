@@ -10,6 +10,7 @@ export interface SocketDrop { closeCode: number | null; detectedBy: DropCause }
 export interface ReconnectingSocketOptions {
   kind: SocketKind;
   getUrl: () => string;
+  getInitialMessage?: () => object | null;
   onMessage: (msg: Record<string, unknown>) => void;
   onStatus: (status: SocketStatus, stop?: { code: number; reason: string }) => void;
   onDrop?: (drop: SocketDrop) => void;
@@ -71,6 +72,12 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
       return;
     }
     current = ws;
+    const firstMessage = options.getInitialMessage?.();
+    if (firstMessage) {
+      ws.onopen = () => {
+        if (current === ws) ws.send(JSON.stringify(firstMessage));
+      };
+    }
     // The server can send heartbeats before it finishes looking up the player's seat.
     admission = setTimeout(() => {
       detach()?.close(1000);

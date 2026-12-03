@@ -61,8 +61,9 @@ describe('lobby socket lifecycle', () => {
   let nextLookup = null;
   const sockets = [];
 
-  function connect(token, code = ROOM_CODE) {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/room/${code}?token=${token}`);
+  function connect(token, code = ROOM_CODE, guestToken) {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/room/${code}?token=${token}${guestToken ? '&resumeGuest=1' : ''}`);
+    if (guestToken) ws.once('open', () => ws.send(JSON.stringify({ guestToken })));
     const client = { ws, messages: [] };
     ws.on('message', (d) => client.messages.push(JSON.parse(d.toString())));
     ws.on('error', () => {});
@@ -160,6 +161,36 @@ describe('lobby socket lifecycle', () => {
     expect(await until(() => clients.every(client => has(client, 'connected')))).toBe(true);
     return clients;
   }
+
+  it('keeps the guest host’s team and crown when they sign in at a full table', async () => {
+    const [host] = await _fillLobby(6);
+    const seat = room.getRoomPlayers(ROOM_CODE).find(player => player.isHost);
+    const account = connect(MEMBER_TWO_TOKEN, ROOM_CODE, hostToken);
+    expect(await received(account, 'room_players')).toBe(true);
+    expect(await received(host, 'closing')).toBe(true);
+    expect(players(account)).toHaveLength(6);
+    expect(players(account).filter(player => player.isHost)).toEqual([
+      expect.objectContaining({ userId: 'member-two', teamId: seat.teamId, isGuest: false }),
+    ]);
+    expect(chain.update).toHaveBeenCalledWith({ host_guest_id: null, host_user_id: 'member-two' });
+    expect(chain.eq).toHaveBeenCalledWith('host_guest_id', hostId);
+  });
+
+  it('keeps the current host when another guest signs in after disconnecting', async () => {
+    const host = connect(hostToken);
+    await received(host, 'connected');
+    const friend = connect(friendToken);
+    await received(friend, 'room_players');
+    const seat = players(friend).find(player => !player.isHost);
+    friend.ws.close();
+    await once(friend.ws, 'close');
+    const account = connect(MEMBER_TWO_TOKEN, ROOM_CODE, friendToken);
+    expect(await received(account, 'room_players')).toBe(true);
+    expect(players(account)).toHaveLength(2);
+    expect(players(account)).toContainEqual(expect.objectContaining({ userId: 'member-two', teamId: seat.teamId, isHost: false }));
+    expect(players(account).filter(player => player.isHost)).toEqual([expect.objectContaining({ userId: hostId })]);
+    expect(chain.update).not.toHaveBeenCalled();
+  });
 
   it.each([6, 8])('reserves dropped host and member seats until they can rejoin and start at %i players', async count => {
     const [host, member] = await _fillLobby(count);
