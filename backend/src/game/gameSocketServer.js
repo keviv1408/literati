@@ -124,6 +124,7 @@ const { validate: isUuid } = require('uuid');
 
 const rateLimiter = require('../ws/rateLimiter');
 const { getAskTiming } = require('./askTiming');
+const { chooseBotAskContinuation } = require('./botAskBatch');
 const { closeWithNotice, rejectSpectatorConnection } = require('../ws/closeWs');
 const { checkpointRecoveredGame, gameGeneration } = require('./gameJournal');
 const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
@@ -1666,6 +1667,7 @@ async function _executeBotTurn(roomCode, botId) {
   const decision = decideBotMove(gs, botId);
 
   if (decision.action === 'ask') {
+    const botBatch = decision.knownAskCardIds && { known: decision.knownAskCardIds, attempted: [] };
     await _handleAskCard(
       roomCode,
       botId,
@@ -1674,7 +1676,8 @@ async function _executeBotTurn(roomCode, botId) {
       undefined,
       null,
       true,
-      decision.botAskNarration ?? null
+      decision.botAskNarration ?? null,
+      botBatch
     );
   } else if (decision.action === 'declare') {
     await _handleDeclare(roomCode, botId, decision.halfSuitId, decision.assignment, null, true);
@@ -1742,7 +1745,22 @@ function _cancelAskHandoff(gs) {
   delete gs.askHandoff;
 }
 
-function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
+const _continueBotBatch = _serializeAction(async (roomCode, gs, handoff, release) => {
+  if (getGame(roomCode) !== gs || gs.askHandoff !== handoff) return;
+  const { askerId, targetId, botBatch } = handoff;
+  const player = gs.players.find(p => p.playerId === askerId);
+  if (player?.isBot && !isInReclaimQueue(roomCode, askerId)) {
+    const next = chooseBotAskContinuation(gs, askerId, targetId, botBatch.attempted, botBatch.known);
+    if (next) {
+      await _handleAskCard(roomCode, askerId, targetId, next.cardId, undefined, null, true,
+        next.botAskNarration, botBatch);
+      return;
+    }
+  }
+  release();
+});
+
+function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success, botBatch) {
   const speed = gs.botDelayMs ?? BOT_TURN_DELAY_MS;
   const previous = gs.askHandoff;
   const { checkMs, replyMs, motionMs, pauseMs } = getAskTiming(speed, Boolean(previous), success);
@@ -1751,16 +1769,22 @@ function _holdTurnForAsk(gs, askerId, targetId, cardId, batch, success) {
   const nextCardId = success && batch?.slice(batch.indexOf(cardId) + 1).find(id => !getHand(gs, askerId).has(id));
   const roomCode = gs.roomCode;
   clearTimeout(previous?.timer);
-  const timer = setTimeout(() => {
-    if (getGame(roomCode) !== gs || gs.askHandoff?.timer !== timer) return;
+  const release = () => {
     _cancelAskHandoff(gs);
     if (gs.status !== 'active') return;
     broadcastStateUpdate(gs, undefined, 'game_state');
     // Humans can act at card exit; automatic turns leave time to read the result.
     scheduleBotTurnIfNeeded(gs, Date.now() - now, pauseMs);
     scheduleTurnTimerIfNeeded(gs);
+  };
+  const timer = setTimeout(() => {
+    if (getGame(roomCode) !== gs || gs.askHandoff?.timer !== timer) return;
+    if (botBatch && success && botBatch.attempted.length <= botBatch.known.length) {
+      return _continueBotBatch(roomCode, gs, gs.askHandoff, release);
+    }
+    release();
   }, playbackEndsAt - now);
-  gs.askHandoff = { askerId, targetId, batch, nextCardId, playbackEndsAt, timer };
+  gs.askHandoff = { askerId, targetId, batch, nextCardId, playbackEndsAt, timer, botBatch };
   return { checkMs, replyMs, motionMs };
 }
 
@@ -1804,6 +1828,7 @@ function _turnOnHold(gs, ws) {
  * @param {import('ws').WebSocket|boolean|null} wsOrIsBot - The asker's WS (null for bots)
  * @param {boolean} maybeIsBot
  * @param {{ reason: string, sourcePlayerId?: string, focusCardId?: string }|null} [botAskNarration]
+ * @param {{ known: string[], attempted: string[] }|null} [botBatch]
  */
 async function _handleAskCard(
   roomCode,
@@ -1813,7 +1838,8 @@ async function _handleAskCard(
   batchCardIdsOrWs,
   wsOrIsBot = null,
   maybeIsBot = false,
-  botAskNarration = null
+  botAskNarration = null,
+  botBatch = null
 ) {
   const usingBatchCardIds = Array.isArray(batchCardIdsOrWs) || batchCardIdsOrWs === undefined;
   const batchCardIds = usingBatchCardIds ? batchCardIdsOrWs : undefined;
@@ -1831,7 +1857,8 @@ async function _handleAskCard(
 
   const held = gs.askHandoff;
   const continuesFan = held && held.askerId === askerId && held.targetId === targetId &&
-    held.nextCardId === cardId && Array.isArray(batchCardIds) && batchCardIds.includes(cardId);
+    ((botBatch && held.botBatch === botBatch) ||
+     (held.nextCardId === cardId && Array.isArray(batchCardIds) && batchCardIds.includes(cardId)));
   if (!continuesFan && _turnOnHold(gs, ws)) return;
   const validation = validateAsk(gs, askerId, targetId, cardId);
   if (!validation.valid) {
@@ -1852,8 +1879,19 @@ async function _handleAskCard(
   cancelBotDeclarationTimer(roomCode);
   cancelPostDeclarationTimer(roomCode);
 
-  // Track which hands changed
-  const publicBatchCardIds = continuesFan ? held.batch : sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds);
+  // An unasked rank can disclose the bot's hand even if the batch stops early.
+  let publicBatchCardIds;
+  if (botBatch) {
+    botBatch = { ...botBatch, attempted: [...botBatch.attempted, cardId] };
+    if (botBatch.attempted.length > 1) publicBatchCardIds = botBatch.attempted;
+  } else {
+    publicBatchCardIds = continuesFan ? held.batch : sanitizeAskBatchCardIds(gs, askerId, targetId, cardId, batchCardIds);
+  }
+  if (botAskNarration?.focusCardId && botAskNarration.focusCardId !== cardId) {
+    const { focusCardId, ...publicNarration } = botAskNarration;
+    botAskNarration = publicNarration;
+  }
+
   const draft = _moveDraft(gs);
   const { success, newTurnPlayerId, lastMove } = applyAsk(draft, askerId, targetId, cardId);
   updateKnowledgeAfterAsk(draft, askerId, targetId, cardId, success);
@@ -1861,7 +1899,7 @@ async function _handleAskCard(
   await _commitDraft(gs, draft);
   const changedHands = success ? new Set([askerId, targetId]) : new Set();
 
-  const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success);
+  const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success, botBatch);
   const voiceEventId = crypto.randomUUID();
   const serverTime = Date.now();
   console.info('[table-voice]', JSON.stringify({

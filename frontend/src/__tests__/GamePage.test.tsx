@@ -1900,11 +1900,12 @@ describe('GamePage — game controls always available', () => {
       }
     });
 
-    it('aggregates consecutive ask results into one top-banner message for all clients', async () => {
+    it.each([false, true])('aggregates consecutive asks in the banner (progressive bot batch: %s)', async (botBatch) => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
-      act(() => sendWsMessage(makeGameInit(MY_PLAYER_ID, players6)));
+      const roster = players6.map(player => player.playerId === 'p4' ? { ...player, isBot: botBatch } : player);
+      act(() => sendWsMessage(makeGameInit(MY_PLAYER_ID, roster)));
 
       jest.useFakeTimers();
       try {
@@ -1913,12 +1914,16 @@ describe('GamePage — game controls always available', () => {
           askerId: 'p4',
           targetId: 'player-me',
           cardId: '10_c',
+          ...(botBatch && { animation: { checkMs: 2000, replyMs: 3000, motionMs: 2000 } }),
           success: true,
           newTurnPlayerId: 'p4',
           lastMove: 'Carol asked Me for 10♣ — got it',
         }));
 
-        await _advanceTime(2020);
+        await _advanceTime(20);
+        expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('10♣');
+        expect(screen.getByTestId('ask-speech-bubble-text')).not.toHaveTextContent('J♣');
+        await _advanceTime(2000);
         await waitFor(() => {
           expect(screen.getByTestId('last-move-display').textContent).toContain(
             'Carol asked Me for 10♣ — got it',
@@ -1930,6 +1935,7 @@ describe('GamePage — game controls always available', () => {
           askerId: 'p4',
           targetId: 'player-me',
           cardId: '11_c',
+          ...(botBatch && { batchCardIds: ['10_c', '11_c'], animation: { checkMs: 0, replyMs: 400, motionMs: 1750 } }),
           success: false,
           newTurnPlayerId: 'player-me',
           lastMove: 'Carol asked Me for J♣ — denied',

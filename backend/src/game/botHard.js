@@ -222,7 +222,13 @@ function decideHardMove(gs, botId, partialAsk = null) {
       }
     }
   }
-  if (best) return best;
+  if (best) {
+    const first = cards.find(card => card.id === best.cardId);
+    if (partialAsk || first.holders.length !== 1) return best;
+    const rest = cards.filter(card => card.suit === first.suit && card !== first &&
+      card.holders.length === 1 && card.holders[0] === first.holders[0]);
+    return { ...best, knownAskCardIds: [best.cardId, ...rest.map(card => card.id)] };
+  }
   if (!guess) return partialAsk ? null : { action: 'pass' };
   if (opponents.length) {
     const group = cards.filter(card => card.suit === guess.halfSuitId);

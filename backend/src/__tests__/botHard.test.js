@@ -1,7 +1,7 @@
 'use strict';
 
 const { decideHardMove } = require('../game/botHard');
-const { updateKnowledgeAfterAsk } = require('../game/botLogic');
+const { decideBotMove, updateKnowledgeAfterAsk } = require('../game/botLogic');
 const { applyAsk, validateAsk, validateDeclaration } = require('../game/gameEngine');
 const { buildHalfSuitMap } = require('../game/halfSuits');
 
@@ -36,6 +36,8 @@ test('collects all three provable hearts from the dangerous player and declares'
   while (remaining.size) {
     const move = decideHardMove(gs, '0');
     expect(move).toMatchObject({ action: 'ask', targetId: '1' });
+    expect(new Set(move.knownAskCardIds)).toEqual(remaining);
+    expect(move.knownAskCardIds[0]).toBe(move.cardId);
     expect(remaining.delete(move.cardId)).toBe(true);
     expect(validateAsk(gs, '0', move.targetId, move.cardId).valid).toBe(true);
     const { success } = applyAsk(gs, '0', move.targetId, move.cardId);
@@ -45,6 +47,40 @@ test('collects all three provable hearts from the dangerous player and declares'
   const claim = decideHardMove(gs, '0');
   expect(claim).toMatchObject({ action: 'declare', halfSuitId: 'low_h' });
   expect(validateDeclaration(gs, '0', claim.halfSuitId, claim.assignment).valid).toBe(true);
+});
+
+test.each([
+  ['easy', ['9_d', '10_d']],
+  ['medium', ['9_d', '10_d', '11_d']],
+  ['hard', ['9_d', '10_d', '11_d']],
+])('%s groups only ranks it can identify in this opponent’s half-suit', (level, expected) => {
+  const gs = _state({ 0: ['8_d'], 1: ['9_d', '10_d', '11_d', '9_h', '1_c'], 3: ['13_d', '2_c'] });
+  _know(gs, '1', ['9_d', '10_d', '11_d', '9_h']);
+  _know(gs, '3', ['13_d']);
+  gs.moveHistory = ['11_d', '1_s', '2_s', '3_s', '4_s', '9_d', '10_d'].map(cardId => ({
+    type: 'ask', askerId: '1', targetId: '2', cardId, success: cardId.endsWith('_d'),
+  }));
+  const random = jest.spyOn(Math, 'random').mockReturnValue(0.99);
+  try {
+    const move = decideBotMove(gs, '0', level);
+    expect(move).toMatchObject({ action: 'ask', targetId: '1' });
+    expect(new Set(move.knownAskCardIds)).toEqual(new Set(expected));
+    expect(move.cardId).toBe(move.knownAskCardIds[0]);
+    gs.hands.get('1').delete('1_c');
+    gs.hands.get('3').delete('2_c');
+    gs.hands.get('1').add('2_c');
+    gs.hands.get('3').add('1_c');
+    expect(decideBotMove(gs, '0', level)).toEqual(move);
+  } finally {
+    random.mockRestore();
+  }
+});
+
+test.each(['easy', 'medium', 'hard'])('%s leaves an uncertain opening ask as a single card', level => {
+  const gs = _state({ 0: ['8_d'], 1: ['9_d', '10_d', '11_d'] });
+  const move = decideBotMove(gs, '0', level);
+  expect(move.action).toBe('ask');
+  expect(move.knownAskCardIds).toBeUndefined();
 });
 
 test('locks a player out even when asking about another suit', () => {
