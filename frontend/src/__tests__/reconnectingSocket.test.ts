@@ -229,11 +229,15 @@ describe('createReconnectingSocket', () => {
     expect(onDrop).not.toHaveBeenCalled();
   });
 
-  it('failed attempts wait 1000, 2000, 4000, 8000, 10000, 10000 ms and fire no further onDrop', () => {
+  it.each([
+    [0, [500, 1000, 2000, 4000, 8000, 15_000, 15_000]],
+    [0.999999, [1000, 2000, 4000, 8000, 16_000, 30_000, 30_000]],
+  ] as const)('keeps socket retries spread through sustained failure (random %s)', (random, delays) => {
+    jest.mocked(Math.random).mockReturnValue(random);
     const { socket, onStatus, onDrop } = _start();
     _serverClose(_confirmLatest(socket), 1006);
 
-    for (const delay of [1000, 2000, 4000, 8000, 10_000, 10_000]) {
+    for (const delay of delays) {
       const count = wsInstances.length;
       jest.advanceTimersByTime(delay - 1);
       expect(wsInstances).toHaveLength(count);
@@ -244,6 +248,45 @@ describe('createReconnectingSocket', () => {
 
     expect(onDrop).toHaveBeenCalledTimes(1);
     expect(_statuses(onStatus)).toEqual(['connecting', 'connected', 'reconnecting']);
+  });
+
+  it('allows one faster retry on network recovery while repeated wakes preserve sustained backoff', () => {
+    const { socket } = _start();
+    _serverClose(_confirmLatest(socket), 1006);
+    for (const delay of [1000, 2000, 4000, 8000, 16_000]) {
+      jest.advanceTimersByTime(delay);
+      _receive(_latest(), { type: 'heartbeat' });
+      _serverClose(_latest(), 4500);
+    }
+    const count = wsInstances.length;
+    _fireVisibility('visible');
+    jest.advanceTimersByTime(1000);
+    expect(wsInstances).toHaveLength(count);
+
+    _fireOnline();
+    jest.advanceTimersByTime(999);
+    expect(wsInstances).toHaveLength(count);
+    jest.advanceTimersByTime(1);
+    expect(wsInstances).toHaveLength(count + 1);
+    _serverClose(_latest(), 4500);
+    for (let second = 0; second < 29; second++) {
+      _fireOnline();
+      _fireVisibility('visible');
+      jest.advanceTimersByTime(1000);
+    }
+    expect(wsInstances).toHaveLength(count + 1);
+    jest.advanceTimersByTime(1000);
+    expect(wsInstances).toHaveLength(count + 2);
+
+    _serverClose(_latest(), 4500);
+    socket.retryNow();
+    expect(wsInstances).toHaveLength(count + 3);
+    _serverClose(_confirmLatest(socket), 1006);
+    jest.advanceTimersByTime(1000);
+    _serverClose(_latest(), 4500);
+    _fireOnline();
+    jest.advanceTimersByTime(1000);
+    expect(wsInstances).toHaveLength(count + 5);
   });
 
   it('a socket that opens and closes unconfirmed is a failed attempt; a confirm resets the delay to 1000 ms', () => {

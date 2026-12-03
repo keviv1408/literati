@@ -1,9 +1,16 @@
 const _BASE_DELAY_MS = 1000;
-const _MAX_DELAY_MS = 10_000;
+
+function _jitteredDelayMs(attempt: number, maxDelayMs: number): number {
+  const cap = Math.min(_BASE_DELAY_MS * 2 ** attempt, maxDelayMs);
+  return Math.round(cap * (0.5 + Math.random() / 2));
+}
 
 export function backoffDelayMs(attempt: number): number {
-  const cap = Math.min(_BASE_DELAY_MS * 2 ** attempt, _MAX_DELAY_MS);
-  return Math.round(cap * (0.5 + Math.random() / 2));
+  return _jitteredDelayMs(attempt, 10_000);
+}
+
+export function socketBackoffDelayMs(attempt: number): number {
+  return _jitteredDelayMs(attempt, 30_000);
 }
 
 export function createRetryTimer(run: () => void) {
@@ -28,10 +35,12 @@ export function createRetryTimer(run: () => void) {
   }
 
   function wake() {
-    if (timer === undefined) return;
+    if (timer === undefined) return false;
     const delay = backoffDelayMs(0);
     // A network recovery can wake every tab at once. Shorten long waits but keep the spread.
-    if (Date.now() + delay < dueAt) schedule(delay);
+    if (Date.now() + delay >= dueAt) return false;
+    schedule(delay);
+    return true;
   }
 
   return { schedule, retryNow, wake, clear };

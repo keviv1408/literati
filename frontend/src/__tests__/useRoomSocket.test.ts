@@ -368,13 +368,13 @@ describe('useRoomSocket', () => {
       expect(new URL(wsInstances[1].url).searchParams.get('token')).toBe('refreshed');
     });
 
-    it('keeps retrying with the delay capped at 10 s and never gives up', () => {
+    it('keeps retrying with the delay capped at 30 s and never gives up', () => {
       const { result } = renderHook(() =>
         useRoomSocket({ roomCode: 'ABC123', sessionId: 'sess-1' })
       );
-      for (let i = 0; i < 8; i++) {
-        dropSocket(wsInstances[i]);
-        act(() => { jest.advanceTimersByTime(10_000); });
+      for (const delay of [1000, 2000, 4000, 8000, 16_000, 30_000, 30_000, 30_000]) {
+        dropSocket(wsInstances[wsInstances.length - 1]);
+        act(() => { jest.advanceTimersByTime(delay); });
       }
       expect(wsInstances).toHaveLength(9);
       expect(result.current.wsStatus).toBe('disconnected');

@@ -357,7 +357,7 @@ class _Game {
 
     const downs: _Down[] = this.table.seats.map((seat, i) => ({ record, seat, socket: old[i], origin, waking: false, back: false }));
     this.down.push(...downs);
-    // Its own limit, so the 20 s back-within fails first, by seat name.
+    // The per-seat recovery deadline should fail first so the error names the affected seat.
     const limit = origin + STEP_WAIT_MS;
     await this._until(`all six seats back after ${kill.kind} #${kill.id}`, () => (downs.every((d) => d.back) ? true : undefined), limit);
     this.restarting = false;

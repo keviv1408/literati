@@ -13,7 +13,7 @@ function _kill(kind: KillKind, downMs: number): Kill {
 test('the worst case is the longest down time plus the recovery limit', () => {
   expect(worstCaseMs(_kill('cut', 0))).toBe(5_000);
   expect(worstCaseMs(_kill('freeze', 21_000))).toBe(33_000);
-  expect(worstCaseMs(_kill('refuse', 5_000))).toBe(32_000);
+  expect(worstCaseMs(_kill('refuse', 5_000))).toBe(52_000);
   expect(worstCaseMs(_kill('restart', 2_000))).toBe(0);
 });
 
@@ -25,10 +25,10 @@ test('a cut fits a fresh turn', () => {
   expect(mayTakeHolderDown(_kill('cut', 0), NOW + 60_000, NOW)).toBe(true);
 });
 
-test('a refuse needs 42 s left', () => {
+test('a refuse needs 62 s left', () => {
   const refuse = _kill('refuse', 5_000);
-  expect(mayTakeHolderDown(refuse, NOW + 41_999, NOW)).toBe(false);
-  expect(mayTakeHolderDown(refuse, NOW + 42_000, NOW)).toBe(true);
+  expect(mayTakeHolderDown(refuse, NOW + 61_999, NOW)).toBe(false);
+  expect(mayTakeHolderDown(refuse, NOW + 62_000, NOW)).toBe(true);
 });
 
 test('a restart is exempt', () => {
@@ -47,14 +47,14 @@ test('no waiting while a choice is open', () => {
 });
 
 test("waiting stops when one kill's worst case passes the margin", () => {
-  // The cut is back by NOW + 5 s; the refuse, started 5 s earlier, by NOW + 27 s. Both need 10 s spare after.
+  // The cut is back by NOW + 5 s; the refuse, started 5 s earlier, by NOW + 47 s. Both need 10 s spare after.
   const inProgress = [
     { kill: _kill('cut', 0), startedAt: NOW },
     { kill: _kill('refuse', 6_000), startedAt: NOW - 5_000 },
   ];
-  expect(mayWaitForSeats(inProgress, NOW + 37_000, false, NOW)).toBe(true);
-  expect(mayWaitForSeats(inProgress, NOW + 36_999, false, NOW)).toBe(false);
-  expect(mayWaitForSeats(inProgress.slice(0, 1), NOW + 36_999, false, NOW)).toBe(true);
+  expect(mayWaitForSeats(inProgress, NOW + 57_000, false, NOW)).toBe(true);
+  expect(mayWaitForSeats(inProgress, NOW + 56_999, false, NOW)).toBe(false);
+  expect(mayWaitForSeats(inProgress.slice(0, 1), NOW + 56_999, false, NOW)).toBe(true);
 });
 
 test('a restart in progress never stops the wait', () => {

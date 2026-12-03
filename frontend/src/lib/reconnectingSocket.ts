@@ -1,4 +1,4 @@
-import { backoffDelayMs, createRetryTimer } from '@/lib/backoff';
+import { createRetryTimer, socketBackoffDelayMs } from '@/lib/backoff';
 
 export const ADMISSION_TIMEOUT_MS = 15_000;
 export const HEARTBEAT_DEAD_MS = 35_000;
@@ -43,6 +43,7 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
   let armed = false;
   let lastMessageAt = 0;
   let failures = 0;
+  let expedited = false;
   let status: SocketStatus | null = null;
   let stopped = false;
   let unauthorized = false;
@@ -140,23 +141,24 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
     setStatus('reconnecting');
     // A callback above may have called close().
     if (stopped) return;
-    retry.schedule(backoffDelayMs(failures++));
+    retry.schedule(socketBackoffDelayMs(failures++));
   }
 
   function retryWithNewCredentials() {
     if (stopped || !unauthorized || getUrl() === handshakeUrl) return;
     unauthorized = false;
     setStatus('connecting');
-    if (!stopped) retry.schedule(backoffDelayMs(failures++));
+    if (!stopped) retry.schedule(socketBackoffDelayMs(failures++));
   }
 
-  function wake() {
+  function wake(event: Event) {
     if (current && armed && Date.now() - lastMessageAt > RESUME_STALE_MS) onSilence();
-    else retry.wake();
+    // A network change gets one fast retry per outage, even if online events repeat.
+    else if (event.type === 'online' && !expedited) expedited = retry.wake();
   }
 
-  function onVisibilityChange() {
-    if (document.visibilityState === 'visible') wake();
+  function onVisibilityChange(event: Event) {
+    if (document.visibilityState === 'visible') wake(event);
   }
 
   function teardown() {
@@ -183,6 +185,7 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
       clearTimeout(admission);
       confirmed = true;
       failures = 0;
+      expedited = false;
       setStatus('connected');
     },
     retryNow: retry.retryNow,
