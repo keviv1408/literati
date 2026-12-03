@@ -673,18 +673,18 @@ spider,ask/9_s,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4_turbo,,Can I have the
 toucan,ask/9_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,Can I have the nine of spades?,6,superseded
 gecko,ask/7_s,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,curious,Can I have the seven of spades?,16,superseded
 kangaroo,deny/denied_lines4,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,confidently,I've checked twice. No card.,17,in game
-raccoon,preview,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,playfully,Yoink!,7,in game
-crab,preview,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,triumphantly,Sold!,8,in game
-frog,preview,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,sleepily,Tadpole.,8,in game
-octopus,preview,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,briskly,Next!,6,in game
-toucan,preview,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,excitedly,Busted!,8,in game
-elephant,preview,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,teasingly,Rookie.,8,in game
-kangaroo,preview,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,confidently,Catch!,8,in game
-penguin,preview,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,dryly,Reservations?,8,in game
-spider,preview,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,smugly,Snagged!,7,in game
-gecko,preview,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,excitedly,Eureka!,8,in game
-beetle,preview,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,boastfully,Lightweight!,10,in game
-butterfly,preview,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,theatrically,Understudy!,10,in game
+raccoon,preview,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,playfully,Yoink!,7,superseded
+crab,preview,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,triumphantly,Sold!,8,superseded
+frog,preview,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,sleepily,Tadpole.,8,superseded
+octopus,preview,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,briskly,Next!,6,superseded
+toucan,preview,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,excitedly,Busted!,8,superseded
+elephant,preview,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,teasingly,Rookie.,8,superseded
+kangaroo,preview,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,confidently,Catch!,8,superseded
+penguin,preview,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,dryly,Reservations?,8,superseded
+spider,preview,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,smugly,Snagged!,7,superseded
+gecko,preview,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,excitedly,Eureka!,8,superseded
+beetle,preview,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,boastfully,Lightweight!,10,superseded
+butterfly,preview,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,theatrically,Understudy!,10,superseded
 beetle,ask/10_c,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Pass the ten of clubs. Warm-up set.,7,in game
 beetle,ask/10_d,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Pass the ten of diamonds. Warm-up set.,8,in game
 beetle,ask/10_h,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4_turbo,,Pass the ten of hearts. Warm-up set.,7,in game
@@ -1259,3 +1259,16 @@ toucan,ask/9_c,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,"Caller, you’re li
 toucan,ask/9_d,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,"Caller, you’re live! Got the nine of diamonds?",9,in game
 toucan,ask/9_h,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,"Caller, you’re live! Got the nine of hearts?",9,in game
 toucan,ask/9_s,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4_turbo,,"Caller, you’re live! Got the nine of spades?",9,in game
+raccoon,intro,Amuro,9wuWjGIR6FYAWDzxx9um,eleven_v4,"[cheerful] Lost and found, can I help you? [caught off guard] Oh. [sheepishly] You want it back.","Lost and found, can I help you? Oh. You want it back.",38,in game
+crab,intro,Callum,N2lVS1w4EtoT3dr4eOWO,eleven_v4,[excitedly] Do I hear two clams for this bucket? [triumphantly] Sold to the gull who just raised a wing!,Do I hear two clams for this bucket? Sold to the gull who just raised a wing!,42,in game
+frog,intro,Ernesto,ZwLTvq6uCfb4W00YFl7F,eleven_v4,[sleepily] Pull up a lily pad and do nothing with me. [contentedly] I’ve already started.,Pull up a lily pad and do nothing with me. I’ve already started.,36,in game
+octopus,intro,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,"[warmly] I’ll take your coat, dear. [matter-of-factly] If it hugs you back, my arm’s still in the sleeve.","I’ll take your coat, dear. If it hugs you back, my arm’s still in the sleeve.",42,in game
+toucan,intro,Crofty,keLVje3aBMuRpxuu0bqO,eleven_v4,"[excitedly] You’re live on Jungle Radio! [affectionately exasperated] Mum, I love you, but let someone else call.","You’re live on Jungle Radio! Mum, I love you, but let someone else call.",45,in game
+elephant,intro,Bill,pqHfZKP75CvOlQylNhV4,eleven_v4,"[warmly] Sit by Grandpa, kiddo. [teasingly] I remember every card you wish I’d forgotten.","Sit by Grandpa, kiddo. I remember every card you wish I’d forgotten.",36,in game
+kangaroo,intro,Charlie,IKne3meq5aSn9XLyUdCD,eleven_v4,"[cheerfully] I deliver the parcels. My joey rings the doorbell. [gently scolding] Once is plenty, sweetheart.","I deliver the parcels. My joey rings the doorbell. Once is plenty, sweetheart.",44,in game
+penguin,intro,Sarah,EXAVITQu4vr4xnSDxMaL,eleven_v4,[formally] Welcome to the Iceberg Bistro. [deadpan] Your usual table’s drifted out to sea.,Welcome to the Iceberg Bistro. Your usual table’s drifted out to sea.,36,in game
+spider,intro,Monika Sogam,2zRM7PkgwBPiau2jvVXc,eleven_v4,[briskly] Let me measure you for a jacket. [pleasantly surprised] Only two sleeves? [confidently] I’ll be done by lunch.,Let me measure you for a jacket. Only two sleeves? I’ll be done by lunch.,48,in game
+gecko,intro,Lulu Lolipop,ocZQ262SsZb9RIxcQBOj,eleven_v4,"[startled] Catch my pencil! [excitedly] I’m testing gravity from the ceiling, [sheepishly] and that was my last one.","Catch my pencil! I’m testing gravity from the ceiling, and that was my last one.",46,in game
+beetle,intro,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,"[confidently] Spot me, will you? [proudly] Today’s the day I bench a whole crouton.","Spot me, will you? Today’s the day I bench a whole crouton.",33,superseded
+beetle,intro,Harry,SOYHLrjzK2X1ezoPC6cr,eleven_v4,"[confidently] Spot me, will you? [proudly] Today’s the day I bench a whole crouton.","Spot me, will you? Today’s the day I bench a whole crouton.",33,in game
+butterfly,intro,Lily,pFZP5JQG7iQjIQuC4Bku,eleven_v4,"[theatrically] I played a tree once, darling. [smugly] Three curtain calls and I never moved a leaf.","I played a tree once, darling. Three curtain calls and I never moved a leaf.",40,in game

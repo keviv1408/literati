@@ -2,14 +2,15 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRewards } from '@/contexts/RewardsContext';
+import { useAvatarPreview } from '@/hooks/useAvatarPreview';
 import { useLanguage } from '@/hooks/useLanguage';
 import type { RewardProgress } from '@/lib/api';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { DEFAULT_DECK } from '@/lib/cardDeck';
 import { t } from '@/lib/i18n';
-import { playLegendaryVoice, stopLegendaryVoice } from '@/lib/legendaryVoice';
+import { avatarPreviewCaption } from '@/lib/legendaryVoice';
 import { rewardName } from '@/lib/rewardNames';
-import { AVATAR_IDS, getLegendaryCreature } from '@/utils/avatar';
+import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
 import AccountControls from './AccountControls';
 import RewardArt, { LockIcon } from './RewardArt';
 import styles from './RewardCollection.module.css';
@@ -42,13 +43,14 @@ export default function RewardCollection(props: Props) {
 
 function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
   const { catalog, progress, total, equip } = useRewards();
+  const language = useLanguage();
+  const playPreview = useAvatarPreview();
   const [kind, setKind] = useState<'avatar' | 'deck'>(initialReward?.kind ?? 'avatar');
   const [preview, setPreview] = useState(initialReward?.id ?? '');
   const [play, setPlay] = useState(0);
   const stateId = useId();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => () => stopLegendaryVoice('preview'), []);
 
   const avatar = kind === 'avatar';
   const equipped = avatar ? progress?.equipped.avatarId : progress?.equipped.deckId ?? DEFAULT_DECK;
@@ -57,18 +59,17 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
   const id = preview || equipped || ids[0];
   const name = rewardName(id);
   const legendary = getLegendaryCreature(id);
+  const caption = avatar ? avatarPreviewCaption(getAvatarCreature(id, ''), language) : undefined;
   const required = catalog.find(row => row.id === id)?.games ?? 0;
   const owned = !!progress && (!required || progress.owned.includes(id));
   const wearing = equipped === id && (!avatar || !onAvatar || roomAvatar === id);
   const unavailable = avatar && !legendary && taken.includes(id);
 
   function _preview(choice: string) {
-    stopLegendaryVoice('preview');
     setFailed(false);
     setPreview(choice);
     setPlay(value => value + 1);
-    const creature = getLegendaryCreature(choice);
-    if (creature) playLegendaryVoice(creature, 'preview');
+    playPreview(avatar ? getAvatarCreature(choice, '') : undefined);
   }
 
   async function _equip() {
@@ -89,7 +90,7 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
       {(['avatar', 'deck'] as const).map(type => (
         <button type="button" key={type} aria-pressed={kind === type} onClick={() => {
           if (kind === type) return;
-          stopLegendaryVoice('preview');
+          playPreview();
           setKind(type);
           setPreview('');
           setFailed(false);
@@ -102,7 +103,7 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
       </div>
       <div className={styles.caption}>
         <h3>{name}</h3>
-        {legendary && <p>{t(`rewards.${legendary}.preview`)}</p>}
+        {caption && <p>{caption}</p>}
         {wearing ? <span className={styles.wearing}><span aria-hidden="true">✓ </span><span>{t('rewards.equipped')}</span></span>
           : owned ? <button type="button" className={styles.equip} disabled={busy || unavailable}
               onClick={() => void _equip()}>{t(unavailable ? 'rewards.taken' : 'rewards.equip')}</button>
