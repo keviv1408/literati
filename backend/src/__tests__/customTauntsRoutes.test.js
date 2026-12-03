@@ -7,15 +7,23 @@ const USER = '11111111-1111-4111-8111-111111111111';
 let app;
 let db;
 let guestToken;
+let profile;
+let query;
 
 beforeEach(() => {
   jest.resetModules();
-  const query = { eq: jest.fn().mockReturnThis(), then: (resolve) => Promise.resolve({ data: [], error: null }).then(resolve) };
+  profile = { data: { avatar_id: 'avatar-3' }, error: null };
+  query = { eq: jest.fn().mockReturnThis(), in: jest.fn().mockReturnThis(), order: jest.fn().mockReturnThis(),
+    range: jest.fn().mockReturnThis(), maybeSingle: () => Promise.resolve({ data: null }),
+    then: (resolve) => Promise.resolve({ data: [], error: null }).then(resolve) };
   db = {
     auth: { getUser: jest.fn(async (token) => token.startsWith('registered') ? { data: { user: { id: token === 'registered-other' ? '22222222-2222-4222-8222-222222222222' : USER, user_metadata: {} } }, error: null } : { data: {}, error: new Error('invalid') }) },
-    from: jest.fn(() => ({ select: jest.fn(() => query) })),
-    rpc: jest.fn().mockResolvedValue({ data: { status: 'cleared' }, error: null }),
-    storage: { from: jest.fn(() => ({ list: jest.fn().mockResolvedValue({ data: [], error: null }) })) },
+    from: jest.fn(table => ({ select: jest.fn(() => table === 'user_profiles' ? { eq: (...args) => {
+      query.eq(...args);
+      return { maybeSingle: async () => profile };
+    } } : query) })),
+    rpc: jest.fn().mockResolvedValue({ data: { status: 'cleared', remaining: 10 }, error: null }),
+    storage: { from: jest.fn(() => ({ getPublicUrl: path => ({ data: { publicUrl: `https://storage/${path}` } }) })) },
   };
   require('../db/supabase')._setSupabaseClient(db);
   const store = require('../sessions/guestSessionStore');
@@ -31,24 +39,56 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it.each(['get', 'put'])('requires registered auth for %s', async (method) => {
-  const path = method === 'get' ? '/api/taunts/me' : '/api/taunts/me/given/0';
+it.each([['get', '/api/taunts/me'], ['post', '/api/taunts/me/given'], ['put', '/api/taunts/me/given/0']])('requires registered auth for %s', async (method, path) => {
   expect((await request(app)[method](path)).status).toBe(401);
   expect((await request(app)[method](path).set('Authorization', `Bearer ${guestToken}`)).status).toBe(403);
   expect(db.rpc).not.toHaveBeenCalled();
   expect(db.from).not.toHaveBeenCalled();
 });
 
-it('returns four slots for the verified account', async () => {
+it('returns four slots for the verified account’s equipped profile avatar when omitted', async () => {
   const response = await request(app).get('/api/taunts/me').set('Authorization', 'Bearer registered');
   expect(response.status).toBe(200);
   expect(response.body.slots).toHaveLength(4);
-  expect(response.body.slots[0]).toMatchObject({ outcome: 'given', slot: 0, remaining: 4 });
+  expect(response.body.slots[0]).toMatchObject({ outcome: 'given', slot: 0, remaining: 10 });
+  expect(db.from).toHaveBeenCalledWith('user_profiles');
+  expect(query.eq).toHaveBeenCalledWith('id', USER);
+  expect(query.eq).toHaveBeenCalledWith('avatar_id', 'avatar-3');
+});
+
+it('uses the default avatar when no profile avatar has been set', async () => {
+  profile.data = { avatar_id: null };
+  const response = await request(app).get('/api/taunts/me').set('Authorization', 'Bearer registered');
+  expect(response.status).toBe(200);
+  expect(query.eq).toHaveBeenCalledWith('avatar_id', 'avatar-1');
+});
+
+it('reads the requested avatar under the verified account without a profile lookup', async () => {
+  const response = await request(app).get('/api/taunts/me?avatarId=avatar-4&userId=another-user').set('Authorization', 'Bearer registered');
+  expect(response.status).toBe(200);
+  expect(db.from).not.toHaveBeenCalledWith('user_profiles');
+  expect(response.body).toMatchObject({ slots: [], remaining: 10, resetAt: expect.any(String) });
+  expect(query.eq).toHaveBeenCalledWith('user_id', USER);
+  expect(query.eq).toHaveBeenCalledWith('avatar_id', 'avatar-4');
+});
+
+it.each(['avatarId=', 'avatarId=invalid', 'avatarId=avatar-1&avatarId=avatar-2'])('rejects an invalid avatar filter %s', async (filter) => {
+  const response = await request(app).get(`/api/taunts/me?${filter}`).set('Authorization', 'Bearer registered');
+  expect(response.status).toBe(400);
+  expect(db.from).not.toHaveBeenCalled();
+});
+
+it('returns an error when the equipped avatar cannot be read', async () => {
+  profile = { error: new Error('unavailable') };
+  const response = await request(app).get('/api/taunts/me').set('Authorization', 'Bearer registered');
+  expect(response.status).toBe(503);
+  expect(db.from).not.toHaveBeenCalledWith('user_avatar_taunts');
 });
 
 it.each([
   ['given/00', { text: '', avatarId: 'avatar-1' }],
-  ['given/2', { text: '', avatarId: 'avatar-1' }],
+  ['given/-1', { text: '', avatarId: 'avatar-1' }],
+  ['given/2147483648', { text: '', avatarId: 'avatar-1' }],
   ['won/0', { text: '', avatarId: 'avatar-1' }],
   ['given/0', { text: 12, avatarId: 'avatar-1' }],
   ['given/0', { text: 'x', avatarId: 'avatar-17' }],
@@ -69,16 +109,37 @@ it('counts Unicode code points, trims text, and never trusts body user ID', asyn
   expect(db.rpc).toHaveBeenCalledWith('begin_taunt_save', expect.objectContaining({ p_user_id: USER, p_text: text, p_slot: 1 }));
 });
 
-it.each([['busy', 409], ['quota', 429]])('maps %s reservation to HTTP %i', async (status, expected) => {
+it.each([['busy', 409], ['quota', 429], ['missing', 404]])('maps %s reservation to HTTP %i', async (status, expected) => {
   db.rpc.mockResolvedValue({ data: { status }, error: null });
   const response = await request(app).put('/api/taunts/me/given/0').set('Authorization', 'Bearer registered').send({ text: 'Line', avatarId: 'avatar-1' });
   expect(response.status).toBe(expected);
 });
 
-it('limits PUT to 12 attempts per account per hour, leaving reads and other accounts available', async () => {
+it('returns the existing stable slot when a duplicate is appended at quota', async () => {
+  db.rpc.mockResolvedValue({ data: { status: 'unchanged', slot: 21, previous_path: `${USER}/line.wav`, remaining: 0 } });
+  const response = await request(app).post('/api/taunts/me/denied').set('Authorization', 'Bearer registered').send({ text: 'Line', avatarId: 'avatar-1' });
+  expect(response.status).toBe(200);
+  expect(response.body.slot).toMatchObject({ outcome: 'denied', slot: 21, text: 'Line', avatarId: 'avatar-1', remaining: 0, audioUrl: `https://storage/${USER}/line.wav` });
+  expect(db.rpc).toHaveBeenCalledWith('begin_taunt_save', expect.objectContaining({ p_slot: -1 }));
+});
+
+it('rejects an empty append and clears by stable ID', async () => {
+  const auth = ['Authorization', 'Bearer registered'];
+  const body = { text: '  ', avatarId: 'avatar-1' };
+  expect((await request(app).post('/api/taunts/me/given').set(...auth).send(body)).status).toBe(400);
+  expect(db.rpc).not.toHaveBeenCalled();
+  const cleared = await request(app).put('/api/taunts/me/given/46').set(...auth).send(body);
+  expect(cleared.status).toBe(200);
+  expect(cleared.body.slot).toMatchObject({ slot: 46, text: '', audioUrl: null, avatarId: null, remaining: 10 });
+});
+
+it('shares the 12-attempt hourly limit across POST and PUT, leaving reads and other accounts available', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   const save = (token) => request(app).put('/api/taunts/me/given/0').set('Authorization', `Bearer ${token}`).send({ text: '', avatarId: 'avatar-1' });
-  for (let attempt = 0; attempt < 12; attempt++) expect((await save('registered')).status).toBe(200);
+  db.rpc.mockResolvedValueOnce({ data: { status: 'unchanged', remaining: 10, slot: 3, previous_path: `${USER}/sample.wav` } });
+  const append = await request(app).post('/api/taunts/me/given').set('Authorization', 'Bearer registered').send({ text: 'A line', avatarId: 'avatar-1' });
+  expect(append.status).toBe(200);
+  for (let attempt = 1; attempt < 12; attempt++) expect((await save('registered')).status).toBe(200);
   const limited = await save('registered');
   expect(limited.status).toBe(429);
   expect(limited.headers['ratelimit-policy']).toBe('12;w=3600');

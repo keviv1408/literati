@@ -20,13 +20,8 @@ it('wraps 24kHz signed 16-bit mono PCM with the shipped voice and no speech tags
   expect(global.fetch.mock.calls[0][0]).toBe('https://api.elevenlabs.io/v1/text-to-speech/IKne3meq5aSn9XLyUdCD?output_format=pcm_24000');
   const options = global.fetch.mock.calls[0][1];
   expect(options.headers['xi-api-key']).toBe('test-key');
-  expect(JSON.parse(options.body)).toEqual({ text: 'Try again!', model_id: 'eleven_v4', language_code: 'en' });
+  expect(JSON.parse(options.body)).toEqual({ text: 'Try again!', model_id: 'eleven_v4_turbo', language_code: 'en' });
   expect(options.signal).toBeDefined();
-});
-it('uses turbo for the other shipped voices', async () => {
-  await generateTaunt('Nope', 'avatar-1');
-  expect(global.fetch.mock.calls[0][0]).toContain('/9wuWjGIR6FYAWDzxx9um?');
-  expect(JSON.parse(global.fetch.mock.calls[0][1].body).model_id).toBe('eleven_v4_turbo');
 });
 it.each([0, 1, 144002])('rejects invalid or over-three-second PCM of %i bytes', async (bytes) => {
   global.fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(bytes) });
@@ -52,13 +47,27 @@ it.each(['http', 'timeout'])('normalizes %s failure without leaking details', as
 });
 
 it.each([
+  ['avatar-1', '9wuWjGIR6FYAWDzxx9um'],
+  ['avatar-2', 'N2lVS1w4EtoT3dr4eOWO'],
+  ['avatar-3', 'ZwLTvq6uCfb4W00YFl7F'],
+  ['avatar-4', 'Xb7hH8MSUJpSbSDYk0k2'],
+  ['avatar-5', 'keLVje3aBMuRpxuu0bqO'],
+  ['avatar-6', 'pqHfZKP75CvOlQylNhV4'],
+  ['avatar-7', 'IKne3meq5aSn9XLyUdCD'],
+  ['avatar-8', 'EXAVITQu4vr4xnSDxMaL'],
+  ['avatar-9', '2zRM7PkgwBPiau2jvVXc'],
+  ['avatar-10', 'ocZQ262SsZb9RIxcQBOj'],
+  ['avatar-11', 'SOYHLrjzK2X1ezoPC6cr'],
+  ['avatar-12', 'pFZP5JQG7iQjIQuC4Bku'],
   ['avatar-13', '3Drdg7QWqr45nZmYpXRP'],
+  ['avatar-14', 'QzTKubutNn9TjrB7Xb2Q'],
   ['avatar-15', 'R8yx8M2U4ZwZK8trfpkc'],
   ['avatar-16', 'U5UjeJMsOvyhYhXfZdvZ'],
-  ['avatar-14', 'QzTKubutNn9TjrB7Xb2Q'],
-])('records an owner-authored taunt for %s with its approved voice', async (avatarId, voiceId) => {
+])('records a custom taunt for %s with its assigned voice on v4 Turbo', async (avatarId, voiceId) => {
   await generateTaunt('Try again!', avatarId);
-  expect(global.fetch.mock.calls[0][0]).toContain(`/${voiceId}?`);
+  const [url, options] = global.fetch.mock.calls[0];
+  expect(url).toContain(`/${voiceId}?`);
+  expect(JSON.parse(options.body).model_id).toBe('eleven_v4_turbo');
 });
 
 it.each([['4', 4], ['5.5', 6], ['0', 0], ['90', 90]])('reports the provider cost %s even if the audio is too long', async (header, expected) => {
