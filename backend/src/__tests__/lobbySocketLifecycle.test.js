@@ -141,7 +141,7 @@ describe('lobby socket lifecycle', () => {
     room._resetRoomState();
     rematches.clearPendingRematch(ROOM_CODE);
     jest.useRealTimers();
-    chain.update.mockClear();
+    chain.update.mockReset().mockReturnValue(chain);
     logSpy.mockClear();
   });
 
@@ -152,6 +152,23 @@ describe('lobby socket lifecycle', () => {
   });
 
   const join = token => request(httpServer).post(`/api/rooms/${ROOM_CODE}/join`).set('Authorization', `Bearer ${token}`);
+
+  function _mockHostUpdate(row, afterCommit) {
+    chain.update.mockImplementationOnce(changes => {
+      const filters = {};
+      const query = {
+        eq(column, value) { filters[column] = value; return query; },
+        select() { return query; },
+        async maybeSingle() {
+          if (!Object.entries(filters).every(([column, value]) => row[column] === value)) return { data: null };
+          Object.assign(row, changes);
+          await afterCommit?.();
+          return { data: { code: row.code } };
+        },
+      };
+      return query;
+    });
+  }
 
   async function _fillLobby(count) {
     serveRow({ ...ROOM_ROW, player_count: count });
@@ -216,6 +233,56 @@ describe('lobby socket lifecycle', () => {
     const renamed = connect(MEMBER_TOKEN);
     expect(await received(renamed, 'room_players')).toBe(true);
     expect(players(renamed)).toContainEqual(expect.objectContaining({ userId: MEMBER_ID, displayName: 'Renamed', avatarId: 'avatar-8' }));
+  });
+
+  it.each([false, true])('keeps the guest host when the account closes during the write (lost response %s)', async lostResponse => {
+    const row = { ...ROOM_ROW };
+    serveRow(row);
+    const guest = connect(hostToken);
+    expect(await received(guest, 'connected')).toBe(true);
+    const gate = deferred();
+    _mockHostUpdate(row, async () => {
+      await gate.promise;
+      if (lostResponse) throw new Error('Connection lost after commit');
+    });
+    _mockHostUpdate(row);
+    const account = connect(MEMBER_TOKEN, ROOM_CODE, hostToken);
+    expect(await until(() => row.host_user_id === MEMBER_ID)).toBe(true);
+    account.ws.terminate();
+    expect(await until(() => wss.clients.size === 1)).toBe(true);
+    gate.resolve();
+    expect(await until(() => row.host_guest_id === hostId)).toBe(true);
+    expect(row.host_user_id).toBeNull();
+    expect(room.getRoomPlayers(ROOM_CODE)).toEqual([expect.objectContaining({ userId: hostId, isHost: true })]);
+    expect(room.hostTransferTimers.has(ROOM_CODE)).toBe(false);
+    expect(has(guest, 'closing')).toBe(false);
+
+    _mockHostUpdate(row);
+    const retry = connect(MEMBER_TOKEN, ROOM_CODE, hostToken);
+    expect(await received(retry, 'room_players')).toBe(true);
+    expect(row).toMatchObject({ host_guest_id: null, host_user_id: MEMBER_ID });
+    expect(players(retry)).toEqual([expect.objectContaining({ userId: MEMBER_ID, isHost: true })]);
+  });
+
+  it('keeps a concurrently elected host when the account handoff is cancelled', async () => {
+    const row = { ...ROOM_ROW };
+    serveRow(row);
+    const guest = connect(hostToken);
+    const friend = connect(friendToken);
+    expect(await until(() => players(friend).length === 2)).toBe(true);
+    const friendId = players(friend).find(player => player.displayName === 'Friend').userId;
+    const gate = deferred();
+    _mockHostUpdate(row, () => gate.promise);
+    _mockHostUpdate(row);
+    const account = connect(MEMBER_TOKEN, ROOM_CODE, hostToken);
+    expect(await until(() => row.host_user_id === MEMBER_ID)).toBe(true);
+    account.ws.terminate();
+    expect(await until(() => wss.clients.size === 2)).toBe(true);
+    Object.assign(row, { host_user_id: null, host_guest_id: friendId });
+    gate.resolve();
+    expect(await until(() => players(guest).find(player => player.isHost)?.userId === friendId)).toBe(true);
+    expect(row.host_guest_id).toBe(friendId);
+    expect(room.hostTransferTimers.has(ROOM_CODE)).toBe(false);
   });
 
   it.each([6, 8])('reserves dropped host and member seats until they can rejoin and start at %i players', async count => {

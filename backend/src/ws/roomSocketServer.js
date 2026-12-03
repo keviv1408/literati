@@ -176,6 +176,7 @@ const roomMeta = new Map();
  * NOTE: The actual timer/tick machinery is managed by hostDisconnectTimer.js.
  */
 const hostTransferTimers = new Map();
+const _hostSignIns = new Map();
 
 /**
  * Map<roomCode, ReturnType<typeof setTimeout>>
@@ -403,6 +404,15 @@ function _cancelHostTransferTimer(roomCode) {
   console.log(`[RoomWS] Host-disconnect timer cancelled for room "${roomCode}".`);
 }
 
+function _updateWaitingHost(roomCode, previousHostId, previousHostIsGuest, columns) {
+  let query = getSupabase().from('rooms').update(columns)
+    .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false);
+  query = previousHostId
+    ? query.eq(previousHostIsGuest ? 'host_guest_id' : 'host_user_id', previousHostId)
+    : query.is('host_user_id', null).is('host_guest_id', null);
+  return query.select('code').maybeSingle();
+}
+
 async function _executeHostTransfer(roomCode, previousHostId = null, previousHostIsGuest = false) {
   const clients = roomClients.get(roomCode);
   if (!clients?.size) return;
@@ -410,12 +420,7 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
   let newHostId = candidateId;
   let newHostIsGuest = candidate.isGuest;
   try {
-    let query = getSupabase().from('rooms').update(hostColumns(candidateId, candidate.isGuest))
-      .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false);
-    query = previousHostId
-      ? query.eq(previousHostIsGuest ? 'host_guest_id' : 'host_user_id', previousHostId)
-      : query.is('host_user_id', null).is('host_guest_id', null);
-    const { data, error } = await query.select('code').maybeSingle();
+    const { data, error } = await _updateWaitingHost(roomCode, previousHostId, previousHostIsGuest, hostColumns(candidateId, candidate.isGuest));
     if (error) throw error;
     if (!data) {
       // An earlier transfer may have committed even though its response was lost.
@@ -434,13 +439,19 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
     return;
   }
 
+  _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest);
+}
+
+function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
   const lookup = pendingRoomLookups.get(roomCode);
   if (lookup) Object.assign(lookup.changes, hostColumns(newHostId, newHostIsGuest));
-  if (roomClients.get(roomCode) !== clients || !clients.size) return;
+  if (roomClients.get(roomCode) !== clients || !clients?.size) return;
   for (const [id, entry] of clients) entry.isHost = id === newHostId;
   const newHostEntry = clients.get(newHostId);
   if (!newHostEntry) {
+    if (hostTransferTimers.get(roomCode)?.previousHostId !== newHostId) _cancelHostTransferTimer(roomCode);
     _startHostTransferTimer(roomCode, newHostId, newHostIsGuest);
+    broadcast(roomCode, { type: 'room_players', players: getRoomPlayers(roomCode) });
     return;
   }
   _cancelHostTransferTimer(roomCode);
@@ -458,6 +469,33 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
     players:       getRoomPlayers(roomCode),
 
   });
+}
+
+async function _restoreGuestHost(roomCode, signIn) {
+  if (_hostSignIns.get(roomCode) !== signIn) return;
+  const { guestId, userId } = signIn;
+  try {
+    // The account write can commit even if the incoming socket or the database response disappears.
+    const restored = await _updateWaitingHost(roomCode, userId, false, hostColumns(guestId, true));
+    if (restored.error) throw restored.error;
+    let current = { status: 'waiting', ...hostColumns(guestId, true) };
+    if (!restored.data) {
+      const result = await getSupabase().from('rooms').select('status, host_user_id, host_guest_id')
+        .eq('code', roomCode).maybeSingle();
+      if (result.error) throw result.error;
+      current = result.data;
+    }
+    if (_hostSignIns.get(roomCode) !== signIn) return;
+    if (current?.status === 'waiting') {
+      _publishRoomHost(roomCode, roomClients.get(roomCode), storedHostId(current), Boolean(current.host_guest_id));
+    }
+    _hostSignIns.delete(roomCode);
+  } catch (err) {
+    console.error('[RoomWS] Could not restore guest host:', roomCode, err.message);
+    if (_hostSignIns.get(roomCode) !== signIn) return;
+    signIn.timer = setTimeout(() => _restoreGuestHost(roomCode, signIn), HEARTBEAT_INTERVAL_MS);
+    signIn.timer.unref?.();
+  }
 }
 
 /**
@@ -1565,14 +1603,6 @@ function attachRoomSocketServer(httpServer) {
       return;
     }
 
-    const {
-      userId,
-      displayName,
-      avatarId = null,
-      isGuest,
-      guestRecoveryKey = null,
-    } = userInfo;
-
     // ── Verify room exists and is joinable ──────────────────────────────────
 
     const lookup = _joinRoomLookup(roomCode, ws);
@@ -1584,41 +1614,47 @@ function attachRoomSocketServer(httpServer) {
       }
     };
     ws.once('close', forgetLookup);
-    let dbRoom;
+    let signIn;
     try {
       const stored = await lookup.result;
+      if (ws.readyState !== 1) return;
+      if (previousGuestId && _hostSignIns.has(roomCode)) throw new Error('Host sign-in pending');
       // Host transfers and setting changes can commit while the shared row is in flight.
-      dbRoom = stored && { ...stored, ...lookup.changes };
+      const dbRoom = stored && { ...stored, ...lookup.changes };
+      const { userId } = userInfo;
       if (previousGuestId && dbRoom?.host_guest_id === previousGuestId &&
           dbRoom.status === 'waiting' && !dbRoom.is_matchmaking && !_startingRooms.has(roomCode) &&
           !isBlocked(roomCode, userId) && !isBlocked(roomCode, previousGuestId)) {
         // A host who already timed out cannot take the crown back from the next host.
+        signIn = { userId, guestId: previousGuestId };
+        _hostSignIns.set(roomCode, signIn);
         const columns = hostColumns(userId, false);
-        const { data, error } = await getSupabase().from('rooms').update(columns)
-          .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false)
-          .eq('host_guest_id', previousGuestId).select('code').maybeSingle();
-        if (error || !data) throw new Error('Retry host lookup');
-        Object.assign(lookup.changes, columns);
-        Object.assign(dbRoom, columns);
-        const clients = roomClients.get(roomCode);
-        const formerHost = clients?.get(previousGuestId);
-        if (formerHost) formerHost.isHost = false;
-        const accountSeat = clients?.get(userId);
-        if (accountSeat) accountSeat.isHost = true;
-        if (ws.readyState !== 1 && clients?.size && !_hasConnectedHost(clients)) {
-          _cancelHostTransferTimer(roomCode);
-          _startHostTransferTimer(roomCode, userId);
+        const { data, error } = await _updateWaitingHost(roomCode, previousGuestId, true, columns);
+        if (_hostSignIns.get(roomCode) !== signIn) return;
+        if (error) throw error;
+        if (!data) {
+          _hostSignIns.delete(roomCode);
+          throw new Error('Retry host lookup');
         }
+        Object.assign(dbRoom, columns);
+      }
+      if (_admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder) && signIn) {
+        Object.assign(lookup.changes, hostColumns(userId, false));
+        _hostSignIns.delete(roomCode);
       }
     } catch {
       if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not look up room');
       return;
     } finally {
+      if (signIn) await _restoreGuestHost(roomCode, signIn);
       ws.off('close', forgetLookup);
       forgetLookup();
     }
+  }
 
+  function _admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder) {
     if (ws.readyState !== 1 /* OPEN */) return;
+    const { userId, displayName, avatarId = null, isGuest, guestRecoveryKey = null } = userInfo;
     if (!dbRoom || dbRoom.is_matchmaking) {
       closeWithNotice(ws, 4004, 'Room not found');
       return;
@@ -1683,7 +1719,7 @@ function attachRoomSocketServer(httpServer) {
     // A reconnecting player keeps the crown the lobby gave them, even after a transfer the row may not reflect yet.
     let isHost;
     if (existingEntry) {
-      isHost = existingEntry.isHost || (!!guestSeat && dbRoom.host_user_id === userId && !_hasConnectedHost(clients));
+      isHost = existingEntry.isHost || (!!previousGuestId && dbRoom.host_user_id === userId && !_hasConnectedHost(clients));
     } else {
       isHost = isRoomHost(dbRoom, userId) && !_hasConnectedHost(clients);
     }
@@ -1891,6 +1927,7 @@ function attachRoomSocketServer(httpServer) {
         `[RoomWS] Error for user="${userId}" room="${roomCode}": ${err.message}`,
       );
     });
+    return true;
   }
 
   return wss;
@@ -1905,6 +1942,8 @@ function attachRoomSocketServer(httpServer) {
  * Used in tests to reset state between cases.
  */
 function _resetRoomState() {
+  for (const signIn of _hostSignIns.values()) clearTimeout(signIn.timer);
+  _hostSignIns.clear();
   for (const timer of _closureChecks.values()) clearTimeout(timer);
   _closureChecks.clear();
   for (const code of departedLobbies.keys()) _clearDepartures(code);
@@ -1952,6 +1991,8 @@ async function reconcileLobbyClosure(code) {
 }
 
 function closeCancelledLobby(code) {
+  clearTimeout(_hostSignIns.get(code)?.timer);
+  _hostSignIns.delete(code);
   _clearDepartures(code);
   clearTimeout(_closureChecks.get(code));
   _closureChecks.delete(code);
