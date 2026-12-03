@@ -30,12 +30,12 @@ it.each([6, 8] as const)('deals all 48 cards clockwise into the rotated %i seats
 });
 
 it('requires a fresh start from the same lobby for each opening deal', () => {
-  expect(takeOpeningDeal('HOTEL')).toBe(false);
-  queueOpeningDeal('HOTEL');
-  expect(takeOpeningDeal('OTHER')).toBe(false);
-  queueOpeningDeal('HOTEL');
-  expect(takeOpeningDeal('HOTEL')).toBe(true);
-  expect(takeOpeningDeal('HOTEL')).toBe(false);
-  queueOpeningDeal('HOTEL');
-  expect(takeOpeningDeal('HOTEL')).toBe(true);
+  const room = { code: 'HOTEL1', player_count: 8, card_removal_variant: 'remove_2s' } as const;
+  expect(takeOpeningDeal(room.code)).toBeNull();
+  queueOpeningDeal(room);
+  expect(takeOpeningDeal('OTHER1')).toBeNull();
+  expect(takeOpeningDeal(room.code)).toBeNull();
+  queueOpeningDeal(room);
+  expect(takeOpeningDeal(room.code)).toEqual({ ...room, status: 'in_progress' });
+  expect(takeOpeningDeal(room.code)).toBeNull();
 });

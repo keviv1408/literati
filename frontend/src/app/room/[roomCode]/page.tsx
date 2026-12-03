@@ -293,15 +293,18 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     trackLobbyGameStarted(wsPlayers, startedFromHome.current);
   }, [lobbyStarting, amIHostLive, wsPlayers]);
 
-  // ── Navigate to game board when the server triggers lobby-starting ──────────
-  // Fires for ALL connected clients (host + players) when the
-  // host starts the game. The redirect goes to /game/<CODE> which is the
-  // main game board page.
+  const navigatingToGame = useRef(false);
+  const enterGame = useCallback((startedRoom?: Room) => {
+    if (navigatingToGame.current) return;
+    navigatingToGame.current = true;
+    if (startedRoom) queueOpeningDeal(startedRoom);
+    // Back should return to the page before this lobby, which now redirects to the game.
+    router.replace(gamePath(roomCode));
+  }, [roomCode, router]);
+
   useEffect(() => {
-    if (!lobbyStarting || !roomCode) return;
-    queueOpeningDeal(roomCode);
-    router.push(gamePath(roomCode));
-  }, [lobbyStarting, roomCode, router]);
+    if (lobbyStarting && room) enterGame(room);
+  }, [lobbyStarting, room, enterGame]);
 
   useEffect(() => {
     if (!roomCode || !bearerToken || !myWsPlayer || wsStatus !== 'connected') return;
@@ -389,9 +392,9 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     return retryWithBackoff(async signal => {
       try {
         const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal, errors.record);
-        if (signal.aborted) return true;
+        if (signal.aborted || navigatingToGame.current) return true;
         if (fetched.status === 'in_progress') {
-          router.replace(gamePath(fetched.code));
+          enterGame();
           return true;
         }
         setRoom(fetched);
@@ -399,7 +402,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
         setLookup('ready');
         return true;
       } catch (err) {
-        if (signal.aborted) return true;
+        if (signal.aborted || navigatingToGame.current) return true;
         if (err instanceof ApiError && err.status === 404) {
           setLookup('missing');
           return true;
@@ -412,11 +415,11 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
       onRetry: () => { if (!cached) setLookup('retrying'); },
       onExhausted: () => { errors.finish(); if (!cached) setLookup('error'); },
     });
-  }, [roomCode, invalidCode, kickedOnEntry, isKicked, router, lookupAttempt]);
+  }, [roomCode, invalidCode, kickedOnEntry, isKicked, enterGame, lookupAttempt]);
 
   useEffect(() => {
-    if (stopCode === 4007 && roomCode) router.replace(gamePath(roomCode));
-  }, [stopCode, roomCode, router]);
+    if (stopCode === 4007) enterGame();
+  }, [stopCode, enterGame]);
 
   const sessionFailures = useRef(0);
   useEffect(() => {
