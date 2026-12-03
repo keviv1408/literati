@@ -277,6 +277,7 @@ function createStandin() {
         { id: 'monsoon-matchbox', kind: 'deck', games: 10 },
         { id: 'avatar-14', kind: 'avatar', games: 15 },
         { id: 'museum-of-small-disasters', kind: 'deck', games: 25 },
+        { id: 'saturday-morning', kind: 'deck', games: 30 },
         { id: 'avatar-15', kind: 'avatar', games: 40 },
         { id: 'one-square-of-garden', kind: 'deck', games: 50 },
         { id: 'avatar-16', kind: 'avatar', games: 60 },

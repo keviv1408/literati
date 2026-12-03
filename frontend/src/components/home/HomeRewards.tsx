@@ -62,7 +62,8 @@ export default function HomeRewards() {
             const current = next?.id === row.id;
             const reached = earned || claimable;
             const name = trailRewardName(row, reached);
-            return <li key={row.id} data-state={reached ? 'earned' : current ? 'next' : 'locked'}>
+            return <li key={row.id} data-state={reached ? 'earned' : current ? 'next' : 'locked'}
+              className={reached && row.id === 'saturday-morning' ? styles.sevens : undefined}>
               <span className={styles.node} aria-label={t(claimable ? 'rewards.claimable' : earned ? 'rewards.earned' : current ? 'rewards.next' : 'rewards.locked')}>
                 {reached ? '✓' : current ? '♦' : null}
               </span>

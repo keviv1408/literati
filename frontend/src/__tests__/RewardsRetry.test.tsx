@@ -69,6 +69,33 @@ it.each([60, 61])('shows the completed trail for a signed-in player after %i gam
   expect(within(trail).queryByText('Next unlock')).toBeNull();
 });
 
+it.each([30, 31])('shows the four Saturday Morning sevens on the trail after %i games', async total => {
+  const catalog = [
+    { id: 'museum-of-small-disasters', kind: 'deck', games: 25 },
+    { id: 'saturday-morning', kind: 'deck', games: 30 },
+    { id: 'avatar-15', kind: 'avatar', games: 40 },
+    { id: 'one-square-of-garden', kind: 'deck', games: 50 },
+  ];
+  request.mockResolvedValue({
+    total, catalog, owned: ['museum-of-small-disasters', 'saturday-morning'], unseen: [],
+    equipped: { avatarId: 'avatar-1', deckId: 'saturday-morning' },
+  });
+  render(<RewardsProvider><RewardResults token="token" guest={false} /></RewardsProvider>);
+  await advance(0);
+  const trail = screen.getByRole('list', { name: 'Reward trail' });
+  const rows = within(trail).getAllByRole('listitem');
+  const visibleGames = total === 30 ? [25, 30, 40] : [30, 40, 50];
+  expect(rows).toHaveLength(visibleGames.length);
+  rows.forEach((row, i) => expect(within(row).getByText(visibleGames[i] + ' games')).toBeVisible());
+  const anime = within(trail).getByText('Saturday Morning').closest('li')!;
+  expect(within(anime).getByText('Collected')).toBeVisible();
+  for (const suit of ['Hearts', 'Diamonds', 'Clubs', 'Spades']) {
+    expect(within(anime).getByLabelText('7 of ' + suit)).toBeVisible();
+  }
+  const next = within(trail).getByText('Next unlock').closest('li')!;
+  expect(within(next).getByText('40 games')).toBeVisible();
+});
+
 it.each([3, 4])('uses the finished game’s total of %i to decide whether to show a gift', async total => {
   const catalog = [
     { id: 'impossible-hotel', kind: 'deck', games: 1 },

@@ -1,4 +1,4 @@
-import { chromium, expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -18,6 +18,13 @@ async function _previewReward(page: Page, name: string, kind: 'Avatars' | 'Decks
   await page.getByRole('button', { name: kind, exact: true }).click();
   await page.getByRole('button', { name: 'Preview ' + name, exact: true }).click();
   return page.getByRole('region', { name: 'Preview ' + name, exact: true });
+}
+
+async function _expectAnimeSevens(container: Locator) {
+  for (const suit of ['Hearts', 'Diamonds', 'Clubs', 'Spades']) {
+    const face = container.getByLabel('7 of ' + suit, { exact: true });
+    await expect(face.locator('[style*="saturday-morning-sevens"]')).toBeVisible();
+  }
 }
 
 async function signIn(context: BrowserContext, anonKey: string, email: string, password: string) {
@@ -909,6 +916,7 @@ for (const cast of [
 for (const [name, rewardId, milestone, introCreature] of [
   ['Mango', 'avatar-14', 15, 'mango'],
   ['Museum of Small Disasters', 'museum-of-small-disasters', 25, 'mango'],
+  ['Saturday Morning', 'saturday-morning', 30, 'mango'],
   ['Agent Hue', 'avatar-15', 40, 'agent-hue'],
   ['One Square of Garden', 'one-square-of-garden', 50, 'agent-hue'],
   ['Sir Stretchalot', 'avatar-16', 60, 'sir-stretchalot'],
@@ -942,8 +950,12 @@ for (const [name, rewardId, milestone, introCreature] of [
       const ownerItem = await _previewReward(ownerPage, name, kind);
       if (kind === 'Decks') {
         const sample = ownerItem;
-        await expect(sample.locator(`[style*="${rewardId}-48"]`)).toHaveCount(2);
-        await expect(sample.getByLabel('7 of Diamonds', { exact: true }).locator(`[style*="${rewardId}-sevens"]`)).toBeVisible();
+        if (rewardId === 'saturday-morning') {
+          await _expectAnimeSevens(sample);
+        } else {
+          await expect(sample.locator(`[style*="${rewardId}-48"]`)).toHaveCount(2);
+          await expect(sample.getByLabel('7 of Diamonds', { exact: true }).locator(`[style*="${rewardId}-sevens"]`)).toBeVisible();
+        }
         const previewPath = testInfo.outputPath(rewardId + '.png');
         await sample.screenshot({ path: previewPath });
         await testInfo.attach(rewardId, { path: previewPath, contentType: 'image/png' });
@@ -963,6 +975,7 @@ for (const [name, rewardId, milestone, introCreature] of [
         if (last && kind === 'Avatars')
           await expect(gift.getByText(messages[introCreature + '/unlock'], { exact: true })).toBeVisible();
         if (last) {
+          if (rewardId === 'saturday-morning') await _expectAnimeSevens(gift);
           await gift.getByRole('link', { name: 'Collection' }).click();
           break;
         }
@@ -972,6 +985,11 @@ for (const [name, rewardId, milestone, introCreature] of [
       await ownerPage.goto('/');
       await expect(ownerPage.getByRole('button', { name: 'Reward trail' })).toBeVisible();
       await expect(gift).toHaveCount(0);
+      if (rewardId === 'saturday-morning') {
+        await ownerPage.getByRole('button', { name: 'Reward trail' }).click();
+        await _expectAnimeSevens(gift.getByRole('listitem').filter({ hasText: name }));
+        await gift.getByRole('button', { name: 'Close' }).click();
+      }
 
       const key = randomUUID();
       const login = await request.post(api + '/auth/guest', { data: { displayName: 'Guest', recoveryKey: key } });
@@ -1005,6 +1023,8 @@ for (const [name, rewardId, milestone, introCreature] of [
           await expect(item.getByText(messages[introCreature + '/preview'], { exact: true })).toBeVisible();
           await expect(item.locator('iframe')).toHaveCount(0);
           await expect(item.locator('[data-creature="' + introCreature + '"]')).toBeVisible();
+        } else if (rewardId === 'saturday-morning') {
+          await _expectAnimeSevens(item);
         } else {
           await expect(item.locator(`[style*="${rewardId}-sevens"]`)).toBeVisible();
         }

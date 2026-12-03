@@ -90,7 +90,7 @@ begin
     end if;
   end loop;
   assert (select array_agg(id) from public.consume_reward_reveals(owner) id) =
-    array['impossible-hotel','last-train-home','avatar-13','monsoon-matchbox','avatar-14','museum-of-small-disasters','avatar-15','one-square-of-garden','avatar-16'];
+    array['impossible-hotel','last-train-home','avatar-13','monsoon-matchbox','avatar-14','museum-of-small-disasters','saturday-morning','avatar-15','one-square-of-garden','avatar-16'];
   assert (select count(*)=0 from public.consume_reward_reveals(owner));
 end $$;
 do $$ begin

@@ -13,6 +13,7 @@ const names: Record<string, string> = {
   'impossible-hotel': 'Impossible Hotel',
   'last-train-home': 'Last Train Home',
   'monsoon-matchbox': 'Monsoon Matchbox',
+  'saturday-morning': 'Saturday Morning',
 };
 
 export function rewardName(id: string) {

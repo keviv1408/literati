@@ -12,6 +12,8 @@ import museum from '@/assets/museum-of-small-disasters/museum-of-small-disasters
 import museumSevens from '@/assets/museum-of-small-disasters/museum-of-small-disasters-sevens.webp';
 import garden from '@/assets/one-square-of-garden/one-square-of-garden-48.webp';
 import gardenSevens from '@/assets/one-square-of-garden/one-square-of-garden-sevens.webp';
+import saturday from '@/assets/saturday-morning/saturday-morning-48.webp';
+import saturdaySevens from '@/assets/saturday-morning/saturday-morning-sevens.webp';
 import type { CardRank, CardSuit } from '@/types/game';
 
 export const backUrl = back.src;
@@ -25,6 +27,7 @@ const illustratedDecks = new Map([
   ['monsoon-matchbox', { sheet: monsoon.src, sevens: monsoonSevens.src }],
   ['museum-of-small-disasters', { sheet: museum.src, sevens: museumSevens.src }],
   ['one-square-of-garden', { sheet: garden.src, sevens: gardenSevens.src }],
+  ['saturday-morning', { sheet: saturday.src, sevens: saturdaySevens.src }],
 ]);
 
 export function deckSheet(id?: string) {
