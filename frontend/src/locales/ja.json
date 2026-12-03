@@ -412,6 +412,9 @@
     "remove8sDescription": "8を抜き、ローはA〜6、ハイは7と9〜K"
   },
   "home": {
+    "pageTitle": "カードゲーム「リテラチャー」をオンラインで遊ぶ | Literati",
+    "heading": "リテラチャーをオンラインで遊ぼう",
+    "description": "FishやCanadian Fishとも呼ばれるカードゲーム、リテラチャーを覚えていますか？ ボットと対局したり、プライベートルームを作って友達にリンクを送ったりできます。友達はゲストとして参加できます。",
     "phone": {
       "title": "スマホで遊ぶ",
       "scan": "スキャンしてLiteratiを開く",

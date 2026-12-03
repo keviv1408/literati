@@ -31,6 +31,7 @@ const WAKE_NOTICE_DELAY_MS = 2000;
 
 export default function Home() {
   useLanguage();
+  const isPublicHome = !isAndroidBuild();
   const router = useRouter();
   const { guestSession, hasName, ensureGuestName } = useGuestSession();
   const { session: account, loading: accountLoading, displayName: accountName } = useAccount();
@@ -237,7 +238,7 @@ export default function Home() {
           {t('home.literati')}
         </a>
         <div className={styles.mastActions}>
-          {!isAndroidBuild() && <PlayOnPhone />}
+          {isPublicHome && <PlayOnPhone />}
           <HomeRewards />
           <ProfilePanel
             guestName={mounted && !accountLoading && !account && hasName ? guestSession?.displayName : undefined}
@@ -248,10 +249,14 @@ export default function Home() {
           />
         </div>
       </nav>
-      <section className={styles.hero}>
+      <section className={isPublicHome ? `${styles.hero} ${styles.webHero}` : styles.hero}>
         <div className={styles.intro}>
-          <h1>{t('home.literature')}</h1>
-          <p className={styles.tagline}><Translate i18nKey="home.tagline" components={{ break: <br />, emphasis: <em /> }} /></p>
+          <h1>{isPublicHome ? t('home.heading') : t('home.literature')}</h1>
+          {isPublicHome ? (
+            <p className={styles.description}>{t('home.description')}</p>
+          ) : (
+            <p className={styles.tagline}><Translate i18nKey="home.tagline" components={{ break: <br />, emphasis: <em /> }} /></p>
+          )}
           {/* Action buttons */}
           <div className={styles.actions}>
             {!isCreateRoomOpen && roomActions}
@@ -262,9 +267,9 @@ export default function Home() {
             >
               <span className="flex flex-col items-start leading-tight">
                 <span>{t('home.playNow')}</span>
-                <span className="text-xs font-medium mt-1">
+                {!isPublicHome && <span className="text-xs font-medium mt-1">
                   {t('home.playWithFriendsOrBotsInA')}
-                </span>
+                </span>}
               </span>
             </button>}
             <form
