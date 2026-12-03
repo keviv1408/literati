@@ -3003,21 +3003,44 @@ function createGame(options) {
 
 const _openingDeals = new Set();
 
-const _applyOpeningTaunts = _serializeAction((roomCode, gs, recordings, db) => {
-  if (getGame(roomCode) !== gs || gs.status !== 'active') return;
-  for (const seat of recordings) {
-    const player = gs.players.find(p => p.playerId === seat.playerId);
-    player.customTaunts = seat.customTaunts;
+function _applyCapturedTaunts(gs, recordings) {
+  if (getGame(gs.roomCode) !== gs || !recordings) return;
+  let changed = false;
+  for (const { playerId, avatarId, customTaunts } of recordings) {
+    const player = gs.players.find(p => p.playerId === playerId && p.avatarId === avatarId);
+    if (!player || player.isGuest || player.customTaunts) continue;
+    player.customTaunts = customTaunts;
+    changed = true;
   }
-  broadcastStateUpdate(gs, undefined, 'game_players');
-  // Capture between moves, but let the first socket start its clock while the journal writes.
-  void persistGameState(gs, db).catch(error => console.warn('[game-ws] Could not save custom taunts:', error.message));
-});
+  if (changed) broadcastStateUpdate(gs, undefined, 'game_players');
+}
 
 async function _loadOpeningTaunts(gs, db) {
   const seats = await loadGameTaunts(gs.players.filter(player => !player.customTaunts), db);
-  const recordings = seats.filter(seat => seat.customTaunts);
-  if (recordings.length) await _applyOpeningTaunts(gs.roomCode, gs, recordings, db);
+  if (getGame(gs.roomCode) !== gs || gs.status !== 'active') return;
+  const recordings = seats.filter(seat => seat.customTaunts).map(({ playerId, avatarId, customTaunts }) =>
+    ({ playerId, avatarId, customTaunts }));
+  if (!recordings.length) return;
+  const { data, error } = await db.rpc('capture_game_taunts', {
+    p_room_id: gs.roomId, p_generation: gameGeneration(gs), p_recordings: recordings,
+  }).abortSignal(AbortSignal.timeout(10_000));
+  if (error) throw error;
+  if (gs.status === 'active') _applyCapturedTaunts(gs, data);
+}
+
+async function _restoreCapturedTaunts(gs, db) {
+  for (let attempt = 1; getGame(gs.roomCode) === gs; attempt++) {
+    const { data, error, status } = await db.from('game_taunt_snapshots').select('recordings')
+      .eq('room_id', gs.roomId).eq('generation', gameGeneration(gs)).abortSignal(AbortSignal.timeout(10_000)).maybeSingle();
+    if (!error) {
+      _applyCapturedTaunts(gs, data?.recordings);
+      return;
+    }
+    if (getGame(gs.roomCode) !== gs) return;
+    const transient = status === 0 || status === 408 || status === 429 || status >= 500;
+    if (!transient || attempt === 3) throw error;
+    await new Promise(resolve => setTimeout(resolve, attempt * 1000).unref());
+  }
 }
 
 async function startGame(options, db) {
@@ -3099,10 +3122,13 @@ function _registerGame(options, gs) {
  * @param {Object} snapshot
  * @returns {Object} Restored GameState
  */
-function recoverGame(roomCode, roomId, snapshot, seatNames) {
+function recoverGame(roomCode, roomId, snapshot, seatNames, db) {
   if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
   const gs = restoreGameState(snapshot, roomCode, roomId, seatNames);
   setGame(roomCode, gs);
+  if (db && snapshot.gameCursor && gs.players.some(p => !p.isGuest && isUuid(p.playerId) && !p.customTaunts)) {
+    void _restoreCapturedTaunts(gs, db).catch(error => console.warn('[game-ws] Could not restore custom taunts:', error.message));
+  }
   if (gs.status === 'active') {
     _holdAbsentSeats(gs);
     scheduleBotTurnIfNeeded(gs);
@@ -3119,11 +3145,11 @@ async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
   if (_pendingRecoveries.has(roomCode)) return _pendingRecoveries.get(roomCode);
   const recovery = getPublicSeatNames(db, snapshot.players)
     .then(async seatNames => {
-      if (snapshot.status !== 'active') return recoverGame(roomCode, roomId, snapshot, seatNames);
+      if (snapshot.status !== 'active') return recoverGame(roomCode, roomId, snapshot, seatNames, db);
       snapshot.players = snapshot.players.map(player =>
         player.isBot && !player.botReplacedAt && !_isOriginalBot(player) ? { ...player, isBot: false } : player);
       const saved = await checkpointRecoveredGame(db, roomId, snapshot);
-      return recoverGame(roomCode, roomId, saved, seatNames);
+      return recoverGame(roomCode, roomId, saved, seatNames, db);
     })
     .finally(() => _pendingRecoveries.delete(roomCode));
   _pendingRecoveries.set(roomCode, recovery);
