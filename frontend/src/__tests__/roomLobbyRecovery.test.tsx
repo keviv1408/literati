@@ -427,6 +427,40 @@ describe('room lobby invite link', () => {
     expect(await screen.findByText(`invite:${LINK}`)).toBeVisible();
   });
 
+  it.each(['waiting', 'starting', 'in_progress'] as const)('enters an Android bot game once when its background room lookup returns %s', async status => {
+    process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
+    cacheCreatedRoom(ROOM, true);
+    let finishLookup!: (result: { room: Room; inviteLink: string }) => void;
+    mockGetRoomByCode.mockReturnValueOnce(new Promise(resolve => { finishLookup = resolve; }));
+    mockRoster = {
+      myPlayerId: 'sid-1',
+      players: [{ playerId: 'sid-1', displayName: 'Ada', avatarId: null, isHost: true, isGuest: true }],
+    };
+    const { unmount } = _renderPage();
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(mockStartGame).toHaveBeenCalledTimes(1);
+    mockLobbyStarting = true;
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(mockRouter.replace).toHaveBeenCalledWith('/?game=ABC123');
+    expect(takeOpeningDeal(ROOM.code)?.status).toBe('in_progress');
+
+    await act(async () => finishLookup({ room: { ...ROOM, status }, inviteLink: LINK }));
+    _drive({ wsStatus: 'error', stopCode: 4007 });
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(takeOpeningDeal(ROOM.code)).toBeNull();
+
+    unmount();
+    mockLobbyStarting = false;
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, status: 'in_progress' }, inviteLink: LINK });
+    _renderPage();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledTimes(2));
+    expect(mockRouter.replace).toHaveBeenLastCalledWith('/?game=ABC123');
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(takeOpeningDeal(ROOM.code)).toBeNull();
+  });
+
   it('passes the public invite link to the Android lobby without a cached room', async () => {
     process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
 
@@ -479,7 +513,7 @@ describe('room lobby controls', () => {
     mockLobbyStarting = true;
     _drive({ wsStatus: 'connected', stopCode: null });
     _drive({ wsStatus: 'connected', stopCode: null });
-    expect(mockRouter.push).toHaveBeenCalledWith('/game/ABC123');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/game/ABC123');
     expect(takeOpeningDeal(ROOM.code)).toEqual({
       code: ROOM.code, player_count: ROOM.player_count, card_removal_variant: ROOM.card_removal_variant, status: 'in_progress',
     });
