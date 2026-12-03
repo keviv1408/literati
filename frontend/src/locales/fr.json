@@ -201,6 +201,24 @@
     "beetle": "Scarabée rhinocéros",
     "butterfly": "Papillon"
   },
+  "avatarRoles": {
+    "raccoon": "Préposé louche aux objets trouvés",
+    "crab": "Commissaire-priseur du port",
+    "frog": "Habitué de la mare toujours assoupi",
+    "octopus": "Préposée au vestiaire",
+    "toucan": "Animateur radio",
+    "elephant": "Papi qui n’oublie rien",
+    "kangaroo": "Duo de coursiers, colis en poche",
+    "penguin": "Serveuse du bistrot de l’iceberg",
+    "spider": "Couturière spécialisée dans la soie",
+    "gecko": "Scientifique au plafond",
+    "beetle": "Haltérophile miniature",
+    "butterfly": "Comédienne de théâtre",
+    "sly": "Voleuse de cartes à la langue de velours",
+    "mango": "Roi des combines et de la tchatche",
+    "agent-hue": "Espionne sous couverture",
+    "sir-stretchalot": "Gentleman au long cou"
+  },
   "errors": {
     "generic": "Une erreur est survenue. Réessaie.",
     "codes": {

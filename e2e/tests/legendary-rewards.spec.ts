@@ -6,6 +6,7 @@ import { createServerClient } from '../../frontend/node_modules/@supabase/ssr';
 import { createClient } from '../../backend/node_modules/@supabase/supabase-js';
 import { parse } from '../../backend/node_modules/dotenv';
 import { Pool } from '../../backend/node_modules/pg';
+import en from '../../frontend/src/locales/en.json';
 import { buildHalfSuitMap } from '../../backend/src/game/halfSuits';
 import { createGameState, buildPersistedSnapshot } from '../../backend/src/game/gameState';
 import { findFrame, routeGameSocket, publicStateAt, type GameSocket, type Wire } from './helpers/gameWire';
@@ -1019,7 +1020,8 @@ for (const [name, rewardId, milestone, introCreature] of [
         const item = guestPage.getByRole('region', { name: 'Preview ' + name, exact: true });
         await expect(item.getByText(`${count} of ${milestone} games`)).toBeVisible();
         if (rewardId.startsWith('avatar-')) {
-          await expect(item.getByText(messages[introCreature + '/preview'], { exact: true })).toBeVisible();
+          await expect(item.getByText(en.avatarRoles[introCreature], { exact: true })).toBeVisible();
+          await expect(item.getByText(messages[introCreature + '/preview'], { exact: true })).toHaveCount(0);
           await expect(item.locator('iframe')).toHaveCount(0);
           await expect(item.locator('[data-creature="' + introCreature + '"]')).toBeVisible();
         } else {

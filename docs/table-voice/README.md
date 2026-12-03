@@ -9,7 +9,7 @@ The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Tur
 
 ## English games
 
-The lobby and profile avatar pickers share 12 spoken character introductions. The captions live in `frontend/src/locales/en-avatar-intros.json`, and each classic voice folder contains its own `intro.mp3`. The `intro` rows in the [English recording credits](../avatar-voice-credits.csv) include the full ElevenLabs input with emotion tags.
+The lobby and profile pickers show each avatar’s role under its name. Selecting a classic avatar in English plays its `intro.mp3`. The spoken lines live in `frontend/src/locales/en-avatar-intros.json`. The `intro` rows in the [English recording credits](../avatar-voice-credits.csv) include the full ElevenLabs input with emotion tags.
 
 The game ships 52 card questions for each avatar. The raccoon uses Amuro’s original “Can I have the…” recordings. The other 11 avatars use the quick asks in `frontend/src/locales/en-avatar-asks.json`. The exact text, voice ID and ElevenLabs credits for each take are in `docs/avatar-voice-credits.csv`. On a single-card ask, the asker speaks the card question and the target speaks the give or denial shown in its bubble. The game loads 64 kbps mono MP3s from `frontend/public/sounds/table/en`. The game’s volume and mute controls apply to both.
 

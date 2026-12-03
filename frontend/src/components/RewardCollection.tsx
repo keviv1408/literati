@@ -8,7 +8,6 @@ import type { RewardProgress } from '@/lib/api';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { DEFAULT_DECK } from '@/lib/cardDeck';
 import { t } from '@/lib/i18n';
-import { avatarPreviewCaption } from '@/lib/legendaryVoice';
 import { rewardName } from '@/lib/rewardNames';
 import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
 import AccountControls from './AccountControls';
@@ -43,7 +42,6 @@ export default function RewardCollection(props: Props) {
 
 function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
   const { catalog, progress, total, equip } = useRewards();
-  const language = useLanguage();
   const playPreview = useAvatarPreview();
   const [kind, setKind] = useState<'avatar' | 'deck'>(initialReward?.kind ?? 'avatar');
   const [preview, setPreview] = useState(initialReward?.id ?? '');
@@ -59,7 +57,6 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
   const id = preview || equipped || ids[0];
   const name = rewardName(id);
   const legendary = getLegendaryCreature(id);
-  const caption = avatar ? avatarPreviewCaption(getAvatarCreature(id, ''), language) : undefined;
   const required = catalog.find(row => row.id === id)?.games ?? 0;
   const owned = !!progress && (!required || progress.owned.includes(id));
   const wearing = equipped === id && (!avatar || !onAvatar || roomAvatar === id);
@@ -103,7 +100,7 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
       </div>
       <div className={styles.caption}>
         <h3>{name}</h3>
-        {caption && <p>{caption}</p>}
+        {avatar && <p>{t(`avatarRoles.${getAvatarCreature(id, '')}`)}</p>}
         {wearing ? <span className={styles.wearing}><span aria-hidden="true">✓ </span><span>{t('rewards.equipped')}</span></span>
           : owned ? <button type="button" className={styles.equip} disabled={busy || unavailable}
               onClick={() => void _equip()}>{t(unavailable ? 'rewards.taken' : 'rewards.equip')}</button>

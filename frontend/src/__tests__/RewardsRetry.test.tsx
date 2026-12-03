@@ -176,6 +176,7 @@ it('lets a player equip an earned legendary avatar that another room member is w
   fireEvent.click(screen.getByRole('button', { name: 'Preview Fiddler crab' }));
   expect(screen.getByRole('button', { name: 'Taken' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Preview Sly' }));
+  expect(within(screen.getByRole('region', { name: 'Preview Sly' })).getByText(i18n.t('avatarRoles.sly'))).toBeVisible();
   request.mockResolvedValueOnce({ ...progress, equipped: { avatarId: 'avatar-13' } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Equip' })); });
   expect(select).toHaveBeenCalledWith('avatar-13');

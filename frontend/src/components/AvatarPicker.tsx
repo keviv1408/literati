@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { useAvatarPreview } from '@/hooks/useAvatarPreview';
 import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
-import { avatarPreviewCaption } from '@/lib/legendaryVoice';
-import { AVATAR_IDS, getAvatarCreature } from '@/utils/avatar';
+import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
 import Avatar from './Avatar';
 import styles from './AvatarPlatform.module.css';
 import { CREATURE_NAMES } from './creatures/kind';
@@ -17,7 +16,7 @@ interface AvatarPickerProps {
 }
 
 export default function AvatarPicker({ value, taken, onChange }: AvatarPickerProps) {
-  const language = useLanguage();
+  useLanguage();
   const playPreview = useAvatarPreview();
   const [selection, setSelection] = useState({ id: '', count: 0 });
   const [preview, setPreview] = useState<{ roomValue: string | null; requests: string[] }>({
@@ -29,8 +28,8 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
     setPreview({ roomValue: value, requests: acknowledged < 0 ? [] : preview.requests.slice(acknowledged + 1) });
   }
   const previewId = preview.requests.at(-1) ?? value;
-  const selected = previewId && AVATAR_IDS.includes(previewId) ? getAvatarCreature(previewId, '') : undefined;
-  const caption = selected && avatarPreviewCaption(selected, language);
+  const selected = previewId && AVATAR_IDS.includes(previewId)
+    ? getAvatarCreature(previewId, '') : getLegendaryCreature(previewId);
 
   return (
     <div role="group" aria-label={t('lobby.yourAvatar')} className={styles.grid} data-testid="avatar-picker">
@@ -53,8 +52,8 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
           </button>
         );
       })}
-      {selected && caption && <p className={styles.caption} aria-live="polite">
-        <strong>{CREATURE_NAMES[selected]}</strong> <span>{caption}</span>
+      {selected && <p className={styles.caption} aria-live="polite">
+        <strong>{CREATURE_NAMES[selected]}</strong> <span>{t(`avatarRoles.${selected}`)}</span>
       </p>}
     </div>
   );

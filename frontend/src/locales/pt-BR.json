@@ -202,6 +202,24 @@
     "beetle": "Besouro-rinoceronte",
     "butterfly": "Borboleta"
   },
+  "avatarRoles": {
+    "raccoon": "Atendente suspeito dos achados e perdidos",
+    "crab": "Leiloeiro do cais",
+    "frog": "Dorminhoco de carteirinha da lagoa",
+    "octopus": "Atendente da chapelaria",
+    "toucan": "Locutor de rádio",
+    "elephant": "Vovô que não esquece de nada",
+    "kangaroo": "Dupla de entregadores com encomendas na bolsa",
+    "penguin": "Garçonete do bistrô do iceberg",
+    "spider": "Costureira de seda",
+    "gecko": "Cientista do teto",
+    "beetle": "Minúsculo levantador de peso",
+    "butterfly": "Atriz de teatro",
+    "sly": "Ladra de cartas de fala mansa",
+    "mango": "Negociante de lábia afiada",
+    "agent-hue": "Espiã disfarçada",
+    "sir-stretchalot": "Cavalheiro de pescoço comprido"
+  },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",
     "codes": {
