@@ -66,11 +66,11 @@
 
 const { ownsRewardAvatar, isRewardAvatar } = require('../services/rewards');
 const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
-const { getSocketProfile } = require('../sessions/accountProfile');
+const { resolveSocketIdentity } = require('../sessions/socketIdentity');
 const { attachSocketRoute } = require('./socketRoute');
 const url = require('url');
 const ROOM_SOCKET_PATH = /^\/ws\/room\/([A-Za-z0-9]{6})$/;
-const { getGuestSession, updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
+const { updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
 const { blockPlayer, isBlocked, clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const rateLimiter = require('./rateLimiter');
 const { closeWithNotice, rejectSpectatorConnection } = require('./closeWs');
@@ -80,7 +80,6 @@ const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
 const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
 const { getGame } = require('../game/gameStore');
-const { verifyAccountToken } = require('../sessions/verifyAccountToken');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const {
   HOST_RECONNECT_WINDOW_MS,
@@ -493,30 +492,8 @@ function broadcast(roomCode, message) {
  * @param {string|null} token
  * @returns {Promise<{userId: string, displayName: string, isGuest: boolean, guestRecoveryKey?: string|null}|null>}
  */
-async function resolveUserFromToken(token) {
-  if (!token) return null;
-
-  // 1. Guest session
-  const guestSession = getGuestSession(token);
-  if (guestSession) {
-    return {
-      userId: guestSession.sessionId,
-      displayName: guestSession.displayName,
-      avatarId: guestSession.avatarId ?? null,
-      isGuest: true,
-      guestRecoveryKey: guestSession.recoveryKey ?? null,
-    };
-  }
-
-  // 2. Supabase JWT
-  const supabase = getSupabase();
-  const user = await verifyAccountToken(supabase, token);
-  if (!user) return null;
-  return {
-    userId: user.id,
-    ...await getSocketProfile(supabase, user),
-    isGuest: false,
-  };
+function resolveUserFromToken(token, ws) {
+  return resolveSocketIdentity(ws, token, getSupabase);
 }
 
 // ---------------------------------------------------------------------------
@@ -1549,9 +1526,9 @@ function attachRoomSocketServer(httpServer) {
     const admissionOrder = ++nextAdmission;
     let userInfo;
     try {
-      userInfo = await resolveUserFromToken(token);
+      userInfo = await resolveUserFromToken(token, ws);
     } catch {
-      closeWithNotice(ws, 4500, 'Could not verify session');
+      if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not verify session');
       return;
     }
     if (ws.readyState !== 1) return;
