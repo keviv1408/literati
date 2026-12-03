@@ -49,6 +49,32 @@ test('collects all three provable hearts from the dangerous player and declares'
   expect(validateDeclaration(gs, '0', claim.halfSuitId, claim.assignment).valid).toBe(true);
 });
 
+test('Hard asks another opponent for a rank it already revealed missing when the odds are equal', () => {
+  const gs = _state({
+    0: ['5_c', '3_c'], 1: ['1_c', '1_h'], 2: ['5_h', '2_c'],
+    3: ['3_h', '2_h'], 4: ['4_h', '4_c'], 5: ['6_c', '6_h'],
+  }, ['low_h', 'low_c']);
+  for (const [asker, target, card, expectedHit] of [
+    ['0', '5', '6_c', true],
+    ['0', '5', '2_c', false],
+    ['5', '0', '2_h', false],
+  ]) {
+    expect(validateAsk(gs, asker, target, card).valid).toBe(true);
+    const { success } = applyAsk(gs, asker, target, card);
+    expect(success).toBe(expectedHit);
+    updateKnowledgeAfterAsk(gs, asker, target, card, success);
+  }
+
+  const random = jest.spyOn(Math, 'random').mockReturnValue(0.99);
+  try {
+    const move = decideHardMove(gs, '0');
+    expect(move).toMatchObject({ action: 'ask', targetId: '1', cardId: '2_c' });
+    expect(validateAsk(gs, '0', move.targetId, move.cardId).valid).toBe(true);
+  } finally {
+    random.mockRestore();
+  }
+});
+
 test('Easy asks for one card even after the opponent publicly collects two', () => {
   const gs = _state({ 0: ['8_d'], 1: ['9_d', '10_d'] });
   _know(gs, '1', ['9_d', '10_d']);
