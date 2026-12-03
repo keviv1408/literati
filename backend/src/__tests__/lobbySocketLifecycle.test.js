@@ -342,6 +342,53 @@ describe('lobby socket lifecycle', () => {
     expect(hostFlags(retry)).toEqual({ Host: true });
   });
 
+  it('expires a shared lookup with continuing waiters and ignores its late reply after a retry', async () => {
+    jest.useFakeTimers({ advanceTimers: true, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    const liveHost = connect(hostToken);
+    expect(await received(liveHost, 'room_players')).toBe(true);
+    const originalSeat = players(liveHost)[0];
+    const before = lookups;
+    const stalled = deferred();
+    nextLookup = () => stalled.promise;
+    const first = connect(hostToken);
+    expect(await received(first, 'heartbeat')).toBe(true);
+    const [signal] = chain.abortSignal.mock.lastCall;
+
+    await jest.advanceTimersByTimeAsync(8_000);
+    const late = connect(friendToken);
+    expect(await received(late, 'heartbeat')).toBe(true);
+    expect(signal.aborted).toBe(false);
+    expect(lookups - before).toBe(1);
+    await jest.advanceTimersByTimeAsync(2_000);
+    for (const waiter of [first, late]) {
+      expect(await received(waiter, 'closing')).toBe(true);
+      expect(waiter.messages.find(m => m.type === 'closing').code).toBe(4500);
+      expect(has(waiter, 'connected')).toBe(false);
+    }
+    expect(signal.aborted).toBe(true);
+    expect(has(liveHost, 'closing')).toBe(false);
+
+    serveRow(ROOM_ROW);
+    const restored = connect(hostToken);
+    expect(await received(restored, 'room_players')).toBe(true);
+    expect(players(restored)).toEqual([originalSeat]);
+    const fresh = deferred();
+    nextLookup = () => fresh.promise;
+    const friend = connect(friendToken);
+    expect(await received(friend, 'heartbeat')).toBe(true);
+    stalled.resolve({ data: { ...ROOM_ROW, status: 'in_progress' } });
+    await new Promise(resolve => setImmediate(resolve));
+    const member = connect(MEMBER_TOKEN);
+    expect(await received(member, 'heartbeat')).toBe(true);
+    expect(lookups - before).toBe(3);
+    fresh.resolve({ data: ROOM_ROW });
+
+    expect(await until(() => players(restored).length === 3)).toBe(true);
+    expect(has(restored, 'closing')).toBe(false);
+    expect(players(restored).filter(player => player.isHost)).toEqual([originalSeat]);
+    expect(lookups - before).toBe(3);
+  });
+
   it('drops start recovery if its last socket leaves during the claim read', async () => {
     const before = lookups;
     const claim = deferred();

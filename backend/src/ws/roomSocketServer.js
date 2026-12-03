@@ -523,6 +523,7 @@ async function resolveUserFromToken(token) {
 // Room DB lookup
 // ---------------------------------------------------------------------------
 
+const ROOM_LOOKUP_TIMEOUT_MS = 10_000;
 const pendingRoomLookups = new Map();
 const _closureChecks = new Map();
 
@@ -530,11 +531,18 @@ function _joinRoomLookup(roomCode, ws) {
   let lookup = pendingRoomLookups.get(roomCode);
   if (!lookup) {
     const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ROOM_LOOKUP_TIMEOUT_MS);
+    timer.unref?.();
+    // A late upstream response must not hold admission open once the shared deadline expires.
+    const aborted = new Promise((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+    });
     lookup = {
       controller,
       sockets: new Set(),
       changes: {},
-      result: _fetchRoomMeta(roomCode, controller.signal),
+      result: Promise.race([_fetchRoomMeta(roomCode, controller.signal), aborted])
+        .finally(() => clearTimeout(timer)),
     };
     pendingRoomLookups.set(roomCode, lookup);
   }
