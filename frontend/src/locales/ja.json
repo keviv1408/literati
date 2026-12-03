@@ -904,28 +904,12 @@
     },
     "question": {
       "named": "{{name}}、<cards/>をくれる？",
-      "unnamed": "<cards/>をくれる？",
-      "namedWithLeadIn": "{{leadIn}}。{{name}}、<cards/>をくれる？",
-      "unnamedWithLeadIn": "{{leadIn}}。<cards/>をくれる？"
+      "unnamed": "<cards/>をくれる？"
     },
     "cardInHand": "{{card}}、手札にあり",
     "deselectCard": "{{card}}の選択を解除",
     "selectCard": "{{card}}を選択",
     "allCardsHeld": "{{halfSuit}}はすべて自分の手札にあります。",
-    "leadIns": {
-      "locking_in": "これで決まり",
-      "pretty_sure": "たぶん当たってる",
-      "following_clues": "手がかりをたどるとこうだ",
-      "reading_signals": "今の反応で読めたよ",
-      "closing_in": "だいぶ絞れたよ",
-      "pressing_now": "ここは攻めよう",
-      "highly_likely": "かなり自信あるよ",
-      "best_guess": "これが一番ありそう",
-      "testing_waters": "ちょっと聞いてみよう",
-      "worth_probing": "ここは探ってみよう",
-      "just_guessing": "ただの勘だけど",
-      "last_resort": "これが最後の手だ"
-    },
     "pickMissingCards": "<halfSuit>{{halfSuit}}</halfSuit>の中から、手札にないカードを1枚以上選んでください。枠の外をクリックするとキャンセルできます。",
     "chooseOpponent": "<card>{{card}}</card>を要求する相手を選んでください",
     "chooseOpponentWithSuit": "<card>{{card}}</card><halfSuit>（{{halfSuit}}）</halfSuit>を要求する相手を選んでください",

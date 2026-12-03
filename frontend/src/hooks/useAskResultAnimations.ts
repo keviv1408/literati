@@ -1,6 +1,4 @@
 'use client';
-import { useLanguage } from '@/hooks/useLanguage';
-import { t } from '@/lib/i18n';
 
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
@@ -59,15 +57,6 @@ export function getPlayerSeatElement(playerId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`.game-table-space [data-player-id="${playerId}"]`);
 }
 
-const BOT_ASK_BUBBLE_LEAD_INS = {
-  known_holder: ['asks.leadIns.locking_in', 'asks.leadIns.pretty_sure'],
-  teammate_signal_followup: ['asks.leadIns.following_clues', 'asks.leadIns.reading_signals'],
-  closeout_push: ['asks.leadIns.closing_in', 'asks.leadIns.pressing_now'],
-  priority_guess: ['asks.leadIns.highly_likely', 'asks.leadIns.best_guess'],
-  signal_probe: ['asks.leadIns.testing_waters', 'asks.leadIns.worth_probing'],
-  emergency_guess: ['asks.leadIns.just_guessing', 'asks.leadIns.last_resort'],
-} as const;
-
 function _stableHash(input: string): number {
   let hash = 2166136261;
 
@@ -77,22 +66,6 @@ function _stableHash(input: string): number {
   }
 
   return hash >>> 0;
-}
-
-function _botAskLeadInKey(result: AskResultPayload): string {
-  const narration = result.botAskNarration;
-  if (!narration) return '';
-
-  const templateKey = [
-    result.askerId,
-    result.targetId,
-    result.cardId,
-    narration.reason,
-    narration.sourcePlayerId ?? '',
-  ].join('|');
-
-  const leadIns = BOT_ASK_BUBBLE_LEAD_INS[narration.reason];
-  return leadIns[_stableHash(templateKey) % leadIns.length];
 }
 
 function _localAskTiming(speed: number, continuation: boolean, success: boolean, paced: boolean) {
@@ -109,7 +82,6 @@ export function useAskResultAnimations(
   lastAskResult: AskResultPayload | null,
   options: UseAskResultAnimationsOptions = {},
 ) {
-  useLanguage();
   const readAskContext = useEffectEvent((result: AskResultPayload) => ({
     cards: options.getAskBubbleCardIds?.(result) ?? result.batchCardIds ?? [result.cardId],
     botDelayMs: options.botDelayMs ?? DEFAULT_BOT_DELAY_MS,
@@ -187,13 +159,10 @@ export function useAskResultAnimations(
   if (active?.question) {
     const targetName = options.getPlayerDisplayName?.(active.result.targetId);
     const { seat, cards } = active.question;
-    const leadInKey = cards.length === 1 ? _botAskLeadInKey(active.result) : '';
     askSpeechBubble = {
       seat, variant: 'ask', text: '', cards, targetName, voiceEventId: active.result.voiceEventId,
       askerId: active.tableAsk.isBatch ? undefined : active.result.askerId,
       askPatternSeed: !active.tableAsk.isBatch && active.result.voiceEventId ? _stableHash(active.result.voiceEventId) : undefined,
-      leadInKey, leadIn: leadInKey ? t(leadInKey) : '',
-      questionKey: targetName ? 'named' : 'unnamed',
     };
   }
   return {
