@@ -6,6 +6,18 @@ import type { GuestSession } from '@/types/user';
 
 beforeEach(clearGuestSession);
 
+it.each(['', '  '])('keeps the recovery key when repairing a blank guest name %j', displayName => {
+  const original = saveGuestSession('Ada');
+  localStorage.setItem('literati_guest_session', JSON.stringify({ ...original, displayName }));
+
+  const { result } = renderHook(useGuest, { wrapper: GuestProvider });
+  expect(result.current.guestSession).toBeNull();
+  act(() => { result.current.setGuestName('Lin'); });
+  expect(result.current.guestSession).toEqual({ ...original, displayName: 'Lin' });
+  act(() => { result.current.setGuestName('Ren'); });
+  expect(result.current.guestSession?.sessionId).not.toBe(original.sessionId);
+});
+
 it('restores a saved guest after hydration without replacing the server markup', () => {
   function GuestName() {
     return <span>{useGuest().guestSession?.displayName ?? 'No guest'}</span>;

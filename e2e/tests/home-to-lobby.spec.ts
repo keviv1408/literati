@@ -82,3 +82,28 @@ test('a guest seats with the retried Create credential and validates again on re
     validation.resolve();
   }
 });
+
+test('Play prompts a guest with a missing name and restores their hosted lobby', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Play now!/ }).click();
+  await page.getByPlaceholder('e.g. CardShark99').fill('Original Host');
+  await page.getByRole('button', { name: 'Continue as Guest' }).click();
+  await page.getByRole('button', { name: 'Create Room', exact: true }).click();
+  await expect(page.getByTestId('start-game-btn')).toBeEnabled({ timeout: 30_000 });
+  const lobby = page.url();
+  const code = new URL(lobby).pathname.split('/').pop();
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('literati_guest_session')!);
+    localStorage.setItem('literati_guest_session', JSON.stringify({ ...saved, displayName: '  ' }));
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: /Play now!/ }).click();
+  await page.getByPlaceholder('e.g. CardShark99').fill('Returning Host');
+  await page.getByRole('button', { name: 'Continue as Guest' }).click();
+  const picker = page.getByRole('dialog', { name: 'Create Private Room' });
+  await picker.getByRole('button', { name: `Return to lobby · ${code}` }).click();
+  await expect(page).toHaveURL(lobby);
+  await expect(page.getByTestId('start-game-btn')).toBeEnabled();
+  await expect(page.getByTestId('lobby-player-count')).toHaveText(/^1\/6/);
+});

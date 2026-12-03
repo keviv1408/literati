@@ -15,7 +15,7 @@ function generateSessionId(): string {
   return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function loadGuestSession(): GuestSession | null {
+function _readStoredGuest(): GuestSession | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -25,7 +25,7 @@ export function loadGuestSession(): GuestSession | null {
     if (
       parsed.type === 'guest' &&
       typeof parsed.displayName === 'string' &&
-      typeof parsed.sessionId === 'string'
+      typeof parsed.sessionId === 'string' && parsed.sessionId.trim()
     ) {
       return parsed;
     }
@@ -35,12 +35,20 @@ export function loadGuestSession(): GuestSession | null {
   }
 }
 
+export function loadGuestSession(): GuestSession | null {
+  const saved = _readStoredGuest();
+  return saved?.displayName.trim() ? saved : null;
+}
+
 export function saveGuestSession(displayName: string): GuestSession {
+  const saved = _readStoredGuest();
+  // A guest who lost only their display name can still recover their seat.
+  const namelessGuest = saved && !saved.displayName.trim() ? saved : null;
   const session: GuestSession = {
     type: 'guest',
     displayName: displayName.trim(),
-    sessionId: generateSessionId(),
-    createdAt: Date.now(),
+    sessionId: namelessGuest?.sessionId ?? generateSessionId(),
+    createdAt: namelessGuest?.createdAt ?? Date.now(),
   };
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));

@@ -81,6 +81,6 @@ export function useAccountProfile() {
 export function useAccount() {
   const account = useContext(AccountContext);
   const profile = useAccountProfile()?.profile;
-  const displayName = account.session ? profile?.display_name ?? t('account.player') : null;
+  const displayName = account.session ? profile?.display_name?.trim() || t('account.player') : null;
   return { ...account, displayName };
 }
