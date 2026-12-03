@@ -59,7 +59,7 @@ describe('server-controlled multi-card asks', () => {
     await jest.advanceTimersByTimeAsync(gs.askHandoff.playbackEndsAt - Date.now());
   }
 
-  it.each(['easy', 'medium', 'hard'])('%s takes back the two diamonds its opponent just won', async difficulty => {
+  async function _startDiamondTakeback(difficulty) {
     gs.botDifficulty = difficulty;
     decideBotMove.mockImplementation(jest.requireActual('../game/botLogic').decideBotMove);
     gs.hands.set(bot, new Set(['10_d', '11_d', '12_d']));
@@ -78,10 +78,29 @@ describe('server-controlled multi-card asks', () => {
     scheduleBotTurnIfNeeded(gs);
     await jest.advanceTimersByTimeAsync(gs.botDelayMs);
     await _finishPlayback();
+  }
+
+  it('Easy takes back the two known diamonds in separately scheduled asks', async () => {
+    await _startDiamondTakeback('easy');
+    expect(_asks()).toHaveLength(1);
+    expect(gs.askHandoff).toBeUndefined();
+    await jest.advanceTimersToNextTimerAsync();
+    const asks = _asks();
+    expect(asks.map(result => result.cardId).sort()).toEqual(['11_d', '12_d']);
+    expect(asks.every(result => result.targetId === opponent && result.success)).toBe(true);
+    for (const result of asks) {
+      expect(result.batchCardIds).toBeUndefined();
+      expect(result.animation.checkMs).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(['medium', 'hard'])('%s takes back the two known diamonds as one multi-ask', async difficulty => {
+    await _startDiamondTakeback(difficulty);
     const asks = _asks();
     expect(asks.map(result => result.cardId).sort()).toEqual(['11_d', '12_d']);
     expect(asks.every(result => result.targetId === opponent && result.success)).toBe(true);
     expect(asks[1].batchCardIds).toEqual(asks.map(result => result.cardId));
+    expect(asks[1].animation.checkMs).toBe(0);
   });
 
   it.each([false, true])('keeps the final guess private until it is asked (success %s)', async success => {

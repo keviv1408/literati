@@ -49,11 +49,19 @@ test('collects all three provable hearts from the dangerous player and declares'
   expect(validateDeclaration(gs, '0', claim.halfSuitId, claim.assignment).valid).toBe(true);
 });
 
-test.each([
-  ['easy', ['9_d', '10_d']],
-  ['medium', ['9_d', '10_d', '11_d']],
-  ['hard', ['9_d', '10_d', '11_d']],
-])('%s groups only ranks it can identify in this opponent’s half-suit', (level, expected) => {
+test('Easy asks for one card even after the opponent publicly collects two', () => {
+  const gs = _state({ 0: ['8_d'], 1: ['9_d', '10_d'] });
+  _know(gs, '1', ['9_d', '10_d']);
+  gs.moveHistory = ['9_d', '10_d'].map(cardId => ({
+    type: 'ask', askerId: '1', targetId: '2', cardId, success: true,
+  }));
+  const move = decideBotMove(gs, '0', 'easy');
+  expect(move).toMatchObject({ action: 'ask', targetId: '1' });
+  expect(['9_d', '10_d']).toContain(move.cardId);
+  expect(move.knownAskCardIds).toBeUndefined();
+});
+
+test.each(['medium', 'hard'])('%s groups only ranks it can identify in this opponent’s half-suit', level => {
   const gs = _state({ 0: ['8_d'], 1: ['9_d', '10_d', '11_d', '9_h', '1_c'], 3: ['13_d', '2_c'] });
   _know(gs, '1', ['9_d', '10_d', '11_d', '9_h']);
   _know(gs, '3', ['13_d']);
@@ -64,7 +72,7 @@ test.each([
   try {
     const move = decideBotMove(gs, '0', level);
     expect(move).toMatchObject({ action: 'ask', targetId: '1' });
-    expect(new Set(move.knownAskCardIds)).toEqual(new Set(expected));
+    expect(new Set(move.knownAskCardIds)).toEqual(new Set(['9_d', '10_d', '11_d']));
     expect(move.cardId).toBe(move.knownAskCardIds[0]);
     gs.hands.get('1').delete('1_c');
     gs.hands.get('3').delete('2_c');

@@ -1096,27 +1096,20 @@ function _findSignalAskInHalfSuits(gs, askerId, validOpponents, halfSuitIds, hal
  */
 function decideBotMove(gs, botId, difficulty = gs.botDifficulty) {
   if (difficulty === 'hard') return decideHardMove(gs, botId);
-  const easy = difficulty === 'easy';
-  const move = easy ? _decideEasyMove(gs, botId) : _decideMediumMove(gs, botId);
+  if (difficulty === 'easy') return _decideEasyMove(gs, botId);
+  const move = _decideMediumMove(gs, botId);
   if (move.action !== 'ask') return move;
 
   const suit = buildHalfSuitMap(gs.variant).get(cardHalfSuit(gs, move.cardId));
   const hand = getHand(gs, botId);
-  const recent = easy ? (gs.moveHistory ?? []).slice(-6) : [];
   const ordered = [move.cardId, ...suit.filter(card => card !== move.cardId)];
-  const knownAskCardIds = ordered.filter(card => !hand.has(card) && (easy
-    ? _recentlyTaken(gs, recent, move.targetId, card)
-    : _getEffectiveKnowledge(gs, botId, move.targetId, card) === true));
+  const knownAskCardIds = ordered.filter(card =>
+    !hand.has(card) && _getEffectiveKnowledge(gs, botId, move.targetId, card) === true);
   if (!knownAskCardIds.length) return move;
   if (knownAskCardIds[0] === move.cardId) return { ...move, knownAskCardIds };
 
   // A teammate's signal can suggest a guess while the same opponent holds a proven card.
   return { ...move, cardId: knownAskCardIds[0], knownAskCardIds, botAskNarration: { reason: 'known_holder' } };
-}
-
-function _recentlyTaken(gs, recent, playerId, cardId) {
-  return _getKnown(gs, playerId, cardId) === true && recent.some(move =>
-    move.type === 'ask' && move.success && move.askerId === playerId && move.cardId === cardId);
 }
 
 function _decideEasyMove(gs, botId, partialAsk = null) {
@@ -1155,7 +1148,8 @@ function _decideEasyMove(gs, botId, partialAsk = null) {
       for (const card of cards) {
         if (hand.has(card) || (partialAsk?.cardId && card !== partialAsk.cardId)) continue;
         if (_isKnownMissing(gs, botId, playerId, card)) continue;
-        const obvious = _recentlyTaken(gs, recent, playerId, card);
+        const obvious = _getKnown(gs, playerId, card) === true && recent.some(m =>
+          m.type === 'ask' && m.success && m.askerId === playerId && m.cardId === card);
         available.push({
           move: { action: 'ask', targetId: playerId, cardId: card },
           obvious, weight,
