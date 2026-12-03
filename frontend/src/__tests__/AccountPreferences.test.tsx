@@ -31,8 +31,8 @@ it('requires sign-in before showing private settings to a direct visitor', () =>
   expect(screen.queryByText('Custom taunts')).toBeNull();
 });
 
-it('saves the signed-in profile and restores its defaults with a different device language', async () => {
-  const row = { display_name: 'Original', avatar_id: 'avatar-1', default_language: null };
+it.each(['Original', '   '])('saves the signed-in profile from nickname %j and restores its defaults with a different device language', async initialName => {
+  const row = { display_name: initialName, avatar_id: 'avatar-1', default_language: null };
   let failSave = true;
   const select = jest.fn(() => query);
   const update = jest.fn(changes => ({
@@ -62,7 +62,9 @@ it('saves the signed-in profile and restores its defaults with a different devic
   };
   (getSupabaseBrowserClient as jest.Mock).mockReturnValue(client);
   const first = render(<AccountProvider><TranslationProvider><Settings /></TranslationProvider></AccountProvider>);
-  const name = await screen.findByDisplayValue('Original');
+  const name = await screen.findByRole('textbox', { name: 'Display Name' });
+  expect(name).toHaveValue(initialName);
+  expect(screen.getByText(initialName.trim() || 'Player')).toBeVisible();
   const meter = await screen.findByRole('meter', { name: 'Voice time left this month' });
   expect(meter).toHaveAttribute('aria-valuetext', '56 min of 60 min left this month');
   expect(screen.getByText('56 min')).toBeVisible();

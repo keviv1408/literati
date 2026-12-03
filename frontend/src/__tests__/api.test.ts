@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 
+import { takeCreatedRoomSession } from '@/lib/createdRoomSession';
 import { trackEvent } from '@/lib/analytics';
 import { createApiErrorReport } from '@/lib/apiErrorReport';
 import type { CreateRoomPayload } from '@/types/room';
@@ -86,6 +87,7 @@ describe('createRoom', () => {
             code: 'ABC123',
             invite_code: 'invite-code',
             host_user_id: null,
+            host_guest_id: 'guest-session-1',
             player_count: 6,
             card_removal_variant: 'remove_7s',
             status: 'waiting',
@@ -98,6 +100,9 @@ describe('createRoom', () => {
     const result = await createRoom(payload, 'Viv');
 
     expect(result.room.code).toBe('ABC123');
+    expect(takeCreatedRoomSession('ABC123')).toMatchObject({
+      bearerToken: 'fresh-guest-token', sessionId: 'guest-session-1',
+    });
     expect(mockClearToken).toHaveBeenCalledTimes(1);
     expect(mockSaveToken).toHaveBeenCalledWith(
       'fresh-guest-token',

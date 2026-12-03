@@ -394,6 +394,7 @@
   },
   "home": {
     "tagline": "Remember who took the card.<break/><emphasis>Ask for it back.</emphasis>",
+    "resumeGame": "Resume game · {{code}}",
     "returnGame": "Return to game · {{code}}",
     "returnRoom": "Return to lobby · {{code}}",
     "returnHostedLobby": "Return to hosted lobby · {{code}}",
@@ -621,7 +622,6 @@
     "invitedBy": "{{name}} invited you",
     "playerCount": "{{count}} players",
     "teamSizes": "{{size}}v{{size}}",
-    "youAlreadyHaveAnActiveRoomRejoin": "You already have an active room. Rejoin it first.",
     "couldNotReachTheServerPleaseTry": "Could not reach the server. Please try again.",
     "createPrivateRoom": "Create Private Room",
     "numberOfPlayers": "Number of Players",

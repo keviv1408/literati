@@ -7,6 +7,7 @@ import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import * as Account from '@/contexts/AccountContext';
 import type { Session } from '@supabase/supabase-js';
 import Home from '@/app/page';
+import { ApiError } from '@/lib/api';
 import guideStyles from '@/components/home/Guide.module.css';
 import * as cardDeck from '@/lib/cardDeck';
 
@@ -14,6 +15,7 @@ const mockPush = jest.fn();
 const mockEnsureGuestName = jest.fn();
 const mockGetReturningRoom = jest.fn();
 const mockCreatePrivateLobby = jest.fn();
+const mockCreateRoom = jest.fn();
 let mockGuest: { displayName: string; sessionId: string } | null = null;
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -30,11 +32,16 @@ jest.mock('@/contexts/GuestContext', () => ({
   useGuest: () => ({ clearGuest: jest.fn() }),
 }));
 
-jest.mock('@/lib/api', () => ({ HTTP_API_URL: 'http://api.test', getReturningRoom: (...args: unknown[]) => mockGetReturningRoom(...args) }));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api'),
+  HTTP_API_URL: 'http://api.test',
+  getReturningRoom: (...args: unknown[]) => mockGetReturningRoom(...args),
+  createRoom: (...args: unknown[]) => mockCreateRoom(...args),
+}));
 
 jest.mock('@/components/CreateRoomModal', () => ({
   __esModule: true,
-  default: () => null,
+  default: jest.requireActual('@/components/CreateRoomModal').default,
   createPrivateLobby: (...args: unknown[]) => mockCreatePrivateLobby(...args),
 }));
 
@@ -331,6 +338,7 @@ describe('Home room recovery', () => {
     global.fetch = jest.fn(() => Promise.resolve({ ok: true })) as unknown as typeof fetch;
     mockGuest = { displayName: 'Ada', sessionId: 'current' };
     mockGetReturningRoom.mockReset();
+    mockCreateRoom.mockReset();
     mockPush.mockClear();
   });
 
@@ -339,15 +347,76 @@ describe('Home room recovery', () => {
     global.fetch = originalFetch;
   });
 
-  it('waits for the owner lookup before allowing creation and opens the validated game', async () => {
+  it('keeps the chosen player count when a late check offers the host their game', async () => {
     let resolve!: (value: unknown) => void;
     mockGetReturningRoom.mockReturnValue(new Promise(done => { resolve = done; }));
     render(<Home />);
-    expect(screen.getByRole('button', { name: /Checking your room/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+    const picker = within(screen.getByRole('dialog', { name: 'Create Private Room' }));
+    fireEvent.click(picker.getByLabelText('8 players'));
+    expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
     await act(async () => resolve({ room: { code: 'ABC123', destination: 'game' }, hosting: true }));
-    expect(screen.queryByRole('button', { name: /Play now!/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Return to game/ }));
+    expect(picker.getByLabelText('8 players')).toBeChecked();
+    expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.click(picker.getByRole('button', { name: /Resume game · ABC123/ }));
     expect(mockPush).toHaveBeenCalledWith('/game/ABC123');
+  });
+
+  it('keeps a dismissed picker closed when the lookup finishes', async () => {
+    let resolve!: (value: unknown) => void;
+    mockGetReturningRoom.mockReturnValue(new Promise(done => { resolve = done; }));
+    render(<Home />);
+    fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => resolve({ room: null, hosting: false }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('retries from the picker and asks before creating from a non-host seat', async () => {
+    mockGetReturningRoom.mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ room: { code: 'JOIN02', destination: 'game' }, hosting: false });
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      render(<Home />);
+      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+      const picker = within(screen.getByRole('dialog'));
+      fireEvent.click(picker.getByLabelText('8 players'));
+      const retry = await picker.findByRole('button', { name: /Retry/ });
+      expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+      fireEvent.click(retry);
+      expect(await picker.findByRole('button', { name: /Resume game/ })).toBeVisible();
+      fireEvent.click(picker.getByRole('button', { name: 'Create Room' }));
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(mockCreateRoom).not.toHaveBeenCalled();
+      expect(picker.getByLabelText('8 players')).toBeChecked();
+      expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
+  it('offers a Create conflict even if an older background refresh finishes later', async () => {
+    let resolve!: (value: unknown) => void;
+    mockGetReturningRoom.mockResolvedValueOnce({ room: null, hosting: false })
+      .mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    mockCreateRoom.mockRejectedValueOnce(new ApiError(409, 'Conflict', {
+      existingRoom: { code: 'HOST01', status: 'waiting' },
+    }));
+    await act(async () => { render(<Home />); });
+    fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+    const picker = within(screen.getByRole('dialog'));
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    fireEvent.click(picker.getByLabelText('8 players'));
+    fireEvent.click(picker.getByRole('button', { name: 'Create Room' }));
+    expect(await picker.findByRole('button', { name: /Return to lobby · HOST01/ })).toBeVisible();
+    await act(async () => resolve({ room: null, hosting: false }));
+    expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+    expect(picker.getByLabelText('8 players')).toBeChecked();
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.click(picker.getByRole('button', { name: /Return to lobby/ }));
+    expect(mockPush).toHaveBeenCalledWith('/room/HOST01');
   });
 
   it('offers both the recent game and the distinct owned lobby', async () => {
@@ -361,6 +430,66 @@ describe('Home room recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: /Return to hosted lobby · HOST01/ }));
     expect(mockPush).toHaveBeenCalledWith('/room/HOST01');
     confirm.mockRestore();
+  });
+
+  it('retains the current game when Create discovers a different hosted lobby', async () => {
+    mockGetReturningRoom.mockResolvedValue({ room: { code: 'JOIN02', destination: 'game' }, hosting: false });
+    mockCreateRoom.mockRejectedValueOnce(new ApiError(409, 'Conflict', {
+      existingRoom: { code: 'HOST01', status: 'waiting' },
+    }));
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      render(<Home />);
+      await screen.findByRole('button', { name: /Return to game · JOIN02/ });
+      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+      const picker = within(screen.getByRole('dialog'));
+      fireEvent.click(picker.getByLabelText('8 players'));
+      fireEvent.click(picker.getByRole('button', { name: 'Create Room' }));
+      expect(await picker.findByRole('button', { name: /Return to hosted lobby · HOST01/ })).toBeEnabled();
+      expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+      expect(picker.getByLabelText('8 players')).toBeChecked();
+      expect(mockPush).not.toHaveBeenCalled();
+      fireEvent.click(picker.getByRole('button', { name: /Resume game · JOIN02/ }));
+      expect(mockPush).toHaveBeenCalledWith('/game/JOIN02');
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
+  it('immediately rechecks a conflict without a room and can retry without losing the known seat', async () => {
+    const room = { code: 'JOIN02', destination: 'game' };
+    let finishOldCheck!: (value: unknown) => void;
+    let failConflictCheck!: (error: Error) => void;
+    mockGetReturningRoom.mockResolvedValueOnce({ room, hosting: false })
+      .mockReturnValueOnce(new Promise(resolve => { finishOldCheck = resolve; }))
+      .mockReturnValueOnce(new Promise((_, reject) => { failConflictCheck = reject; }))
+      .mockResolvedValueOnce({ room, hosting: true, hostedLobby: 'HOST01' });
+    mockCreateRoom.mockRejectedValueOnce(new ApiError(409, 'Conflict'));
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      render(<Home />);
+      await screen.findByRole('button', { name: /Return to game · JOIN02/ });
+      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+      const picker = within(screen.getByRole('dialog'));
+      fireEvent.click(picker.getByLabelText('8 players'));
+      act(() => { window.dispatchEvent(new Event('focus')); });
+      await act(async () => { fireEvent.click(picker.getByRole('button', { name: 'Create Room' })); });
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(3);
+      await act(async () => finishOldCheck({ room: null, hosting: false }));
+      expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+      expect(picker.getByRole('button', { name: /Resume game · JOIN02/ })).toBeEnabled();
+
+      await act(async () => failConflictCheck(new Error('Offline')));
+      expect(picker.getByRole('button', { name: /Resume game · JOIN02/ })).toBeEnabled();
+      fireEvent.click(picker.getByRole('button', { name: /Retry/ }));
+      expect(await picker.findByRole('button', { name: /Return to hosted lobby · HOST01/ })).toBeEnabled();
+      expect(picker.getByRole('button', { name: /Resume game · JOIN02/ })).toBeEnabled();
+      expect(picker.getByLabelText('8 players')).toBeChecked();
+      expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+      expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      confirm.mockRestore();
+    }
   });
 
   it('keeps the room usable during refresh and ignores a superseded response', async () => {

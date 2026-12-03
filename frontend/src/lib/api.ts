@@ -15,6 +15,7 @@
 
 import { captureApiError, type ApiErrorSink } from './apiErrorReport';
 import { getCachedToken, saveToken, clearToken } from './backendSession';
+import { rememberCreatedRoomSession } from './createdRoomSession';
 import type {
   CreateRoomPayload,
   CreateRoomResponse,
@@ -331,12 +332,25 @@ export async function createRoom(
   bearerToken?: string,
   recoveryKey?: string | null,
 ): Promise<CreateRoomResponse> {
-  const submitCreateRoom = async (token: string) =>
-    apiFetch<CreateRoomResponse>('/api/rooms', {
+  const submitCreateRoom = async (token: string) => {
+    const response = await apiFetch<CreateRoomResponse>('/api/rooms', {
       method: 'POST',
       token,
       body: JSON.stringify(payload),
     });
+    const { room } = response;
+    const hostId = bearerToken ? room.host_user_id : room.host_guest_id;
+    if (hostId) {
+      rememberCreatedRoomSession({
+        roomCode: room.code,
+        sessionId: hostId,
+        bearerToken: token,
+        displayName,
+        recoveryKey: recoveryKey ?? null,
+      });
+    }
+    return response;
+  };
 
   // Registered users supply their own Supabase JWT; guests need a backend token.
   if (bearerToken) return submitCreateRoom(bearerToken);

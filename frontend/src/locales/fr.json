@@ -398,6 +398,7 @@
   },
   "home": {
     "tagline": "Retiens qui a pris la carte.<break/><emphasis>Redemande-la.</emphasis>",
+    "resumeGame": "Reprendre la partie · {{code}}",
     "returnGame": "Reprendre la partie · {{code}}",
     "returnRoom": "Revenir au salon · {{code}}",
     "returnHostedLobby": "Revenir à ton salon · {{code}}",
@@ -642,7 +643,6 @@
     "invitedBy": "{{name}} t’invite à jouer",
     "playerCount": "{{count}} joueurs",
     "teamSizes": "{{size}} contre {{size}}",
-    "youAlreadyHaveAnActiveRoomRejoin": "Tu as déjà un salon actif. Rejoins-le d’abord.",
     "couldNotReachTheServerPleaseTry": "Impossible de joindre le serveur. Réessaie.",
     "createPrivateRoom": "Créer un salon privé",
     "numberOfPlayers": "Nombre de joueurs",

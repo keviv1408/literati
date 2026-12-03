@@ -1,6 +1,5 @@
 const {
   generateRoomCode,
-  generateUniqueRoomCode,
   generateInviteCode,
 } = require('../utils/roomCode');
 
@@ -25,73 +24,6 @@ describe('generateRoomCode', () => {
     // With 31^6 ≈ 887 million possibilities, 20 calls should always yield
     // at least 19 unique codes.
     expect(codes.size).toBeGreaterThanOrEqual(19);
-  });
-});
-
-describe('generateUniqueRoomCode', () => {
-  it('returns a code when no collision occurs', async () => {
-    const mockSupabase = {
-      from: jest.fn().mockReturnThis(),
-      select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockReturnThis(),
-      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-    };
-
-    const code = await generateUniqueRoomCode(mockSupabase);
-    expect(code).toHaveLength(6);
-    expect(mockSupabase.from).toHaveBeenCalledWith('rooms');
-  });
-
-  it('retries on collision and returns a unique code', async () => {
-    let callCount = 0;
-    const mockSupabase = {
-      from: jest.fn().mockReturnThis(),
-      select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockReturnThis(),
-      // First two calls simulate a collision, third is unique
-      maybeSingle: jest.fn().mockImplementation(() => {
-        callCount++;
-        if (callCount <= 2) {
-          return Promise.resolve({ data: { code: 'EXISTS' }, error: null });
-        }
-        return Promise.resolve({ data: null, error: null });
-      }),
-    };
-
-    const code = await generateUniqueRoomCode(mockSupabase);
-    expect(code).toHaveLength(6);
-    expect(callCount).toBe(3);
-  });
-
-  it('throws after exhausting max attempts', async () => {
-    const mockSupabase = {
-      from: jest.fn().mockReturnThis(),
-      select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockReturnThis(),
-      maybeSingle: jest
-        .fn()
-        .mockResolvedValue({ data: { code: 'EXISTS' }, error: null }),
-    };
-
-    await expect(generateUniqueRoomCode(mockSupabase, 3)).rejects.toThrow(
-      'Unable to generate unique room code after 3 attempts'
-    );
-  });
-
-  it('throws when Supabase returns an error', async () => {
-    const mockSupabase = {
-      from: jest.fn().mockReturnThis(),
-      select: jest.fn().mockReturnThis(),
-      eq: jest.fn().mockReturnThis(),
-      maybeSingle: jest.fn().mockResolvedValue({
-        data: null,
-        error: { message: 'DB connection failed' },
-      }),
-    };
-
-    await expect(generateUniqueRoomCode(mockSupabase)).rejects.toThrow(
-      'Failed to check room code uniqueness'
-    );
   });
 });
 

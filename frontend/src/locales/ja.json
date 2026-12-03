@@ -394,6 +394,7 @@
   },
   "home": {
     "tagline": "誰がカードを取ったか覚えておこう。<break/><emphasis>次は、その人に要求しよう。</emphasis>",
+    "resumeGame": "対局を再開（{{code}}）",
     "returnGame": "対局に戻る（{{code}}）",
     "returnRoom": "ロビーに戻る（{{code}}）",
     "returnHostedLobby": "自分がホストのロビーに戻る（{{code}}）",
@@ -621,7 +622,6 @@
     "invitedBy": "{{name}}からの招待",
     "playerCount": "{{count}}人",
     "teamSizes": "{{size}}対{{size}}",
-    "youAlreadyHaveAnActiveRoomRejoin": "すでに参加中のルームがあります。先にそのルームに戻ってください。",
     "couldNotReachTheServerPleaseTry": "サーバーに接続できませんでした。もう一度お試しください。",
     "createPrivateRoom": "プライベートルームを作成",
     "numberOfPlayers": "プレイヤー数",

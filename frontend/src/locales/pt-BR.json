@@ -399,6 +399,7 @@
   },
   "home": {
     "tagline": "Lembre quem pegou a carta.<break/><emphasis>Peça de volta.</emphasis>",
+    "resumeGame": "Retomar a partida · {{code}}",
     "returnGame": "Voltar à partida · {{code}}",
     "returnRoom": "Voltar à sala de espera · {{code}}",
     "returnHostedLobby": "Voltar à sala que você organiza · {{code}}",
@@ -660,7 +661,6 @@
     "invitedBy": "{{name}} convidou você",
     "playerCount": "{{count}} jogadores",
     "teamSizes": "{{size}} contra {{size}}",
-    "youAlreadyHaveAnActiveRoomRejoin": "Você já tem uma sala ativa. Volte a ela primeiro.",
     "couldNotReachTheServerPleaseTry": "Não foi possível acessar o servidor. Tente de novo.",
     "createPrivateRoom": "Criar sala privada",
     "numberOfPlayers": "Número de jogadores",
