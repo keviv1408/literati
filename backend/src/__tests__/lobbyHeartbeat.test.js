@@ -19,6 +19,7 @@ describe('lobby heartbeat', () => {
     const chain = {};
     chain.select      = jest.fn(() => chain);
     chain.eq          = jest.fn(() => chain);
+    chain.abortSignal  = jest.fn(() => chain);
     chain.maybeSingle = jest.fn().mockResolvedValue({
       data: {
         id: 'room-id-beat01', code: 'BEAT01', host_user_id: null, status: 'waiting',

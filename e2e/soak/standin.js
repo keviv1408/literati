@@ -83,6 +83,7 @@ function createStandin() {
   const unknown = [];
   const refused = [];
   let lastStamp = 0;
+  let stall;
 
   // Postgres stamps in microseconds; whole milliseconds would tie on back-to-back writes.
   function _now() {
@@ -250,6 +251,19 @@ function createStandin() {
   function _route(req, url, raw) {
     const line = `${req.method} ${url.pathname}`;
     if (line === 'GET /__standin/report') return [200, { unknown, refused }];
+    if (line === 'POST /__standin/stall') {
+      if (stall) throw _error(409, 'STALL', 'Already armed');
+      let release;
+      const resumed = new Promise(resolve => { release = resolve; });
+      stall = { room: _body(raw).roomCode, committed: false, blockedReads: 0, resumed, release };
+      return [204];
+    }
+    if (line === 'GET /__standin/stall') return [200, { committed: stall?.committed, blockedReads: stall?.blockedReads }];
+    if (line === 'DELETE /__standin/stall') {
+      stall?.release();
+      stall = undefined;
+      return [204];
+    }
     // auth-js turns a 401 with a JSON body into an error at once; GoTrue's own shape.
     if (line === 'GET /auth/v1/user') return [401, { code: 401, error_code: 'bad_jwt', msg: 'invalid JWT' }];
     if (line === 'GET /rest/v1/reward_catalog') {
@@ -315,7 +329,24 @@ function createStandin() {
     const url = new URL(req.url, 'http://standin');
     let reply;
     try {
-      reply = _route(req, url, Buffer.concat(chunks).toString('utf8'));
+      if (stall?.committed && url.pathname.startsWith('/rest/v1/')) {
+        if (req.method === 'GET') stall.blockedReads++;
+        await stall.resumed;
+        if (res.destroyed) return;
+      }
+      const raw = Buffer.concat(chunks).toString('utf8');
+      reply = _route(req, url, raw);
+      if (stall && !stall.committed && url.pathname === '/rest/v1/rpc/save_game_update') {
+        const update = _body(raw);
+        const room = rows.find(row => row.id === update.p_room_id);
+        if (room?.code === stall.room && (update.p_event?.moves?.length || update.p_checkpoint?.moveHistory?.length)) {
+          stall.committed = true;
+          // Lose the acknowledgement after commit, even if recovery begins before the writer times out.
+          await stall.resumed;
+          res.destroy();
+          return;
+        }
+      }
     } catch (err) {
       const status = err.status ?? 500;
       // The path only: query strings can hold credentials.

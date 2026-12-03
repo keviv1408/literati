@@ -493,6 +493,7 @@ describe('GamePage — while the backend is down', () => {
   );
 
   it('retries the session check from error on the backoff schedule, and restarts the schedule after ready', async () => {
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.999999);
     const retry = jest.fn();
     mockReconnect = {
       status: 'error',
@@ -534,6 +535,7 @@ describe('GamePage — while the backend is down', () => {
     expect(retry).toHaveBeenCalledTimes(2);
     await _advanceTime(1);
     expect(retry).toHaveBeenCalledTimes(3);
+    random.mockRestore();
   });
 });
 

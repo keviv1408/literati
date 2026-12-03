@@ -329,6 +329,7 @@ describe('room lobby invite link', () => {
   });
 
   it('offers manual retry after automatic room lookups are exhausted and keeps the guest and invite', async () => {
+    jest.useFakeTimers();
     const original = loadGuestSession();
     const membership = loadRoomMembership('ABC123');
     mockGetRoomByCode.mockRejectedValue(new ApiError(503, 'Unavailable'));
@@ -338,6 +339,7 @@ describe('room lobby invite link', () => {
       await waitFor(() => expect(mockGetRoomByCode).toHaveBeenCalledTimes(attempt));
       expect(screen.queryByTestId('connection-error-screen')).toBeNull();
       fireEvent.online(window);
+      await act(() => jest.advanceTimersByTimeAsync(1000));
     }
     expect(await screen.findByTestId('connection-error-screen')).toBeVisible();
     expect(screen.queryByText('Room Not Found')).toBeNull();
@@ -350,6 +352,7 @@ describe('room lobby invite link', () => {
     expect(await screen.findByText('invite:' + LINK)).toBeVisible();
     expect(mockGetRoomByCode).toHaveBeenCalledTimes(5);
     expect(mockSocketCalls.at(-1)).toMatchObject({ roomCode: 'ABC123', bearerToken: 'token-1' });
+    jest.useRealTimers();
   });
 
   it('automatically retries a failed lookup for a fresh guest before offering a seat', async () => {
@@ -653,6 +656,20 @@ describe('room lobby controls', () => {
     expect(code).toHaveFocus();
     expect(code.value.slice(code.selectionStart!, code.selectionEnd!)).toBe('ABC123');
     expect(screen.getByText('Select and copy the code')).toBeVisible();
+  });
+
+  it('shows the join in progress and keeps the saved host role until its own roster arrives', async () => {
+    saveRoomMembership('ABC123', 'p-ada', 'host');
+    await _renderConnecting();
+    expect(screen.getByTestId('reconnecting-banner')).toHaveTextContent('Joining…');
+    mockRoster.myPlayerId = 'p-ada';
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(loadRoomMembership('ABC123')).toMatchObject({ playerId: 'p-ada', role: 'host' });
+
+    mockRoster.players = [_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)];
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(loadRoomMembership('ABC123')).toMatchObject({ playerId: 'p-ada', role: 'player' });
+    expect(screen.queryByTestId('start-game-btn')).toBeNull();
   });
 
   it('shows the start button to the player the server flags host', async () => {

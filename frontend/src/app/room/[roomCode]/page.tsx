@@ -296,12 +296,12 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
   }, [lobbyStarting, roomCode, router]);
 
   useEffect(() => {
-    if (!roomCode || !bearerToken || !myPlayerId) return;
+    if (!roomCode || !bearerToken || !myWsPlayer || wsStatus !== 'connected') return;
     if (isKicked || kickedOnEntry) return;  // Don't save after being kicked.
 
     const role: RoomRole = amIHostLive ? 'host' : 'player';
-    saveRoomMembership(roomCode, myPlayerId, role);
-  }, [roomCode, bearerToken, myPlayerId, amIHostLive, isKicked, kickedOnEntry]);
+    saveRoomMembership(roomCode, myWsPlayer.playerId, role);
+  }, [roomCode, bearerToken, myWsPlayer, wsStatus, amIHostLive, isKicked, kickedOnEntry]);
 
   // ── Convert live wsPlayers to the seats array used by the team UI ─────────
   // Runs whenever the server broadcasts a room_players snapshot, keeping the
@@ -728,7 +728,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
       <main className="relative z-10 w-full max-w-md flex flex-col gap-4">
 
         {/* ── Reconnecting banner (roster is kept while the socket is re-established) ── */}
-        {(wsStatus === 'disconnected' || (wsPlayers.length > 0 && wsStatus === 'connecting')) && (
+        {(wsStatus === 'disconnected' || wsStatus === 'connecting') && (
           <div
             className="
               flex items-center gap-2 px-4 py-2.5 rounded-xl
@@ -740,7 +740,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
             data-testid="reconnecting-banner"
           >
             <CardFan compact />
-            {t('lobby.reconnectingToTheRoom')}
+            {wsStatus === 'connecting' && !myWsPlayer ? t('guest.joining') : t('lobby.reconnectingToTheRoom')}
           </div>
         )}
 

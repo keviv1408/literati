@@ -108,7 +108,9 @@
  * turn timer so clients can resync their turn-countdown display.
  */
 
-const { getSocketProfile, getPublicSeatNames } = require('../sessions/accountProfile');
+const { getPublicSeatNames } = require('../sessions/accountProfile');
+const { resolveSocketIdentity } = require('../sessions/socketIdentity');
+const { readForSocket, withReadSignal } = require('../ws/socketRead');
 const { attachSocketRoute } = require('../ws/socketRoute');
 const {
   enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
@@ -119,7 +121,6 @@ const GAME_SOCKET_PATH = /^\/ws\/game\/([A-Za-z0-9]{6})$/;
 const crypto = require('crypto');
 const { validate: isUuid } = require('uuid');
 
-const { getGuestSession } = require('../sessions/guestSessionStore');
 const rateLimiter = require('../ws/rateLimiter');
 const { getAskTiming } = require('./askTiming');
 const { closeWithNotice, rejectSpectatorConnection } = require('../ws/closeWs');
@@ -426,38 +427,11 @@ const _botControlledDeclarations = new Map();
  * @param {string|null} token
  * @returns {Promise<{playerId: string, displayName: string, isGuest: boolean, guestRecoveryKey?: string|null}|null>}
  */
-async function resolveUser(token) {
-  if (!token) return null;
-
-  // 1. Guest session
-  const guestSession = getGuestSession(token);
-  if (guestSession) {
-    return {
-      playerId:    guestSession.sessionId,
-      displayName: guestSession.displayName,
-      avatarId:    guestSession.avatarId ?? null,
-      isGuest:     true,
-      guestRecoveryKey: guestSession.recoveryKey ?? null,
-    };
-  }
-
-  // Lost guest sessions recover through the room's saved key after a restart.
-  if (/^[0-9a-f]{64}$/.test(token)) return null;
-
-  // 2. Supabase JWT
-  try {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data?.user) return null;
-    const { user } = data;
-    return {
-      playerId:    user.id,
-      ...await getSocketProfile(supabase, user),
-      isGuest:     false,
-    };
-  } catch {
-    return null;
-  }
+async function resolveUser(token, ws) {
+  const user = await resolveSocketIdentity(ws, token, getSupabaseClient);
+  if (!user) return null;
+  const { userId, ...profile } = user;
+  return { playerId: userId, ...profile };
 }
 
 // ---------------------------------------------------------------------------
@@ -2746,12 +2720,14 @@ async function handleRematchInitiate(roomCode, playerId, ws) {
     rematchStartPayload.playerCount = previousSettings.playerCount;
   }
 
+  const roomWS = _getRoomSocketServer();
+  // A read started before the reset can still report the previous game as completed.
+  roomWS?.closePendingRoomLookup(roomCode, 4500, 'Lobby reopened for rematch');
   console.log(`[game-ws] Host ${playerId} initiated rematch for room ${roomCode}`);
   broadcastToGame(roomCode, rematchStartPayload);
   // Start 30-second gathering countdown to track reconnecting players.
   if (gs) { _startRematchGatheringCountdown(roomCode, gs.players); }
 
-  const roomWS = _getRoomSocketServer();
   if (roomWS && typeof roomWS.startRematchBotFillTimer === 'function') {
     roomWS.startRematchBotFillTimer(roomCode);
   }
@@ -3252,6 +3228,8 @@ async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
  * @returns {import('ws').WebSocketServer}
  */
 function attachGameSocketServer(httpServer) {
+  let nextAdmission = 0;
+  const admissionOrders = new WeakMap();
   const wss = attachSocketRoute(httpServer, GAME_SOCKET_PATH, _connect);
 
   const heartbeatTimer = setInterval(() => _broadcastHeartbeat(wss), HEARTBEAT_INTERVAL_MS);
@@ -3275,7 +3253,14 @@ function attachGameSocketServer(httpServer) {
       return;
     }
 
-    let user = await resolveUser(token);
+    const admissionOrder = ++nextAdmission;
+    let user;
+    try {
+      user = await resolveUser(token, ws);
+    } catch {
+      if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not verify session');
+      return;
+    }
     if (ws.readyState !== 1) return;
 
     if (!user && guestRecoveryKey) {
@@ -3305,11 +3290,12 @@ function attachGameSocketServer(httpServer) {
       // Try to recover from Supabase
       try {
         const supabase = getSupabaseClient();
-        const { data: room, error } = await readRoomWithStartRecovery(supabase, () => supabase
-          .from('rooms')
-          .select(`id, status, ${GAME_SNAPSHOT_FIELDS}`)
-          .eq('code', roomCode)
-          .maybeSingle());
+        const { data: room, error } = await readForSocket(ws, signal => {
+          const readRoom = () => withReadSignal(signal, () => supabase.from('rooms')
+            .select(`id, status, ${GAME_SNAPSHOT_FIELDS}`).eq('code', roomCode).maybeSingle());
+          return readRoomWithStartRecovery(supabase, readRoom, signal);
+        });
+        if (ws.readyState !== 1) return;
 
         if (error) {
           console.error('[game-ws] Recovery read error:', error.message);
@@ -3358,6 +3344,7 @@ function attachGameSocketServer(httpServer) {
           return;
         }
       } catch (err) {
+        if (ws.readyState !== 1) return;
         console.error('[game-ws] Recovery error:', err);
         sendJson(ws, { type: 'error', code: 'SERVER_ERROR', message: 'Server error' });
         closeWithNotice(ws, 4500, 'Server error');
@@ -3391,6 +3378,12 @@ function attachGameSocketServer(httpServer) {
         message: 'You are not a player in this game',
       });
       closeWithNotice(ws, 4003, 'Player not in game');
+      return;
+    }
+
+    const superseded = () => admissionOrders.get(getConnection(roomCode, playerId)) > admissionOrder;
+    if (superseded()) {
+      closeWithNotice(ws, 4006, 'This game was opened in another tab or window');
       return;
     }
 
@@ -3462,9 +3455,14 @@ function attachGameSocketServer(httpServer) {
     }
 
     // Register the connection
+    if (superseded()) {
+      closeWithNotice(ws, 4006, 'This game was opened in another tab or window');
+      return;
+    }
     _cancelSeatHold(roomCode, playerId);
     const compact = parsed.query.updates === 'delta-v1';
     if (compact) enableCompactUpdates(ws);
+    admissionOrders.set(ws, admissionOrder);
     registerConnection(roomCode, playerId, ws);
     ws.once('close', _onClose);
 

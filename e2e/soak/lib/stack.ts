@@ -34,7 +34,7 @@ export function backendEnv(mode: DbMode): NodeJS.ProcessEnv {
   const env = { ...process.env, PORT: String(BACKEND_PORT), NODE_ENV: 'development' };
   // Variables set on the process win over backend/.env, so real mode sets none of Supabase's.
   if (mode === 'real') return env;
-  return { ...env, SUPABASE_URL: STANDIN_URL, SUPABASE_SERVICE_ROLE_KEY: 'standin' };
+  return { ...env, SUPABASE_URL: STANDIN_URL, SUPABASE_SERVICE_ROLE_KEY: 'standin', GAME_SAVE_DATABASE_URL: '' };
 }
 
 export async function killChildren(children: ChildProcess[]): Promise<void> {

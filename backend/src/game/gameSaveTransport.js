@@ -128,13 +128,16 @@ async function _sendGameUpdate(db, transport, procedure, update, timing) {
 
 async function probeGameWriter(db) {
   const transport = _gameSaveTransport();
+  const timing = { started: performance.now(), acquired: null };
   try {
-    await _sendGameUpdate(db, transport, 'save_game_update', WRITER_PROBE, { started: performance.now() });
+    await _sendGameUpdate(db, transport, 'save_game_update', WRITER_PROBE, timing);
+    throw new Error('Game writer accepted a missing room');
   } catch (error) {
     if (error.code === 'P0002') return transport;
+    const phase = transport === 'https' ? 'rpc' : (timing.acquired === null ? 'pool-acquire' : 'query');
+    console.warn('[game-save] writer health check failed', { transport, phase });
     throw error;
   }
-  throw new Error('Game writer accepted a missing room');
 }
 
 async function saveGameUpdate(db, update) {

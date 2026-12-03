@@ -62,6 +62,7 @@ test('shares the real pool and accepts only its expected missing-room response',
 test('a denied save fails the check even when REST is available', async () => {
   client.query.mockRejectedValueOnce(Object.assign(new Error('private'), { code: '42501' }));
   await request(app).get('/health/game-writer/pool').expect(503, { status: 'error' });
+  expect(console.warn).toHaveBeenCalledWith('[game-save] writer health check failed', { transport: 'pool', phase: 'query' });
   expect(client.release).toHaveBeenCalledWith(true);
   expect(db.rpc).not.toHaveBeenCalled();
 });
@@ -69,6 +70,7 @@ test('a denied save fails the check even when REST is available', async () => {
 test('an unavailable pool recovers on the next sample', async () => {
   pool.connect.mockRejectedValueOnce(new Error('private'));
   await request(app).get('/health/game-writer/pool').expect(503, { status: 'error' });
+  expect(console.warn).toHaveBeenCalledWith('[game-save] writer health check failed', { transport: 'pool', phase: 'pool-acquire' });
   now += 5001;
   client.query.mockRejectedValueOnce(missing);
   await request(app).get('/health/game-writer/pool').expect(200);

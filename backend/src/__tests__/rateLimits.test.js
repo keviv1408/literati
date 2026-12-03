@@ -9,17 +9,21 @@ let nextClient = 1;
 let client;
 let db;
 let warn;
+let now = Date.now();
 
 beforeAll(() => app.set('trust proxy', 'loopback'));
 afterAll(() => app.set('trust proxy', originalTrustProxy));
 
 beforeEach(() => {
+  now += 60_000;
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
   jest.replaceProperty(process.env, 'NODE_ENV', 'production');
   client = request.agent(app).set('X-Forwarded-For', `192.0.2.${nextClient++}`);
   db = {
     from: jest.fn().mockReturnThis(),
     select: jest.fn().mockReturnThis(),
-    limit: jest.fn().mockResolvedValue({ error: null }),
+    limit: jest.fn().mockReturnThis(),
+    abortSignal: jest.fn().mockResolvedValue({ error: null }),
   };
   _setSupabaseClient(db);
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -51,7 +55,7 @@ it('rejects the 13th DB check before querying and leaves the player budget avail
   const limited = await client.get('/health/db?token=private').expect(429);
   expect(limited.headers['ratelimit-policy']).toBe('12;w=60');
   expect(limited.headers['retry-after']).toBeDefined();
-  expect(db.from).toHaveBeenCalledTimes(12);
+  expect(db.from).toHaveBeenCalledTimes(1);
   expect(warn.mock.calls).toEqual([['[rate-limit] health-db GET /health/db']]);
 
   await client.get('/health').expect(200);

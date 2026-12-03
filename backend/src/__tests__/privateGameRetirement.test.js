@@ -92,7 +92,7 @@ describe('retired socket access', () => {
 
   test('an authenticated player cannot join a historical matchmaking lobby', async () => {
     const guest = createGuestSession('Outside player');
-    const query = { select: () => query, eq: () => query, maybeSingle: async () => ({
+    const query = { select: () => query, eq: () => query, abortSignal: () => query, maybeSingle: async () => ({
       data: { id: 'old-room', status: 'waiting', is_matchmaking: true, player_count: 6 },
     }) };
     getSupabaseClient.mockReturnValue({ from: () => query });
