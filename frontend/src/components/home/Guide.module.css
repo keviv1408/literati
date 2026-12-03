@@ -61,6 +61,8 @@
 .intro h1 { font-size: clamp(4rem, 8.7vw, 9.4rem); line-height: .97; color: #fff5d9; }
 .tagline { font: 400 clamp(1.35rem, 2.05vw, 2.35rem)/1.22 Georgia, serif; color: #eee5cf; letter-spacing: -.035em; }
 .tagline em { color: #eac991; }
+.webHero .intro h1 { font-size: clamp(3.25rem, 7vw, 7.25rem); }
+.description { max-inline-size: 40ch; font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.55; color: #eee5cf; text-wrap: pretty; }
 .actions { width: min(100%, 27rem); display: grid; gap: .8rem; margin-top: .5rem; }
 .actions form { border-color: var(--line); background: #112e29; border-radius: .55rem; }
 .actions form label { color: #ede9d9; }
@@ -74,6 +76,10 @@
 .play::after { content: '→'; font-size: 1.65rem; font-weight: 400; }
 .play:hover { background: var(--color-copper-hover); }
 .play:disabled { opacity: .7; }
+.webHero .play { min-height: 3.5rem; box-shadow: 0 1px 2px #071a1733, 0 4px 12px #071a174d; }
+.webHero .play::after { content: '→' / ''; }
+.webHero .actions form { padding: .75rem; border-radius: 1.25rem; }
+.webHero .actions form :is(input, button) { min-height: 2.75rem; }
 .read { display: inline-flex; align-items: center; min-height: 2.75rem; gap: .7rem; font-size: .84rem; color: #ece8d8; }
 .read span { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--color-sage); border-radius: 50%; color: var(--gold); }
 .cover { position: relative; width: 100%; aspect-ratio: 1.18; display: grid; place-items: center; }
@@ -147,6 +153,8 @@
 .policyLinks a { padding: .5rem 0; border: 0; font-size: .9rem; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; }
 
 @media (prefers-reduced-motion: no-preference) {
+  .webHero .play { transition: background-color .15s ease-out, scale .15s ease-out; }
+  .webHero .play:enabled:active { scale: .96; }
   :global(html):has(.home) { scroll-behavior: smooth; }
   .labels { animation: label-in .32s ease-out; }
   @keyframes label-in { from { opacity: 0; } to { opacity: 1; } }
@@ -167,6 +175,8 @@
   .cover::before, .cover::after { width: 84%; height: 82%; }
   .intro { gap: .8rem; }
   .intro h1 { font-size: clamp(3.4rem, 12vw, 5rem); }
+  .webHero .intro h1 { font-size: clamp(2.75rem, 9vw, 4.75rem); }
+  .webHero .cover { width: min(64%, calc(100% - 8rem), 16rem); }
   .tagline { font-size: 1.3rem; }
   .tagline br { display: none; }
   .tagline em::before { content: ' '; }

@@ -268,9 +268,9 @@ describe('Home entry points', () => {
     expect(screen.queryByText(/Spectate Live Games/)).toBeNull();
     expect(screen.queryByText('Spectators')).toBeNull();
     expect(screen.queryByText('Smart Bots')).toBeNull();
-    expect(screen.getByText('Play with friends or bots in a private room.')).toBeVisible();
+    expect(screen.getByText('Remember Literature, also called Fish or Canadian Fish? Play a hand with bots, or start a private room and send the link to friends. They can join as guests.')).toBeVisible();
     expect(screen.getByText('Learn to ask and declare in under 5 minutes.')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Literature', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Play Literature online', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /short tutorial/i })).toBeNull();
     expect(screen.getAllByRole('article')).toHaveLength(10);
     expect(screen.queryByRole('link', { name: 'How to play' })).toBeNull();
