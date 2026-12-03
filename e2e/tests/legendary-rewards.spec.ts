@@ -196,7 +196,7 @@ test.describe('Reward trail on a phone', () => {
       { id: 'avatar-13', games: 5, kind: 'avatar' },
     ] }));
     await page.goto('/');
-    const trigger = page.getByRole('button', { name: 'Reward trail' });
+    const trigger = page.getByRole('button', { name: 'Rewards', exact: true });
     const trail = page.getByRole('dialog', { name: 'Reward trail' });
     for (const touch of [false, true]) {
       await trigger.click();
@@ -246,7 +246,7 @@ test('remembers closed and unwrapped gifts across refreshes and opens the earned
     const retry = page.waitForRequest(request => request.url().endsWith('/seen/monsoon-matchbox'));
     await page.reload();
     await retry;
-    const trail = page.getByRole('button', { name: 'Reward trail' });
+    const trail = page.getByRole('button', { name: 'Rewards', exact: true });
     await expect(trail).toBeVisible();
     await expect(gift).toHaveCount(0);
 
@@ -323,7 +323,7 @@ for (const action of ['Close', 'Unwrap the deck', 'Leave unopened'] as const) {
       expect(progress.owned).toEqual(['impossible-hotel']);
       expect(progress.unseen).toEqual(action === 'Leave unopened' ? ['impossible-hotel'] : []);
       await page.reload();
-      await expect(page.getByRole('button', { name: 'Reward trail' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Rewards', exact: true })).toBeVisible();
       if (action === 'Leave unopened') await expect(gift.getByRole('button', { name: 'Unwrap the deck' })).toBeVisible();
       else await expect(gift).toHaveCount(0);
 
@@ -982,10 +982,10 @@ for (const [name, rewardId, milestone, introCreature] of [
       }
       await expect(ownerItem.getByText('Equipped', { exact: true })).toBeVisible();
       await ownerPage.goto('/');
-      await expect(ownerPage.getByRole('button', { name: 'Reward trail' })).toBeVisible();
+      await expect(ownerPage.getByRole('button', { name: 'Rewards', exact: true })).toBeVisible();
       await expect(gift).toHaveCount(0);
       if (kind === 'Decks') {
-        await ownerPage.getByRole('button', { name: 'Reward trail' }).click();
+        await ownerPage.getByRole('button', { name: 'Rewards', exact: true }).click();
         await _expectDeckArt(gift.getByRole('listitem').filter({ hasText: name }), rewardId, 'thumbnail');
         await gift.getByRole('button', { name: 'Close' }).click();
       }

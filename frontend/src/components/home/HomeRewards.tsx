@@ -42,7 +42,7 @@ export default function HomeRewards() {
   return <>
     <button className={styles.trigger} ref={trigger} type="button" aria-haspopup="dialog"
       onClick={() => { setLater(true); setTrail(true); }}>
-      <span aria-hidden="true" className={styles.medal}>♦</span>{t('rewards.trail')}
+      <span aria-hidden="true" className={styles.medal}>♦</span>{t('rewards.label')}
     </button>
     {open && <RewardDialog title={title} onClose={_close} returnFocus={trigger} dismissOnBackdrop={!gift}>
       {gift ? <RewardGift key={gift.id} reward={gift} title={title} onOpen={() => {

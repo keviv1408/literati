@@ -25,6 +25,7 @@
     "table": "Jogar na mesa"
   },
   "rewards": {
+    "label": "Recompensas",
     "allUnlocked": "Parabéns! Você desbloqueou todas as recompensas.",
     "mysteryDeck": "Baralho misterioso",
     "mysteryAvatar": "Avatar misterioso",
@@ -398,6 +399,14 @@
     "remove8sDescription": "Sem os 8: grupo baixo A–6, grupo alto 7 e 9–K"
   },
   "home": {
+    "phone": {
+      "title": "Jogar no celular",
+      "scan": "Escaneie para abrir o Literati",
+      "openSafari": "Abra o Literati no Safari.",
+      "share": "Toque em Compartilhar. Se a opção não aparecer, abra primeiro o menu da página no Safari.",
+      "add": "Toque em Adicionar à Tela de Início e depois em Adicionar.",
+      "android": "Em breve no Google Play."
+    },
     "tagline": "Lembre quem pegou a carta.<break/><emphasis>Peça de volta.</emphasis>",
     "resumeGame": "Retomar a partida · {{code}}",
     "returnGame": "Voltar à partida · {{code}}",

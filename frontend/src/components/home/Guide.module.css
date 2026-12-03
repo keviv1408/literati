@@ -9,9 +9,14 @@
 .home :is(a,button,input):focus-visible { outline: 2px solid var(--color-sage); outline-offset: 3px; }
 .mast, .hero, .guide, .footer { padding-inline: var(--gutter); }
 .mast {
-  min-height: 4.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem;
+  --menu-surface: #23463c;
+  --menu-muted: #d1dacf;
+  --menu-border: #719486;
+  --menu-hover: #2e5548;
+  position: relative; min-height: 4.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem;
   padding-block: .5rem; border-bottom: 1px solid var(--line); background: var(--color-felt);
 }
+.mastActions { display: flex; align-items: center; gap: .65rem; margin-inline-start: auto; }
 .brand { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .5rem; }
 .brand { margin-right: auto; font: 600 1.55rem Georgia, serif; letter-spacing: -.055em; }
 .brand svg { width: 1.05rem; color: var(--gold); }
@@ -23,19 +28,28 @@
 .profileButton:hover, .profileButton[aria-expanded='true'] { background: #28473d; border-color: var(--color-sage); }
 .profileButton svg { width: 1.35rem; height: 1.35rem; }
 .profilePanel {
+  --color-paper-muted: var(--menu-muted);
+  --color-felt: #1a392f;
+  --color-felt-hover: var(--menu-hover);
+  --color-sage: var(--menu-border);
   position: absolute; z-index: 10; top: calc(100% + .5rem); right: 0;
   max-height: calc(100dvh - 5rem); overflow-y: auto;
   width: min(17rem, calc(100vw - 2 * var(--gutter))); padding: .75rem;
-  border: 1px solid var(--line); border-radius: .65rem; background: var(--color-felt-panel);
+  border: 1px solid var(--menu-border); border-radius: .65rem;
+  color: var(--color-paper); background: var(--menu-surface); color-scheme: dark;
   box-shadow: 0 .65rem 1.5rem #071a1770; overflow-wrap: anywhere; font-size: .875rem;
 }
 .guest { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-.identity { display: flex; align-items: center; gap: .65rem; margin-bottom: .25rem; padding: 0 .25rem .5rem; border-bottom: 1px solid var(--line); }
+.identity { display: flex; align-items: center; gap: .65rem; margin-bottom: .25rem; padding: 0 .25rem .5rem; border-bottom: 1px solid var(--menu-border); }
 .identity > div { display: grid; place-items: center; width: 2.75rem; flex-shrink: 0; }
 .identity svg { width: 1.35rem; height: 1.35rem; }
 .profilePanel > label + section { margin-top: .75rem; }
-.guest button { min-height: 2.75rem; color: var(--gold); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.guest button { min-height: 2.75rem; color: var(--color-gold); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .profilePanel section button { min-height: 2.75rem; }
+.profilePanel :is(a, button, select):focus-visible { outline-color: var(--color-gold); }
+.profilePanel .profileMute { color: var(--color-paper); }
+.profileMute:hover { background: var(--menu-hover); }
+.profileMute[aria-pressed='true'], .profileMute :global(.menu-value) { color: var(--color-gold); }
 .hero {
   isolation: isolate; position: relative; overflow: hidden; min-height: calc(100svh - 4.5rem);
   display: grid; grid-template-columns: .92fr 1.08fr; align-items: center;
@@ -146,6 +160,7 @@
   .footer > div + div { padding: 2rem 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .footer h2 { margin-bottom: 1.15rem; }
   .mast { min-height: 3.5rem; flex-wrap: nowrap; gap: .25rem .75rem; }
+  .mastActions { gap: .25rem; }
   .hero { grid-template-columns: 1fr; gap: 0; padding-block: 1.3rem 2.2rem; min-height: 0; }
   .cover { width: min(72%, 22rem); aspect-ratio: 1.65; margin: 0 auto .6rem; order: -1; }
   .fan > div { top: 0; width: 30%; left: 37%; }
@@ -166,4 +181,11 @@
   .step p { font-size: 1rem; margin-top: 1rem; }
   .step h2 { font-size: clamp(2.6rem, 10vw, 4rem); }
   .index { margin-bottom: .75rem; }
+}
+
+@media (max-width: 420px) {
+  .mast { --gutter: clamp(.5rem, calc(15vw - 2.5rem), 1.25rem); gap: .1875rem; }
+  .mastActions { gap: .125rem; }
+  .brand { font-size: clamp(1.2rem, 5.8vw, 1.55rem); gap: .35rem; }
+  .brand svg { width: .85rem; }
 }

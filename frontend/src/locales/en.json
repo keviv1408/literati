@@ -25,6 +25,7 @@
     "table": "Play at the table"
   },
   "rewards": {
+    "label": "Rewards",
     "allUnlocked": "Congratulations! You’ve unlocked every reward.",
     "mysteryDeck": "Mystery deck",
     "mysteryAvatar": "Mystery avatar",
@@ -393,6 +394,14 @@
     "remove8sDescription": "8s removed: low half A–6, high half 7 and 9–K"
   },
   "home": {
+    "phone": {
+      "title": "Play on phone",
+      "scan": "Scan to open Literati",
+      "openSafari": "Open Literati in Safari.",
+      "share": "Tap Share. If you don’t see it, open Safari’s page menu first.",
+      "add": "Tap Add to Home Screen, then tap Add.",
+      "android": "Coming soon to Google Play."
+    },
     "tagline": "Remember who took the card.<break/><emphasis>Ask for it back.</emphasis>",
     "resumeGame": "Resume game · {{code}}",
     "returnGame": "Return to game · {{code}}",

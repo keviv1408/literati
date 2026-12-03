@@ -119,6 +119,26 @@ describe('Home entry points', () => {
     process.env = originalEnv;
   });
 
+  it('opens phone setup from the homepage header and returns focus on Escape', () => {
+    render(<Home />);
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    const phone = within(navigation).getByRole('button', { name: 'Play on phone' });
+    expect(phone.textContent).toBe('');
+    expect(phone).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(phone);
+    const panel = screen.getByRole('region', { name: 'Play on phone' });
+    expect(within(panel).getByText(/Add to Home Screen/)).toBeVisible();
+    expect(within(panel).getByText('Coming soon to Google Play.')).toBeVisible();
+    const close = within(panel).getByRole('button', { name: 'Close' });
+    expect(close).toHaveFocus();
+
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Play on phone' })).toBeNull();
+    expect(phone).toHaveFocus();
+    expect(phone).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('offers guests language and sign-in in the profile menu', () => {
     render(<Home />);
     const trigger = screen.getByRole('button', { name: 'Profile' });

@@ -25,6 +25,7 @@
     "table": "Jouer à la table"
   },
   "rewards": {
+    "label": "Récompenses",
     "allUnlocked": "Félicitations ! Tu as débloqué toutes les récompenses.",
     "mysteryDeck": "Jeu de cartes mystère",
     "mysteryAvatar": "Avatar mystère",
@@ -397,6 +398,14 @@
     "remove8sDescription": "Sans les 8 : petits : A–6, grands : 7 et 9–K"
   },
   "home": {
+    "phone": {
+      "title": "Jouer sur téléphone",
+      "scan": "Scanne pour ouvrir Literati",
+      "openSafari": "Ouvre Literati dans Safari.",
+      "share": "Touche Partager. Si cette option n’apparaît pas, ouvre d’abord le menu de la page dans Safari.",
+      "add": "Touche Sur l’écran d’accueil, puis Ajouter.",
+      "android": "Bientôt disponible sur Google Play."
+    },
     "tagline": "Retiens qui a pris la carte.<break/><emphasis>Redemande-la.</emphasis>",
     "resumeGame": "Reprendre la partie · {{code}}",
     "returnGame": "Reprendre la partie · {{code}}",

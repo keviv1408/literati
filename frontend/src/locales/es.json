@@ -25,6 +25,7 @@
     "table": "Jugar en la mesa"
   },
   "rewards": {
+    "label": "Recompensas",
     "allUnlocked": "¡Felicidades! Has desbloqueado todas las recompensas.",
     "mysteryDeck": "Baraja misteriosa",
     "mysteryAvatar": "Avatar misterioso",
@@ -397,6 +398,14 @@
     "remove8sDescription": "Sin los 8: mitad baja: A–6, mitad alta: 7 y 9–K"
   },
   "home": {
+    "phone": {
+      "title": "Jugar en el móvil",
+      "scan": "Escanea para abrir Literati",
+      "openSafari": "Abre Literati en Safari.",
+      "share": "Toca Compartir. Si no aparece, abre primero el menú de la página en Safari.",
+      "add": "Toca Añadir a pantalla de inicio y luego Añadir.",
+      "android": "Próximamente en Google Play."
+    },
     "tagline": "Recuerda quién se llevó la carta.<break/><emphasis>Pídela de vuelta.</emphasis>",
     "resumeGame": "Reanudar la partida · {{code}}",
     "returnGame": "Volver a la partida · {{code}}",
