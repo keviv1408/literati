@@ -493,10 +493,13 @@
     "signInWithEmail": "Iniciar sesión con correo",
     "emailAddress": "Correo electrónico",
     "sendLink": "Enviar enlace de acceso",
-    "checkEmail": "Revisa {{email}} y abre el enlace en este navegador para iniciar sesión.",
+    "checkEmail": "Te enviamos un correo a {{email}}. Abre el enlace en este navegador o introduce el código o pega el enlace aquí.",
+    "codeOrLink": "Código o enlace de acceso",
+    "verifyEmail": "Iniciar sesión",
+    "verificationFailed": "El código o el enlace no funcionó. Solicita otro correo y úsalo aquí.",
     "changeEmail": "Cambiar correo o reenviar",
     "emailSendFailed": "No se pudo enviar el enlace. Revisa tu dirección y vuelve a intentarlo en un minuto.",
-    "signInIncomplete": "No se completó el inicio de sesión. Inténtalo en el navegador donde empezaste."
+    "signInIncomplete": "No se completó el inicio de sesión. En la pestaña donde empezaste, solicita otro correo e introduce el código o pega el enlace."
   },
   "lobby": {
     "botDifficulty": "Dificultad de los bots",

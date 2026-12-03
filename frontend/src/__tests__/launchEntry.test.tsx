@@ -4,12 +4,15 @@ import AccountControls from '@/components/AccountControls';
 import { SignInNoticeVisit } from '@/components/InAppSignInNotice';
 import { trackEvent } from '@/lib/analytics';
 import { isInAppBrowser } from '@/lib/inAppBrowser';
+import { pastedEmailLink } from '@/lib/signInReturn';
+import { supabaseUrl } from '@/lib/supabase/config';
 import { supportMail } from '@/lib/supportMail';
 
 const mockSignIn = jest.fn();
 const mockSendLink = jest.fn();
+const mockVerifyOtp = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
-  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn, signInWithOtp: mockSendLink } }),
+  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn, signInWithOtp: mockSendLink, verifyOtp: mockVerifyOtp } }),
 }));
 const mockAccount: { session: object | null; loading: boolean } = { session: null, loading: false };
 jest.mock('@/contexts/AccountContext', () => ({ useAccount: () => mockAccount }));
@@ -107,6 +110,32 @@ it('requests a signup link and lets the player retry after a delivery failure', 
   });
   expect(await screen.findByRole('status')).toHaveTextContent('player@example.test');
   expect(document.cookie).toContain('literati_signin_room=ABC123');
+});
+
+it('lets the original tab retry a used email code or request another email', async () => {
+  const user = userEvent.setup();
+  mockSendLink.mockResolvedValue({ error: null });
+  mockVerifyOtp.mockResolvedValue({ data: { session: null }, error: { message: 'expired' } });
+  render(<AccountControls />);
+  await user.click(screen.getByRole('button', { name: 'Sign in with email' }));
+  await user.type(screen.getByLabelText('Email address'), 'code@example.test');
+  await user.click(screen.getByRole('button', { name: 'Send sign-in link' }));
+  await user.type(screen.getByLabelText('Code or sign-in link'), '012345');
+  await user.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+  expect(mockVerifyOtp).toHaveBeenCalledWith({ email: 'code@example.test', token: '012345', type: 'email' });
+  expect(await screen.findByRole('alert')).toHaveTextContent(/request a new email/i);
+  await user.click(screen.getByRole('button', { name: 'Try another email or resend' }));
+  expect(screen.getByLabelText('Email address')).toHaveValue('code@example.test');
+});
+
+it('accepts a copied email sign-in link and sets its return address to this browser', () => {
+  const link = new URL('/auth/v1/verify?token=test&type=magiclink&redirect_to=https://example.test', supabaseUrl);
+  const accepted = pastedEmailLink(link.href);
+  expect(accepted?.searchParams.get('redirect_to')).toBe(window.location.origin + '/auth/callback');
+  expect(accepted?.searchParams.get('token')).toBe('test');
+  expect(pastedEmailLink('https://example.test' + link.pathname + link.search)).toBeUndefined();
+  link.searchParams.set('type', 'recovery');
+  expect(pastedEmailLink(link.href)).toBeUndefined();
 });
 
 it('shows legal links only at signed-out account entry after hydration', () => {

@@ -494,10 +494,13 @@
     "signInWithEmail": "Entrar com e-mail",
     "emailAddress": "Endereço de e-mail",
     "sendLink": "Enviar link de acesso",
-    "checkEmail": "Confira a mensagem enviada para {{email}} e abra o link neste navegador para entrar.",
+    "checkEmail": "Enviamos um e-mail para {{email}}. Abra o link neste navegador, digite o código ou cole o link aqui.",
+    "codeOrLink": "Código ou link de acesso",
+    "verifyEmail": "Entrar",
+    "verificationFailed": "Esse código ou link não funcionou. Peça outro e-mail e use-o aqui.",
     "changeEmail": "Alterar e-mail ou reenviar",
     "emailSendFailed": "Não foi possível enviar o link. Confira o endereço e tente novamente em um minuto.",
-    "signInIncomplete": "O login não foi concluído. Tente novamente no navegador onde você começou."
+    "signInIncomplete": "O login não foi concluído. Na aba onde você começou, peça outro e-mail e digite o código ou cole o link."
   },
   "lobby": {
     "botDifficulty": "Dificuldade dos bots",

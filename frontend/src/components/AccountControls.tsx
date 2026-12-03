@@ -9,7 +9,7 @@ import { trackEvent } from '@/lib/analytics';
 import { t } from '@/lib/i18n';
 import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { currentLobbyCode, signInCallbackUrl } from '@/lib/signInReturn';
+import { currentLobbyCode, pastedEmailLink, SIGN_IN_ROOM_COOKIE, signInCallbackUrl } from '@/lib/signInReturn';
 import InAppSignInNotice from './InAppSignInNotice';
 import LegalNote from './LegalNote';
 
@@ -31,7 +31,9 @@ export default function AccountControls({
   const [choosing, setChoosing] = useState(false);
   const [emailStep, setEmailStep] = useState<'closed' | 'enter' | 'sent'>('closed');
   const [email, setEmail] = useState('');
+  const [verification, setVerification] = useState('');
   const emailId = useId();
+  const verificationId = useId();
   const hydrated = useHydrated();
   const embedded = hydrated && isInAppBrowser(navigator.userAgent);
 
@@ -88,11 +90,38 @@ export default function AccountControls({
         options: { emailRedirectTo: signInCallbackUrl(), shouldCreateUser: true },
       });
       if (error) throw error;
+      setVerification('');
       setEmailStep('sent');
     } catch {
       trackEvent('signin_failed', { stage: 'start' });
       setMessageKey('account.emailSendFailed');
     } finally {
+      setBusy(false);
+    }
+  }
+
+  async function _verifyEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setMessageKey('');
+    try {
+      const value = verification.trim();
+      const link = pastedEmailLink(value);
+      if (link) {
+        window.location.assign(link.href);
+        return;
+      }
+      if (!/^\d{6,10}$/.test(value)) throw new Error();
+      const { data, error } = await getSupabaseBrowserClient().auth.verifyOtp({
+        email: email.trim(), token: value, type: 'email',
+      });
+      if (error || !data.session) throw new Error();
+      const room = currentLobbyCode();
+      document.cookie = `${SIGN_IN_ROOM_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+      window.location.replace(room ? `/auth/return/${room}` : '/');
+    } catch {
+      setMessageKey('account.verificationFailed');
       setBusy(false);
     }
   }
@@ -142,7 +171,16 @@ export default function AccountControls({
               </form>
             ) : <>
               <p role="status">{t('account.checkEmail', { email: email.trim() })}</p>
-              <button type="button" className={buttonClass} onClick={() => setEmailStep('enter')}>{t('account.changeEmail')}</button>
+              <form className="grid gap-2" onSubmit={_verifyEmail}>
+                <label htmlFor={verificationId}>{t('account.codeOrLink')}</label>
+                <input id={verificationId} type="text" autoComplete="one-time-code" autoCapitalize="none"
+                  spellCheck={false} required value={verification} disabled={busy}
+                  onChange={event => setVerification(event.target.value)}
+                  className="min-h-11 min-w-0 rounded-lg border border-sage bg-felt-inset px-3 text-base" />
+                <button className={buttonClass} type="submit" disabled={busy || !verification.trim()}>{t('account.verifyEmail')}</button>
+              </form>
+              <button type="button" className={buttonClass} disabled={busy}
+                onClick={() => { setEmailStep('enter'); setMessageKey(''); }}>{t('account.changeEmail')}</button>
             </>}
           </div>}
       </div>

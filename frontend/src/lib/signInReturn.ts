@@ -1,3 +1,5 @@
+import { supabaseUrl } from './supabase/config';
+
 export const SIGN_IN_ROOM_COOKIE = 'literati_signin_room';
 
 let guestLobbyPath: string | null = null;
@@ -25,4 +27,22 @@ export function signInCallbackUrl(): string {
   // Keep the allowlisted callback fixed even when the email opens in another tab.
   document.cookie = `${SIGN_IN_ROOM_COOKIE}=${code?.toUpperCase() ?? ''}; Path=/; Max-Age=${code ? 3600 : 0}; SameSite=Lax${secure}`;
   return new URL('/auth/callback', window.location.origin).href;
+}
+
+export function pastedEmailLink(value: string): URL | undefined {
+  let link: URL;
+  try {
+    link = new URL(value);
+  } catch {
+    return;
+  }
+  const verification = new URL('/auth/v1/verify', supabaseUrl);
+  const token = link.searchParams.get('token');
+  const type = link.searchParams.get('type');
+  if (link.origin !== verification.origin || link.pathname !== verification.pathname ||
+      !token || (type !== 'magiclink' && type !== 'signup' && type !== 'email')) return;
+  verification.searchParams.set('token', token);
+  verification.searchParams.set('type', type);
+  verification.searchParams.set('redirect_to', signInCallbackUrl());
+  return verification;
 }

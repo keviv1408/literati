@@ -489,10 +489,13 @@
     "signInWithEmail": "Sign in with email",
     "emailAddress": "Email address",
     "sendLink": "Send sign-in link",
-    "checkEmail": "Check {{email}} for your link. Open it in this browser to finish signing in.",
+    "checkEmail": "We sent an email to {{email}}. Open the link in this browser, or enter the code or paste the link here.",
+    "codeOrLink": "Code or sign-in link",
+    "verifyEmail": "Sign in",
+    "verificationFailed": "That code or link didn’t work. Request a new email and use it here.",
     "changeEmail": "Try another email or resend",
     "emailSendFailed": "Couldn’t send the link. Check your email address and try again in a minute.",
-    "signInIncomplete": "Sign-in didn’t finish. Try again in the browser where you started."
+    "signInIncomplete": "Sign-in didn’t finish. In the tab where you started, request a new email and enter the code or paste the link."
   },
   "lobby": {
     "botDifficulty": "Bot difficulty",

@@ -493,10 +493,13 @@
     "signInWithEmail": "Se connecter par e-mail",
     "emailAddress": "Adresse e-mail",
     "sendLink": "Envoyer le lien de connexion",
-    "checkEmail": "Consulte ta boîte {{email}} et ouvre le lien dans ce navigateur pour te connecter.",
+    "checkEmail": "Un e-mail a été envoyé à {{email}}. Ouvre le lien dans ce navigateur, ou saisis le code ou colle le lien ici.",
+    "codeOrLink": "Code ou lien de connexion",
+    "verifyEmail": "Se connecter",
+    "verificationFailed": "Ce code ou ce lien n’a pas fonctionné. Demande un nouvel e-mail et utilise-le ici.",
     "changeEmail": "Changer d’adresse ou renvoyer le lien",
     "emailSendFailed": "L’envoi du lien a échoué. Vérifie ton adresse et réessaie dans une minute.",
-    "signInIncomplete": "La connexion a échoué. Réessaie dans le navigateur où tu as commencé."
+    "signInIncomplete": "La connexion a échoué. Dans l’onglet de départ, demande un nouvel e-mail et saisis le code ou colle le lien."
   },
   "lobby": {
     "botDifficulty": "Difficulté des robots",
