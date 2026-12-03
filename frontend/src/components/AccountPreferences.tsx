@@ -14,6 +14,7 @@ const CustomTaunts = lazy(() => import('./CustomTaunts'));
 
 export default function AccountPreferences() {
   const account = useAccountProfile();
+  const { progress } = useRewards();
   const [openedTaunts, setOpenedTaunts] = useState(false);
   if (!account) return null;
   if (account.failed) return <button type="button" onClick={account.retry}>{t('account.retrySettings')}</button>;
@@ -25,7 +26,7 @@ export default function AccountPreferences() {
       onToggle={event => { if (event.currentTarget.open) setOpenedTaunts(true); }}>
       <summary>{t('taunts.title')}</summary>
       {openedTaunts && <Suspense fallback={<p role="status">{t('shared.loading')}</p>}>
-        <CustomTaunts avatarId={account.profile.avatar_id} />
+        <CustomTaunts avatarId={progress?.equipped.avatarId ?? account.profile.avatar_id} />
       </Suspense>}
     </details>
   </>;
