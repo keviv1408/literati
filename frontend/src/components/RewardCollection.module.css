@@ -36,8 +36,9 @@
 }
 .grid button[aria-pressed='true'] { background: #294a3d; border-color: var(--color-gold); color: var(--color-paper); }
 .grid small { position: absolute; top: .24rem; right: .24rem; color: #d9cbac; }
+.milestone { margin-top: .15rem; color: #d9cbac; font-variant-numeric: tabular-nums; }
 .thumb { width: 3.1rem; height: 2.85rem; }
-@media (hover: hover) { .grid button:hover { background: #244639; } }
+@media (hover: hover) { .grid button:enabled:hover { background: #244639; } }
 @media (prefers-reduced-motion: no-preference) {
-  .grid button:active, .equip:active { scale: .96; }
+  .grid button:enabled:active, .equip:active { scale: .96; }
 }

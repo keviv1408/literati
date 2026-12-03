@@ -160,7 +160,8 @@ it.each([3, 4])('uses the finished game’s total of %i to decide whether to sho
 
 it('lets a player equip an earned legendary avatar that another room member is wearing', async () => {
   await i18n.changeLanguage('en');
-  jest.spyOn(legendaryVoice, 'playLegendaryVoice').mockImplementation(() => {});
+  const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   const progress = {
     equipped: { avatarId: 'avatar-1' }, unseen: [], owned: ['avatar-13'],
     catalog: [{ id: 'avatar-13', kind: 'avatar', games: 5 }],
@@ -176,9 +177,70 @@ it('lets a player equip an earned legendary avatar that another room member is w
   fireEvent.click(screen.getByRole('button', { name: 'Preview Fiddler crab' }));
   expect(screen.getByRole('button', { name: 'Taken' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Preview Sly' }));
+  expect(play.mock.contexts.at(-1)).toHaveAttribute('src', '/sounds/table/en/sly/preview.mp3');
+  expect(within(screen.getByRole('region', { name: 'Preview Sly' })).getByText(i18n.t('avatarRoles.sly'))).toBeVisible();
   request.mockResolvedValueOnce({ ...progress, equipped: { avatarId: 'avatar-13' } });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Equip' })); });
   expect(select).toHaveBeenCalledWith('avatar-13');
+});
+
+it.each([
+  { kind: 'avatar', id: 'avatar-14', games: 15, name: 'Mango', fallback: 'Raccoon' },
+  { kind: 'deck', id: 'monsoon-matchbox', games: 10, name: 'Monsoon Matchbox', fallback: 'Classic' },
+] as const)('conceals a locked $kind opened by a direct link, before and after progress loads', async reward => {
+  let finishRead!: (value: unknown) => void;
+  request.mockReturnValueOnce(new Promise(resolve => { finishRead = resolve; }));
+  const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  render(<RewardsProvider><RewardCollection initialReward={reward} /></RewardsProvider>);
+  expect(screen.queryByText(reward.name)).toBeNull();
+  expect(screen.queryByText(i18n.t('avatarRoles.mango'))).toBeNull();
+  const progress = {
+    total: 3, owned: [], unseen: [], catalog: [reward],
+    equipped: { avatarId: 'avatar-1', deckId: 'classic' },
+  };
+  await act(async () => finishRead(progress));
+  const mystery = screen.getByRole('button', { name: new RegExp('Mystery ' + reward.kind) });
+  expect(mystery).toBeDisabled();
+  expect(mystery).toHaveAccessibleName(expect.stringContaining(reward.games + ' games'));
+  expect(mystery.querySelector('[data-mode="locked"]')).toBeVisible();
+  mystery.focus();
+  expect(mystery).not.toHaveFocus();
+  fireEvent.click(mystery);
+  fireEvent.keyDown(mystery, { key: 'Enter' });
+  fireEvent.keyUp(mystery, { key: ' ' });
+  expect(screen.getByRole('region', { name: 'Preview ' + reward.fallback })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Preview ' + reward.name })).toBeNull();
+  expect(screen.queryByText(reward.name)).toBeNull();
+  expect(screen.queryByText(i18n.t('avatarRoles.mango'))).toBeNull();
+  expect(play).not.toHaveBeenCalled();
+  expect(request).toHaveBeenCalledTimes(1);
+
+  request.mockResolvedValueOnce({ ...progress, total: reward.games, owned: [reward.id] });
+  await act(async () => { window.dispatchEvent(new Event('online')); });
+  const earned = screen.getByRole('region', { name: 'Preview ' + reward.name });
+  expect(within(earned).getByRole('button', { name: 'Equip' })).toBeEnabled();
+  expect(play).not.toHaveBeenCalled();
+});
+
+it('lets a guest preview a reached avatar and sign in to claim it while the next avatar stays hidden', async () => {
+  mockGuest = true;
+  localStorage.setItem(receiptKeyPrefix + 'first', '1');
+  const sly = { id: 'avatar-13', kind: 'avatar' as const, games: 1 };
+  request.mockResolvedValueOnce([sly, { id: 'avatar-14', kind: 'avatar', games: 2 }]);
+  const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const select = jest.fn();
+  render(<RewardsProvider><RewardCollection initialReward={sly} onAvatar={select} /></RewardsProvider>);
+  await advance(0);
+  const preview = screen.getByRole('region', { name: 'Preview Sly' });
+  expect(within(preview).getByText(i18n.t('avatarRoles.sly'))).toBeVisible();
+  expect(within(preview).getByRole('button', { name: 'Sign in to equip' })).toBeVisible();
+  expect(within(preview).queryByRole('button', { name: 'Equip' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Preview Sly' }));
+  expect(play.mock.contexts.at(-1)).toHaveAttribute('src', '/sounds/table/en/sly/preview.mp3');
+  expect(screen.getByRole('button', { name: /Mystery avatar/ })).toBeDisabled();
+  expect(screen.queryByText('Mango')).toBeNull();
+  expect(select).not.toHaveBeenCalled();
 });
 
 it('retains a pending receipt during backoff and settles it when the backend recovers', async () => {

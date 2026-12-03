@@ -6,6 +6,7 @@ import { createServerClient } from '../../frontend/node_modules/@supabase/ssr';
 import { createClient } from '../../backend/node_modules/@supabase/supabase-js';
 import { parse } from '../../backend/node_modules/dotenv';
 import { Pool } from '../../backend/node_modules/pg';
+import en from '../../frontend/src/locales/en.json';
 import { buildHalfSuitMap } from '../../backend/src/game/halfSuits';
 import { createGameState, buildPersistedSnapshot } from '../../backend/src/game/gameState';
 import { findFrame, routeGameSocket, publicStateAt, type GameSocket, type Wire } from './helpers/gameWire';
@@ -562,17 +563,14 @@ test('combines two account games with three guest games and deals the equipped i
     await opponent.getByTestId('join-room-btn').click();
     await expect(page.getByTestId('lobby-player-count')).toHaveText(/^2\/6/);
     await opponent.getByText('Collection', { exact: true }).click();
-    const preview = await _previewReward(opponent, 'Monsoon Matchbox', 'Decks');
-    await expect(preview.getByText('0 of 10 games')).toBeVisible();
-    await expect(preview.locator('[style*="monsoon-matchbox-sevens"]')).toBeVisible();
-    for (const [id, name, games] of [
-      ['museum-of-small-disasters', 'Museum of Small Disasters', 25],
-      ['one-square-of-garden', 'One Square of Garden', 50],
-    ] as const) {
-      const item = await _previewReward(opponent, name, 'Decks');
-      await expect(item.getByText(`0 of ${games} games`)).toBeVisible();
-      await expect(item.locator(`[style*="${id}-sevens"]`)).toBeVisible();
-      await expect(item.getByRole('button', { name: 'Equip', exact: true })).toHaveCount(0);
+    await opponent.getByRole('button', { name: 'Decks', exact: true }).click();
+    const decks = opponent.getByRole('group', { name: 'Decks', exact: true });
+    await expect(opponent.getByRole('region', { name: 'Preview Classic' })).toBeVisible();
+    await expect(decks.getByRole('button', { name: /Mystery deck/ }).first()).toBeDisabled();
+    await expect(decks.locator('button:enabled')).toHaveCount(1);
+    await expect(decks.locator('[data-mode="locked"] > svg').first()).toBeVisible();
+    for (const name of ['Monsoon Matchbox', 'Museum of Small Disasters', 'One Square of Garden']) {
+      await expect(decks.getByText(name, { exact: true })).toHaveCount(0);
     }
     await page.getByTestId('start-game-btn').click();
     for (const connection of [wire, other])
@@ -708,12 +706,16 @@ test('unlocks Monsoon at ten and renders the same seven in each player’s equip
       clients.push({ id, context, page, wire: await routeGameSocket(page) });
       await page.goto('/settings');
       await page.getByText('Collection', { exact: true }).click();
-      const item = await _previewReward(page, 'Monsoon Matchbox', 'Decks');
-      await expect(item.locator('[style*="monsoon-matchbox-sevens"]')).toBeVisible();
       if (games === 8) {
-        await expect(item.getByText('8 of 10 games')).toBeVisible();
-        await expect(item.getByRole('button', { name: 'Equip', exact: true })).toHaveCount(0);
+        await page.getByRole('button', { name: 'Decks', exact: true }).click();
+        const decks = page.getByRole('group', { name: 'Decks', exact: true });
+        await expect(decks.getByRole('button', { name: 'Preview Last Train Home' })).toBeEnabled();
+        await expect(decks.getByRole('button', { name: /Mystery deck/ }).first()).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Preview Monsoon Matchbox' })).toHaveCount(0);
+        await expect(page.locator('[style*="monsoon-matchbox-sevens"]')).toHaveCount(0);
       } else {
+        const item = await _previewReward(page, 'Monsoon Matchbox', 'Decks');
+        await expect(item.locator('[style*="monsoon-matchbox-sevens"]')).toBeVisible();
         await expect(item.getByRole('button', { name: 'Equip', exact: true })).toBeVisible();
         const train = await _previewReward(page, 'Last Train Home', 'Decks');
         await train.getByRole('button', { name: 'Equip', exact: true }).click();
@@ -1006,20 +1008,26 @@ for (const [name, rewardId, milestone, introCreature] of [
           assignment: Object.fromEntries(hand.cards.map(card => [card, session.sessionId])) }));
         const headline = count < milestone ? 'One more game to unlock your next reward.'
           : milestone === 60 ? 'Congratulations! You’ve unlocked every reward.' : `Unlocked ${name}`;
-        if (count === milestone) {
-          const gift = guestPage.getByRole('dialog');
-          await gift.getByRole('button', { name: kind === 'Decks' ? 'Unwrap the deck' : 'Meet your avatar' }).click();
-          await expect(gift.getByRole('heading', { name, exact: true })).toBeVisible();
-          await gift.getByRole('button', { name: 'Collection' }).click();
-        } else {
+        if (count < milestone) {
+          await expect(guestPage.getByText(headline, { exact: true })).toBeVisible({ timeout: 15000 });
           await guestPage.getByText('Collection', { exact: true }).click();
-          await _previewReward(guestPage, name, kind);
+          await guestPage.getByRole('button', { name: kind, exact: true }).click();
+          const mystery = kind === 'Decks' ? 'Mystery deck' : 'Mystery avatar';
+          await expect(guestPage.getByRole('button', { name: `${mystery} ${milestone} games`, exact: true })).toBeDisabled();
+          await expect(guestPage.getByRole('region', { name: 'Preview ' + name, exact: true })).toHaveCount(0);
+          await expect(guestPage.getByRole('button', { name: 'Preview ' + name, exact: true })).toHaveCount(0);
+          continue;
         }
+        const gift = guestPage.getByRole('dialog');
+        await gift.getByRole('button', { name: kind === 'Decks' ? 'Unwrap the deck' : 'Meet your avatar' }).click();
+        await expect(gift.getByRole('heading', { name, exact: true })).toBeVisible();
+        await gift.getByRole('button', { name: 'Collection' }).click();
         await expect(guestPage.getByText(headline, { exact: true })).toBeVisible({ timeout: 15000 });
         const item = guestPage.getByRole('region', { name: 'Preview ' + name, exact: true });
         await expect(item.getByText(`${count} of ${milestone} games`)).toBeVisible();
         if (rewardId.startsWith('avatar-')) {
-          await expect(item.getByText(messages[introCreature + '/preview'], { exact: true })).toBeVisible();
+          await expect(item.getByText(en.avatarRoles[introCreature], { exact: true })).toBeVisible();
+          await expect(item.getByText(messages[introCreature + '/preview'], { exact: true })).toHaveCount(0);
           await expect(item.locator('iframe')).toHaveCount(0);
           await expect(item.locator('[data-creature="' + introCreature + '"]')).toBeVisible();
         } else {

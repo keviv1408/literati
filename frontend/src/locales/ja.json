@@ -197,6 +197,24 @@
     "beetle": "カブトムシ",
     "butterfly": "チョウ"
   },
+  "avatarRoles": {
+    "raccoon": "うさんくさい落とし物係",
+    "crab": "波止場の競り師",
+    "frog": "いつも眠そうな池の常連",
+    "octopus": "クローク係",
+    "toucan": "ラジオのパーソナリティー",
+    "elephant": "なんでも覚えている小さな賢者",
+    "kangaroo": "袋で荷物を届ける配達親子",
+    "penguin": "氷山ビストロの給仕係",
+    "spider": "絹専門の仕立て屋",
+    "gecko": "天井の科学者",
+    "beetle": "小さな重量挙げ選手",
+    "butterfly": "舞台俳優",
+    "sly": "口のうまいカード泥棒",
+    "mango": "早口のやり手商人",
+    "agent-hue": "潜入スパイ",
+    "sir-stretchalot": "首の長い紳士"
+  },
   "errors": {
     "generic": "エラーが発生しました。もう一度お試しください。",
     "codes": {

@@ -197,6 +197,24 @@
     "beetle": "Rhino beetle",
     "butterfly": "Butterfly"
   },
+  "avatarRoles": {
+    "raccoon": "Shifty lost-and-found clerk",
+    "crab": "Dockside auctioneer",
+    "frog": "Sleepy pond regular",
+    "octopus": "Coat-check attendant",
+    "toucan": "Radio host",
+    "elephant": "Old soul with a long memory",
+    "kangaroo": "Pouch couriers",
+    "penguin": "Iceberg bistro waiter",
+    "spider": "Silk tailor",
+    "gecko": "Ceiling scientist",
+    "beetle": "Tiny weightlifter",
+    "butterfly": "Stage actor",
+    "sly": "Smooth-talking card thief",
+    "mango": "Fast-talking wheeler-dealer",
+    "agent-hue": "Undercover spy",
+    "sir-stretchalot": "Long-necked gentleman"
+  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "codes": {
