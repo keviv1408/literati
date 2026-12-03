@@ -23,7 +23,7 @@ import React, {
   FormEvent,
   KeyboardEvent,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -125,13 +125,12 @@ function CreateRoomForm({
   const [error, setError] = useLocalizedMessage();
 
   // ── Focus management ───────────────────────────────────────────────────────
-  const firstRadioRef = useRef<HTMLInputElement>(null);
+  const selectedRadioRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    // Let animation settle before moving focus
-    const t = setTimeout(() => firstRadioRef.current?.focus(), 60);
-    return () => clearTimeout(t);
-  }, []);
+  useLayoutEffect(() => {
+    // Removing a focused room action sends keyboard focus back to the document.
+    if (document.activeElement === document.body) selectedRadioRef.current?.focus();
+  }, [children]);
 
   // ── Keyboard handling ──────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
@@ -245,7 +244,7 @@ function CreateRoomForm({
             </legend>
 
             <div className="grid grid-cols-2 gap-3" role="radiogroup">
-              {PLAYER_COUNT_OPTIONS.map((count, idx) => {
+              {PLAYER_COUNT_OPTIONS.map((count) => {
                 const isSelected = playerCount === count;
                 return (
                   <label
@@ -263,7 +262,8 @@ function CreateRoomForm({
                     `}
                   >
                     <input
-                      ref={idx === 0 ? firstRadioRef : undefined}
+                      autoFocus={isSelected}
+                      ref={isSelected ? selectedRadioRef : undefined}
                       type="radio"
                       name="playerCount"
                       value={count}

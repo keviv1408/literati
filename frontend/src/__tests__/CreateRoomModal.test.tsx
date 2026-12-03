@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -171,6 +172,30 @@ describe('CreateRoomModal — form phase', () => {
   it('closes when Cancel button is clicked', () => {
     const { onClose } = renderModal();
     fireEvent.click(screen.getByText('Cancel'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the selected player count focused when keyboard Retry disappears', async () => {
+    const user = userEvent.setup();
+    const onClose = jest.fn();
+    function Picker() {
+      const [checking, setChecking] = React.useState(false);
+      return (
+        <CreateRoomModal open displayName="TestPlayer" onClose={onClose} canCreate={false}
+          confirmLeaveSeat={false} onHostConflict={jest.fn()}>
+          {checking ? <p>Checking</p> : <button type="button" onClick={() => setChecking(true)}>Retry</button>}
+        </CreateRoomModal>
+      );
+    }
+    render(<Picker />);
+    const eightPlayers = screen.getByRole('radio', { name: '8 players' });
+    await user.click(eightPlayers);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(eightPlayers).toBeChecked();
+    expect(eightPlayers).toHaveFocus();
+    await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
