@@ -1739,7 +1739,7 @@ function attachRoomSocketServer(httpServer) {
     try {
       const gameServer = _getGameServer();
       if (gameServer && typeof gameServer.notifyRematchPlayerJoined === 'function') {
-        gameServer.notifyRematchPlayerJoined(roomCode, userId);
+        gameServer.notifyRematchPlayerJoined(roomCode, userId, guestSeat ? previousGuestId : undefined);
       }
     } catch (err) {
       // Non-fatal — gathering timer is best-effort

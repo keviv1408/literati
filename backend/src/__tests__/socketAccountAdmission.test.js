@@ -6,6 +6,8 @@ const WebSocket = require('ws');
 const { _setSupabaseClient } = require('../db/supabase');
 const game = require('../game/gameSocketServer');
 const store = require('../game/gameStore');
+const rematches = require('../game/pendingRematchStore');
+const guests = require('../sessions/guestSessionStore');
 const lobby = require('../ws/roomSocketServer');
 
 const CODE = 'ACCT01';
@@ -27,9 +29,10 @@ describe('signed-in socket admission through the Supabase SDK', () => {
   const clients = [];
   let roomServer, gameServer, port, held, authStatus, paths;
 
-  function _connect(route) {
+  function _connect(route, guestToken) {
     const code = route === 'room' ? 'LOBB01' : CODE;
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/${route}/${code}?token=test-account`);
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/${route}/${code}?token=test-account${guestToken ? '&resumeGuest=1' : ''}`);
+    if (guestToken) ws.once('open', () => ws.send(JSON.stringify({ guestToken })));
     clients.push(ws);
     const opened = once(ws, 'open');
     const closed = once(ws, 'close').then(([code]) => code);
@@ -99,6 +102,8 @@ describe('signed-in socket admission through the Supabase SDK', () => {
     game.cancelTurnTimer(CODE);
     game._clearAllSeatHolds();
     game._clearAllReconnectWindows();
+    game._clearAllRematchGatherings();
+    rematches.clearPendingRematch('LOBB01');
     lobby._resetRoomState();
     store._clearAll();
     jest.restoreAllMocks();
@@ -150,6 +155,18 @@ describe('signed-in socket admission through the Supabase SDK', () => {
     await abandoned.closed;
     expect(paths.filter(p => p === PROFILE)).toHaveLength(2);
     expect(current.ws.readyState).toBe(WebSocket.OPEN);
+  });
+
+  test('admitting an account with its invited guest token completes the lobby gathering', async () => {
+    const { session, token } = guests.createGuestSession('Guest');
+    const players = [{ playerId: session.sessionId, isGuest: true, isBot: false, teamId: 2, seatIndex: 1 }];
+    rematches.setPendingRematch('LOBB01', { players, playerCount: 6 });
+    game._startRematchGatheringCountdown('LOBB01', players);
+
+    const account = _connect('room', token);
+    expect((await account.admitted).userId).toBe(ACCOUNT);
+    expect(rematches.getPendingRematch('LOBB01').players).toMatchObject([{ playerId: ACCOUNT, teamId: 2 }]);
+    expect(game._rematchGatheringState.has('LOBB01')).toBe(false);
   });
 
   test('a late game Auth response cannot displace a newer confirmed account seat', async () => {

@@ -2763,12 +2763,19 @@ function _startRematchGatheringCountdown(roomCode, players) {
  *
  * @param {string} roomCode
  * @param {string} playerId — the userId from the room socket connection
+ * @param {string} [previousGuestId] verified guest seat claimed on this join
  */
-function notifyRematchPlayerJoined(roomCode, playerId) {
+function notifyRematchPlayerJoined(roomCode, playerId, previousGuestId) {
   const code  = roomCode.toUpperCase();
   const state = _rematchGatheringState.get(code);
   if (!state) return;
 
+  if (previousGuestId && state.expectedPlayerIds.includes(previousGuestId)) {
+    state.expectedPlayerIds = [...new Set(state.expectedPlayerIds.map(
+      id => id === previousGuestId ? playerId : id,
+    ))];
+    state.reconnectedIds.delete(previousGuestId);
+  }
   if (!state.expectedPlayerIds.includes(playerId)) return;
 
   state.reconnectedIds.add(playerId);
