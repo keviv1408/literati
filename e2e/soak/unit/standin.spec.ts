@@ -244,6 +244,29 @@ test('an unknown route is remembered', async () => {
   expect(unknown[0]).toContain('user_stats');
 });
 
+test('each game generation keeps the first captured recordings for its room', async () => {
+  const first = randomUUID(), rematch = randomUUID();
+  const { data: room, error } = await db.from('rooms').insert(_room('TAUNTS', {
+    status: 'in_progress', game_generation: first,
+  })).select('id').single();
+  expect(error).toBeNull();
+  const capture = (generation: string, recordings: object[]) => db.rpc('capture_game_taunts', {
+    p_room_id: room!.id, p_generation: generation, p_recordings: recordings,
+  });
+  const read = (generation: string) => db.from('game_taunt_snapshots').select('recordings')
+    .eq('room_id', room!.id).eq('generation', generation).maybeSingle();
+  const original = [{ playerId: randomUUID(), avatarId: 'avatar-3', customTaunts: { given: [], denied: [] } }];
+  expect((await capture(first, original)).data).toEqual(original);
+  expect((await capture(first, [])).data).toEqual(original);
+  expect((await read(first)).data).toEqual({ recordings: original });
+  expect((await db.from('rooms').update({ game_generation: rematch }).eq('id', room!.id)).error).toBeNull();
+  expect((await capture(rematch, [])).data).toEqual([]);
+  expect((await capture(first, original)).data).toBeNull();
+  expect((await read(first)).data).toBeNull();
+  expect((await read(rematch)).data).toEqual({ recordings: [] });
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
+});
+
 test('a journal can retry a move and compact the same history at completion', async () => {
   const generation = randomUUID();
   const room = await db.from('rooms').insert(_room('REPLAY', {

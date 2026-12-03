@@ -4,7 +4,7 @@ Signed-in players can generate 10 custom replies per UTC calendar month. They ca
 
 Each reply accepts 30 Unicode code points. Generate records it in English in the equipped character’s voice, checks the three-second duration limit, and publishes a versioned WAV. The editor clears the input after success and places a play button beside the saved text. “Add another line” opens an empty field for that outcome. Replaying, removing a line, and resubmitting the same saved text for the same character and outcome use no generations. Removing a line does not refund the original generation. Failed recordings leave the player’s monthly allowance intact. Save attempts are also limited to 12 per account per hour.
 
-Games load a shared snapshot at start. Matching English custom lines join the stock replies for that avatar and outcome. The game picks one line from that combined set for everyone at the table. Settings updates apply to the next game. Other locales use stock replies. Batch replies display the card and caption without playing reply audio. There are no synthesis calls during turns.
+After the opening deal is saved, the server loads the equipped recordings in the background. Players can use stock replies immediately. Custom lines join the English replies once the database confirms the snapshot for this game. After a restart, the server restores that snapshot even if someone has since edited their recordings. The game picks one line from the combined set for everyone at the table. Other locales use stock replies. Batch replies display the card and caption without playing reply audio. There are no synthesis calls during turns.
 
 ## Shared recording budget
 
@@ -14,6 +14,7 @@ The server replaces the hold with the provider’s reported `character-cost`, ro
 
 ## Release setup
 
+- Apply `20261203092355_game_taunt_snapshots.sql` before deploying the background loading change. It adds a private snapshot table and the function that saves recordings independently of game moves. The previous backend can run with this migration applied.
 - Migration `backend/supabase/migrations/20261129135105_custom_taunts.sql` was applied to the `literati` Supabase project through MCP on 2026-11-29. It creates server-managed quota/retirement tables, service-only RPCs, and the public `custom-taunts` media bucket. Other environments must apply it before deployment.
 - Apply `backend/supabase/migrations/20261203060000_taunt_recording_budget.sql` before rolling out the new backend. The shared ledger begins at migration time. The new backend requires a confirmed reservation before synthesis.
 - Apply `20261203063841_avatar_taunt_recordings.sql` before deploying the per-character backend and editor. It copies each current recording to the avatar that voiced it and reuses its WAV. Successful generations already made this UTC month count toward the new allowance of 10. Accounts that have already used 10 or more get a fresh allowance the following month. Previously overwritten recordings lack the metadata needed to restore their text and character.
