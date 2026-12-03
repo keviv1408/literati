@@ -9,12 +9,10 @@
 .home :is(a,button,input):focus-visible { outline: 2px solid var(--color-sage); outline-offset: 3px; }
 .mast, .hero, .guide, .footer { padding-inline: var(--gutter); }
 .mast {
-  --menu-paper: #f6ecd6;
-  --menu-ink: #17382d;
-  --menu-muted: #536456;
-  --menu-accent: #814725;
-  --menu-border: #d3b581;
-  --menu-hover: #ead9b6;
+  --menu-surface: #23463c;
+  --menu-muted: #d1dacf;
+  --menu-border: #719486;
+  --menu-hover: #2e5548;
   position: relative; min-height: 4.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem;
   padding-block: .5rem; border-bottom: 1px solid var(--line); background: var(--color-felt);
 }
@@ -30,16 +28,15 @@
 .profileButton:hover, .profileButton[aria-expanded='true'] { background: #28473d; border-color: var(--color-sage); }
 .profileButton svg { width: 1.35rem; height: 1.35rem; }
 .profilePanel {
-  --color-paper: var(--menu-ink);
   --color-paper-muted: var(--menu-muted);
-  --color-felt: #fff7e7;
+  --color-felt: #1a392f;
   --color-felt-hover: var(--menu-hover);
-  --color-sage: #927951;
+  --color-sage: var(--menu-border);
   position: absolute; z-index: 10; top: calc(100% + .5rem); right: 0;
   max-height: calc(100dvh - 5rem); overflow-y: auto;
   width: min(17rem, calc(100vw - 2 * var(--gutter))); padding: .75rem;
   border: 1px solid var(--menu-border); border-radius: .65rem;
-  color: var(--menu-ink); background: var(--menu-paper); color-scheme: light;
+  color: var(--color-paper); background: var(--menu-surface); color-scheme: dark;
   box-shadow: 0 .65rem 1.5rem #071a1770; overflow-wrap: anywhere; font-size: .875rem;
 }
 .guest { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
@@ -47,12 +44,12 @@
 .identity > div { display: grid; place-items: center; width: 2.75rem; flex-shrink: 0; }
 .identity svg { width: 1.35rem; height: 1.35rem; }
 .profilePanel > label + section { margin-top: .75rem; }
-.guest button { min-height: 2.75rem; color: var(--menu-accent); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.guest button { min-height: 2.75rem; color: var(--color-gold); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .profilePanel section button { min-height: 2.75rem; }
-.profilePanel :is(a, button, select):focus-visible { outline-color: var(--menu-accent); }
-.profilePanel .profileMute { color: var(--menu-ink); }
+.profilePanel :is(a, button, select):focus-visible { outline-color: var(--color-gold); }
+.profilePanel .profileMute { color: var(--color-paper); }
 .profileMute:hover { background: var(--menu-hover); }
-.profileMute[aria-pressed='true'], .profileMute :global(.menu-value) { color: var(--menu-accent); }
+.profileMute[aria-pressed='true'], .profileMute :global(.menu-value) { color: var(--color-gold); }
 .hero {
   isolation: isolate; position: relative; overflow: hidden; min-height: calc(100svh - 4.5rem);
   display: grid; grid-template-columns: .92fr 1.08fr; align-items: center;
