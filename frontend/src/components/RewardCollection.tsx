@@ -8,10 +8,10 @@ import type { RewardProgress } from '@/lib/api';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { DEFAULT_DECK } from '@/lib/cardDeck';
 import { t } from '@/lib/i18n';
-import { rewardName } from '@/lib/rewardNames';
+import { rewardName, trailRewardName } from '@/lib/rewardNames';
 import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
 import AccountControls from './AccountControls';
-import RewardArt, { LockIcon } from './RewardArt';
+import RewardArt from './RewardArt';
 import styles from './RewardCollection.module.css';
 
 type Props = {
@@ -52,13 +52,21 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
 
   const avatar = kind === 'avatar';
   const equipped = avatar ? progress?.equipped.avatarId : progress?.equipped.deckId ?? DEFAULT_DECK;
-  const ids = [...catalog.filter(row => row.kind === kind).map(row => row.id),
-    ...(avatar ? AVATAR_IDS : [DEFAULT_DECK])];
-  const id = preview || equipped || ids[0];
+  const starters = avatar ? AVATAR_IDS : [DEFAULT_DECK];
+  const choices = [
+    ...catalog.filter(row => row.kind === kind).map(row => ({
+      ...row, locked: progress ? !progress.owned.includes(row.id) : total < row.games,
+    })),
+    ...starters.map(id => ({ id, kind, games: 0, locked: false })),
+  ];
+  const available = choices.filter(choice => !choice.locked);
+  const selected = available.find(choice => choice.id === preview)
+    ?? available.find(choice => choice.id === equipped)
+    ?? available.find(choice => choice.id === roomAvatar)
+    ?? { id: starters[0], games: 0 };
+  const { id, games: required } = selected;
   const name = rewardName(id);
   const legendary = getLegendaryCreature(id);
-  const required = catalog.find(row => row.id === id)?.games ?? 0;
-  const owned = !!progress && (!required || progress.owned.includes(id));
   const wearing = equipped === id && (!avatar || !onAvatar || roomAvatar === id);
   const unavailable = avatar && !legendary && taken.includes(id);
 
@@ -102,7 +110,7 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
         <h3>{name}</h3>
         {avatar && <p>{t(`avatarRoles.${getAvatarCreature(id, '')}`)}</p>}
         {wearing ? <span className={styles.wearing}><span aria-hidden="true">✓ </span><span>{t('rewards.equipped')}</span></span>
-          : owned ? <button type="button" className={styles.equip} disabled={busy || unavailable}
+          : progress ? <button type="button" className={styles.equip} disabled={busy || unavailable}
               onClick={() => void _equip()}>{t(unavailable ? 'rewards.taken' : 'rewards.equip')}</button>
           : required > 0 && <span className={styles.progress}>
               {t('rewards.games', { completed: Math.min(total, required), count: required })}
@@ -113,19 +121,20 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
       </div>
     </section>
     <div className={styles.grid} role="group" aria-label={t(avatar ? 'rewards.avatars' : 'rewards.decks')}>
-      {ids.map(choice => {
-        const locked = catalog.some(row => row.id === choice) && !progress?.owned.includes(choice);
-        const label = rewardName(choice);
-        const active = choice === equipped && (!avatar || !onAvatar || roomAvatar === choice);
+      {choices.map(choice => {
+        const label = trailRewardName(choice, !choice.locked);
+        const active = !choice.locked && choice.id === equipped && (!avatar || !onAvatar || roomAvatar === choice.id);
         return (
-          <button type="button" key={choice} aria-pressed={id === choice}
-            aria-describedby={active || locked ? stateId + choice : undefined}
-            aria-label={t('rewards.preview', { name: label })} onClick={() => _preview(choice)}>
-            <div className={styles.thumb}><RewardArt id={choice} kind={kind} /></div>
+          <button type="button" key={choice.id} disabled={choice.locked} aria-pressed={id === choice.id}
+            aria-describedby={active ? stateId + choice.id : undefined}
+            aria-label={choice.locked ? undefined : t('rewards.preview', { name: label })}
+            onClick={() => _preview(choice.id)}>
+            <div className={styles.thumb}>
+              <RewardArt id={choice.id} kind={kind} mode={choice.locked ? 'locked' : 'thumbnail'} />
+            </div>
             <span>{label}</span>
-            {active
-              ? <small id={stateId + choice}><span aria-hidden="true">✓</span><span className="sr-only">{t('rewards.equipped')}</span></small>
-              : locked && <small id={stateId + choice}><LockIcon /><span className="sr-only">{t('rewards.locked')}</span></small>}
+            {choice.locked && <span className={styles.milestone}>{t('rewards.milestone', { count: choice.games })}</span>}
+            {active && <small id={stateId + choice.id}><span aria-hidden="true">✓</span><span className="sr-only">{t('rewards.equipped')}</span></small>}
           </button>
         );
       })}
