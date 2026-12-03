@@ -436,6 +436,7 @@ router.get('/game-summary/:roomCode', async (req, res) => {
 
     return res.status(200).json({
       roomCode: data.code,
+      matchDurationMs: gs.matchDurationMs ?? null,
       winner: gs.winner !== undefined ? gs.winner : null,
       tiebreakerWinner: gs.tiebreakerWinner !== undefined ? gs.tiebreakerWinner : null,
       scores: gs.scores || { team1: 0, team2: 0 },

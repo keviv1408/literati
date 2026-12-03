@@ -82,7 +82,7 @@ const BOT_TURN_DELAY_MS = MIN_BOT_DELAY_MS;
  * }} options
  * @returns {Object} A fresh GameState
  */
-function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true, voiceEnabled = false, generation }) {
+function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true, voiceEnabled = false, generation, hostPlayerId }) {
   // Sort seats by seatIndex to get a consistent player order.
   const sortedSeats = [...seats].sort((a, b) => a.seatIndex - b.seatIndex);
 
@@ -104,6 +104,8 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
   const gs = {
     roomCode,
     roomId,
+    hostPlayerId: hostPlayerId ?? sortedSeats.find(seat => !seat.isBot)?.playerId ?? null,
+    startedAt: Date.now(),
     variant,
     memoryHintsEnabled,
     voiceEnabled: enableVoice,
@@ -254,6 +256,7 @@ function serializePublicState(gs) {
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
     voiceEnabled:        gs.voiceEnabled === true,
     status:              gs.status,
+    ...(gs.matchDurationMs != null && { matchDurationMs: gs.matchDurationMs }),
     currentTurnPlayerId: gs.currentTurnPlayerId,
     ...(gs.askHandoff && { askHandoffFrom: gs.askHandoff.askerId }),
     scores:              { ...gs.scores },
@@ -390,6 +393,9 @@ function _restoreNestedMap(entries, castKey = String) {
  */
 function buildPersistedSnapshot(gs) {
   return {
+    hostPlayerId: gs.hostPlayerId,
+    ...(gs.startedAt != null && { startedAt: gs.startedAt }),
+    ...(gs.matchDurationMs != null && { matchDurationMs: gs.matchDurationMs }),
     ...(gs.rematchWindow && { rematchWindow: gs.rematchWindow }),
     variant:             gs.variant,
     playerCount:         gs.playerCount,
@@ -487,6 +493,9 @@ function restoreGameState(snapshot, roomCode, roomId, seatNames) {
   const gs = {
     roomCode,
     roomId,
+    hostPlayerId: snapshot.hostPlayerId ?? snapshot.players.find(seat => _isPlayerSeat(seat) && !seat.isBot)?.playerId ?? null,
+    startedAt: snapshot.startedAt,
+    matchDurationMs: snapshot.matchDurationMs,
     ...(snapshot.rematchWindow && { rematchWindow: snapshot.rematchWindow }),
     variant:             snapshot.variant,
     memoryHintsEnabled:  snapshot.memoryHintsEnabled ?? true,

@@ -14,6 +14,7 @@
  * batchCardIds?: string[] }
  * { type: 'declare_suit', halfSuitId: string, assignment: { [cardId]: playerId } }
  * { type: 'rematch_vote', vote: boolean } — cast after game_over
+ * { type: 'rematch_initiate', roundId: string } — host confirms the approved ballot
  * { type: 'partial_selection', flow: 'ask'|'declare', halfSuitId?: string,
  * cardId?: string, assignment?: { [cardId]: playerId } }
  * — fire-and-forget: active player reports wizard progress so the server
@@ -56,10 +57,10 @@
  * newTurnPlayerId, assignment }
  * { type: 'game_over', winner: 1|2|null, tiebreakerWinner, scores }
  * { type: 'rematch_vote_update', yesCount, noCount, totalCount, humanCount,
- * majority, majorityReached, majorityDeclined,
+ * roundId, hostPlayerId, expiresAt, majority, majorityReached, majorityDeclined,
  * votes, playerVotes }
  * { type: 'rematch_starting', roomCode }
- * — majority yes reached; new game created with same teams/seats; clients
+ * — host started a new game with the same teams/seats; clients
  * should clear post-game state and render the incoming game_init.
  * { type: 'rematch_declined', reason: 'timeout'|'majority_no'|'room_unavailable' }
  * { type: 'room_dissolved', reason: 'timeout'|'majority_no' }
@@ -128,7 +129,6 @@ const { checkpointRecoveredGame, gameGeneration } = require('./gameJournal');
 const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
 const { getSupabaseClient } = require('../db/supabase');
 const { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
-const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const {
   setGame,
@@ -190,7 +190,6 @@ const {
   clearRematch,
 } = require('./rematchStore');
 const {
-  setPendingRematch,
   clearPendingRematch: clearPendingRematchSettings,
 } = require('./pendingRematchStore');
 const {
@@ -200,30 +199,6 @@ const {
   clearRoom: clearDisconnectRoom,
 } = require('./disconnectStore');
 const timerService = require('./timerService');
-
-// ---------------------------------------------------------------------------
-// Room socket server — lazy-loaded to avoid circular dependency at startup
-// ---------------------------------------------------------------------------
-
-let _roomSocketServer = null;
-
-/**
- * Lazy-load the room socket server module.
- * Required to avoid circular dependency: roomSocketServer → gameSocketServer.
- * @returns {typeof import('../ws/roomSocketServer')|null}
- */
-function _getRoomSocketServer() {
-  if (!_roomSocketServer) {
-    try {
-      _roomSocketServer = require('../ws/roomSocketServer');
-    } catch {
-      // If the module is not yet available (e.g. during isolated unit tests),
-      // return null so callers can safely skip the call.
-      return null;
-    }
-  }
-  return _roomSocketServer;
-}
 
 // ---------------------------------------------------------------------------
 // Turn timer configuration
@@ -290,19 +265,7 @@ function _broadcastHeartbeat(wss) {
   for (const ws of wss.clients) sendFrame(ws, frame);
 }
 
-/**
- * How long players from the previous game have to reconnect to the room lobby
- * after the rematch vote reaches majority.
- *
- * When majority YES is reached the server broadcasts `rematch_start` and
- * immediately begins this 30-second gathering window. Players who rejoin
- * the room WS (/ws/room/<CODE>) within the window are marked as "back".
- * At expiry the rematch starts and the normal seat hold covers missing players.
- *
- * Live countdown state is broadcast as `rematch_gathering` events to ALL
- * game-socket connections (old page still open) AND to the new room-socket
- * connections as players arrive.
- */
+/** Rejoin window for the legacy lobby gathering. */
 const REMATCH_GATHER_TIMEOUT_MS = 30_000;
 
 /**
@@ -319,7 +282,7 @@ const REMATCH_GATHER_TIMEOUT_MS = 30_000;
  * }
  *
  * Lifecycle:
- * - Set: _startRematchGatheringCountdown (called in handleRematchVote when majority YES)
+ * - Set: _startRematchGatheringCountdown (legacy lobby gathering)
  * - Cleared: _cancelRematchGathering (called when countdown ends or all players rejoin)
  */
 const _rematchGatheringState = new Map();
@@ -582,6 +545,7 @@ function _moveDraft(gs) {
 
 async function _commitDraft(gs, changes) {
   if (gs.status === 'active' && changes.status === 'completed') {
+    if (gs.startedAt != null) changes.matchDurationMs = Math.max(0, Date.now() - gs.startedAt);
     changes.rematchWindow = { roundId: crypto.randomUUID(), expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS };
   }
   const draft = Object.assign(Object.create(gs), changes);
@@ -2527,21 +2491,29 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
 // Rematch vote handling
 // ---------------------------------------------------------------------------
 
-const _hostResetStatus = new WeakMap();
 const _closingVote = new WeakSet();
+
+function _releaseIdleRematch(gs) {
+  if (!gs?.rematchWindow?.approvedVotes || _startingRooms.has(gs.roomCode)) return;
+  if (getGame(gs.roomCode) !== gs || getRoomConnections(gs.roomCode).size) return;
+  clearRematch(gs.roomCode);
+  deleteGame(gs.roomCode);
+}
 
 function _openRematchVote(gs) {
   const window = gs.rematchWindow;
-  if (gs.status !== 'completed' || getGame(gs.roomCode) !== gs || _hostResetStatus.has(gs) || hasRematch(gs.roomCode)) return;
-  if (window && window.expiresAt <= Date.now()) return;
-  const summary = initRematch(gs.roomCode, gs.players, _handleRematchTimeout, {
+  if (gs.status !== 'completed' || getGame(gs.roomCode) !== gs || hasRematch(gs.roomCode)) return;
+  if (window && !window.approvedVotes && window.expiresAt <= Date.now()) return;
+  const players = gs.players.map(player => ({ ...player, isBot: _isOriginalBot(player) }));
+  const summary = initRematch(gs.roomCode, players, _handleRematchTimeout, {
+    hostPlayerId: gs.hostPlayerId,
     roomId: gs.roomId, variant: gs.variant, playerCount: gs.playerCount, ...window,
   });
   broadcastToGame(gs.roomCode, { type: 'rematch_vote_update', ...summary });
 }
 
 /**
- * Called when the 30-second rematch vote window expires without a majority yes.
+ * Called when the three-minute rematch vote window expires without a majority yes.
  * Broadcasts `rematch_declined` (so the vote panel can show the timeout reason),
  * cleans up all in-memory room state (game, partial selections, disconnect queue),
  * and then emits `room_dissolved` after a 3-second grace period so clients can
@@ -2570,167 +2542,6 @@ function _handleRematchTimeout(roomCode) {
   setTimeout(() => {
     broadcastToGame(roomCode, { type: 'room_dissolved', reason: 'timeout' });
   }, 3000);
-}
-
-async function _resetHostRematch(db, roomId, hostId) {
-  try {
-    const { data, error } = await withRoomVoiceColumn(includeVoice => db.from('rooms')
-      .update({ status: 'waiting', game_state: null, ...(includeVoice && { voice_enabled: false }) })
-      .eq('id', roomId).eq('status', 'completed').eq('is_matchmaking', false).eq('legacy_public_code', false).eq('host_user_id', hostId)
-      .select('id').maybeSingle());
-    if (error) throw error;
-    return data ? 'waiting' : null;
-  } catch (err) {
-    // A lost write response can leave the original room waiting with its vote still on screen.
-    console.error('[game-ws] Checking room after rematch reset failed:', err.message);
-    const { data, error } = await db.from('rooms').select('status')
-      .eq('id', roomId).eq('is_matchmaking', false).eq('legacy_public_code', false).eq('host_user_id', hostId).maybeSingle();
-    if (error) throw error;
-    return data?.status ?? null;
-  }
-}
-
-/**
- * Handle a `rematch_initiate` message from the host of a private room.
- *
- * Only the host of a non-matchmaking room may call this. The server
- * validates host identity and room type against Supabase, then
- * immediately triggers a rematch without requiring a majority vote:
- * 1. Clears the active vote (if any) to stop the auto-decline timer.
- * 2. Resets room status to 'waiting' and clears game_state in Supabase.
- * 3. Broadcasts `rematch_start` to all connected clients.
- *
- * Error codes sent back to the caller:
- * HOST_ONLY — sender is not the room's host_user_id
- * NOT_PRIVATE_ROOM — room is a matchmaking room (no host authority)
- * ROOM_NOT_FOUND — DB lookup failed
- * REMATCH_RESET_FAILED — Supabase update failed
- *
- * @param {string} roomCode
- * @param {string} playerId The calling player's ID (must equal host_user_id)
- * @param {import('ws').WebSocket|null} ws
- */
-async function handleRematchInitiate(roomCode, playerId, ws) {
-  const supabase = getSupabaseClient();
-  const gs = getGame(roomCode);
-
-  // Look up host_user_id and is_matchmaking from Supabase
-  let dbRoom;
-  try {
-    const { data, error } = await supabase
-      .from('rooms')
-      .select('id, status, host_user_id, is_matchmaking, legacy_public_code')
-      .eq('code', roomCode)
-      .single();
-    if (error || !data) throw error || new Error('Room not found');
-    dbRoom = data;
-  } catch (err) {
-    console.error('[game-ws] handleRematchInitiate: DB lookup failed:', err.message);
-    if (ws) sendJson(ws, { type: 'error', message: 'Room not found', code: 'ROOM_NOT_FOUND' });
-    return;
-  }
-
-  // Only the registered host of a private room may force a rematch
-  if (dbRoom.legacy_public_code) {
-    sendJson(ws, { type: 'error', message: 'Vote to play again with this table, or create a new private room.', code: 'PRIVATE_INVITE_REQUIRED' });
-    return;
-  }
-  if (dbRoom.is_matchmaking) {
-    if (ws) sendJson(ws, { type: 'error', message: 'Rematch initiation is only available in private rooms', code: 'NOT_PRIVATE_ROOM' });
-    return;
-  }
-  if (dbRoom.host_user_id !== playerId) {
-    if (ws) sendJson(ws, { type: 'error', message: 'Only the host can initiate a rematch', code: 'HOST_ONLY' });
-    return;
-  }
-
-  const failure = { type: 'error', message: 'Failed to reset room for rematch', code: 'REMATCH_RESET_FAILED' };
-  const sameGame = getGame(roomCode) === gs && (!gs || (gs.status === 'completed' && gs.roomId === dbRoom.id));
-  const previousReset = _hostResetStatus.get(gs);
-  const resuming = dbRoom.status === 'waiting' && previousReset === 'pending';
-  const canReset = dbRoom.status === 'completed' && previousReset !== 'unavailable';
-  if (!sameGame || _startingRooms.has(roomCode) || (!canReset && !resuming)) {
-    sendJson(ws, failure);
-    return;
-  }
-
-  _startingRooms.add(roomCode);
-  if (gs) _hostResetStatus.set(gs, 'pending');
-  clearRematch(roomCode);
-  let status;
-  try {
-    status = resuming ? 'waiting' : await _resetHostRematch(supabase, dbRoom.id, playerId);
-  } catch (err) {
-    console.error('[game-ws] Could not confirm the rematch reset:', err.message);
-  } finally {
-    _startingRooms.delete(roomCode);
-  }
-  if (getGame(roomCode) !== gs) return;
-  if (status !== 'waiting') {
-    if (gs && status === 'completed') {
-      _hostResetStatus.delete(gs);
-      _openRematchVote(gs);
-    } else {
-      if (gs && status !== undefined) _hostResetStatus.set(gs, 'unavailable');
-      broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
-    }
-    sendJson(ws, failure);
-    return;
-  }
-  if (gs) _hostResetStatus.delete(gs);
-
-  // ── Clone previous room settings into a pending rematch ─────
-  let previousSettings = null;
-  if (gs) {
-    previousSettings = {
-      players: gs.players.map((p) => ({
-        playerId:    p.playerId,
-        displayName: p.displayName,
-        avatarId:    p.avatarId ?? null,
-        teamId:      p.teamId,
-        seatIndex:   p.seatIndex,
-        isBot:       _isOriginalBot(p),
-        isGuest:     p.isGuest,
-        ...(p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
-      })),
-      variant:     gs.variant,
-      playerCount: gs.playerCount,
-    };
-    setPendingRematch(roomCode, previousSettings);
-    console.log(
-      `[game-ws] Pending rematch settings stored (host-initiated) for room ${roomCode}`
-    );
-  }
-
-  // Clean up stale runtime state from the finished game. The old game state
-  // is no longer needed (settings have been cloned into pendingRematchStore).
-  deleteGame(roomCode);
-  clearRoomPartialSelections(roomCode);
-  clearDisconnectRoom(roomCode);
-
-  const rematchStartPayload = { type: 'rematch_start', roomCode };
-  if (previousSettings) {
-    rematchStartPayload.previousTeams = previousSettings.players.map((p) => ({
-      playerId:  p.playerId,
-      teamId:    p.teamId,
-      seatIndex: p.seatIndex,
-      isBot:     p.isBot,
-    }));
-    rematchStartPayload.variant     = previousSettings.variant;
-    rematchStartPayload.playerCount = previousSettings.playerCount;
-  }
-
-  const roomWS = _getRoomSocketServer();
-  // A read started before the reset can still report the previous game as completed.
-  roomWS?.closePendingRoomLookup(roomCode, 4500, 'Lobby reopened for rematch');
-  console.log(`[game-ws] Host ${playerId} initiated rematch for room ${roomCode}`);
-  broadcastToGame(roomCode, rematchStartPayload);
-  // Start 30-second gathering countdown to track reconnecting players.
-  if (gs) { _startRematchGatheringCountdown(roomCode, gs.players); }
-
-  if (roomWS && typeof roomWS.startRematchBotFillTimer === 'function') {
-    roomWS.startRematchBotFillTimer(roomCode);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2916,8 +2727,7 @@ function notifyRematchPlayerJoined(roomCode, playerId) {
 
 /**
  * Handle a `rematch_vote` message from a human player.
- * Casts the vote, broadcasts the updated tally, and if majority is reached
- * triggers the rematch by resetting the room back to 'waiting' status.
+ * Stores the final ballot before allowing the host to start a new deal.
  *
  * @param {string} roomCode
  * @param {string} playerId
@@ -2932,26 +2742,33 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
     return;
   }
 
+  if (getVoteSummary(roomCode)?.majorityReached) return;
   const summary = castVote(roomCode, playerId, vote);
   if (!summary) {
     if (ws) sendJson(ws, { type: 'error', message: 'Could not cast vote', code: 'VOTE_FAILED' });
     return;
   }
 
-  if (summary.majorityDeclined && gs?.rematchWindow) {
+  if ((summary.majorityReached || summary.majorityDeclined) && gs?.rematchWindow) {
     _closingVote.add(gs);
     try {
-      const { error } = await getSupabaseClient().rpc('close_game_rematch', {
-        p_room_id: gs.roomId, p_round_id: summary.roundId,
-      });
-      if (error) throw error;
-      _closingVote.delete(gs);
+      const args = { p_room_id: gs.roomId, p_round_id: summary.roundId };
+      const result = summary.majorityReached
+        ? await getSupabaseClient().rpc('approve_game_rematch', { ...args, p_votes: summary.votes })
+        : await getSupabaseClient().rpc('close_game_rematch', args);
+      if (result.error || result.data === false) throw result.error ?? new Error('Rematch window changed');
       if (getGame(roomCode) !== gs || getVoteSummary(roomCode)?.roundId !== summary.roundId) return;
-      delete gs.rematchWindow;
+      if (summary.majorityReached) gs.rematchWindow.approvedVotes = summary.votes;
+      else delete gs.rematchWindow;
     } catch (err) {
-      console.error('[game-ws] Failed to close rematch vote:', err.message);
-      sendJson(ws, { type: 'error', code: 'VOTE_FAILED', message: 'Could not confirm the final vote.' });
+      console.error('[game-ws] Failed to confirm rematch vote:', err.message);
+      if (getGame(roomCode) === gs) {
+        clearRematch(roomCode);
+        _evictForRecovery(roomCode, gs);
+      }
       return;
+    } finally {
+      _closingVote.delete(gs);
     }
   }
 
@@ -2961,113 +2778,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
     ...summary,
   });
 
-  if (vote && summary.majorityReached) {
-    // ── Rematch room creation preserving teams and seat order ─────
-    // getRematchGameConfig must be called BEFORE clearRematch destroys the store.
-    const config = getRematchGameConfig(roomCode);
-
-    // Clear rematch vote state (stops the timeout timer).
-    clearRematch(roomCode);
-
-    // Build the seat list. Prefer the config from the rematch store (captured
-    // at game-over time) and fall back to the live game state if needed.
-    const finishedGs = getGame(roomCode);
-    const sourcePlayers = config?.players ?? finishedGs?.players ?? [];
-    const seats = sourcePlayers.map((p) => ({
-      seatIndex:   p.seatIndex,
-      playerId:    p.playerId,
-      displayName: p.displayName,
-      avatarId:    p.avatarId ?? null,
-      teamId:      p.teamId,
-      isBot:       _isOriginalBot(p),
-      isGuest:     p.isGuest,
-      ...(p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
-    }));
-
-    const rematchRoomId      = config?.roomId      ?? finishedGs?.roomId;
-    const rematchVariant     = config?.variant     ?? finishedGs?.variant;
-    const rematchPlayerCount = config?.playerCount ?? finishedGs?.playerCount;
-
-    if (!rematchRoomId || !rematchVariant || !rematchPlayerCount || seats.length === 0) {
-      console.error(
-        `[game-ws] Cannot create rematch game for room ${roomCode}: ` +
-        `missing config (roomId=${rematchRoomId}, variant=${rematchVariant}, ` +
-        `playerCount=${rematchPlayerCount}, seats=${seats.length})`
-      );
-      broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
-      return;
-    }
-
-    if (_startingRooms.has(roomCode)) {
-      broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
-      return;
-    }
-    _startingRooms.add(roomCode);
-    const supabase = getSupabaseClient();
-    let claimed = false;
-    try {
-      claimed = await _claimRoomStart(supabase, roomCode, 'completed');
-      if (getGame(roomCode) !== finishedGs) {
-        if (claimed) await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
-        return;
-      }
-      if (!claimed) {
-        broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
-        return;
-      }
-      clearRoomPartialSelections(roomCode);
-      clearDisconnectRoom(roomCode);
-      // Spin up a new game instance with the same team assignments and seat
-      // positions — cards are freshly dealt but player identities, teams, and
-      // seat indices are preserved exactly.
-      const newGs = await startGame({
-        roomCode,
-        roomId:      rematchRoomId,
-        generation:  claimed.game_start_id,
-        variant:     rematchVariant,
-        memoryHintsEnabled: claimed.memory_hints_enabled,
-        voiceEnabled: finishedGs?.voiceEnabled === true && claimed.voice_enabled === true,
-        playerCount: rematchPlayerCount,
-        seats: await rematchPreferences(supabase, seats, summary.roundId),
-      }, supabase);
-
-      console.log(
-        `[game-ws] Rematch game created for room ${roomCode} — ` +
-        `${seats.length} players, variant=${rematchVariant}`
-      );
-
-      // ── Broadcast rematch_starting to ALL connections ─────────────────────
-      // Signals that a new game has been spun up; clients should clear the
-      // post-game screen and prepare for the incoming game_init messages.
-      broadcastToGame(roomCode, { type: 'rematch_starting', roomCode });
-
-      // ── Send personalised game_init to every connected player ───
-      // We reuse the existing open connections — no page reload required.
-      const connections = getRoomConnections(roomCode);
-      for (const [pid, connWs] of connections) {
-        if (newGs.players.some(player => player.playerId === pid)) sendGameInit(newGs, pid, connWs);
-        else closeWithNotice(connWs, 4003, 'Player not in game');
-      }
-
-      // Schedule bot turns and the first human turn timer for the new game.
-      scheduleBotTurnIfNeeded(newGs);
-      scheduleTurnTimerIfNeeded(newGs);
-    } catch (err) {
-      if (claimed) {
-        await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
-        _evictForRecovery(roomCode, finishedGs);
-      } else if (finishedGs && getGame(roomCode) === finishedGs) {
-        _openRematchVote(finishedGs);
-      }
-      console.error('[game-ws] Failed to create rematch game:', err.message);
-      if (ws) sendJson(ws, { type: 'error', code: 'REMATCH_START_FAILED', message: 'Could not start the rematch.' });
-    } finally {
-      _startingRooms.delete(roomCode);
-    }
-
-    return;
-  }
-
+  if (summary.majorityReached) _releaseIdleRematch(gs);
   if (summary.majorityDeclined) {
     clearRematch(roomCode);
     clearPendingRematchSettings(roomCode);
@@ -3082,6 +2793,118 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
     setTimeout(() => {
       broadcastToGame(roomCode, { type: 'room_dissolved', reason: 'majority_no' });
     }, 3000);
+  }
+}
+
+async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
+  const summary = getVoteSummary(roomCode);
+  if (!summary?.majorityReached || summary.roundId !== roundId || _closingVote.has(getGame(roomCode))) {
+    sendJson(ws, { type: 'error', code: 'REMATCH_NOT_READY', message: 'The rematch needs a majority vote.' });
+    return;
+  }
+  if (summary.hostPlayerId !== playerId) {
+    sendJson(ws, { type: 'error', code: 'HOST_ONLY', message: 'Only the host can start the game' });
+    return;
+  }
+  if (_startingRooms.has(roomCode)) return;
+  const config = getRematchGameConfig(roomCode);
+
+  // Build the seat list. Prefer the config from the rematch store (captured
+  // at game-over time) and fall back to the live game state if needed.
+  const finishedGs = getGame(roomCode);
+  const sourcePlayers = config?.players ?? finishedGs?.players ?? [];
+  const seats = sourcePlayers.map((p) => ({
+    seatIndex:   p.seatIndex,
+    playerId:    p.playerId,
+    displayName: p.displayName,
+    avatarId:    p.avatarId ?? null,
+    teamId:      p.teamId,
+    isBot:       _isOriginalBot(p),
+    isGuest:     p.isGuest,
+    ...(p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
+  }));
+
+  const rematchRoomId      = config?.roomId      ?? finishedGs?.roomId;
+  const rematchVariant     = config?.variant     ?? finishedGs?.variant;
+  const rematchPlayerCount = config?.playerCount ?? finishedGs?.playerCount;
+
+  if (!finishedGs || !rematchRoomId || !rematchVariant || !rematchPlayerCount || seats.length === 0) {
+    console.error(
+      `[game-ws] Cannot create rematch game for room ${roomCode}: ` +
+      `missing config (roomId=${rematchRoomId}, variant=${rematchVariant}, ` +
+      `playerCount=${rematchPlayerCount}, seats=${seats.length})`
+    );
+    broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
+    return;
+  }
+
+  _startingRooms.add(roomCode);
+  const supabase = getSupabaseClient();
+  let claimed = false;
+  try {
+    claimed = await _claimRoomStart(supabase, roomCode, 'completed', 'game_generation', gameGeneration(finishedGs));
+    if (getGame(roomCode) !== finishedGs) {
+      if (claimed) await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
+      return;
+    }
+    if (!claimed) {
+      clearRematch(roomCode);
+      broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
+      return;
+    }
+    clearRoomPartialSelections(roomCode);
+    clearDisconnectRoom(roomCode);
+    // Spin up a new game instance with the same team assignments and seat
+    // positions — cards are freshly dealt but player identities, teams, and
+    // seat indices are preserved exactly.
+    const newGs = await startGame({
+      roomCode,
+      hostPlayerId: finishedGs.hostPlayerId,
+      roomId:      rematchRoomId,
+      generation:  claimed.game_start_id,
+      variant:     rematchVariant,
+      memoryHintsEnabled: claimed.memory_hints_enabled,
+      voiceEnabled: finishedGs?.voiceEnabled === true && claimed.voice_enabled === true,
+      playerCount: rematchPlayerCount,
+      seats: await rematchPreferences(supabase, seats, summary.roundId),
+    }, supabase);
+
+    console.log(
+      `[game-ws] Rematch game created for room ${roomCode} — ` +
+      `${seats.length} players, variant=${rematchVariant}`
+    );
+
+    clearRematch(roomCode);
+
+    // ── Broadcast rematch_starting to ALL connections ─────────────────────
+    // Signals that a new game has been spun up; clients should clear the
+    // post-game screen and prepare for the incoming game_init messages.
+    broadcastToGame(roomCode, { type: 'rematch_starting', roomCode });
+
+    // ── Send personalised game_init to every connected player ───
+    // We reuse the existing open connections — no page reload required.
+    const connections = getRoomConnections(roomCode);
+    for (const [pid, connWs] of connections) {
+      if (newGs.players.some(player => player.playerId === pid)) sendGameInit(newGs, pid, connWs);
+      else closeWithNotice(connWs, 4003, 'Player not in game');
+    }
+
+    // Schedule bot turns and the first human turn timer for the new game.
+    scheduleBotTurnIfNeeded(newGs);
+    scheduleTurnTimerIfNeeded(newGs);
+  } catch (err) {
+    if (claimed) {
+      await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
+      if (getGame(roomCode) === finishedGs) {
+        clearRematch(roomCode);
+        _evictForRecovery(roomCode, finishedGs);
+      }
+    }
+    console.error('[game-ws] Failed to create rematch game:', err.message);
+    if (ws) sendJson(ws, { type: 'error', code: 'REMATCH_START_FAILED', message: 'Could not start the rematch.' });
+  } finally {
+    _startingRooms.delete(roomCode);
+    _releaseIdleRematch(finishedGs);
   }
 }
 
@@ -3292,7 +3115,7 @@ function attachGameSocketServer(httpServer) {
         const supabase = getSupabaseClient();
         const { data: room, error } = await readForSocket(ws, signal => {
           const readRoom = () => withReadSignal(signal, () => supabase.from('rooms')
-            .select(`id, status, ${GAME_SNAPSHOT_FIELDS}`).eq('code', roomCode).maybeSingle());
+            .select(`id, status, host_user_id, host_guest_id, ${GAME_SNAPSHOT_FIELDS}`).eq('code', roomCode).maybeSingle());
           return readRoomWithStartRecovery(supabase, readRoom, signal);
         });
         if (ws.readyState !== 1) return;
@@ -3331,6 +3154,7 @@ function attachGameSocketServer(httpServer) {
           gs = getGame(roomCode);
           if (!gs) {
             const snapshot = readGameSnapshot(room);
+            snapshot.hostPlayerId ??= room.host_user_id ?? room.host_guest_id;
             if (!findReturningSeat(snapshot.players, playerId, user.isGuest && guestRecoveryKey)) {
               sendJson(ws, { type: 'error', code: 'PLAYER_NOT_IN_GAME', message: 'You are not a player in this game' });
               closeWithNotice(ws, 4003, 'Player not in game');
@@ -3475,11 +3299,17 @@ function attachGameSocketServer(httpServer) {
 
     // Send game init to this player
     sendGameInit(gs, playerId, ws);
-    if (gs.status === 'completed' && !playerInGame.isBot) {
+    if (gs.status === 'completed' && !_isOriginalBot(playerInGame)) {
       if (playerInGame.isGuest) _deliverRewards(gs,new Map([[playerId,ws]]));
       const summary = getVoteSummary(roomCode);
-      if (summary) sendJson(ws, { type: 'rematch_vote_update', ...summary });
-      else if (gs.rematchWindow && !_startingRooms.has(roomCode)) _openRematchVote(gs);
+      if (summary && !_closingVote.has(gs)) sendJson(ws, { type: 'rematch_vote_update', ...summary });
+      else if (!summary && gs.rematchWindow && !_startingRooms.has(roomCode)) {
+        if (!gs.rematchWindow.approvedVotes && gs.rematchWindow.expiresAt <= Date.now()) {
+          sendJson(ws, { type: 'rematch_declined', reason: 'timeout' });
+        } else {
+          _openRematchVote(gs);
+        }
+      }
     }
 
     // ── Notify a reclaim-queued player that they are waiting ──────
@@ -3597,11 +3427,7 @@ function attachGameSocketServer(httpServer) {
         }
 
         case 'rematch_initiate': {
-          // ── Host-only rematch initiation for private rooms ───────
-          // Only the registered host of a non-matchmaking room may send this.
-          // Bypasses the vote window and immediately triggers rematch_start.
-          // The server validates host identity and room type via DB lookup.
-          await handleRematchInitiate(roomCode, playerId, ws);
+          await handleRematchInitiate(roomCode, playerId, msg.roundId, ws);
           break;
         }
 
@@ -3731,6 +3557,7 @@ function attachGameSocketServer(httpServer) {
       // Only human players in active games get a seat hold.
 
       const currentGs = getGame(roomCode);
+      _releaseIdleRematch(currentGs);
       if (currentGs && currentGs.status === 'active') {
         const player = currentGs.players.find((p) => p.playerId === playerId);
         if (player && !player.isBot) {

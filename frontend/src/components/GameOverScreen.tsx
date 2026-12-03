@@ -110,6 +110,7 @@ export interface PlayerDeclarationStats {
 
 export interface GameOverScreenProps {
   children?: React.ReactNode;
+  matchDurationMs?: number | null;
   winner: 1 | 2 | null;
   tiebreakerWinner: 1 | 2 | null;
   scores: { team1: number; team2: number };
@@ -211,6 +212,7 @@ export function computePlayerStats(
 
 export default function GameOverScreen({
   children,
+  matchDurationMs,
   winner,
   tiebreakerWinner,
   scores,
@@ -275,6 +277,7 @@ export default function GameOverScreen({
     return result;
   }, [playerSummaries, players]);
 
+  const seconds = matchDurationMs == null ? null : Math.floor(matchDurationMs / 1000);
   const tiedAtFour = scores.team1 === 4 && scores.team2 === 4;
   const winningTeam = tiedAtFour ? tiebreakerWinner ?? winner ?? declaredMap.get(TIEBREAKER_HALF_SUIT) ?? null : winner;
   const onHighDiamonds = tiedAtFour && winningTeam !== null;
@@ -332,6 +335,12 @@ export default function GameOverScreen({
           </span>
         </div>
       </section>
+
+      {seconds != null && (
+        <p className="text-sm tabular-nums text-slate-300">
+          {t('results.matchDuration', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })}
+        </p>
+      )}
 
       {children}
 

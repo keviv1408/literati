@@ -112,9 +112,13 @@ async function enter(page: Page, wire: Wire, code: string) {
   return wire.sockets.at(-1)!;
 }
 
-async function playRematch(first: GameSocket, second: GameSocket) {
+async function playRematch(first: GameSocket, second: GameSocket, host: Page, other: Page) {
   const initCount = first.frames.filter((frame) => frame.msg.type === 'game_init').length;
-  first.server!.send(JSON.stringify({ type: 'rematch_vote', vote: true }));
+  await host.getByTestId('rematch-yes-btn').click();
+  await expect(other.getByText('Waiting for the host to start.')).toBeVisible();
+  await expect(other.getByRole('button', { name: 'Start Rematch' })).toHaveCount(0);
+  expect(first.frames.filter(frame => frame.msg.type === 'game_init')).toHaveLength(initCount);
+  await host.getByRole('button', { name: 'Start Rematch' }).click();
   await expect
     .poll(() => first.frames.filter((frame) => frame.msg.type === 'game_init').length)
     .toBeGreaterThan(initCount);
@@ -403,7 +407,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
         await expect(trail.locator('strong')).toHaveText(['Impossible Hotel', 'Mystery deck', 'Mystery avatar']);
       }
       if (n === 4) {
-        await playRematch(socket, observer);
+        await playRematch(socket, observer, page, opponent);
         await expect
           .poll(() =>
             page.evaluate(
@@ -661,7 +665,8 @@ test('keeps the room avatar until the owner explicitly equips Sly on results', a
         await owner.page.getByRole('button', { name: 'Equip Sly', exact: true }).click();
         expect((await saved).ok()).toBe(true);
       }
-      sock.server!.send(JSON.stringify({ type: 'rematch_vote', vote: true }));
+      await owner.page.getByTestId('rematch-yes-btn').click();
+      await owner.page.getByRole('button', { name: 'Start Rematch' }).click();
       await expect.poll(() => sock.frames.filter(f => f.msg.type === 'game_init').length).toBe(2);
       const rematch = sock.frames.findLast(f => f.msg.type === 'game_init')!.msg;
       expect(rematch.players.find((p: { playerId: string }) => p.playerId === owner.id).avatarId).toBe(equipOnResults ? 'avatar-13' : 'avatar-8');

@@ -286,6 +286,9 @@ test('a journal can retry a move and compact the same history at completion', as
     status: 'completed', game_sequence: 2, checkpoint_sequence: 2, game_state: final.p_checkpoint, game_updates: [],
   });
   const close = { p_room_id: room.data!.id, p_round_id: final.p_checkpoint.rematchWindow.roundId };
+  const votes = { [guest]: true };
+  expect((await db.rpc('approve_game_rematch', { ...close, p_votes: votes })).data).toBe(true);
+  expect((await read()).data!.game_state.rematchWindow.approvedVotes).toEqual(votes);
   expect((await db.rpc('close_game_rematch', close)).data).toBe(true);
   expect((await db.rpc('close_game_rematch', close)).data).toBe(false);
   expect((await read()).data!.game_state).not.toHaveProperty('rematchWindow');

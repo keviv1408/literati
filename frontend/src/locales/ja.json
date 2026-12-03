@@ -251,7 +251,8 @@
       "TEAM_BALANCE_VIOLATION": "両チームの人数を調整してください。",
       "TEAM_IMBALANCED": "対局を始める前に、両チームの人数を調整してください。",
       "TOO_MANY_PLAYERS": "このルームの定員を超えています。",
-      "PRIVATE_INVITE_REQUIRED": "このテーブルでもう一度遊ぶには再戦に投票するか、新しいプライベートルームを作成してください。"
+      "PRIVATE_INVITE_REQUIRED": "このテーブルでもう一度遊ぶには再戦に投票するか、新しいプライベートルームを作成してください。",
+      "REMATCH_NOT_READY": "再戦には過半数の賛成が必要です。"
     },
     "legacy": {
       "gameIsNotActive": "対局中ではありません。",
@@ -1192,7 +1193,10 @@
     "no": "👎 反対",
     "tally": "{{totalCount}}人中{{yesCount}}人が賛成（成立には{{majority}}人必要）",
     "secondsRemaining_one": "残り{{count}}秒",
-    "secondsRemaining_other": "残り{{count}}秒"
+    "secondsRemaining_other": "残り{{count}}秒",
+    "approved": "再戦が決まりました",
+    "start": "再戦を開始",
+    "waitingForHost": "ホストが再戦を始めるのを待っています。"
   },
   "profile": {
     "retry": "少し待ってから、もう一度お試しください。",
@@ -1290,7 +1294,8 @@
     "askCount_one": "要求{{count}}回",
     "askCount_other": "要求{{count}}回",
     "cardCount_one": "{{count}}枚獲得",
-    "cardCount_other": "{{count}}枚獲得"
+    "cardCount_other": "{{count}}枚獲得",
+    "matchDuration": "対戦時間：{{minutes}}分{{seconds}}秒"
   },
   "taunts": {
     "title": "カスタムセリフ",

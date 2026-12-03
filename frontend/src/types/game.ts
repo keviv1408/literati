@@ -87,6 +87,7 @@ export const DEFAULT_BOT_DELAY_MS = MIN_BOT_DELAY_MS;
 
 /** Public game state broadcast to all players. */
 export interface PublicGameState {
+  matchDurationMs?: number;
   memoryHintsEnabled?: boolean;
   voiceEnabled?: boolean;
   status: 'active' | 'completed' | 'abandoned';
@@ -264,6 +265,7 @@ export interface GameSummaryPlayer {
 
 /** Completed-game summary payload returned by the stats API. */
 export interface GameSummaryResponse {
+  matchDurationMs?: number | null;
   roomCode: string;
   winner: 1 | 2 | null;
   tiebreakerWinner: 1 | 2 | null;
@@ -285,6 +287,7 @@ export interface PlayerVoteRecord {
 /** Rematch vote tally broadcast after every vote cast (including bot auto-votes). */
 export interface RematchVoteUpdatePayload {
   type: 'rematch_vote_update';
+  hostPlayerId?: string | null;
   roundId?: string;
   expiresAt?: number;
   yesCount: number;
@@ -310,7 +313,7 @@ export interface RematchPreviousTeamEntry {
 }
 
 /**
- * Broadcast when a majority of players (including bots) voted yes.
+ * Legacy broadcast for a rematch that reopened the lobby.
  *
  * Includes cloned settings from the finished game so the
  * lobby page can immediately show the correct teams, variant, and settings
@@ -328,7 +331,7 @@ export interface RematchStartPayload {
 }
 
 /**
- * Broadcast when majority yes is reached and a new game has been created
+ * Broadcast after the host starts the approved rematch and the game is created
  * server-side with the same team assignments and seat order.
  *
  * After receiving this event clients should clear any post-game UI state.

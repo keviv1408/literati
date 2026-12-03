@@ -1,11 +1,11 @@
 'use strict';
 
 /**
- * Unit tests for 30-second rematch vote timer and room dissolution.
+ * Unit tests for three-minute rematch vote timer and room dissolution.
  *
  * Coverage:
  * REMATCH_VOTE_TIMEOUT_MS constant:
- * 1. Timer is exactly 30 seconds (30_000 ms)
+ * 1. Timer is exactly three minutes (180_000 ms)
  *
  * _handleRematchTimeout (room dissolution on timer expiry):
  * 2. Broadcasts `rematch_declined` with reason 'timeout'
@@ -16,7 +16,7 @@
  * 7. `room_dissolved` is NOT broadcast before the 3-second delay elapses
  *
  * rematchStore timer integration:
- * 8. onTimeout callback fires exactly at REMATCH_VOTE_TIMEOUT_MS (30 s)
+ * 8. onTimeout callback fires exactly at REMATCH_VOTE_TIMEOUT_MS (three minutes)
  * 9. onTimeout does NOT fire before REMATCH_VOTE_TIMEOUT_MS elapses
  * 10. If clearRematch is called before expiry, onTimeout never fires
  *
@@ -75,7 +75,7 @@ jest.mock('../game/botLogic', () => ({
 // ---------------------------------------------------------------------------
 
 const {
-  _handleRematchTimeout, handleRematchVote, _openRematchVote, _clearAllSeatHolds, _clearAllReconnectWindows, SEAT_HOLD_MS,
+  _handleRematchTimeout, handleRematchVote, handleRematchInitiate, _openRematchVote, _clearAllSeatHolds, _clearAllReconnectWindows, SEAT_HOLD_MS,
 } = require('../game/gameSocketServer');
 
 const {
@@ -101,6 +101,7 @@ const {
 
 const {
   initRematch,
+  getVoteSummary,
   hasRematch,
   clearRematch,
   REMATCH_VOTE_TIMEOUT_MS,
@@ -179,27 +180,29 @@ it('discards late stats completion from a previous game', () => {
   expect(hasRematch('ABC123')).toBe(false);
 });
 
-it('starts a new vote round after a failed claim and deals when the same humans vote again', async () => {
+it('keeps the ballot ready when the host retries a failed start claim', async () => {
   const gs = makeGame('ABC123');
   gs.status = 'completed';
   setGame(gs.roomCode, gs);
   const messages = [];
   registerConnection(gs.roomCode, 'p1', { readyState: 1, send: json => messages.push(JSON.parse(json)) });
   _openRematchVote(gs);
-  const firstRound = messages[0];
-  jest.advanceTimersByTime(10_000);
-  mockClaim.mockResolvedValueOnce({ error: new Error('write timeout') });
   for (const id of ['p1', 'p2', 'p3', 'p4']) await handleRematchVote(gs.roomCode, id, true);
-  expect(messages.at(-1)).toMatchObject({
-    type: 'rematch_vote_update', yesCount: 0, roundId: expect.any(String), expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS,
-  });
-  expect(messages.at(-1).roundId).not.toBe(firstRound.roundId);
-  expect(messages[4].roundId).toBe(firstRound.roundId);
+  const approved = messages.at(-1);
+  expect(approved).toMatchObject({ type: 'rematch_vote_update', majorityReached: true });
+  expect(getGame(gs.roomCode)).toBe(gs);
+  mockClaim.mockResolvedValueOnce({ error: new Error('write timeout') });
+  await handleRematchInitiate(gs.roomCode, 'p1', approved.roundId);
+  jest.advanceTimersByTime(REMATCH_VOTE_TIMEOUT_MS + 1);
+  expect(getVoteSummary(gs.roomCode)).toMatchObject({ roundId: approved.roundId, yesCount: 4 });
 
   mockClaim.mockResolvedValueOnce({ data: { code: gs.roomCode } });
-  for (const id of ['p1', 'p2', 'p3', 'p4']) await handleRematchVote(gs.roomCode, id, true);
+  await Promise.all([
+    handleRematchInitiate(gs.roomCode, 'p1', approved.roundId),
+    handleRematchInitiate(gs.roomCode, 'p1', approved.roundId),
+  ]);
   expect(getGame(gs.roomCode).status).toBe('active');
-  expect(messages).toContainEqual(expect.objectContaining({ type: 'game_init' }));
+  expect(messages.filter(message => message.type === 'game_init')).toHaveLength(1);
 });
 
 it('gives an absent rematch guest the full hold before a bot takes their seat', async () => {
@@ -212,7 +215,8 @@ it('gives an absent rematch guest the full hold before a bot takes their seat', 
   }
   _openRematchVote(gs);
   mockClaim.mockResolvedValueOnce({ data: { code: gs.roomCode } });
-  for (const id of ['p1', 'p2', 'p3']) await handleRematchVote(gs.roomCode, id, true);
+  for (const id of ['p1', 'p2', 'p3', 'p4']) await handleRematchVote(gs.roomCode, id, true);
+  await handleRematchInitiate(gs.roomCode, gs.hostPlayerId, getVoteSummary(gs.roomCode).roundId);
   const rematch = getGame(gs.roomCode);
   expect(rematch).not.toBe(gs);
   const seat = rematch.players[5];
@@ -237,6 +241,7 @@ it('tells all voters when the room no longer matches the completed game', async 
   _openRematchVote(gs);
   mockClaim.mockResolvedValueOnce({ data: null });
   for (const id of ['p1', 'p2', 'p3', 'p4']) await handleRematchVote('ABC123', id, true);
+  await handleRematchInitiate(gs.roomCode, gs.hostPlayerId, getVoteSummary(gs.roomCode).roundId);
   for (const messages of inboxes) {
     expect(messages.at(-1)).toEqual({ type: 'rematch_declined', reason: 'room_unavailable' });
   }
@@ -255,6 +260,7 @@ it('starts a voted rematch with voice off when the database has the older room s
     .mockResolvedValueOnce({ error: { code: '42703', message: 'column rooms.voice_enabled does not exist' } })
     .mockResolvedValueOnce({ data: { code: gs.roomCode, memory_hints_enabled: true } });
   for (const id of ['p1', 'p2', 'p3', 'p4']) await handleRematchVote(gs.roomCode, id, true);
+  await handleRematchInitiate(gs.roomCode, gs.hostPlayerId, getVoteSummary(gs.roomCode).roundId);
   expect(getGame(gs.roomCode)).toMatchObject({ status: 'active', voiceEnabled: false });
 });
 
@@ -271,18 +277,19 @@ it('leaves the replacement game alone when the old majority claim returns', asyn
     return { data: null };
   });
   for (const id of ['p1', 'p2', 'p3', 'p4']) await handleRematchVote(gs.roomCode, id, true);
+  await handleRematchInitiate(gs.roomCode, gs.hostPlayerId, getVoteSummary(gs.roomCode).roundId);
   expect(getGame(gs.roomCode)).toBe(replacement);
   expect(messages).toEqual([]);
 });
 
 describe('REMATCH_VOTE_TIMEOUT_MS constant', () => {
-  test('1. timer duration is exactly 30 000 ms (30 seconds)', () => {
-    expect(REMATCH_VOTE_TIMEOUT_MS).toBe(30_000);
+  test('1. timer duration is exactly 180 000 ms (three minutes)', () => {
+    expect(REMATCH_VOTE_TIMEOUT_MS).toBe(180_000);
   });
 });
 
 describe('rematchStore timer integration', () => {
-  test('8. onTimeout fires exactly at REMATCH_VOTE_TIMEOUT_MS (30 s)', () => {
+  test('8. onTimeout fires exactly at REMATCH_VOTE_TIMEOUT_MS (three minutes)', () => {
     const onTimeout = jest.fn();
     initRematch('ROOM1', makePlayers(), onTimeout);
     expect(onTimeout).not.toHaveBeenCalled();
@@ -291,7 +298,7 @@ describe('rematchStore timer integration', () => {
     expect(onTimeout).toHaveBeenCalledTimes(1);
   });
 
-  test('9. onTimeout does NOT fire before 30 s elapses', () => {
+  test('9. onTimeout does NOT fire before three minutes elapse', () => {
     const onTimeout = jest.fn();
     initRematch('ROOM1', makePlayers(), onTimeout);
     jest.advanceTimersByTime(REMATCH_VOTE_TIMEOUT_MS - 1);
