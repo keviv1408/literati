@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom';
 import { cardLabel, parseCard, SUIT_COLORS, SUIT_NAMES, type CardId, type GamePlayer } from '@/types/game';
 
 export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
-  | { variant: 'ask'; voiceEventId?: string; cards: CardId[]; askerId?: string; targetName?: string; leadInKey?: string; leadIn?: string; questionKey?: string; askPatternSeed?: number }
+  | { variant: 'ask'; voiceEventId?: string; cards: CardId[]; askerId?: string; targetName?: string; askPatternSeed?: number }
   | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyClip?: string; replyAudioUrl?: string; clearGrab?: boolean }
 );
 
@@ -49,7 +49,7 @@ function _renderAsk(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, p
   const creature = asker ? getAvatarCreature(asker.avatarId, asker.displayName) : 'raccoon';
   if (hasLegendaryVoice(creature)) {
     if (language === 'en' && bubble.cards.length === 1) return legendaryCaption(legendaryAskClip(creature, bubble));
-    return <Translate i18nKey={askQuestionKey(bubble)} values={{ name:bubble.targetName, leadIn:bubble.leadIn }}
+    return <Translate i18nKey={askQuestionKey(bubble)} values={{ name: bubble.targetName }}
       components={{ cards:<>{_renderCards(bubble.cards)}</> }} />;
   }
   if (language === 'fr' && bubble.cards.length === 1 && bubble.askerId) {
@@ -68,16 +68,16 @@ function _renderAsk(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, p
       : portugueseVoices[creature].ask.replace('{article}', rank === 12 ? 'a' : 'o');
     const [opening, ending] = question.split('{card}');
     const address = bubble.targetName ? bubble.targetName + ', ' + opening.replace(/[A-Z]/, letter => letter.toLowerCase()) : opening;
-    return <>{bubble.leadIn && bubble.leadIn + '. '}{address}{cards}{ending}</>;
+    return <>{address}{cards}{ending}</>;
   }
   const cards = _renderCards(bubble.cards);
   if (language === 'ja' && asker && bubble.cards.length === 1) {
     const [opening, ending] = japaneseAsks[creature].split('{card}');
-    return <>{bubble.leadIn && bubble.leadIn + '。'}{bubble.targetName && bubble.targetName + '、'}{opening}{cards}{ending}</>;
+    return <>{bubble.targetName && bubble.targetName + '、'}{opening}{cards}{ending}</>;
   }
   const parts = i18n.resolvedLanguage === 'en' && asker && englishAskParts(bubble, getAvatarCreature(asker.avatarId, asker.displayName));
   if (parts) return <>{parts[0]}{cards}{parts[1]}</>;
-  return <Translate i18nKey={askQuestionKey(bubble)} values={{ name: bubble.targetName, leadIn: bubble.leadIn }}
+  return <Translate i18nKey={askQuestionKey(bubble)} values={{ name: bubble.targetName }}
     components={{ cards: <>{cards}</> }} />;
 }
 

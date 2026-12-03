@@ -5,7 +5,7 @@ The original English set is recorded with Amuro (Cute & Mature) on Eleven v4 Tur
 ## What to record
 
 - Each language has 52 complete, natural single-card questions. Across the three deck variants, all 13 ranks appear. The rank and suit are part of the same recording.
-- All cards share nine happy denial replies. The English script also has nine success replies under `given/given_lines0.mp3` through `given/given_lines8.mp3`. Bot lead-ins appear in the bubble only.
+- All cards share nine happy denial replies. The English script also has nine success replies under `given/given_lines0.mp3` through `given/given_lines8.mp3`.
 
 ## English games
 

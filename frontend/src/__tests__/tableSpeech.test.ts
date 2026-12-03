@@ -42,12 +42,12 @@ it.each([
 });
 
 it('selects only released recordings for the requested card and avatar', () => {
-  const bubble = { ...ask, askPatternSeed: 5, leadIn: 'Pretty sure' };
+  const bubble = { ...ask, askPatternSeed: 5 };
   const asker = { avatarId: 'avatar-4', displayName: 'Mina' };
-  expect(englishAskParts(bubble, 'octopus')).toEqual(['Pretty sure. Leo, I’ll take the ', '. Left hand, please.']);
+  expect(englishAskParts(bubble, 'octopus')).toEqual(['Leo, I’ll take the ', '. Left hand, please.']);
   expect(tableSpeechClip(bubble, 'en', asker)).toBe('octopus/ask-3/12_c');
   const other = { ...bubble, cards: ['12_h'] };
-  expect(englishAskParts(other, 'octopus')).toEqual(['Pretty sure. Leo, may I take your ', '?']);
+  expect(englishAskParts(other, 'octopus')).toEqual(['Leo, may I take your ', '?']);
   expect(tableSpeechClip(other, 'en', asker)).toBe('octopus/ask/12_h');
 });
 
@@ -89,10 +89,6 @@ it.each(['Ziggy', 'Mochi', 'Nova', 'Tango', 'Pebble', 'Echo', 'Jinx', 'Vega', 'K
   const creature = getAvatarCreature(null, displayName);
   const folder = creature === 'raccoon' ? 'amuro' : creature;
   expect(tableSpeechClip(ask, 'en', { avatarId: null, displayName })).toBe(`${folder}/ask/12_c`);
-});
-
-it('speaks only the card question when the bubble includes a bot lead-in', () => {
-  expect(tableSpeechClip({ ...ask, leadInKey: 'asks.leadIns.pretty_sure', leadIn: "I'm pretty sure." }, 'en')).toBe('amuro/ask/12_c');
 });
 
 it('keeps batch asks silent', () => {

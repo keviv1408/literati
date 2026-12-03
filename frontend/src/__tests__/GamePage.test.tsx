@@ -1859,7 +1859,7 @@ describe('GamePage — game controls always available', () => {
       }
     });
 
-    it('shows narrated reasoning copy for bot asks while keeping the actual ask at the end', async () => {
+    it('shows only the card question when a bot ask includes its reasoning', async () => {
       const playersWithBot = [
         makePlayer(MY_PLAYER_ID, 'Me', 1, 0),
         makePlayer('p2', 'Alice', 1, 2),
@@ -1894,9 +1894,7 @@ describe('GamePage — game controls always available', () => {
         });
 
         const bubbleText = screen.getByTestId('ask-speech-bubble-text').textContent ?? '';
-        expect(bubbleText).toMatch(
-          /^(Locking in|Pretty sure)\. Me, may I take your A♥\?$/,
-        );
+        expect(bubbleText).toBe('Me, may I take your A♥?');
       } finally {
         jest.useRealTimers();
       }

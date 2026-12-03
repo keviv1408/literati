@@ -7,12 +7,13 @@ import DeclarationDndContext, { declarationSeatCollision } from '@/components/De
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { VoiceProvider } from '@/contexts/VoiceContext';
+import { useAudio } from '@/hooks/useAudio';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
-import { playAskFail, playAskSuccess, playDeclarationSuccess, unlockGameAudio } from '@/lib/audio';
+import { playDeclarationSuccess, unlockGameAudio } from '@/lib/audio';
 import { DECLARATION_REVEAL_MS } from '@/lib/declarationSeatReveal';
-import { applyStep, askSucceeds, computeState, declareIsCorrect, sortHand, TUTORIAL_VARIANT } from '@/lib/tutorial/engine';
+import { applyStep, computeState, declareIsCorrect, sortHand, TUTORIAL_VARIANT } from '@/lib/tutorial/engine';
 import type { Step } from '@/lib/tutorial/engine';
 import { PRACTICE_ASKS, PRACTICE_DEAL } from '@/lib/tutorial/quickTurn';
 import { PLAYERS } from '@/lib/tutorial/script';
@@ -20,7 +21,7 @@ import { askPayloadFor, toGamePlayers } from '@/lib/tutorial/table';
 import { cardLabel, getHalfSuitCards } from '@/types/game';
 import type { CardId, DeclarationResultPayload, HalfSuitId, GamePlayer } from '@/types/game';
 import ActionModeToggle from './ActionModeToggle';
-import AskSpeechBubbleOverlay from './AskSpeechBubbleOverlay';
+import TableVoiceControl from './TableVoiceControl';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import HalfSuitHand from './HalfSuitHand';
 import CircularGameTable from './CircularGameTable';
@@ -47,6 +48,7 @@ interface PracticeHandProps {
 }
 
 function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
+  const { muted } = useAudio();
   const started = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const popupButton = useRef<HTMLButtonElement>(null);
@@ -67,13 +69,6 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const state = useMemo(() => computeState(PRACTICE_DEAL, PRACTICE_ASKS, played - 1, PLAYERS), [played]);
   const next = PRACTICE_ASKS[played];
   const previous = PRACTICE_ASKS[played - 1];
-  const previousMove = useMemo(() => previous ? {
-    type: 'ask' as const,
-    askerId: previous.asker,
-    targetId: previous.target,
-    cardId: previous.card,
-    success: askSucceeds(computeState(PRACTICE_DEAL, PRACTICE_ASKS, played - 2, PLAYERS), previous),
-  } : null, [played, previous]);
   const atDeclaration = !next;
   const watching = stage === 'play' && next?.asker === 'lin';
   const canAct = stage === 'play' && state.turn === 'you' && !resolving && !declarationResult;
@@ -83,7 +78,14 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const table = declarationResult ? applyStep(state, declaration, PLAYERS) : state;
   const players = toGamePlayers(table);
   const remaining = diamonds.filter(card => !assignment[card]);
-  const askResult = useMemo(() => resolving && next ? askPayloadFor(next, state) : null, [resolving, next, state]);
+  const lastAskIndex = resolving ? played : played - 1;
+  const lastAsk = useMemo(() => {
+    const step = PRACTICE_ASKS[lastAskIndex];
+    if (!step) return null;
+    const before = computeState(PRACTICE_DEAL, PRACTICE_ASKS, lastAskIndex - 1, PLAYERS);
+    return askPayloadFor(step, before);
+  }, [lastAskIndex]);
+  const askResult = resolving ? lastAsk : null;
   const finishAsk = useCallback(() => {
     setPlayed(count => count + 1);
     setResolving(false);
@@ -98,10 +100,9 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   const reply = useReactionBubble(reactionAsk, declarationResult, players, BOT_DELAY_MS);
   const bubble = reply ?? askSpeechBubble;
   const lastMove = useLastMoveRibbon({
-    lastAsk: askResult, pendingAsk: askResult, reply: reactionAsk,
+    lastAsk: declarationResult ? null : lastAsk, pendingAsk: askResult, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined, players,
-    savedMove: previous?.text, savedDetails: previousMove, declaration: declarationResult,
-    onReply: success => success ? playAskSuccess() : playAskFail(),
+    declaration: declarationResult,
   });
 
   useEffect(() => {
@@ -297,7 +298,9 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
           </footer>
           <DeclareDragOverlay />
         </DeclarationDndContext>
-        {bubble && <AskSpeechBubbleOverlay players={players} bubble={bubble} />}
+        <TableVoiceControl players={players} bubble={bubble} muted={muted} roomCode="tutorial"
+          move={lastAsk} botDelayMs={BOT_DELAY_MS} currentTurnId={table.turn}
+          declarationActive={!!declarationResult} getDisplayName={playerName} />
       </div>
       {stage === 'intro' && <div className={styles.popupOverlay}>
         <TutorialIntro onDone={() => { unlockGameAudio(); setStage('play'); }} onExit={() => dialog.current?.close()} />
