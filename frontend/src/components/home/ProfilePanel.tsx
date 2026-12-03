@@ -72,7 +72,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
           </div>
         )}
         {!session && <LanguageControl />}
-        {open && <MuteToggle className="my-2 flex min-h-11 w-full items-center gap-2 border border-sage px-3" />}
+        {open && <MuteToggle className={`${styles.profileMute} my-2 flex min-h-11 w-full items-center gap-2 border border-sage px-3`} />}
         {!isAndroidBuild() && <AccountControls showLegalNote visible={open} onSignInFailure={showSignInError} />}
       </div>
     </div>

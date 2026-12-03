@@ -3,6 +3,10 @@
   color: var(--color-paper); font-size: .9rem; font-weight: 600;
 }
 .medal { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border: 1px solid #b9985c; border-radius: 50%; color: #eed292; }
+@media (max-width: 420px) {
+  .trigger { gap: .3rem; padding-inline: .25rem; font-size: .8rem; }
+  .medal { width: 1.25rem; height: 1.25rem; }
+}
 .dialog {
   margin: auto; padding: 0; width: min(26rem, calc(100% - 1.5rem)); max-height: min(88dvh, 46rem);
   overflow-y: auto; overscroll-behavior: contain; position: fixed; border-radius: 1.35rem;

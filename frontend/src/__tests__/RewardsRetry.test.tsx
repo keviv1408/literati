@@ -277,7 +277,7 @@ it.each(['Close', 'Unwrap the deck'])('remembers the first deck on %s while its 
   request.mockResolvedValueOnce(firstGame);
   const refreshed = render(home);
   await advance(0);
-  expect(screen.getByRole('button', { name: 'Reward trail' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Rewards', exact: true })).toBeVisible();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(request).toHaveBeenLastCalledWith('seen/' + id, 'token', 'POST');
   expect(cue.mock.calls.map(([sound]) => sound)).toEqual(expected);

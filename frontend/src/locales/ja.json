@@ -25,6 +25,7 @@
     "table": "テーブルで試す"
   },
   "rewards": {
+    "label": "報酬",
     "allUnlocked": "おめでとうございます！すべての報酬を獲得しました。",
     "mysteryDeck": "謎のデッキ",
     "mysteryAvatar": "謎のアバター",
@@ -393,6 +394,14 @@
     "remove8sDescription": "8を抜き、ローはA〜6、ハイは7と9〜K"
   },
   "home": {
+    "phone": {
+      "title": "スマホで遊ぶ",
+      "scan": "スキャンしてLiteratiを開く",
+      "openSafari": "SafariでLiteratiを開きます。",
+      "share": "「共有」をタップします。見つからない場合は、Safariのページメニューを開きます。",
+      "add": "「ホーム画面に追加」をタップし、続けて「追加」をタップします。",
+      "android": "近日中にGoogle Playで公開予定です。"
+    },
     "tagline": "誰がカードを取ったか覚えておこう。<break/><emphasis>次は、その人に要求しよう。</emphasis>",
     "resumeGame": "対局を再開（{{code}}）",
     "returnGame": "対局に戻る（{{code}}）",
