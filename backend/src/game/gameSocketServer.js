@@ -167,6 +167,7 @@ const {
 } = require('./gameEngine');
 const {
   decideBotMove,
+  chooseBotTurnRecipient,
   completeBotFromPartial,
   updateKnowledgeAfterAsk,
   updateKnowledgeAfterDeclaration,
@@ -1911,8 +1912,11 @@ function _assignEliminatedBots(gs, eliminatedIds) {
   for (const id of eliminatedIds) {
     const player = gs.players.find(p => p.playerId === id);
     if (!player?.isBot) continue;
-    const teammate = getTeamPlayers(gs, player.teamId).find(p => getCardCount(gs, p.playerId) > 0);
-    if (teammate) gs.turnRecipients.set(id, teammate.playerId);
+    const teammates = getTeamPlayers(gs, player.teamId).filter(p => getCardCount(gs, p.playerId) > 0);
+    const recipient = gs.botDifficulty === 'hard'
+      ? chooseBotTurnRecipient(gs, id, teammates.map(p => p.playerId))
+      : teammates[0]?.playerId;
+    if (recipient) gs.turnRecipients.set(id, recipient);
   }
 }
 
@@ -2354,7 +2358,7 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
   const draft = _moveDraft(gs);
 
   // Apply declaration (mutates gs)
-  const { correct, winningTeam, newTurnPlayerId, lastMove, actualHolders, wrongAssignmentDiffs, newlyEliminated } =
+  const { correct, winningTeam, lastMove, actualHolders, wrongAssignmentDiffs, newlyEliminated } =
     applyDeclaration(draft, declarerId, halfSuitId, assignment);
 
   // Update bot knowledge
@@ -2362,6 +2366,12 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
   updateTeamIntentAfterDeclaration(draft, halfSuitId);
 
   _assignEliminatedBots(draft, newlyEliminated ?? []);
+  const hardBotDeclaration = isBot && draft.botDifficulty === 'hard' &&
+    draft.players.some(p => p.playerId === declarerId && p.isBot);
+  if (hardBotDeclaration && correct && draft.status === 'active') {
+    const recipient = chooseBotTurnRecipient(draft, declarerId, getEligibleNextTurnPlayers(draft));
+    if (recipient) draft.currentTurnPlayerId = recipient;
+  }
   const changedHands = new Set(gs.players.filter(p =>
     getCardCount(gs, p.playerId) !== getCardCount(draft, p.playerId)).map(p => p.playerId));
   await _commitDraft(gs, draft);
@@ -2378,7 +2388,7 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
     halfSuitId,
     correct,
     winningTeam,
-    newTurnPlayerId,
+    newTurnPlayerId: gs.currentTurnPlayerId,
     assignment,
     lastMove,
     // IDs of all non-eliminated players with cards remaining,
@@ -2398,6 +2408,14 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
       wrongAssignmentDiffs, // [{ card, claimedPlayerId, actualPlayerId }, ...]
       actualHolders,        // { [cardId]: actualPlayerId } for all 6 half-suit cards
       lastMove,
+    });
+  }
+  if (hardBotDeclaration && correct && gs.status === 'active') {
+    broadcastToGame(roomCode, {
+      type: 'post_declaration_turn_selected',
+      selectedPlayerId: gs.currentTurnPlayerId,
+      chooserId: declarerId,
+      reason: 'bot_choice',
     });
   }
 
@@ -2448,7 +2466,7 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
   // 4. There are at least TWO eligible players on the declaring team.
   //    With only one survivor, there is no choice to make, so play should
   //    continue immediately instead of stalling behind a no-op timer.
-  if (correct && gs.status === 'active') {
+  if (correct && gs.status === 'active' && !hardBotDeclaration) {
     const declaringPlayer = gs.players.find((p) => p.playerId === declarerId);
     if (declaringPlayer) {
       const eligiblePlayers = gs.players
@@ -2507,6 +2525,7 @@ function _openRematchVote(gs) {
   const players = gs.players.map(player => ({ ...player, isBot: _isOriginalBot(player) }));
   const summary = initRematch(gs.roomCode, players, _handleRematchTimeout, {
     hostPlayerId: gs.hostPlayerId,
+    botDifficulty: gs.botDifficulty,
     roomId: gs.roomId, variant: gs.variant, playerCount: gs.playerCount, ...window,
   });
   broadcastToGame(gs.roomCode, { type: 'rematch_vote_update', ...summary });
@@ -2863,6 +2882,7 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
       roomId:      rematchRoomId,
       generation:  claimed.game_start_id,
       variant:     rematchVariant,
+      botDifficulty: config?.botDifficulty ?? finishedGs.botDifficulty,
       memoryHintsEnabled: claimed.memory_hints_enabled,
       voiceEnabled: finishedGs?.voiceEnabled === true && claimed.voice_enabled === true,
       playerCount: rematchPlayerCount,

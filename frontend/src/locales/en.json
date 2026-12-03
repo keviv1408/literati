@@ -456,6 +456,17 @@
     "player": "Player"
   },
   "lobby": {
+    "botDifficulty": "Bot difficulty",
+    "botLevels": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard"
+    },
+    "botLevelHelp": {
+      "easy": "Looks for cards it has seen recently.",
+      "medium": "Follows teammates’ clues to complete half-suits.",
+      "hard": "Tracks card locations and weighs who gets the next turn."
+    },
     "roomFull": "Room is full",
     "allSeatsTaken": "Every seat in this room is taken.",
     "gameAlreadyStarted": "Game already started",

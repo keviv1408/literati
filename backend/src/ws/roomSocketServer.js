@@ -80,6 +80,7 @@ const { getSupabaseClient } = require('../db/supabase');
 const { loadGameTaunts } = require('../services/customTaunts');
 const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
 const { getGame } = require('../game/gameStore');
+const { BOT_DIFFICULTIES } = require('../game/gameState');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const {
   HOST_RECONNECT_WINDOW_MS,
@@ -1103,7 +1104,7 @@ function buildOccupiedSeats(clients, playerCount) {
  * clients: Map<string, Object>
  * }} ctx
  */
-async function handleStartGame(ctx) {
+async function handleStartGame(ctx, { botDifficulty } = {}) {
   const { ws, isHost, roomCode, clients } = ctx;
 
   // Before the lock and the room read, so a non-host cannot hold the lock against the host.
@@ -1115,6 +1116,11 @@ async function handleStartGame(ctx) {
         message: 'Only the host can start the game',
       }),
     );
+    return;
+  }
+
+  if (botDifficulty !== undefined && !BOT_DIFFICULTIES.includes(botDifficulty)) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Choose an available bot difficulty.' }));
     return;
   }
 
@@ -1218,6 +1224,7 @@ async function handleStartGame(ctx) {
         variant,
         playerCount,
         generation: claimed.game_start_id,
+        botDifficulty: botDifficulty ?? getPendingRematch(roomCode)?.botDifficulty,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         voiceEnabled: claimed.voice_enabled,
         seats: await loadGameTaunts(allSeats, getSupabase()),
@@ -1440,6 +1447,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
         variant,
         playerCount,
         generation: claimed.game_start_id,
+        botDifficulty: pending.botDifficulty,
         memoryHintsEnabled: claimed.memory_hints_enabled,
         voiceEnabled: claimed.voice_enabled,
         seats: allSeats,
@@ -1659,6 +1667,7 @@ function attachRoomSocketServer(httpServer) {
     // ── Confirm connection to the joining client ────────────────────────────
     ws.send(JSON.stringify({
       type: 'connected', userId,
+      botDifficulty: getPendingRematch(roomCode)?.botDifficulty,
       memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true,
       voiceEnabled: dbRoom.voice_enabled,
     }));
@@ -1756,6 +1765,16 @@ function attachRoomSocketServer(httpServer) {
         );
       } else if (message.type === 'change_team') {
         handleChangeTeam({ ws, userId, roomCode, clients }, message);
+      } else if (message.type === 'set_rematch_bot_difficulty') {
+        const pending = getPendingRematch(roomCode);
+        if (!liveIsHost) {
+          ws.send(JSON.stringify({ type: 'error', code: 'HOST_ONLY', message: 'Only the host can change bot difficulty.' }));
+        } else if (!BOT_DIFFICULTIES.includes(message.botDifficulty)) {
+          ws.send(JSON.stringify({ type: 'error', message: 'Choose an available bot difficulty.' }));
+        } else if (pending && !_startingRooms.has(roomCode)) {
+          pending.botDifficulty = message.botDifficulty;
+          broadcast(roomCode, { type: 'rematch_bot_difficulty_changed', botDifficulty: pending.botDifficulty });
+        }
       } else if (Object.hasOwn(LOBBY_SETTINGS, message.type)) {
         const setting = LOBBY_SETTINGS[message.type];
         if (!liveIsHost || typeof message.enabled !== 'boolean') {
@@ -1772,7 +1791,7 @@ function attachRoomSocketServer(httpServer) {
       } else if (message.type === 'reassign_team') {
         handleReassignTeam({ ws, userId, isHost: liveIsHost, roomCode, clients }, message);
       } else if (message.type === 'start_game') {
-        handleStartGame({ ws, userId, isHost: liveIsHost, roomCode, clients });
+        handleStartGame({ ws, userId, isHost: liveIsHost, roomCode, clients }, message);
       }
     });
 

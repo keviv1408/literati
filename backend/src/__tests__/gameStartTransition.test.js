@@ -328,10 +328,11 @@ describe('handleStartGame — game creation and broadcast', () => {
     // Seed roomClients so broadcast works
     roomClients.set(ROOM_CODE, clients);
 
-    await handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
+    await handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients }, { botDifficulty: 'hard' });
 
     expect(mockGame.startGame).toHaveBeenCalledTimes(1);
     const args = mockGame.startGame.mock.calls[0][0];
+    expect(args.botDifficulty).toBe('hard');
     expect(args.roomCode).toBe(ROOM_CODE);
     expect(args.roomId).toBe(waitingRoom.id);
     expect(args.variant).toBe(waitingRoom.card_removal_variant);

@@ -60,6 +60,7 @@ const { buildCardToHalfSuitMap, halfSuitLabel } = require('./halfSuits');
 const MIN_BOT_DELAY_MS = 6_000;
 const MAX_BOT_DELAY_MS = 10_000;
 const BOT_TURN_DELAY_MS = MIN_BOT_DELAY_MS;
+const BOT_DIFFICULTIES = ['easy', 'medium', 'hard'];
 
 /**
  * Create a brand-new game state from a lobby seat snapshot.
@@ -82,7 +83,7 @@ const BOT_TURN_DELAY_MS = MIN_BOT_DELAY_MS;
  * }} options
  * @returns {Object} A fresh GameState
  */
-function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true, voiceEnabled = false, generation, hostPlayerId }) {
+function createGameState({ roomCode, roomId, variant, playerCount, seats, botDifficulty = 'medium', memoryHintsEnabled = true, voiceEnabled = false, generation, hostPlayerId }) {
   // Sort seats by seatIndex to get a consistent player order.
   const sortedSeats = [...seats].sort((a, b) => a.seatIndex - b.seatIndex);
 
@@ -107,6 +108,7 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
     hostPlayerId: hostPlayerId ?? sortedSeats.find(seat => !seat.isBot)?.playerId ?? null,
     startedAt: Date.now(),
     variant,
+    botDifficulty,
     memoryHintsEnabled,
     voiceEnabled: enableVoice,
     voiceRoomKey: enableVoice ? _voiceRoomKey(roomCode, roomId, seats) : null,
@@ -253,6 +255,7 @@ function serializePublicState(gs) {
   );
 
   return {
+    botDifficulty:       gs.botDifficulty ?? 'medium',
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
     voiceEnabled:        gs.voiceEnabled === true,
     status:              gs.status,
@@ -399,6 +402,7 @@ function buildPersistedSnapshot(gs) {
     ...(gs.rematchWindow && { rematchWindow: gs.rematchWindow }),
     variant:             gs.variant,
     playerCount:         gs.playerCount,
+    botDifficulty:       gs.botDifficulty ?? 'medium',
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
     voiceEnabled:        gs.voiceEnabled === true,
     voiceRoomKey:        gs.voiceRoomKey ?? null,
@@ -498,6 +502,7 @@ function restoreGameState(snapshot, roomCode, roomId, seatNames) {
     matchDurationMs: snapshot.matchDurationMs,
     ...(snapshot.rematchWindow && { rematchWindow: snapshot.rematchWindow }),
     variant:             snapshot.variant,
+    botDifficulty:       snapshot.botDifficulty ?? 'medium',
     memoryHintsEnabled:  snapshot.memoryHintsEnabled ?? true,
     voiceEnabled:        snapshot.voiceEnabled === true && Boolean(snapshot.voiceRoomKey),
     voiceRoomKey:        snapshot.voiceRoomKey ?? null,
@@ -552,6 +557,7 @@ function _voiceRoomKey(roomCode, roomId, seats) {
 }
 
 module.exports = {
+  BOT_DIFFICULTIES,
   GAME_SNAPSHOT_FIELDS,
   readGameSnapshot,
   findReturningSeat,

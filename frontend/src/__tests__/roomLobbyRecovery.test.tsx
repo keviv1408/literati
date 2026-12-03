@@ -37,6 +37,7 @@ const mockGetVoiceBalance = jest.fn();
 const mockGetGuestBearerToken = jest.fn();
 const mockValidateSession = jest.fn();
 const mockSignInWithOAuth = jest.fn();
+const mockStartGame = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
 }));
@@ -81,7 +82,7 @@ jest.mock('@/hooks/useRoomSocket', () => {
     changeTeam: jest.fn(),
     setAvatar: jest.fn(),
     emit: jest.fn(),
-    startGame: jest.fn(() => true),
+    startGame: (difficulty?: string) => mockStartGame(difficulty),
     lobbyTimer: null,
     errorSeq: 0,
     hostChangedEvent: null,
@@ -215,6 +216,7 @@ async function _renderConnecting() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockStartGame.mockReturnValue(true);
   mockSocketCalls.length = 0;
   mockRefusedTokens.clear();
   mockRoster = { players: mockNoPlayers, myPlayerId: null };
@@ -679,6 +681,19 @@ describe('room lobby controls', () => {
     expect(screen.queryByTestId('waiting-for-host')).not.toBeInTheDocument();
   });
 
+  it('starts with the difficulty the host picked using the keyboard', async () => {
+    const user = userEvent.setup();
+    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]);
+    const easy = await screen.findByRole('radio', { name: 'Easy' });
+    expect(easy).toBeChecked();
+    easy.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Medium' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Start with 4 bots' }));
+    expect(mockStartGame).toHaveBeenCalledWith('medium');
+    expect(easy).toBeDisabled();
+  });
+
   it.each([
     [5, 'Start with 1 bot'],
     [6, 'Start game'],
@@ -707,6 +722,7 @@ describe('room lobby controls', () => {
       /^Waiting for Asha to start the game$/,
     );
     expect(screen.queryByTestId('start-game-btn')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Bot difficulty' })).not.toBeInTheDocument();
   });
 
   it('tells a non-host they are waiting for a host when nobody is flagged host', async () => {

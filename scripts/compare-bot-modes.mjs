@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import bot from '../backend/src/game/botLogic.js';
+import engine from '../backend/src/game/gameEngine.js';
+import { createGameState, getPlayerTeam } from '../backend/src/game/gameState.js';
+import { buildCardToHalfSuitMap } from '../backend/src/game/halfSuits.js';
+
+const modes = ['easy', 'medium', 'hard'];
+const variants = ['remove_7s', 'remove_8s', 'remove_2s'];
+
+// Match the soak runner's Mulberry32 deals on Node versions without TypeScript support.
+function _random(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let sample = Math.imul(state ^ (state >>> 15), state | 1);
+    sample ^= sample + Math.imul(sample ^ (sample >>> 7), sample | 61);
+    return ((sample ^ (sample >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function _stats() {
+  return { asks: 0, hits: 0, threatMisses: 0, declarations: 0, correct: 0, voluntaryPasses: 0 };
+}
+
+function _threatSuits(gs, targetId, cardSuits) {
+  const counts = new Map();
+  for (const [card, held] of gs.botKnowledge.get(targetId) ?? []) {
+    if (held) {
+      const suit = cardSuits.get(card);
+      counts.set(suit, (counts.get(suit) ?? 0) + 1);
+    }
+  }
+  for (const [suit, lowerBound] of gs.botHalfSuitPresence?.get(targetId) ?? []) {
+    counts.set(suit, Math.max(lowerBound, counts.get(suit) ?? 0));
+  }
+  return [...counts].filter(([, n]) => n >= 3).map(([suit]) => suit);
+}
+
+function _pairRuns(history) {
+  let pair = '';
+  let length = 0;
+  let askers = new Set();
+  let runs = 0;
+  let longest = 0;
+  for (const move of history) {
+    const next = move.type === 'ask' ? [move.askerId, move.targetId].sort().join('-') : '';
+    if (!next || next !== pair) {
+      pair = next;
+      length = 0;
+      askers = new Set();
+    }
+    if (!next) continue;
+    const previouslyCounted = length >= 4 && askers.size === 2;
+    length++;
+    askers.add(move.askerId);
+    if (askers.size === 2) {
+      longest = Math.max(longest, length);
+      if (length >= 4 && !previouslyCounted) runs++;
+    }
+  }
+  return { runs, longest };
+}
+
+export function playGame(seed, team1Mode, team2Mode, trace = false) {
+  assert(modes.includes(team1Mode) && modes.includes(team2Mode));
+  const size = seed % 2 ? 6 : 8;
+  const seats = Array.from({ length: size }, (_, seatIndex) => ({
+    seatIndex, teamId: seatIndex % 2 + 1, playerId: `p${seatIndex}`,
+    displayName: `Seat ${seatIndex + 1}`, isBot: true, isGuest: false,
+  }));
+  const variant = variants[(seed - 1) % variants.length];
+  const cardSuits = buildCardToHalfSuitMap(variant);
+  const teamModes = [null, team1Mode, team2Mode];
+  const teams = [null, _stats(), _stats()];
+  const random = Math.random;
+  Math.random = _random(seed);
+  try {
+    const gs = createGameState({ seats, roomId: 'local', roomCode: 'local', playerCount: size, variant });
+    const teamOf = id => getPlayerTeam(gs, id);
+    const teammates = id => engine.getEligibleNextTurnPlayers(gs).filter(pid => teamOf(pid) === teamOf(id));
+    while (gs.status === 'active' && gs.moveHistory.length < 600) {
+      const playerId = gs.currentTurnPlayerId;
+      const team = teamOf(playerId);
+      gs.botDifficulty = teamModes[team];
+      const stats = teams[team];
+      const move = bot.decideBotMove(gs, playerId);
+      if (move.action === 'ask') {
+        const { cardId, targetId } = move;
+        const legal = engine.validateAsk(gs, playerId, targetId, cardId);
+        assert(legal.valid, legal.error);
+        const threats = _threatSuits(gs, targetId, cardSuits);
+        const { success } = engine.applyAsk(gs, playerId, targetId, cardId);
+        bot.updateKnowledgeAfterAsk(gs, playerId, targetId, cardId, success);
+        bot.updateTeamIntentAfterAsk(gs, playerId, cardId, success);
+        stats.asks++;
+        stats.hits += Number(success);
+        if (!success && threats.length && !threats.includes(cardSuits.get(cardId))) stats.threatMisses++;
+      } else {
+        assert.equal(move.action, 'declare');
+        const { assignment, halfSuitId } = move;
+        const legal = engine.validateDeclaration(gs, playerId, halfSuitId, assignment);
+        assert(legal.valid, legal.error);
+        const { correct, newlyEliminated } = engine.applyDeclaration(gs, playerId, halfSuitId, assignment);
+        bot.updateKnowledgeAfterDeclaration(gs, halfSuitId, assignment, correct);
+        bot.updateTeamIntentAfterDeclaration(gs, halfSuitId);
+        stats.declarations++;
+        stats.correct += Number(correct);
+        for (const id of newlyEliminated) {
+          const eligible = teammates(id);
+          if (!eligible.length) continue;
+          const eliminatedMode = teamModes[teamOf(id)];
+          const recipient = eliminatedMode === 'hard' ? bot.chooseBotTurnRecipient(gs, id, eligible, eliminatedMode) : eligible[0];
+          assert(eligible.includes(recipient));
+          gs.turnRecipients.set(id, recipient);
+        }
+        if (correct && gs.status === 'active' && teamModes[team] === 'hard') {
+          const eligible = teammates(playerId);
+          if (eligible.length) {
+            const next = bot.chooseBotTurnRecipient(gs, playerId, eligible, 'hard');
+            assert(eligible.includes(next));
+            if (next !== playerId && eligible.includes(playerId)) stats.voluntaryPasses++;
+            if (trace) console.log(`Claim by ${playerId}; next seat ${next} (eligible ${eligible.join(', ')})`);
+            gs.currentTurnPlayerId = next;
+          }
+        }
+      }
+      if (trace) console.log(gs.lastMove);
+    }
+    assert.equal(gs.status, 'completed',
+      `Deal ${seed}, ${team1Mode} vs ${team2Mode}: still active after ${gs.moveHistory.length} moves. Last move: ${gs.lastMove}`);
+    assert.equal(gs.scores.team1 + gs.scores.team2, 8);
+    assert.equal(gs.declaredSuits.size, 8);
+    assert(gs.winner === 1 || gs.winner === 2);
+    return { seed, size, variant, team1Mode, team2Mode, winner: gs.winner, scores: gs.scores,
+      moves: gs.moveHistory.length, pairs: _pairRuns(gs.moveHistory), team1: teams[1], team2: teams[2] };
+  } finally {
+    Math.random = random;
+  }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const [deals = '12', first, second] = process.argv.slice(2);
+  assert(Number.isSafeInteger(+deals) && +deals > 0, 'Give a positive integer deal count');
+  const firstModes = first ? [first] : modes;
+  const secondModes = second ? [second] : modes;
+  for (let seed = 1; seed <= +deals; seed++) {
+    for (const a of firstModes) {
+      for (const b of secondModes) console.log(JSON.stringify(playGame(seed, a, b)));
+    }
+  }
+}

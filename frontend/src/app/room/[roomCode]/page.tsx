@@ -67,7 +67,8 @@ import { DISPLAY_NAME_MAX_LENGTH, validateDisplayName } from '@/types/user';
 import AccountControls from '@/components/AccountControls';
 import Avatar from '@/components/Avatar';
 import type { Room, Team } from '@/types/room';
-import { hasEnoughVoicePlayers } from '@/types/game';
+import { hasEnoughVoicePlayers, type BotDifficulty } from '@/types/game';
+import BotDifficultySelect from '@/components/BotDifficultySelect';
 import DraggableLobbyTeamColumns from '@/components/DraggableLobbyTeamColumns';
 import { LobbyStartControl } from '@/components/LobbyStartControl';
 import RewardCollection from '@/components/RewardCollection';
@@ -184,6 +185,8 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
     voiceSaving,
     changeVoiceEnabled,
     startGame,
+    rematchBotDifficulty,
+    changeRematchBotDifficulty,
     lobbyStarting,
     lastError: wsError,
     lastErrorCode,
@@ -251,16 +254,22 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
    * spinner on the button and prevent double-submission.
    */
   const [isStarting, setIsStarting] = useState(false);
+  const [selectedDifficulty, setSelectedDifficulty] = useState<BotDifficulty>();
+  const botDifficulty = rematchBotDifficulty ?? selectedDifficulty ?? 'easy';
+  function _selectBotDifficulty(mode: BotDifficulty) {
+    if (rematchBotDifficulty !== undefined) changeRematchBotDifficulty(mode);
+    else setSelectedDifficulty(mode);
+  }
   const botStartRoom = useRef<string | null>(null);
 
   const startedFromHome = useRef(false);
   const countedStart = useRef(false);
 
   const _startLobbyGame = useCallback((fromHome = false) => {
-    if (!room || !startGame()) return;
+    if (!room || !startGame(rematchBotDifficulty === undefined ? botDifficulty : undefined)) return;
     startedFromHome.current = fromHome;
     setIsStarting(true);
-  }, [room, startGame]);
+  }, [room, startGame, rematchBotDifficulty, botDifficulty]);
 
   useEffect(() => {
     if (!room || botStartRoom.current !== room.code || !myWsPlayer || wsStatus !== 'connected') return;
@@ -369,6 +378,7 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
     const cached = createdRoom.current;
     if (cached) {
       botStartRoom.current = cached.startWithBots ? cached.code : null;
+      if (cached.startWithBots) setSelectedDifficulty(cached.botDifficulty);
       setRoom(cached);
       setInviteLink(undefined);
       setSeats(buildEmptySeats(cached.player_count));
@@ -794,6 +804,10 @@ function PlayerLobby({ roomCode }: { roomCode: string }) {
             />
           )}
           <div className="flex flex-col gap-3" data-testid="start-game-panel">
+            {amIHostLive && lobbyWaiting && (
+              <BotDifficultySelect value={botDifficulty} onChange={_selectBotDifficulty}
+                disabled={isStarting || lobbyStarting || wsStatus !== 'connected'} />
+            )}
             <div className={amIHostLive ? 'grid grid-cols-2 items-start gap-2' : 'flex flex-col gap-3'}>
               <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
               {myWsPlayer && (amIHostLive || !lobbyStarting) && (

@@ -421,8 +421,8 @@ describe('_executeRematchBotFill', () => {
     expect(mockCreateGame.mock.calls[0][0].generation).toBe(claim.game_start_id);
   });
 
-  test('15. startGame called with correct roomCode, variant, playerCount', async () => {
-    const pending = makePending6();
+  test('15. starts the rematch with the saved room settings', async () => {
+    const pending = { ...makePending6(), botDifficulty: 'hard' };
     setPendingRematch('ROOM01', pending);
     setupSupabaseMock();
     const clients = new Map();
@@ -433,6 +433,7 @@ describe('_executeRematchBotFill', () => {
         variant:     'remove_7s',
         playerCount: 6,
         roomId:      DEFAULT_DB_ROOM.id,
+        botDifficulty: 'hard',
       }),
       expect.anything(),
     );

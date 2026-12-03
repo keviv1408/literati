@@ -279,6 +279,20 @@ describe('buildPersistedSnapshot / restoreGameState', () => {
     expect(serializePublicState(legacy)).not.toHaveProperty('matchDurationMs');
   });
 
+  it.each(['easy', 'medium', 'hard'])('retains %s difficulty across recovery', (botDifficulty) => {
+    const gs = makeGame({ botDifficulty });
+    const snapshot = buildPersistedSnapshot(gs);
+    const restored = restoreGameState(snapshot, gs.roomCode, gs.roomId);
+    expect(serializePublicState(restored).botDifficulty).toBe(botDifficulty);
+  });
+
+  it('keeps legacy deals on medium', () => {
+    const gs = makeGame();
+    const snapshot = buildPersistedSnapshot(gs);
+    delete snapshot.botDifficulty;
+    expect(restoreGameState(snapshot, gs.roomCode, gs.roomId).botDifficulty).toBe('medium');
+  });
+
   it.each([
     [undefined, 2, 0, false],
     [true, 0, 2, false],

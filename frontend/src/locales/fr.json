@@ -460,6 +460,17 @@
     "player": "Joueur"
   },
   "lobby": {
+    "botDifficulty": "Difficulté des robots",
+    "botLevels": {
+      "easy": "Facile",
+      "medium": "Moyen",
+      "hard": "Difficile"
+    },
+    "botLevelHelp": {
+      "easy": "Cherche les cartes qu’il a vues récemment.",
+      "medium": "Suit les indices de ses partenaires pour compléter les demi-couleurs.",
+      "hard": "Suit la répartition des cartes et choisit à qui laisser la main."
+    },
     "roomFull": "Le salon est complet",
     "allSeatsTaken": "Toutes les places de ce salon sont prises.",
     "gameAlreadyStarted": "La partie a déjà commencé",

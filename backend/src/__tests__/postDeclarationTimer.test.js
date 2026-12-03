@@ -245,6 +245,28 @@ describe('post_declaration_timer — broadcast', () => {
     expect(['p3', 'p5']).toContain(updatedGs.currentTurnPlayerId);
   });
 
+  test('a Hard bot gives a blocked human the turn with the claim, even while the bot still has cards', async () => {
+    jest.useFakeTimers();
+    gs.botDifficulty = 'hard';
+    gs.players.find(p => p.playerId === 'p1').isBot = true;
+    gs.hands.set('p2', new Set(['11_s']));
+    gs.hands.set('p4', new Set(['12_s', '13_s']));
+    gs.hands.set('p6', new Set(['1_c']));
+    for (const card of ['8_s', '9_s', '10_s']) gs.hands.get('p5').add(card);
+    for (const id of ['p2', 'p4', 'p5']) {
+      gs.botKnowledge.set(id, new Map([...gs.hands.get(id)].map(card => [card, true])));
+    }
+
+    await handleDeclare(ROOM, 'p1', 'low_s', CORRECT_ASSIGNMENT, null, true);
+
+    expect(getGame(ROOM).currentTurnPlayerId).toBe('p5');
+    expect(wsP5._sent).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'declaration_result', correct: true, newTurnPlayerId: 'p5' }),
+      expect.objectContaining({ type: 'post_declaration_turn_selected', selectedPlayerId: 'p5' }),
+    ]));
+    expect(wsP5._sent.some(m => m.type === 'post_declaration_timer')).toBe(false);
+  });
+
   test('3b. post_declaration_timer NOT sent when a bot declares and all teammates are bots', async () => {
     jest.useFakeTimers();
 

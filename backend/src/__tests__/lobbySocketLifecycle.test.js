@@ -250,6 +250,37 @@ describe('lobby socket lifecycle', () => {
     expect(players(member)[0].teamId).toBe(seats.find(seat => seat.playerId === MEMBER_ID).teamId);
   });
 
+  it('uses the host’s updated bot level when the last player returns and starts the rematch', async () => {
+    const startGame = jest.fn();
+    room._setGameServer({ startGame });
+    rematches.setPendingRematch(ROOM_CODE, {
+      variant: 'remove_7s', playerCount: 6,
+      players: [
+        { playerId: hostId, seatIndex: 0, teamId: 1, isGuest: true },
+        { playerId: MEMBER_ID, seatIndex: 1, teamId: 2 },
+        { playerId: 'member-two', seatIndex: 2, teamId: 1 },
+      ],
+    });
+    room.startRematchBotFillTimer(ROOM_CODE);
+    const host = connect(hostToken);
+    const member = connect(MEMBER_TOKEN);
+    expect(await received(host, 'connected')).toBe(true);
+    expect(host.messages.find(m => m.type === 'connected').botDifficulty).toBe('medium');
+    expect(await received(member, 'connected')).toBe(true);
+
+    host.ws.send(JSON.stringify({ type: 'set_rematch_bot_difficulty', botDifficulty: 'hard' }));
+    expect(await received(member, 'rematch_bot_difficulty_changed')).toBe(true);
+    member.ws.send(JSON.stringify({ type: 'set_rematch_bot_difficulty', botDifficulty: 'easy' }));
+    expect(await received(member, 'error')).toBe(true);
+    host.ws.send(JSON.stringify({ type: 'set_rematch_bot_difficulty', botDifficulty: 'unknown' }));
+    expect(await received(host, 'error')).toBe(true);
+
+    const last = connect(MEMBER_TWO_TOKEN);
+    expect(await received(last, 'lobby-starting')).toBe(true);
+    expect(last.messages.find(m => m.type === 'connected').botDifficulty).toBe('hard');
+    expect(startGame).toHaveBeenCalledWith(expect.objectContaining({ botDifficulty: 'hard' }), supabase);
+  });
+
   it.each([6, 8])('admits exactly one last arrival and preserves replacements at a %i-seat table', async count => {
     const row = { ...ROOM_ROW, player_count: count };
     serveRow(row);
