@@ -1,5 +1,6 @@
-import { backoffDelayMs } from '@/lib/backoff';
+import { backoffDelayMs, createRetryTimer } from '@/lib/backoff';
 
+export const ADMISSION_TIMEOUT_MS = 15_000;
 export const HEARTBEAT_DEAD_MS = 35_000;
 export const RESUME_STALE_MS = 20_000;
 
@@ -46,7 +47,8 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
   let stopped = false;
   let unauthorized = false;
   let handshakeUrl = '';
-  let wait: ReturnType<typeof setTimeout> | undefined;
+  const retry = createRetryTimer(connect);
+  let admission: ReturnType<typeof setTimeout> | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
 
   function setStatus(next: SocketStatus, stop?: { code: number; reason: string }) {
@@ -56,7 +58,6 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
   }
 
   function connect() {
-    wait = undefined;
     let ws: WebSocket;
     try {
       unauthorized = false;
@@ -68,6 +69,11 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
       return;
     }
     current = ws;
+    // The server can send heartbeats before it finishes looking up the player's seat.
+    admission = setTimeout(() => {
+      detach()?.close(1000);
+      _reconnect();
+    }, ADMISSION_TIMEOUT_MS);
     ws.onmessage = (event: MessageEvent) => {
       if (ws === current) receive(event.data);
     };
@@ -106,6 +112,7 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
     const ws = current;
     current = null;
     armed = false;
+    clearTimeout(admission);
     clearTimeout(silence);
     return ws;
   }
@@ -123,31 +130,29 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
       setStatus('error', { code, reason });
       return;
     }
+    _reconnect({ closeCode: code, detectedBy });
+  }
+
+  function _reconnect(drop?: SocketDrop) {
     const wasConfirmed = confirmed;
     confirmed = false;
-    if (wasConfirmed) onDrop?.({ closeCode: code, detectedBy });
+    if (wasConfirmed && drop) onDrop?.(drop);
     setStatus('reconnecting');
     // A callback above may have called close().
     if (stopped) return;
-    if (detectedBy === 'heartbeat') connect();
-    else wait = setTimeout(connect, backoffDelayMs(failures++));
-  }
-
-  function retryNow() {
-    if (wait === undefined) return;
-    clearTimeout(wait);
-    connect();
+    retry.schedule(backoffDelayMs(failures++));
   }
 
   function retryWithNewCredentials() {
     if (stopped || !unauthorized || getUrl() === handshakeUrl) return;
+    unauthorized = false;
     setStatus('connecting');
-    connect();
+    if (!stopped) retry.schedule(backoffDelayMs(failures++));
   }
 
   function wake() {
     if (current && armed && Date.now() - lastMessageAt > RESUME_STALE_MS) onSilence();
-    else retryNow();
+    else retry.wake();
   }
 
   function onVisibilityChange() {
@@ -156,9 +161,8 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
 
   function teardown() {
     stopped = true;
-    clearTimeout(wait);
+    retry.clear();
     clearTimeout(silence);
-    wait = undefined;
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('online', wake);
   }
@@ -176,11 +180,12 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
     },
     confirm() {
       if (!current) return;
+      clearTimeout(admission);
       confirmed = true;
       failures = 0;
       setStatus('connected');
     },
-    retryNow,
+    retryNow: retry.retryNow,
     retryWithNewCredentials,
     close() {
       teardown();

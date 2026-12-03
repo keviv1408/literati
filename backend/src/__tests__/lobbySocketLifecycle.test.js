@@ -89,6 +89,7 @@ describe('lobby socket lifecycle', () => {
     chain = {};
     chain.select      = jest.fn(() => chain);
     chain.eq          = jest.fn(() => chain);
+    chain.abortSignal  = jest.fn(() => chain);
     chain.update      = jest.fn(() => chain);
     chain.in          = jest.fn(() => chain);
     chain.order       = jest.fn(async () => ({ data: [] }));
@@ -259,7 +260,8 @@ describe('lobby socket lifecycle', () => {
     const gate = deferred();
     nextLookup = () => gate.promise;
     const last = [connect(friendToken), connect(guests.createGuestSession('Challenger').token)];
-    expect(await until(() => lookups === before + 2)).toBe(true);
+    expect(await until(() => last.every(client => has(client, 'heartbeat')))).toBe(true);
+    expect(lookups - before).toBe(1);
     gate.resolve({ data: row });
     expect(await until(() => last.every(client => has(client, 'connected') || has(client, 'closing')))).toBe(true);
     const denied = last.find(client => has(client, 'closing'));
@@ -290,6 +292,114 @@ describe('lobby socket lifecycle', () => {
     expect(code).toBe(expectedCode);
     expect(has(joining, 'connected')).toBe(false);
     expect(room.getRoomPlayers(ROOM_CODE)).toHaveLength(0);
+  });
+
+  it('isolates shared read failures by room and retries against fresh metadata', async () => {
+    const before = lookups;
+    const gate = deferred();
+    nextLookup = () => gate.promise;
+    const first = connect(hostToken);
+    const second = connect(friendToken);
+    expect(await until(() => [first, second].every(client => has(client, 'heartbeat')))).toBe(true);
+    expect(lookups - before).toBe(1);
+    serveRow(ROOM_ROW);
+    const other = connect(MEMBER_TOKEN, 'OTHER1');
+    expect(await received(other, 'connected')).toBe(true);
+    expect(lookups - before).toBe(2);
+
+    gate.resolve({ error: { message: 'room lookup failed' } });
+    for (const client of [first, second]) {
+      expect(await received(client, 'closing')).toBe(true);
+      expect(client.messages.find(m => m.type === 'closing').code).toBe(4500);
+      expect(has(client, 'connected')).toBe(false);
+    }
+    serveRow({ ...ROOM_ROW, status: 'in_progress' });
+    expect((await once(connect(friendToken).ws, 'close'))[0]).toBe(4007);
+    expect(lookups - before).toBe(3);
+    expect(room.getRoomPlayers('OTHER1')).toHaveLength(1);
+  });
+
+  it('cancels an abandoned lookup only after the last waiting socket leaves', async () => {
+    const before = lookups;
+    const gate = deferred();
+    nextLookup = () => gate.promise;
+    const first = connect(hostToken);
+    const second = connect(friendToken);
+    expect(await until(() => [first, second].every(client => has(client, 'heartbeat')))).toBe(true);
+    expect(lookups - before).toBe(1);
+    const [signal] = chain.abortSignal.mock.lastCall;
+    first.ws.close();
+    expect(await until(() => wss.clients.size === 1)).toBe(true);
+    expect(signal.aborted).toBe(false);
+    second.ws.close();
+    expect(await until(() => signal.aborted)).toBe(true);
+
+    serveRow(ROOM_ROW);
+    const retry = connect(hostToken);
+    expect(await received(retry, 'room_players')).toBe(true);
+    gate.resolve({ data: ROOM_ROW });
+    expect(lookups - before).toBe(2);
+    expect(hostFlags(retry)).toEqual({ Host: true });
+  });
+
+  it('drops start recovery if its last socket leaves during the claim read', async () => {
+    const before = lookups;
+    const claim = deferred();
+    const starting = {
+      ...ROOM_ROW, status: 'starting', game_start_id: 'opening-deal',
+      updated_at: new Date(Date.now() - 65_000).toISOString(),
+    };
+    nextLookup = () => lookups === before + 1 ? { data: starting } : claim.promise;
+    const pending = connect(hostToken);
+    expect(await until(() => lookups === before + 2)).toBe(true);
+    const signals = chain.abortSignal.mock.calls.slice(-2).map(([signal]) => signal);
+    expect(signals[0]).toBe(signals[1]);
+    pending.ws.close();
+    expect(await until(() => signals[1].aborted)).toBe(true);
+    claim.resolve({ data: starting });
+    await new Promise(resolve => setImmediate(resolve));
+    expect(chain.update).not.toHaveBeenCalled();
+    expect(lookups - before).toBe(2);
+  });
+
+  it('honors a host transfer committed during a shared read even if the new host leaves', async () => {
+    const friend = connect(friendToken);
+    expect(await received(friend, 'room_players')).toBe(true);
+    const newHostId = players(friend)[0].userId;
+    const gate = deferred();
+    nextLookup = () => gate.promise;
+    const former = connect(hostToken);
+    const newcomer = connect(MEMBER_TOKEN);
+    expect(await until(() => [former, newcomer].every(client => has(client, 'heartbeat')))).toBe(true);
+
+    serveRow(ROOM_ROW);
+    await room._executeHostTransfer(ROOM_CODE, hostId, true);
+    expect(await received(friend, 'host_changed')).toBe(true);
+    friend.ws.close();
+    expect(await until(() => !room.roomClients.has(ROOM_CODE))).toBe(true);
+    gate.resolve({ data: ROOM_ROW });
+
+    expect(await until(() => players(former).length === 2)).toBe(true);
+    expect(players(former)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ userId: hostId, isHost: false }),
+      expect.objectContaining({ userId: MEMBER_ID, isHost: false }),
+    ]));
+    expect(room.hostTransferTimers.get(ROOM_CODE).previousHostId).toBe(newHostId);
+  });
+
+  it('keeps the newer seat when authentication for an older tab finishes late', async () => {
+    const gate = deferred();
+    supabase.auth.getUser.mockImplementationOnce(() => gate.promise);
+    const older = connect(MEMBER_TOKEN);
+    expect(await received(older, 'heartbeat')).toBe(true);
+    const newer = connect(MEMBER_TOKEN);
+    expect(await received(newer, 'room_players')).toBe(true);
+    gate.resolve({ data: { user: { id: MEMBER_ID, user_metadata: { display_name: 'Member' } } } });
+    expect((await once(older.ws, 'close'))[0]).toBe(4006);
+    expect(has(older, 'connected')).toBe(false);
+    expect(has(newer, 'closing')).toBe(false);
+    expect(players(newer)).toHaveLength(1);
+    expect(players(newer)[0].userId).toBe(MEMBER_ID);
   });
 
   it('retries an unavailable account verifier without replacing the existing seat', async () => {
@@ -474,6 +584,9 @@ describe('lobby socket lifecycle', () => {
     const pending = connect(friendToken);
     expect(await until(() => lookups === before + 1)).toBe(true);
     room.closeCancelledLobby(ROOM_CODE);
+    serveRow({ ...ROOM_ROW, status: 'cancelled' });
+    expect((await once(connect(hostToken).ws, 'close'))[0]).toBe(4005);
+    expect(lookups - before).toBe(2);
     gate.resolve({ data: ROOM_ROW, error: null });
     await until(() => has(pending, 'connected') || has(pending, 'closing'));
     expect(pending.messages).toContainEqual({ type: 'closing', code: 4005, reason: 'Lobby closed' });

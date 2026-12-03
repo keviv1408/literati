@@ -432,6 +432,8 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
     return;
   }
 
+  const lookup = pendingRoomLookups.get(roomCode);
+  if (lookup) Object.assign(lookup.changes, hostColumns(newHostId, newHostIsGuest));
   if (roomClients.get(roomCode) !== clients || !clients.size) return;
   for (const [id, entry] of clients) entry.isHost = id === newHostId;
   const newHostEntry = clients.get(newHostId);
@@ -524,18 +526,35 @@ async function resolveUserFromToken(token) {
 const pendingRoomLookups = new Map();
 const _closureChecks = new Map();
 
+function _joinRoomLookup(roomCode, ws) {
+  let lookup = pendingRoomLookups.get(roomCode);
+  if (!lookup) {
+    const controller = new AbortController();
+    lookup = {
+      controller,
+      sockets: new Set(),
+      changes: {},
+      result: _fetchRoomMeta(roomCode, controller.signal),
+    };
+    pendingRoomLookups.set(roomCode, lookup);
+  }
+  lookup.sockets.add(ws);
+  return lookup;
+}
+
 /**
  * Fetch minimal room metadata from Supabase (connection-time check).
  * @param {string} roomCode
  * @returns {Promise<{id: string, host_user_id: string|null, host_guest_id: string|null, status: string, player_count: number, is_matchmaking: boolean}|null>}
  */
-async function fetchRoomMeta(roomCode) {
+async function _fetchRoomMeta(roomCode, signal) {
   const supabase = getSupabase();
   const columns = 'id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled';
-  const { data: room, error } = await readRoomWithStartRecovery(supabase, () => withRoomVoiceColumn(includeVoice =>
-    supabase.from('rooms')
-      .select(columns + (includeVoice ? ', voice_enabled' : ''))
-      .eq('code', roomCode).maybeSingle()));
+  const { data: room, error } = await readRoomWithStartRecovery(supabase, () => withRoomVoiceColumn(includeVoice => {
+    signal.throwIfAborted();
+    return supabase.from('rooms').select(columns + (includeVoice ? ', voice_enabled' : ''))
+      .eq('code', roomCode).abortSignal(signal).maybeSingle();
+  }), signal);
   if (error) throw error;
   return room;
 }
@@ -553,6 +572,8 @@ async function _setLobbySetting(ws, roomCode, userId, isGuest, { column, event, 
       .eq(isGuest ? 'host_guest_id' : 'host_user_id', userId)
       .select(column).maybeSingle();
     if (!error && data) {
+      const lookup = pendingRoomLookups.get(roomCode);
+      if (lookup) lookup.changes[column] = data[column];
       broadcast(roomCode, { type: event, enabled: data[column] });
       return;
     }
@@ -1489,6 +1510,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
  * @returns {import('ws').WebSocketServer}
  */
 function attachRoomSocketServer(httpServer) {
+  let nextAdmission = 0;
   const wss = attachSocketRoute(httpServer, ROOM_SOCKET_PATH, _connect);
 
   const heartbeatTimer = setInterval(() => _broadcastHeartbeat(wss), HEARTBEAT_INTERVAL_MS);
@@ -1516,6 +1538,7 @@ function attachRoomSocketServer(httpServer) {
     }
 
     // ── Resolve identity from bearer token ─────────────────────────────────
+    const admissionOrder = ++nextAdmission;
     let userInfo;
     try {
       userInfo = await resolveUserFromToken(token);
@@ -1539,14 +1562,22 @@ function attachRoomSocketServer(httpServer) {
 
     // ── Verify room exists and is joinable ──────────────────────────────────
 
-    pendingRoomLookups.set(ws, roomCode);
-    const forgetLookup = () => pendingRoomLookups.delete(ws);
+    const lookup = _joinRoomLookup(roomCode, ws);
+    const forgetLookup = () => {
+      lookup.sockets.delete(ws);
+      if (!lookup.sockets.size && pendingRoomLookups.get(roomCode) === lookup) {
+        pendingRoomLookups.delete(roomCode);
+        if (ws.readyState !== 1) lookup.controller.abort();
+      }
+    };
     ws.once('close', forgetLookup);
     let dbRoom;
     try {
-      dbRoom = await fetchRoomMeta(roomCode);
+      const stored = await lookup.result;
+      // Host transfers and setting changes can commit while the shared row is in flight.
+      dbRoom = stored && { ...stored, ...lookup.changes };
     } catch {
-      closeWithNotice(ws, 4500, 'Could not look up room');
+      if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not look up room');
       return;
     } finally {
       ws.off('close', forgetLookup);
@@ -1588,6 +1619,11 @@ function attachRoomSocketServer(httpServer) {
 
     const clients = getRoomClientMap(roomCode);
     const existingEntry = clients.get(userId);
+    // A delayed account lookup can finish after a newer tab already owns this seat.
+    if (existingEntry && existingEntry.admissionOrder > admissionOrder) {
+      closeWithNotice(ws, 4006, 'This room was opened in another tab or window');
+      return;
+    }
     roomMeta.set(roomCode, { playerCount });
 
     // ── Determine host status ───────────────────────────────────────────────
@@ -1607,6 +1643,7 @@ function attachRoomSocketServer(httpServer) {
     if (existingEntry && existingEntry.ws !== ws) closeWithNotice(existingEntry.ws, 4006, 'This room was opened in another tab or window');
     clients.set(userId, {
       ws,
+      admissionOrder,
       userId,
       displayName,
       avatarId: existingEntry?.avatarId ?? chooseLobbyAvatar(avatarId, clients.values()),
@@ -1837,7 +1874,7 @@ async function reconcileLobbyClosure(code) {
   } catch {
     // Guests may still be displaying the lobby after the host dismisses the failed request.
     const observed = roomClients.get(code)?.size
-      || Array.from(pendingRoomLookups.values()).includes(code);
+      || pendingRoomLookups.has(code);
     if (observed && !_closureChecks.has(code)) {
       const timer = setTimeout(() => {
         _closureChecks.delete(code);
@@ -1854,8 +1891,11 @@ function closeCancelledLobby(code) {
   _clearDepartures(code);
   clearTimeout(_closureChecks.get(code));
   _closureChecks.delete(code);
-  for (const [ws, roomCode] of pendingRoomLookups) {
-    if (roomCode === code) closeWithNotice(ws, 4005, 'Lobby closed');
+  const lookup = pendingRoomLookups.get(code);
+  if (lookup) {
+    pendingRoomLookups.delete(code);
+    lookup.controller.abort();
+    for (const ws of lookup.sockets) closeWithNotice(ws, 4005, 'Lobby closed');
   }
   cancelRematchBotFillTimer(code);
   clearPendingRematch(code);

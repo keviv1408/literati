@@ -77,43 +77,57 @@ const healthDbLimiter = rateLimit({
   handler: rateLimitHandler('health-db', 'GET /health/db'),
 });
 
-app.get('/health/db', healthDbLimiter, async (_req, res) => {
+function _shareHealthSample(probe) {
+  let sample;
+  let expiresAt = 0;
+  return () => {
+    if (!sample || Date.now() >= expiresAt) {
+      expiresAt = Infinity;
+      sample = probe().finally(() => { expiresAt = Date.now() + 5_000; });
+    }
+    return sample;
+  };
+}
+
+const sampleDb = _shareHealthSample(async () => {
+  const controller = new AbortController();
   let timer;
   const timeout = new Promise((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`Supabase query timed out after ${HEALTH_DB_TIMEOUT_MS} ms`)),
-      HEALTH_DB_TIMEOUT_MS
-    );
+    timer = setTimeout(() => {
+      const error = new Error(`Supabase query timed out after ${HEALTH_DB_TIMEOUT_MS} ms`);
+      controller.abort(error);
+      reject(error);
+    }, HEALTH_DB_TIMEOUT_MS);
   });
   try {
-    const query = getSupabaseClient().from('rooms').select('id').limit(1);
+    const query = getSupabaseClient().from('rooms').select('id').limit(1).abortSignal(controller.signal);
     const { error } = await Promise.race([query, timeout]);
     if (error) throw error;
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    return { status: 'ok', timestamp: new Date().toISOString() };
   } catch (err) {
     console.error('Health DB check failed:', err);
-    res.status(503).json({ status: 'error', timestamp: new Date().toISOString() });
+    return { status: 'error', timestamp: new Date().toISOString() };
   } finally {
     clearTimeout(timer);
   }
 });
 
-// Share one sample across callers so monitoring can occupy at most one writer connection.
-let writerSample;
-let nextWriterSampleAt = 0;
+app.get('/health/db', healthDbLimiter, async (_req, res) => {
+  const sample = await sampleDb();
+  res.set('Cache-Control', 'no-store').status(sample.status === 'ok' ? 200 : 503).json(sample);
+});
+
+const sampleWriter = _shareHealthSample(async () => {
+  try {
+    return { status: 'ok', transport: await probeGameWriter(getSupabaseClient()) };
+  } catch {
+    return { status: 'error' };
+  }
+});
+
 app.get('/health/game-writer/:transport(pool|https)', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if (!writerSample || Date.now() >= nextWriterSampleAt) {
-    nextWriterSampleAt = Infinity;
-    writerSample = Promise.resolve().then(() => probeGameWriter(getSupabaseClient()))
-      .then(transport => ({ status: 'ok', transport }))
-      .catch(() => {
-        console.warn('[game-save] writer health check failed');
-        return { status: 'error' };
-      })
-      .finally(() => { nextWriterSampleAt = Date.now() + 5_000; });
-  }
-  const result = await writerSample;
+  const result = await sampleWriter();
   if (result.transport !== req.params.transport) return res.status(503).json({ status: 'error' });
   res.json(result);
 });

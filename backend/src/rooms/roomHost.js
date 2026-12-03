@@ -52,13 +52,17 @@ async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId) {
   }
 }
 
-async function readRoomWithStartRecovery(db, readRoom) {
+async function readRoomWithStartRecovery(db, readRoom, signal) {
   const result = await readRoom();
+  signal?.throwIfAborted();
   if (result.error || result.data?.status !== 'starting') return result;
 
-  const { data: claim, error } = await db.from('rooms')
+  let query = db.from('rooms')
     .select('id,status,updated_at,game_start_id,game_generation,game_state,is_matchmaking,legacy_public_code')
-    .eq('id', result.data.id).maybeSingle();
+    .eq('id', result.data.id);
+  if (signal) query = query.abortSignal(signal);
+  const { data: claim, error } = await query.maybeSingle();
+  signal?.throwIfAborted();
   if (error) throw error;
   if (claim?.status !== 'starting') return readRoom();
   const age = Date.now() - Date.parse(claim.updated_at);

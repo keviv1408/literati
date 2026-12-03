@@ -1,4 +1,5 @@
 import {
+  ADMISSION_TIMEOUT_MS,
   createReconnectingSocket,
   HEARTBEAT_DEAD_MS,
   type ReconnectingSocket,
@@ -55,6 +56,7 @@ let sockets: ReconnectingSocket[] = [];
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.spyOn(Math, 'random').mockReturnValue(0.999999);
   wsInstances.length = 0;
   sockets = [];
 });
@@ -142,6 +144,47 @@ describe('createReconnectingSocket', () => {
 
     _receive(_latest(), { type: 'game_init' });
     expect(_statuses(onStatus)).toEqual(['connecting', 'connected']);
+  });
+
+  it('times out each unconfirmed attempt even with heartbeats, then accepts only the fresh confirmation', () => {
+    const { socket, onStatus, onDrop } = _start({
+      onMessage: (msg) => { if (msg.type === 'game_init') socket.confirm(); },
+    });
+    const first = _latest();
+    _open(first);
+    jest.advanceTimersByTime(ADMISSION_TIMEOUT_MS - 1);
+    _receive(first, { type: 'heartbeat' });
+    expect(first.close).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(first.close).toHaveBeenCalledWith(1000);
+    expect(_statuses(onStatus)).toEqual(['connecting', 'reconnecting']);
+    jest.advanceTimersByTime(1000);
+
+    const second = _latest();
+    _open(second);
+    _receive(first, { type: 'game_init' });
+    expect(socket.send({ type: 'ask_card' })).toBe(false);
+    _receive(second, { type: 'heartbeat' });
+    jest.advanceTimersByTime(ADMISSION_TIMEOUT_MS - 1);
+    _receive(second, { type: 'game_init' });
+    jest.advanceTimersByTime(ADMISSION_TIMEOUT_MS);
+    expect(second.close).not.toHaveBeenCalled();
+    expect(onDrop).not.toHaveBeenCalled();
+    expect(_statuses(onStatus)).toEqual(['connecting', 'reconnecting', 'connected']);
+  });
+
+  it('spreads two simultaneous heartbeat-loss retries across the first backoff window', () => {
+    const a = _confirmLatest(_start().socket);
+    const b = _confirmLatest(_start().socket);
+    _receive(a, { type: 'heartbeat' });
+    _receive(b, { type: 'heartbeat' });
+    jest.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(0.999999);
+    jest.advanceTimersByTime(HEARTBEAT_DEAD_MS + 499);
+    expect(wsInstances).toHaveLength(2);
+    jest.advanceTimersByTime(1);
+    expect(wsInstances).toHaveLength(3);
+    jest.advanceTimersByTime(500);
+    expect(wsInstances).toHaveLength(4);
   });
 
   it('send returns false before confirm and true after, with the JSON string on the socket', () => {
@@ -235,7 +278,7 @@ describe('createReconnectingSocket', () => {
   });
 
   it.each<Trigger>(['visible', 'online', 'retryNow'])(
-    'during a backoff wait, %s creates the next socket at once',
+    'during a backoff wait, %s only bypasses jitter for a manual retry',
     (trigger) => {
       const { socket } = _start();
       _serverClose(_confirmLatest(socket), 1006);
@@ -245,8 +288,12 @@ describe('createReconnectingSocket', () => {
       expect(wsInstances).toHaveLength(1);
 
       _trigger(trigger, socket);
+      if (trigger !== 'retryNow') {
+        expect(wsInstances).toHaveLength(1);
+        jest.advanceTimersByTime(500);
+      }
       expect(wsInstances).toHaveLength(2);
-
+      _confirmLatest(socket);
       jest.advanceTimersByTime(60_000);
       expect(wsInstances).toHaveLength(2);
     },
@@ -339,7 +386,7 @@ describe('createReconnectingSocket', () => {
     expect(_statuses(onStatus)).toEqual(['connecting', 'connected']);
   });
 
-  it('after one heartbeat, 35 000 ms of silence drops the socket, closes it with 1000 and reconnects at once', () => {
+  it('after heartbeat loss each socket waits its jittered delay before reconnecting', () => {
     const { socket, onStatus, onDrop, onMessage } = _start();
     const ws = _confirmLatest(socket);
     _receive(ws, { type: 'heartbeat' });
@@ -352,6 +399,8 @@ describe('createReconnectingSocket', () => {
     expect(ws.close).toHaveBeenCalledWith(1000);
     expect(onDrop).toHaveBeenCalledTimes(1);
     expect(onDrop).toHaveBeenCalledWith({ closeCode: null, detectedBy: 'heartbeat' });
+    expect(wsInstances).toHaveLength(1);
+    jest.advanceTimersByTime(1000);
     expect(wsInstances).toHaveLength(2);
     expect(_statuses(onStatus)).toEqual(['connecting', 'connected', 'reconnecting']);
   });
@@ -375,11 +424,13 @@ describe('createReconnectingSocket', () => {
     expect(onMessage).toHaveBeenCalledWith({ type: 'game_state', currentTurnPlayerId: 'p1' });
 
     jest.advanceTimersByTime(1);
+    expect(wsInstances).toHaveLength(1);
+    jest.advanceTimersByTime(1000);
     expect(wsInstances).toHaveLength(2);
   });
 
   it.each<Trigger>(['visible', 'online'])(
-    'on %s, an armed socket silent for 21 000 ms is dropped and replaced at once; at 19 000 ms nothing happens',
+    'on %s, an armed socket silent for 21 000 ms is dropped and retried with backoff; at 19 000 ms nothing happens',
     (trigger) => {
       const { socket, onDrop } = _start();
       const ws = _confirmLatest(socket);
@@ -394,6 +445,8 @@ describe('createReconnectingSocket', () => {
       _trigger(trigger, socket);
       expect(ws.close).toHaveBeenCalledWith(1000);
       expect(onDrop).toHaveBeenCalledWith({ closeCode: null, detectedBy: 'heartbeat' });
+      expect(wsInstances).toHaveLength(1);
+      jest.advanceTimersByTime(1000);
       expect(wsInstances).toHaveLength(2);
     },
   );
@@ -402,7 +455,7 @@ describe('createReconnectingSocket', () => {
     const { socket, onStatus } = _start();
     const a = _confirmLatest(socket);
     _receive(a, { type: 'heartbeat' });
-    jest.advanceTimersByTime(HEARTBEAT_DEAD_MS);
+    jest.advanceTimersByTime(HEARTBEAT_DEAD_MS + 1000);
     const b = _latest();
     expect(b).not.toBe(a);
 

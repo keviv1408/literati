@@ -341,12 +341,9 @@ export function useRoomSocket({
           setHintsSaving(false);
           setVoiceEnabled(typeof msg.voiceEnabled === 'boolean' ? msg.voiceEnabled : null);
           setVoiceSaving(false);
-          const serverPlayerId =
-            (msg.userId as string | undefined) ??
-            (msg.playerId as string | undefined);
-          if (serverPlayerId) {
-            setMyPlayerId(serverPlayerId);
-          }
+          const serverPlayerId = msg.userId ?? msg.playerId;
+          if (typeof serverPlayerId !== 'string' || !serverPlayerId) break;
+          setMyPlayerId(serverPlayerId);
           // The server attaches its message handler right after sending this, so earlier sends would be lost.
           socket.confirm();
           // The room WS server joins the player automatically on connection;
