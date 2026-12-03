@@ -7,7 +7,9 @@ import { ApiError, createMyTaunt, getMyTaunts, rewardRequest, saveMyTaunt } from
 import type { TauntLibrary, TauntSlot } from '@/types/taunts';
 
 jest.mock('@/contexts/AccountContext', () => ({ useAccount: jest.fn(), useAccountProfile: jest.fn() }));
-jest.mock('@/lib/legendaryVoice', () => ({ playLegendaryVoice: jest.fn(), stopLegendaryVoice: jest.fn() }));
+jest.mock('@/lib/legendaryVoice', () => ({
+  ...jest.requireActual('@/lib/legendaryVoice'), playAvatarPreview: jest.fn(),
+}));
 jest.mock('@/lib/api', () => ({
   ...jest.requireActual('@/lib/api'), getMyTaunts: jest.fn(), createMyTaunt: jest.fn(), saveMyTaunt: jest.fn(), rewardRequest: jest.fn(),
 }));
