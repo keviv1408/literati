@@ -94,6 +94,7 @@ it('starts Google OAuth in Safari and distinguishes both failure stages', async 
 
 it('requests a signup link and lets the player retry after a delivery failure', async () => {
   const user = userEvent.setup();
+  window.history.replaceState({}, '', '/settings?room=abc123');
   mockSendLink.mockResolvedValueOnce({ error: new Error('delivery unavailable') }).mockResolvedValueOnce({ error: null });
   render(<AccountControls />);
   await user.click(screen.getByRole('button', { name: 'Sign in with email' }));
@@ -105,6 +106,7 @@ it('requests a signup link and lets the player retry after a delivery failure', 
     email: 'player@example.test', options: { emailRedirectTo: window.location.origin + '/auth/callback', shouldCreateUser: true },
   });
   expect(await screen.findByRole('status')).toHaveTextContent('player@example.test');
+  expect(document.cookie).toContain('literati_signin_room=ABC123');
 });
 
 it('shows legal links only at signed-out account entry after hydration', () => {

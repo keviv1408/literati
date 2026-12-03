@@ -174,6 +174,7 @@
     "unavailable": "Chat de voz no disponible",
     "credentialsMissing": "El chat de voz no está disponible porque faltan las credenciales de la sala en esta sesión.",
     "seatRequired": "El chat de voz estará disponible cuando se conecte tu lugar en la mesa.",
+    "androidBrowserSeat": "Inicia sesión para jugar con chat de voz en tu navegador. Tu asiento de invitado se queda en la aplicación.",
     "guestHelp": "Inicia sesión para usar el micrófono. El chat de voz está disponible cuando dos jugadores han iniciado sesión.",
     "memberSignInHelp": "Mantén esta sala abierta mientras inicias sesión para volver a tu equipo."
   },

@@ -1,6 +1,10 @@
 export const SIGN_IN_ROOM_COOKIE = 'literati_signin_room';
 
 export function currentLobbyCode(): string | undefined {
+  if (window.location.pathname === '/settings') {
+    const room = new URLSearchParams(window.location.search).get('room');
+    return room && /^[a-z0-9]{6}$/i.test(room) ? room.toUpperCase() : undefined;
+  }
   return /^\/room\/([a-z0-9]{6})\/?$/i.exec(window.location.pathname)?.[1];
 }
 

@@ -174,6 +174,7 @@
     "unavailable": "Chat vocal indisponible",
     "credentialsMissing": "Le chat vocal est indisponible : les identifiants du salon manquent dans cette session.",
     "seatRequired": "Le chat vocal sera disponible dès que ta place sera connectée.",
+    "androidBrowserSeat": "Connecte-toi pour jouer avec le chat vocal dans ton navigateur. Ta place d’invité reste dans l’application.",
     "guestHelp": "Connecte-toi pour utiliser ton micro. Le chat vocal est disponible dès que deux joueurs sont connectés à leur compte.",
     "memberSignInHelp": "Garde ce salon ouvert pendant ta connexion pour retrouver ton équipe."
   },

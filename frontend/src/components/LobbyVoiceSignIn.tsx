@@ -11,7 +11,7 @@ export default function LobbyVoiceSignIn({ roomCode, isHost, disabled }: { roomC
   const panelId = useId();
   const buttonClass = 'inline-flex min-h-11 items-center rounded-lg border border-sage px-3 text-sm font-semibold hover:bg-felt-hover disabled:opacity-60';
 
-  if (isAndroidBuild()) return <a href={new URL('/room/' + roomCode, siteOrigin).href}
+  if (isAndroidBuild()) return <a href={new URL('/settings?room=' + encodeURIComponent(roomCode), siteOrigin).href}
     target="_blank" rel="noopener noreferrer" className={buttonClass}>{t('voice.signInButton')}</a>;
 
   return <div className="grid justify-items-start gap-2">

@@ -170,6 +170,7 @@
     "unavailable": "Voice unavailable",
     "credentialsMissing": "Voice is unavailable because this session is missing room credentials.",
     "seatRequired": "Voice will be available once your player seat is connected.",
+    "androidBrowserSeat": "Sign in to play with voice in your browser. Your guest seat stays in the app.",
     "guestHelp": "Sign in to use your microphone. Voice chat needs two signed-in players.",
     "memberSignInHelp": "Keep this lobby open while you sign in to return to your team."
   },

@@ -800,7 +800,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           {lobbyWaiting && wsPlayers.length > 0 && voiceEnabled != null && (
             <LobbySetting
               label={t('voice.lobbyToggle')}
-              description={myWsPlayer?.isGuest ? t('voice.guestHelp') : hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
+              description={myWsPlayer?.isGuest ? t(isAndroidBuild() ? 'voice.androidBrowserSeat' : 'voice.guestHelp') : hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
               showStatus={!myWsPlayer?.isGuest || (amIHostLive && hasVoicePlayers)}
               enabled={hasVoicePlayers && voiceEnabled}
               disabled={!hasVoicePlayers || savingSetting || wsStatus !== 'connected' || isStarting || lobbyStarting}

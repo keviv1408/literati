@@ -761,6 +761,8 @@ describe('room lobby controls', () => {
     process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
     try {
       await _renderLobby([_player('p-ada', 'Ada', false)]);
+      const entry = new URL(screen.getByRole<HTMLAnchorElement>('link', { name: 'Sign in for voice' }).href);
+      expect(entry.pathname + entry.search).toBe('/settings?room=ABC123');
       expect(screen.getByText(/Open literationline\.com in a browser and sign in from your profile/)).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Dismiss sign-in tip' }));
