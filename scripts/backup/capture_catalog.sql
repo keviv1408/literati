@@ -1,3 +1,10 @@
+SELECT to_regclass('public.user_avatar_taunts') IS NOT NULL AS has_avatar_taunts \gset
+\if :has_avatar_taunts
+  \set taunt_table public.user_avatar_taunts
+\else
+  \set taunt_table public.user_taunts
+\endif
+
 WITH writer AS (
   SELECT * FROM pg_roles WHERE rolname = 'literati_game_writer'
 ), role_sql AS (
@@ -46,7 +53,7 @@ SELECT jsonb_build_object(
   'auth_sequences', pg_temp.literati_auth_sequences(),
   'has_history', to_regnamespace('supabase_migrations') IS NOT NULL,
   'missing_taunt', EXISTS (
-    SELECT FROM public.user_taunts t WHERE t.audio_path IS NOT NULL AND NOT EXISTS (
+    SELECT FROM :taunt_table t WHERE t.audio_path IS NOT NULL AND NOT EXISTS (
       SELECT FROM storage.objects o WHERE o.bucket_id = 'custom-taunts' AND o.name = t.audio_path
     )
   ),

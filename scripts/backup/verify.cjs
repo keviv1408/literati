@@ -106,17 +106,28 @@ async function _rewards(sql, api, accountId) {
 }
 
 async function _taunt(sql, api) {
+  const { rows: [schema] } = await sql.query("select to_regclass('public.user_avatar_taunts') is not null as per_avatar");
+  const table = schema.per_avatar ? 'user_avatar_taunts' : 'user_taunts';
   const { rows: [taunt] } = await sql.query(`
-    select user_id, outcome, slot, text, audio_path from public.user_taunts
-    where audio_path is not null order by user_id, outcome, slot limit 1
+    select user_id, avatar_id, outcome, slot, text, audio_path from public.${table}
+    where audio_path is not null order by user_id, avatar_id, outcome, slot limit 1
   `);
   if (!taunt) return false;
-  const slots = await getTauntSlots(taunt.user_id, api);
-  const slot = slots.find(item => item.outcome === taunt.outcome && item.slot === taunt.slot);
-  assert.equal(slot.text, taunt.text);
-  assert.equal(slot.audioUrl, api.storage.from('custom-taunts').getPublicUrl(taunt.audio_path).data.publicUrl);
-  assert.equal(new URL(slot.audioUrl).origin, new URL(process.env.SUPABASE_URL).origin);
-  const response = await fetch(slot.audioUrl, { redirect: 'error', signal: AbortSignal.timeout(30000) });
+  const audioUrl = api.storage.from('custom-taunts').getPublicUrl(taunt.audio_path).data.publicUrl;
+  if (schema.per_avatar) {
+    const { slots } = await getTauntSlots(taunt.user_id, api, taunt.avatar_id);
+    const slot = slots.find(item => item.outcome === taunt.outcome && item.slot === taunt.slot);
+    assert.equal(slot.text, taunt.text);
+    assert.equal(slot.avatarId, taunt.avatar_id);
+    assert.equal(slot.audioUrl, audioUrl);
+  } else {
+    const { data, error } = await api.from('user_taunts').select('text,avatar_id,audio_path')
+      .eq('user_id', taunt.user_id).eq('outcome', taunt.outcome).eq('slot', taunt.slot).single();
+    if (error) throw error;
+    assert.deepEqual(data, { text: taunt.text, avatar_id: taunt.avatar_id, audio_path: taunt.audio_path });
+  }
+  assert.equal(new URL(audioUrl).origin, new URL(process.env.SUPABASE_URL).origin);
+  const response = await fetch(audioUrl, { redirect: 'error', signal: AbortSignal.timeout(30000) });
   assert.equal(response.status, 200);
   const audio = new WaveFile(new Uint8Array(await response.arrayBuffer()));
   assert.ok(audio.getSamples().length > 0);

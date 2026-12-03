@@ -293,7 +293,7 @@ function serializePlayers(gs) {
       seatIndex:     p.seatIndex,
       isBot:         p.isBot,
       isGuest:       p.isGuest,
-      ...(p.customTaunts ? { customTaunts: p.customTaunts } : {}),
+      ...(p.customTaunts && !p.isBot && !p.isGuest ? { customTaunts: p.customTaunts } : {}),
       cardCount:     hand.size,
       isCurrentTurn: p.playerId === gs.currentTurnPlayerId,
       // true when this player has no cards left (hand emptied by declaration)
@@ -509,7 +509,7 @@ function restoreGameState(snapshot, roomCode, roomId, seatNames) {
     playerCount:         snapshot.playerCount,
     status:              snapshot.status,
     currentTurnPlayerId: snapshot.currentTurnPlayerId,
-    players:             snapshot.players.filter(_isPlayerSeat),
+    players:             snapshot.players.filter(_isPlayerSeat).map(_restoreSeat),
     hands:               new Map(
       Object.entries(snapshot.hands).map(([pid, cards]) => [pid, new Set(cards)])
     ),
@@ -537,6 +537,15 @@ function restoreGameState(snapshot, roomCode, roomId, seatNames) {
     gs.lastMove = move ? _serializeMove(gs, gs.moveHistory.at(-1)).message : null;
   }
   return gs;
+}
+
+function _restoreSeat(player) {
+  if (!player.customTaunts) return player;
+  // Older snapshots included lines from other avatars on the same account.
+  const { customTaunts, ...seat } = player;
+  const given = customTaunts.given.filter(line => line.avatarId === seat.avatarId);
+  const denied = customTaunts.denied.filter(line => line.avatarId === seat.avatarId);
+  return given.length || denied.length ? { ...seat, customTaunts: { given, denied } } : seat;
 }
 
 function _isPlayerSeat(seat) {

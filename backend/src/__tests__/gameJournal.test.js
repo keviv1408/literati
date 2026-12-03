@@ -195,9 +195,11 @@ describe('publishing a saved deal', () => {
     const previous = { status: 'completed' };
     setGame(options.roomCode, previous);
     let confirm;
-    const db = { rpc: jest.fn(() => new Promise(resolve => { confirm = resolve; })) };
+    let markSaving;
+    const saving = new Promise(resolve => { markSaving = resolve; });
+    const db = { rpc: jest.fn(() => new Promise(resolve => { confirm = resolve; markSaving(); })) };
     const starting = startGame(options, db);
-    await Promise.resolve();
+    await saving;
     expect(getGame(options.roomCode)).toBe(previous);
     confirm({ error: null });
     expect(await starting).toBe(getGame(options.roomCode));
@@ -206,10 +208,12 @@ describe('publishing a saved deal', () => {
   test.each([false, true])('a socket cannot replace a pending deal during recovery (readback %p)', async (readback) => {
     let saved;
     let respond;
+    let markSaving;
+    const saving = new Promise(resolve => { markSaving = resolve; });
     const db = {
       rpc: jest.fn(async (_name, write) => {
         saved = write;
-        await new Promise(resolve => { respond = resolve; });
+        await new Promise(resolve => { respond = resolve; markSaving(); });
         if (readback) throw new Error('lost write reply');
         return { error: null };
       }),
@@ -217,7 +221,7 @@ describe('publishing a saved deal', () => {
       maybeSingle: async () => ({ data: { ..._room([saved]), status: 'in_progress' } }),
     };
     const starting = startGame(options, db);
-    await Promise.resolve();
+    await saving;
     const fromDatabase = readGameSnapshot(_room([saved]));
     expect(() => recoverGame(options.roomCode, options.roomId, fromDatabase)).toThrow('still being confirmed');
     expect(getGame(options.roomCode)).toBeUndefined();

@@ -21,10 +21,13 @@ jest.mock('@/lib/backendSession', () => ({
 import {
   analyticsApiPath,
   ApiError,
+  createMyTaunt,
   createRoom,
   getGuestBearerToken,
+  getMyTaunts,
   getRoomByCode,
   joinRoomVoice,
+  saveMyTaunt,
 } from '@/lib/api';
 
 const payload: CreateRoomPayload = {
@@ -288,6 +291,38 @@ describe('getRoomByCode', () => {
   });
 });
 
+it('requests the equipped avatar’s taunts with the account token', async () => {
+  const originalFetch = global.fetch;
+  const request = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ slots: [] }) });
+  try {
+    global.fetch = request;
+    await getMyTaunts('account-token', 'avatar-14');
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/api\/taunts\/me\?avatarId=avatar-14$/), expect.objectContaining({
+      method: 'GET', headers: expect.objectContaining({ Authorization: 'Bearer account-token' }),
+    }));
+  } finally { global.fetch = originalFetch; }
+});
+
+it('appends via POST and removes an arbitrary saved slot via PUT', async () => {
+  const original = global.fetch;
+  const request = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ slot: {} }) });
+  try {
+    global.fetch = request;
+    await createMyTaunt('account-token', 'denied', { text: 'No!', avatarId: 'avatar-13' });
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/api\/taunts\/me\/denied$/), expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ text: 'No!', avatarId: 'avatar-13' }),
+    }));
+    await saveMyTaunt('account-token', 'denied', 42, { text: '', avatarId: 'avatar-13' });
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/api\/taunts\/me\/denied\/42$/), expect.objectContaining({
+      method: 'PUT', body: JSON.stringify({ text: '', avatarId: 'avatar-13' }),
+    }));
+    jest.mocked(trackEvent).mockClear();
+    request.mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({ code: 'monthly_recording_limit' }) });
+    await expect(createMyTaunt('account-token', 'denied', { text: 'No!', avatarId: 'avatar-13' })).rejects.toMatchObject({ status: 429 });
+    expect(trackEvent).not.toHaveBeenCalled();
+  } finally { global.fetch = original; }
+});
+
 it.each([
   ['/api/rooms/ABC123/voice/join', '/api/rooms/:code/voice/join'],
   ['/api/rooms/ABC123/abandon', '/api/rooms/:code/abandon'],
@@ -296,6 +331,7 @@ it.each([
   ['/api/stats/profile/by-username/Ada%20L', '/api/stats/profile/by-username/:username'],
   ['/api/stats/profile/account-id', '/api/stats/profile/:id'],
   ['/api/rewards/seen/player-item', '/api/rewards/seen/:id'],
+  ['/api/taunts/me/denied', '/api/taunts/me/:outcome'],
   ['/api/taunts/me/given/1', '/api/taunts/me/:outcome/:slot'],
   ['/api/stats/leaderboard?offset=13', '/api/stats/leaderboard'],
   ['/api/private/new-endpoint/secret', '/api/:unknown'],

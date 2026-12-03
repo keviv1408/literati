@@ -127,6 +127,7 @@ const { getAskTiming } = require('./askTiming');
 const { closeWithNotice, rejectSpectatorConnection } = require('../ws/closeWs');
 const { checkpointRecoveredGame, gameGeneration } = require('./gameJournal');
 const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
+const { loadGameTaunts } = require('../services/customTaunts');
 const { getSupabaseClient } = require('../db/supabase');
 const { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
@@ -2964,7 +2965,7 @@ async function startGame(options, db) {
 
 async function _saveOpeningDeal(options, db) {
   const seats = options.seats.some(seat => isRewardAvatar(seat.avatarId)) ? await validateGameAvatars(db, options.seats) : options.seats;
-  const gs = createGameState({...options,seats});
+  const gs = createGameState({ ...options, seats: await loadGameTaunts(seats, db) });
   const previous = getGame(options.roomCode);
   try {
     await persistGameState(gs, db);

@@ -1,8 +1,8 @@
 # Custom taunts
 
-Signed-in users can save two give-card replies and two denial replies. Each slot accepts 30 Unicode code points and four successful recordings per UTC calendar month, including the initial recording. Saving unchanged text with the same avatar, clearing, and replaying use no recording allowance. Saves are also limited to 12 attempts per account per hour to bound failed provider requests.
+Signed-in players can generate 10 custom replies per UTC calendar month. They can spend all 10 on one character’s give-card replies or split them across characters and outcomes. Saved replies carry over from month to month. Equipping Mango opens Mango’s lines. Switching back to Sly restores Sly’s lines and recordings.
 
-Save generates English audio in the saved avatar voice, validates a maximum duration of three seconds, and publishes a versioned WAV. The editor previews that saved WAV once and offers Replay. Browser autoplay rejection does not undo a successful save. If ElevenLabs rejects a save for insufficient credits, the player sees a recording-credit message. The previous recording and the slot’s allowance are preserved.
+Each reply accepts 30 Unicode code points. Generate records it in English in the equipped character’s voice, checks the three-second duration limit, and publishes a versioned WAV. The editor clears the input after success and places a play button beside the saved text. “Add another line” opens an empty field for that outcome. Replaying, removing a line, and resubmitting the same saved text for the same character and outcome use no generations. Removing a line does not refund the original generation. Failed recordings leave the player’s monthly allowance intact. Save attempts are also limited to 12 per account per hour.
 
 Games load a shared snapshot at start. Matching English custom lines join the stock replies for that avatar and outcome. The game picks one line from that combined set for everyone at the table. Settings updates apply to the next game. Other locales use stock replies. Batch replies display the card and caption without playing reply audio. There are no synthesis calls during turns.
 
@@ -16,9 +16,10 @@ The server replaces the hold with the provider’s reported `character-cost`, ro
 
 - Migration `backend/supabase/migrations/20261129135105_custom_taunts.sql` was applied to the `literati` Supabase project through MCP on 2026-11-29. It creates server-managed quota/retirement tables, service-only RPCs, and the public `custom-taunts` media bucket. Other environments must apply it before deployment.
 - Apply `backend/supabase/migrations/20261203060000_taunt_recording_budget.sql` before rolling out the new backend. The shared ledger begins at migration time. The new backend requires a confirmed reservation before synthesis.
+- Apply `20261203063841_avatar_taunt_recordings.sql` before deploying the per-character backend and editor. It copies each current recording to the avatar that voiced it and reuses its WAV. Successful generations already made this UTC month count toward the new allowance of 10. Accounts that have already used 10 or more get a fresh allowance the following month. Previously overwritten recordings lack the metadata needed to restore their text and character.
 - Set a 30,000-credit quota on the dedicated taunt API key in ElevenLabs to cap provider-billed usage. The app sees only taunt traffic and learns the actual charge after synthesis. A voice surcharge above the 60-credit hold can take the ledger past 30,000, at which point it blocks new requests. [ElevenLabs API key quotas](https://elevenlabs.io/docs/api-reference/authentication)
 - Set `ELEVENLABS_API_KEY` on the backend. It is never sent to the browser. No new frontend secret is required.
-- Deploy the backend and frontend together after the avatar-turn-timing parent changes. Existing games continue with their original snapshots.
+- Deploy the backend before the editor so the append endpoint is available when players open Settings. Existing games continue with their original snapshots.
 - Verify a real signed-in account can save and replay a short line after deployment. Automated suites mock external synthesis. A separate live test through the backend generator produced a valid 0.96-second frog WAV for “Enjoy!” using the supplied local key; hosted saving/storage still needs release verification.
 
 Replaced recordings are retained for at least seven days from retirement so running game snapshots remain valid. Subsequent saves best-effort delete expired retired recordings, while protecting current slots. Inactive accounts may retain old media longer until their next save.
@@ -27,6 +28,8 @@ Replaced recordings are retained for at least seven days from retirement so runn
 
 `backend/test/customTaunts.sql` contains transaction-rolled-back assertions for quotas, month reset, slot isolation, expired leases, repeated completion, free clear, Unicode limits, and client permissions. Run it with `psql -v ON_ERROR_STOP=1 -f backend/test/customTaunts.sql` against a disposable local Supabase-compatible database. It uses fixed fixture user IDs and must not be run against production.
 
-Run `node backend/test/tauntBudgetConcurrency.cjs` against the same disposable database to race eight accounts for the last hold. It uses the standard PostgreSQL connection environment.
+Run `node backend/test/tauntBudgetConcurrency.cjs` against the same disposable database to check simultaneous saves against the account allowance and shared provider budget. It uses the standard PostgreSQL connection environment.
+
+`backend/test/avatarTauntMigration.sql` exercises the upgrade itself. Run it on a disposable database at the preceding recording-budget migration. It seeds a saved Sly recording and a pending Mango request, applies the new migration, and checks the carried-over audio and usage.
 
 Backend Jest tests cover provider PCM/WAV boundaries, authenticated routes, service failures and cleanup, snapshots, and rate limiting. Frontend tests cover the editor, saved-audio previews, token refresh, UTC reset while editing, custom reply selection and both game routes. Desktop and mobile browser smoke checks use fake accounts and local prerecorded audio.

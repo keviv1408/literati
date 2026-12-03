@@ -22,7 +22,7 @@ import type {
   Room,
 } from '@/types/room';
 import type { GameSummaryResponse } from '@/types/game';
-import type { TauntOutcome, TauntSlot } from '@/types/taunts';
+import type { TauntLibrary, TauntOutcome, TauntSlot } from '@/types/taunts';
 
 export interface VoiceAllowance {
   poolStatus?: 'available' | 'reserved' | 'exhausted';
@@ -68,7 +68,7 @@ const _apiRoutes = [
   '/api/rooms', '/api/rooms/return', '/api/rooms/invite/:inviteCode', '/api/rooms/:code',
   '/api/rooms/:code/abandon', '/api/rooms/:code/voice/join', '/api/voice/balance',
   '/api/stats/game-summary/:code', '/api/stats/leaderboard', '/api/stats/profile/by-username/:username',
-  '/api/stats/profile/:id', '/api/taunts/me', '/api/taunts/me/:outcome/:slot',
+  '/api/stats/profile/:id', '/api/taunts/me', '/api/taunts/me/:outcome', '/api/taunts/me/:outcome/:slot',
   '/api/rewards/catalog', '/api/rewards/claim', '/api/rewards/me', '/api/rewards/guest',
   '/api/rewards/equipment', '/api/rewards/seen/:id',
 ].map(template => ({ template, pattern: new RegExp('^' + template.replace(/:\w+/g, '[^/]+') + '$') }));
@@ -94,7 +94,7 @@ async function apiFetch<T>(
     const route = analyticsApiPath(path);
     const expectedMissing = status === 404 && ['/api/rooms/:code', '/api/rooms/invite/:inviteCode',
       '/api/stats/game-summary/:code', '/api/stats/profile/:id', '/api/stats/profile/by-username/:username'].includes(route);
-    const expectedQuota = status === 429 && ['/api/rooms/:code/voice/join', '/api/taunts/me/:outcome/:slot'].includes(route);
+    const expectedQuota = status === 429 && ['/api/rooms/:code/voice/join', '/api/taunts/me/:outcome', '/api/taunts/me/:outcome/:slot'].includes(route);
     const expected = [400, 401, 403, 409, 410, 422].includes(status) || expectedMissing || expectedQuota;
     report(expected ? null : { path: route, status, method: rest.method ?? 'GET' });
   }
@@ -543,11 +543,16 @@ export async function getReturningRoom(displayName: string, identity: string, co
   return _withGuestRetry(token, { displayName, recoveryKey: identity }, lookup);
 }
 
-export function getMyTaunts(token: string): Promise<{ slots: TauntSlot[] }> {
-  return apiFetch('/api/taunts/me', { method: 'GET', token });
+export function getMyTaunts(token: string, avatarId: string): Promise<TauntLibrary> {
+  return apiFetch(`/api/taunts/me?avatarId=${encodeURIComponent(avatarId)}`, { method: 'GET', token, cache: 'no-store' });
 }
 
-export function saveMyTaunt(token: string, outcome: TauntOutcome, slot: 0 | 1,
+export function createMyTaunt(token: string, outcome: TauntOutcome,
+  body: { text: string; avatarId: string }): Promise<{ slot: TauntSlot }> {
+  return apiFetch(`/api/taunts/me/${outcome}`, { method: 'POST', token, body: JSON.stringify(body) });
+}
+
+export function saveMyTaunt(token: string, outcome: TauntOutcome, slot: number,
   body: { text: string; avatarId: string }): Promise<{ slot: TauntSlot }> {
   return apiFetch(`/api/taunts/me/${outcome}/${slot}`, { method: 'PUT', token, body: JSON.stringify(body) });
 }
