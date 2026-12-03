@@ -177,19 +177,44 @@ describe('lobby socket lifecycle', () => {
   });
 
   it('keeps the current host when another guest signs in after disconnecting', async () => {
+    memberProfile = { display_name: 'Member', avatar_id: 'avatar-11' };
     const host = connect(hostToken);
     await received(host, 'connected');
-    const friend = connect(friendToken);
+    const { token: guestToken } = guests.createGuestSession('Guest', 'avatar-7');
+    const friend = connect(guestToken);
     await received(friend, 'room_players');
     const seat = players(friend).find(player => !player.isHost);
     friend.ws.close();
     await once(friend.ws, 'close');
-    const account = connect(MEMBER_TWO_TOKEN, ROOM_CODE, friendToken);
+    const account = connect(MEMBER_TWO_TOKEN, ROOM_CODE, guestToken);
     expect(await received(account, 'room_players')).toBe(true);
     expect(players(account)).toHaveLength(2);
-    expect(players(account)).toContainEqual(expect.objectContaining({ userId: 'member-two', teamId: seat.teamId, isHost: false }));
+    expect(players(account)).toContainEqual(expect.objectContaining({ userId: 'member-two', teamId: seat.teamId, avatarId: 'avatar-7', isHost: false }));
     expect(players(account).filter(player => player.isHost)).toEqual([expect.objectContaining({ userId: hostId })]);
     expect(chain.update).not.toHaveBeenCalled();
+  });
+
+  it('reserves the lobby avatar while a signed-in player reconnects with a new nickname', async () => {
+    memberProfile = { display_name: 'Original', avatar_id: 'avatar-4' };
+    const host = connect(hostToken);
+    expect(await received(host, 'connected')).toBe(true);
+    const member = connect(MEMBER_TOKEN);
+    expect(await received(member, 'connected')).toBe(true);
+    member.ws.send(JSON.stringify({ type: 'set_avatar', avatarId: 'avatar-8' }));
+    expect(await until(() => players(host).some(player => player.avatarId === 'avatar-8'))).toBe(true);
+    member.ws.close();
+    expect(await until(() => players(host).length === 1)).toBe(true);
+
+    host.ws.send(JSON.stringify({ type: 'set_avatar', avatarId: 'avatar-8' }));
+    expect(await received(host, 'error')).toBe(true);
+    const newcomer = connect(guests.createGuestSession('Newcomer', 'avatar-8').token);
+    expect(await received(newcomer, 'room_players')).toBe(true);
+    expect(players(newcomer).find(player => player.displayName === 'Newcomer').avatarId).not.toBe('avatar-8');
+
+    memberProfile.display_name = 'Renamed';
+    const renamed = connect(MEMBER_TOKEN);
+    expect(await received(renamed, 'room_players')).toBe(true);
+    expect(players(renamed)).toContainEqual(expect.objectContaining({ userId: MEMBER_ID, displayName: 'Renamed', avatarId: 'avatar-8' }));
   });
 
   it.each([6, 8])('reserves dropped host and member seats until they can rejoin and start at %i players', async count => {
@@ -686,7 +711,7 @@ describe('lobby socket lifecycle', () => {
     secondTab.ws.close();
     host.ws.close();
     await until(() => wss.clients.size === 0);
-    const fresh = connect(MEMBER_TOKEN);
+    const fresh = connect(MEMBER_TOKEN, 'OTHER1');
     await received(fresh, 'room_players');
     expect(players(fresh)[0].avatarId).toBe('avatar-1');
   });

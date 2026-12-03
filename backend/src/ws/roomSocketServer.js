@@ -284,12 +284,12 @@ function _clearDepartures(roomCode) {
   departedLobbies.delete(roomCode);
 }
 
-function _rememberDeparture(roomCode, { userId, teamId }) {
+function _rememberDeparture(roomCode, { userId, teamId, avatarId }) {
   if (!departedLobbies.has(roomCode)) departedLobbies.set(roomCode, new Map());
   // Home can offer a return for twelve hours, but the seat is exclusive only during the reconnect window.
   const timer = setTimeout(() => _forgetDeparture(roomCode, userId), 12 * 60 * 60 * 1000);
   timer.unref?.();
-  departedLobbies.get(roomCode).set(userId, { teamId, reservedUntil: Date.now() + HOST_RECONNECT_WINDOW_MS, timer });
+  departedLobbies.get(roomCode).set(userId, { teamId, avatarId, reservedUntil: Date.now() + HOST_RECONNECT_WINDOW_MS, timer });
 }
 
 function recentlyLeftLobby(playerId, roomCode) {
@@ -796,7 +796,7 @@ async function handleSetAvatar(ctx, message) {
 
   if (entry.avatarId === avatarId) return;
 
-  if (!entitled && Array.from(clients.values()).some(player => player.avatarId === avatarId)) {
+  if (!entitled && Array.from(_occupiedLobbySeats(roomCode, clients).values()).some(player => player.avatarId === avatarId)) {
     ws.send(JSON.stringify({ type: 'error', message: 'Avatar already taken' }));
     return;
   }
@@ -1659,6 +1659,7 @@ function attachRoomSocketServer(httpServer) {
       closeWithNotice(ws, 4006, 'This room was opened in another tab or window');
       return;
     }
+    const lobbyAvatarId = occupied.get(userId)?.avatarId ?? guestSeat?.avatarId ?? chooseLobbyAvatar(avatarId, occupied.values());
     if (guestSeat) {
       const previous = clients.get(previousGuestId);
       clients.delete(previousGuestId);
@@ -1670,7 +1671,7 @@ function attachRoomSocketServer(httpServer) {
         if (rematch.some(player => player.playerId === userId)) {
           rematch.splice(rematch.indexOf(seat), 1);
         } else {
-          Object.assign(seat, { playerId: userId, isGuest: false, displayName, avatarId });
+          Object.assign(seat, { playerId: userId, isGuest: false, displayName, avatarId: lobbyAvatarId });
           delete seat.guestRecoveryKey;
         }
       }
@@ -1697,7 +1698,7 @@ function attachRoomSocketServer(httpServer) {
       admissionOrder,
       userId,
       displayName,
-      avatarId: existingEntry?.avatarId ?? guestSeat?.avatarId ?? chooseLobbyAvatar(avatarId, clients.values()),
+      avatarId: lobbyAvatarId,
       isGuest,
       isHost,
       teamId,
