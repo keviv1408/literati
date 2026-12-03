@@ -1,10 +1,13 @@
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountProvider, useAccount } from '@/contexts/AccountContext';
+import * as Account from '@/contexts/AccountContext';
+import AccountPreferences from '@/components/AccountPreferences';
 import PlayerSettingsPage from '@/app/settings/page';
 import TranslationProvider from '@/components/TranslationProvider';
 import VoiceBalance from '@/components/VoiceBalance';
 import { getVoiceBalance } from '@/lib/api';
+import { isMuted, setMuted } from '@/lib/audio';
 import { i18n, selectLanguage } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -29,6 +32,43 @@ it('requires sign-in before showing private settings to a direct visitor', () =>
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByRole('heading', { name: 'Voice time left this month' })).toBeNull();
   expect(screen.queryByText('Custom taunts')).toBeNull();
+});
+
+it('mutes a playing avatar immediately and keeps game sounds muted when the profile reopens', async () => {
+  const save = jest.fn();
+  const account = jest.spyOn(Account, 'useAccountProfile').mockReturnValue({
+    profile: { display_name: 'Ada', avatar_id: 'avatar-1', default_language: 'en', nickname_suggestion: null },
+    failed: false, retry: jest.fn(), save,
+  });
+  const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  const pause = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  setMuted(false);
+  try {
+    const first = render(<AccountPreferences />);
+    fireEvent.click(screen.getByText('Collection'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview Frog' }));
+    expect(play).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Mute game sounds' }));
+    expect(pause.mock.contexts).toContain(play.mock.contexts[0]);
+    expect(isMuted()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Penguin' }));
+    expect(play).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    render(<AccountPreferences />);
+    const unmute = screen.getByRole('button', { name: 'Unmute game sounds', pressed: true });
+    fireEvent.click(unmute);
+    expect(isMuted()).toBe(false);
+    fireEvent.click(screen.getByText('Collection'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview Penguin' }));
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(save).not.toHaveBeenCalled();
+  } finally {
+    setMuted(false);
+    account.mockRestore();
+    play.mockRestore();
+    pause.mockRestore();
+  }
 });
 
 it.each(['Original', '   '])('saves the signed-in profile from nickname %j and restores its defaults with a different device language', async initialName => {
