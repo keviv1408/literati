@@ -2,11 +2,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import CustomTaunts from '@/components/CustomTaunts';
 import AccountPreferences from '@/components/AccountPreferences';
 import { useAccount, useAccountProfile } from '@/contexts/AccountContext';
-import { ApiError, getMyTaunts, saveMyTaunt } from '@/lib/api';
+import { RewardsProvider } from '@/contexts/RewardsContext';
+import { ApiError, getMyTaunts, rewardRequest, saveMyTaunt } from '@/lib/api';
 import type { TauntSlot } from '@/types/taunts';
 
 jest.mock('@/contexts/AccountContext', () => ({ useAccount: jest.fn(), useAccountProfile: jest.fn() }));
-jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), getMyTaunts: jest.fn(), saveMyTaunt: jest.fn() }));
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), getMyTaunts: jest.fn(), saveMyTaunt: jest.fn(), rewardRequest: jest.fn() }));
 const nextReset = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString();
 const slots: TauntSlot[] = ['given', 'denied'].flatMap(outcome => [0, 1].map(slot => ({
   outcome: outcome as TauntSlot['outcome'], slot: slot as 0 | 1, text: '', avatarId: null, audioUrl: null,
@@ -57,6 +58,36 @@ it('keeps a successful save when autoplay is blocked and offers replay', async (
   expect(await within(form).findByText('Saved. Press Replay to hear your voice.')).toBeVisible();
   expect(within(form).queryByRole('alert')).toBeNull();
   expect(within(form).getByRole('button', { name: 'Replay' })).toBeEnabled();
+});
+
+it('saves the same Sly line in the newly equipped Octopus voice before the profile refresh finishes', async () => {
+  const slySlot = { ...slots[0], text: 'Enjoy!', avatarId: 'avatar-13', audioUrl: '/sly.wav', remaining: 3 };
+  const octopusSlot = { ...slySlot, avatarId: 'avatar-4', audioUrl: '/octopus.wav', remaining: 2 };
+  jest.mocked(useAccount).mockReturnValue({ session: { access_token: 'signed-in', user: { id: 'owner' } } } as ReturnType<typeof useAccount>);
+  jest.mocked(useAccountProfile).mockReturnValue({
+    profile: { display_name: 'Ada', avatar_id: 'avatar-13', default_language: 'en', nickname_suggestion: null },
+    failed: false, retry: jest.fn(), save: jest.fn(),
+  });
+  const progress = { catalog: [], owned: ['avatar-13'], total: 5, unseen: [], equipped: { avatarId: 'avatar-13', deckId: 'classic' } };
+  jest.mocked(rewardRequest).mockResolvedValueOnce(progress)
+    .mockResolvedValueOnce({ ...progress, equipped: { ...progress.equipped, avatarId: 'avatar-4' } });
+  jest.mocked(getMyTaunts).mockResolvedValue({ slots: [slySlot] });
+  jest.mocked(saveMyTaunt).mockImplementation(async (_token, _outcome, _slot, body) => ({
+    slot: body.avatarId === 'avatar-4' ? octopusSlot : slySlot,
+  }));
+
+  render(<RewardsProvider><AccountPreferences /></RewardsProvider>);
+  fireEvent.click(screen.getByText('Collection'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview Octopus' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Equip' }));
+  const preview = screen.getByRole('region', { name: 'Preview Octopus' });
+  expect(await within(preview).findByText('Equipped')).toBeVisible();
+  fireEvent.click(screen.getByText('Custom taunts'));
+  const input = await screen.findByRole('textbox', { name: 'When I give a card 1' });
+  expect(input).toHaveValue('Enjoy!');
+  fireEvent.click(within(input.closest('form')!).getByRole('button', { name: 'Save' }));
+  expect(saveMyTaunt).toHaveBeenCalledWith('signed-in', 'given', 0, { text: 'Enjoy!', avatarId: 'avatar-4' });
+  await waitFor(() => expect(audio).toHaveBeenLastCalledWith('/octopus.wav'));
 });
 
 it('counts Unicode code points, validates controls, and allows free clears at zero remaining', async () => {
