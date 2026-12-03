@@ -256,7 +256,8 @@
       "TEAM_BALANCE_VIOLATION": "Equilibre as equipes.",
       "TEAM_IMBALANCED": "Equilibre as equipes antes de começar.",
       "TOO_MANY_PLAYERS": "Há jogadores demais nesta sala.",
-      "PRIVATE_INVITE_REQUIRED": "Vote para jogar de novo nesta mesa ou crie uma nova sala privada."
+      "PRIVATE_INVITE_REQUIRED": "Vote para jogar de novo nesta mesa ou crie uma nova sala privada.",
+      "REMATCH_NOT_READY": "A revanche precisa da maioria dos votos a favor."
     },
     "legacy": {
       "gameIsNotActive": "A partida não está em andamento",
@@ -1257,7 +1258,10 @@
     "secondsRemaining_one": "{{count}}s restante",
     "secondsRemaining_other": "{{count}}s restantes",
     "secondsRemaining_zero": "{{count}}s restantes",
-    "secondsRemaining_many": "{{count}}s restantes"
+    "secondsRemaining_many": "{{count}}s restantes",
+    "approved": "Revanche aprovada",
+    "start": "Iniciar revanche",
+    "waitingForHost": "Aguardando o anfitrião iniciar a revanche."
   },
   "profile": {
     "retry": "Tente de novo daqui a pouco.",
@@ -1369,7 +1373,8 @@
     "askCount_zero": "{{count}} pedidos",
     "askCount_many": "{{count}} pedidos",
     "cardCount_zero": "{{count}} cartas ganhas",
-    "cardCount_many": "{{count}} cartas ganhas"
+    "cardCount_many": "{{count}} cartas ganhas",
+    "matchDuration": "Duração da partida: {{minutes}} min {{seconds}} s"
   },
   "taunts": {
     "title": "Falas personalizadas",

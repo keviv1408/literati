@@ -481,6 +481,7 @@ describe('Socket server game-end integration ', () => {
 
     // Build game with 7 suits already declared; low_s is the 8th
     const gs = buildGame({ currentTurnPlayerId: 'p1' });
+    gs.startedAt = Date.now() - 4502000;
     preDeclare(gs, nonLowS, 1);
     gs.scores = { team1: 7, team2: 0 };
 
@@ -508,6 +509,8 @@ describe('Socket server game-end integration ', () => {
 
     const gameOver = messages.find((m) => m.type === 'game_over');
     expect(gameOver).toBeDefined();
+    expect(gs.matchDurationMs).toBeGreaterThanOrEqual(4502000);
+    expect(gs.matchDurationMs).toBeLessThan(4503000);
 
     removeConnection(ROOM, 'p1');
     removeConnection(ROOM, 'p4');

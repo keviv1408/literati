@@ -294,11 +294,12 @@ function createStandin() {
       return [200, found.map(row => Object.fromEntries(columns.split(',').map(column => [column, row[column]])))];
     }
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
-    if (line === 'POST /rest/v1/rpc/close_game_rematch') {
-      const { p_room_id, p_round_id } = _body(raw);
+    if (line === 'POST /rest/v1/rpc/close_game_rematch' || line === 'POST /rest/v1/rpc/approve_game_rematch') {
+      const { p_room_id, p_round_id, p_votes } = _body(raw);
       const row = rows.find(room => room.id === p_room_id && room.status === 'completed');
       if (!row?.game_state?.rematchWindow || row.game_state.rematchWindow.roundId !== p_round_id) return [200, false];
-      delete row.game_state.rematchWindow;
+      if (line === 'POST /rest/v1/rpc/approve_game_rematch') row.game_state.rematchWindow.approvedVotes = p_votes;
+      else delete row.game_state.rematchWindow;
       return [200, true];
     }
     if (line === 'POST /rest/v1/rpc/complete_game_update') {

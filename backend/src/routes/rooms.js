@@ -691,6 +691,7 @@ router.post('/:code/start', requireAuth, async (req, res) => {
     if (!claimed) return res.status(409).json({ error: 'Room or host changed before the game could start.' });
     const { startGame, clearPendingRematchSettings } = require('../game/gameSocketServer');
     gameState = await startGame({
+      hostPlayerId: getPlayerIdentifier(req.user),
       generation: claimed.game_start_id,
       roomCode,
       roomId:      room.id,

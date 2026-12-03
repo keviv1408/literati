@@ -267,6 +267,18 @@ describe('serializeForPlayer', () => {
 // ---------------------------------------------------------------------------
 
 describe('buildPersistedSnapshot / restoreGameState', () => {
+  it('restores the host and deal time, and leaves the duration unknown for legacy games', () => {
+    const game = makeGame({ hostPlayerId: 'p4' });
+    const snapshot = buildPersistedSnapshot(game);
+    const restored = restoreGameState(snapshot, game.roomCode, game.roomId);
+    expect(restored.hostPlayerId).toBe('p4');
+    expect(restored.startedAt).toBe(game.startedAt);
+    delete snapshot.startedAt;
+    const legacy = restoreGameState(snapshot, game.roomCode, game.roomId);
+    expect(legacy.startedAt).toBeUndefined();
+    expect(serializePublicState(legacy)).not.toHaveProperty('matchDurationMs');
+  });
+
   it.each([
     [undefined, 2, 0, false],
     [true, 0, 2, false],

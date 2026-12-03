@@ -150,7 +150,7 @@ describe('useGameSocket reconnect', () => {
     const init = (id: string) => ({ ...GAME_INIT, myPlayerId: id, players });
     const accepted = {
       type: 'rematch_vote_update', majorityReached: true,
-      votes: { bot: true, p2: true, p1: true },
+      hostPlayerId: 'p1', votes: { bot: true, p1: true, p2: true },
       playerVotes: [
         { playerId: 'p1', isBot: false, vote: true }, { playerId: 'p2', isBot: false, vote: true },
         { playerId: 'bot', isBot: true, vote: true },

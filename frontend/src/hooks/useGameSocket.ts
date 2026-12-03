@@ -202,17 +202,7 @@ export interface UseGameSocketReturn {
   sendAsk: (targetPlayerId: string, cardId: CardId, batchCardIds?: CardId[]) => void;
   sendDeclare: (halfSuitId: HalfSuitId, assignment: Record<CardId, string>) => void;
   sendRematchVote: (vote: boolean) => void;
-  /**
-   * Host-only rematch initiation for private rooms.
-   *
-   * Sends `rematch_initiate` to the server with the current room code.
-   * Only visible and callable for the registered host of a room.
-   * The server validates host identity via DB lookup and immediately broadcasts
-   * `rematch_start` to all connected clients without requiring a majority vote.
-   *
-   * @param roomCode The current room code (6-char upper-case).
-   */
-  sendRematchInitiate: (roomCode: string) => void;
+  sendRematchInitiate: (roundId: string) => void;
   /**
    * Report partial wizard selection progress to the server (fire-and-forget).
    * The server stores this transiently and uses it to deterministically
@@ -736,9 +726,9 @@ export function useGameSocket({
 
         case 'rematch_vote_update': {
           const payload = msg as unknown as RematchVoteUpdatePayload;
-          // The server lists votes in cast order. Only the last human yes reports the new deal.
+          // Older servers designate the last human yes by vote order.
           rematchReporter = payload.majorityReached
-            ? Object.keys(payload.votes).reverse().find(id =>
+            ? payload.hostPlayerId ?? Object.keys(payload.votes).reverse().find(id =>
                 payload.playerVotes.some(player => player.playerId === id && !player.isBot && player.vote === true))
             : undefined;
           setRematchDeclined(null);
@@ -756,7 +746,7 @@ export function useGameSocket({
         }
 
         case 'rematch_starting': {
-          // majority yes — new game created server-side with same
+          // The host started the new game with the same
           // teams/seats. Clear vote state and notify the page so it can clear
           // the post-game screen before the incoming game_init arrives.
           const payload = msg as unknown as RematchStartingPayload;
@@ -957,14 +947,9 @@ export function useGameSocket({
     trackEvent('rematch_vote_submitted', { vote: vote ? 'yes' : 'no' });
   }, []);
 
-  /**
-   * Host-only rematch initiation for private rooms.
-   * Sends `rematch_initiate` with the room code so the server can
-   * validate host identity and immediately trigger rematch_start.
-   */
-  const sendRematchInitiate = useCallback((roomCode: string) => {
-    socketRef.current?.send({ type: 'rematch_initiate', roomCode });
-  }, []);
+  const sendRematchInitiate = useCallback((roundId: string) => {
+    if (socketRef.current?.send({ type: 'rematch_initiate', roundId })) setError(null);
+  }, [setError]);
 
   /**
    * Report the current wizard step to the server (fire-and-forget).

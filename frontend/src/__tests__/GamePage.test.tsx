@@ -2534,6 +2534,23 @@ describe('GamePage — rematch vote UI and room_dissolved', () => {
     });
   });
 
+  it('shows the duration and lets only the host start an approved rematch', async () => {
+    await setupCompletedGame();
+    const init = makeCompletedGameInit();
+    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, matchDurationMs: 612000 } }));
+    expect(screen.getByText('Match duration: 10m 12s')).toBeVisible();
+    const start = () => screen.queryByRole('button', { name: 'Start Rematch' });
+    expect(start()).toBeNull();
+    const approved = { roundId: 'round', yesCount: 4, majorityReached: true };
+    act(() => sendWsMessage(makeVoteUpdate({ ...approved, hostPlayerId: 'p2' })));
+    expect(screen.getByText('Waiting for the host to start.')).toBeVisible();
+    expect(start()).toBeNull();
+    act(() => sendWsMessage(makeVoteUpdate({ ...approved, hostPlayerId: MY_PLAYER_ID })));
+    fireEvent.click(start()!);
+    expect(lastMockWsInstance!.send).toHaveBeenCalledWith(JSON.stringify({ type: 'rematch_initiate', roundId: 'round' }));
+    expect(screen.getByTestId('game-completed-view')).toBeVisible();
+  });
+
   it('2. Yes button sends rematch_vote with vote: true', async () => {
     const sentMessages: unknown[] = [];
     await setupCompletedGame();
