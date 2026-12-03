@@ -8,7 +8,7 @@ Games load a shared snapshot at start. Matching English custom lines join the st
 
 ## Shared recording budget
 
-Literati admits new recordings against 30,000 credits across all players in any rolling 31 days. The database reserves 60 credits before synthesis. That hold allows two credits for each of the 30 possible input characters. ElevenLabs lists standard API rates of one credit per character for v4 and half a credit for Turbo. Some Voice Library voices have a custom multiplier. [ElevenLabs pricing](https://elevenlabs.io/pricing) · [Voice rate multipliers](https://elevenlabs.io/docs/help-center/product/voices/voice-library/what-are-custom-rates-and-credit-multipliers)
+Literati admits new recordings against 30,000 credits across all players in any rolling 31 days. Every avatar uses Eleven v4 Turbo for custom taunts. At the standard API rate of half a credit per character, ten 30-character recordings cost 150 credits. Some Voice Library voices have a custom multiplier. The database reserves 60 credits per request before synthesis. [ElevenLabs pricing](https://elevenlabs.io/pricing) · [Voice rate multipliers](https://elevenlabs.io/docs/help-center/product/voices/voice-library/what-are-custom-rates-and-credit-multipliers)
 
 The server replaces the hold with the provider’s reported `character-cost`, rounded up, even if the generated clip is too long or fails to upload. A timeout or missing cost leaves the hold in place. A confirmed failure before synthesis releases it. When fewer than 60 credits are available, the editor shows the shared recording limit. Players can still clear or replay recordings. Each reservation falls out of the budget after 31 days.
 
