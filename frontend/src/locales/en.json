@@ -251,7 +251,8 @@
       "TEAM_BALANCE_VIOLATION": "Please rebalance the teams.",
       "TEAM_IMBALANCED": "Please rebalance the teams before starting.",
       "TOO_MANY_PLAYERS": "There are too many players for this room.",
-      "PRIVATE_INVITE_REQUIRED": "Vote to play again at this table, or create a new private room."
+      "PRIVATE_INVITE_REQUIRED": "Vote to play again at this table, or create a new private room.",
+      "REMATCH_NOT_READY": "The rematch needs a majority vote."
     },
     "legacy": {
       "gameIsNotActive": "Game is not active",
@@ -1192,7 +1193,10 @@
     "no": "👎 No",
     "tally": "{{yesCount}} / {{totalCount}} voted yes · need {{majority}}",
     "secondsRemaining_one": "{{count}}s remaining",
-    "secondsRemaining_other": "{{count}}s remaining"
+    "secondsRemaining_other": "{{count}}s remaining",
+    "approved": "Rematch approved",
+    "start": "Start Rematch",
+    "waitingForHost": "Waiting for the host to start."
   },
   "profile": {
     "retry": "Please try again in a moment.",
@@ -1290,7 +1294,8 @@
     "askCount_one": "{{count}} ask",
     "askCount_other": "{{count}} asks",
     "cardCount_one": "{{count}} card won",
-    "cardCount_other": "{{count}} cards won"
+    "cardCount_other": "{{count}} cards won",
+    "matchDuration": "Match duration: {{minutes}}m {{seconds}}s"
   },
   "taunts": {
     "title": "Custom taunts",

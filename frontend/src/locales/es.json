@@ -255,7 +255,8 @@
       "TEAM_BALANCE_VIOLATION": "Equilibra los equipos.",
       "TEAM_IMBALANCED": "Equilibra los equipos antes de empezar.",
       "TOO_MANY_PLAYERS": "Hay demasiados jugadores para esta sala.",
-      "PRIVATE_INVITE_REQUIRED": "Vota para volver a jugar en esta mesa o crea una nueva sala privada."
+      "PRIVATE_INVITE_REQUIRED": "Vota para volver a jugar en esta mesa o crea una nueva sala privada.",
+      "REMATCH_NOT_READY": "La revancha necesita una mayoría de votos a favor."
     },
     "legacy": {
       "gameIsNotActive": "La partida no está en curso",
@@ -1226,7 +1227,10 @@
     "tally": "{{yesCount}} / {{totalCount}} votaron que sí · se necesitan {{majority}}",
     "secondsRemaining_one": "Queda {{count}}s",
     "secondsRemaining_other": "Quedan {{count}}s",
-    "secondsRemaining_many": "Quedan {{count}}s"
+    "secondsRemaining_many": "Quedan {{count}}s",
+    "approved": "Revancha aprobada",
+    "start": "Iniciar revancha",
+    "waitingForHost": "Esperando a que el anfitrión inicie la revancha."
   },
   "profile": {
     "retry": "Vuelve a intentarlo en un momento.",
@@ -1331,7 +1335,8 @@
     "successes_many": "{{count}} aciertos",
     "failures_many": "{{count}} errores",
     "askCount_many": "{{count}} pedidos",
-    "cardCount_many": "{{count}} cartas obtenidas"
+    "cardCount_many": "{{count}} cartas obtenidas",
+    "matchDuration": "Duración de la partida: {{minutes}} min {{seconds}} s"
   },
   "taunts": {
     "title": "Frases personalizadas",

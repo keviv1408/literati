@@ -33,13 +33,13 @@ async function _cancelWaitingRoom(db, code, hostColumn, hostId) {
   return Boolean(data);
 }
 
-async function _claimRoomStart(db, code, previousStatus, hostColumn, hostId) {
+async function _claimRoomStart(db, code, previousStatus, guardColumn, guardValue) {
   const generation = randomUUID();
   try {
     const { data, error } = await withRoomVoiceColumn(includeVoice => {
       let query = db.from('rooms').update({ status: 'starting', game_start_id: generation }).eq('code', code).eq('status', previousStatus);
       if (previousStatus === 'waiting') query = query.eq('is_matchmaking', false);
-      if (hostColumn) query = query.eq(hostColumn, hostId);
+      if (guardColumn) query = query.eq(guardColumn, guardValue);
       return query.select(includeVoice ? 'code, memory_hints_enabled, voice_enabled' : 'code, memory_hints_enabled').maybeSingle();
     });
     if (error) throw error;
@@ -81,7 +81,7 @@ async function settleStartClaim(db, claim) {
     changes.status = 'completed';
     if (!sameDeal) {
       changes.game_state = { ...state, rematchWindow: {
-        roundId: state.rematchWindow?.roundId ?? randomUUID(), expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS,
+        ...state.rematchWindow, roundId: state.rematchWindow?.roundId ?? randomUUID(), expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS,
       } };
     }
   }

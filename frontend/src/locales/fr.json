@@ -255,7 +255,8 @@
       "TEAM_BALANCE_VIOLATION": "Rééquilibre les équipes.",
       "TEAM_IMBALANCED": "Rééquilibre les équipes avant de commencer.",
       "TOO_MANY_PLAYERS": "Il y a trop de joueurs pour ce salon.",
-      "PRIVATE_INVITE_REQUIRED": "Vote pour rejouer à cette table ou crée un nouveau salon privé."
+      "PRIVATE_INVITE_REQUIRED": "Vote pour rejouer à cette table ou crée un nouveau salon privé.",
+      "REMATCH_NOT_READY": "La revanche nécessite une majorité de votes favorables."
     },
     "legacy": {
       "gameIsNotActive": "La partie n’est pas en cours",
@@ -1226,7 +1227,10 @@
     "tally": "{{yesCount}} / {{totalCount}} ont voté oui · {{majority}} nécessaires",
     "secondsRemaining_one": "{{count}} s restante",
     "secondsRemaining_other": "{{count}} s restantes",
-    "secondsRemaining_many": "{{count}} s restantes"
+    "secondsRemaining_many": "{{count}} s restantes",
+    "approved": "Revanche acceptée",
+    "start": "Lancer la revanche",
+    "waitingForHost": "En attente du lancement par l’hôte."
   },
   "profile": {
     "retry": "Réessaie dans un instant.",
@@ -1331,7 +1335,8 @@
     "askCount_many": "{{count}} demandes",
     "cardCount_one": "{{count}} carte gagnée",
     "cardCount_other": "{{count}} cartes gagnées",
-    "cardCount_many": "{{count}} cartes gagnées"
+    "cardCount_many": "{{count}} cartes gagnées",
+    "matchDuration": "Durée de la partie : {{minutes}} min {{seconds}} s"
   },
   "taunts": {
     "title": "Répliques personnalisées",

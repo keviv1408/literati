@@ -1,36 +1,17 @@
 'use client';
 
-/**
- * RematchVotePanel — displayed on the post-game screen after `game_over`.
- *
- * Shows:
- *   • Yes / No vote buttons for the local player (disabled after voting)
- *   • Per-player vote status (✔ yes / ✘ no / … waiting)
- *   • Live tally: "X / Y players voted yes (need Z)"
- *   • Countdown timer showing seconds remaining in the vote window
- *   • Bot players shown with 🤖 and pre-cast yes vote
- *
- * Props:
- *   rematchVote      — latest RematchVoteUpdatePayload from the server (null = no active vote)
- *   rematchDeclined  — non-null once the vote window closed without a majority
- *   myPlayerId       — local player's id (to lock out their button after voting)
- *   onVote           — callback invoked with true (yes) or false (no)
- *   voteTimeoutMs    — total vote window in ms (default 60 000), used to show countdown
- *   voteStartedAt    — epoch ms when the vote window opened (optional; estimated from mount)
- *   disabled         — true while the vote cannot be sent
- */
-
 import { t } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import type { RematchVoteUpdatePayload, RematchDeclinedPayload } from '@/types/game';
 
-const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 180_000;
 
 interface RematchVotePanelProps {
   rematchVote:     RematchVoteUpdatePayload | null;
   rematchDeclined: RematchDeclinedPayload   | null;
   myPlayerId:      string | null;
   onVote:          (vote: boolean) => void;
+  onStart?:        (roundId: string) => void;
   voteTimeoutMs?:  number;
   voteStartedAt?:  number; // epoch ms; defaults to component mount time
   disabled?:       boolean;
@@ -45,6 +26,7 @@ function VoteRound({
   rematchDeclined,
   myPlayerId,
   onVote,
+  onStart,
   voteTimeoutMs = DEFAULT_TIMEOUT_MS,
   voteStartedAt,
   disabled = false,
@@ -60,7 +42,7 @@ function VoteRound({
 
   // Countdown ticker
   useEffect(() => {
-    if (rematchDeclined || !rematchVote) return;
+    if (rematchDeclined || !rematchVote || rematchVote.majorityReached) return;
 
     const tick = () => {
       const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
@@ -105,11 +87,11 @@ function VoteRound({
     );
   }
 
-  const { yesCount, totalCount, majority, playerVotes } = rematchVote;
+  const { yesCount, totalCount, majority, playerVotes, roundId } = rematchVote;
   const myVoteRecord = myPlayerId ? playerVotes.find((pv) => pv.playerId === myPlayerId) : null;
   const serverVote = myPlayerId ? rematchVote.votes[myPlayerId] : undefined;
   const myCurrentVote = localVote ?? serverVote ?? myVoteRecord?.vote ?? null;
-  const locked = myCurrentVote !== null || disabled;
+  const locked = myCurrentVote !== null || disabled || secondsLeft === 0;
 
   function handleVote(vote: boolean) {
     if (locked) return;
@@ -125,14 +107,27 @@ function VoteRound({
     >
       {/* Header */}
       <div className="text-center">
-        <p className="text-sm font-semibold text-white">{t('rematch.question')}</p>
+        <p className="text-sm font-semibold text-white">{t(rematchVote.majorityReached ? 'rematch.approved' : 'rematch.question')}</p>
         <p className="text-xs text-slate-400 mt-0.5" data-testid="rematch-tally">
           {t('rematch.tally', { yesCount, totalCount, majority })}
         </p>
       </div>
 
       {/* Vote buttons — only for human local player who hasn't voted */}
-      {myPlayerId && myVoteRecord && !myVoteRecord.isBot && (
+      {rematchVote.majorityReached && (
+        myPlayerId && myPlayerId === rematchVote.hostPlayerId && roundId && onStart ? (
+          <button
+            type="button"
+            onClick={() => onStart(roundId)}
+            disabled={disabled}
+            className="w-full rounded-xl bg-emerald-700 py-2.5 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-50"
+          >
+            {t('rematch.start')}
+          </button>
+        ) : <p role="status" className="text-sm text-slate-300">{t('rematch.waitingForHost')}</p>
+      )}
+
+      {!rematchVote.majorityReached && myPlayerId && myVoteRecord && !myVoteRecord.isBot && (
         <div className="flex gap-3 w-full" data-testid="rematch-vote-buttons">
           <button
             onClick={() => handleVote(true)}
@@ -206,14 +201,13 @@ function VoteRound({
         />
       </div>
 
-      {/* Countdown */}
-      <p
+      {!rematchVote.majorityReached && <p
         className={['text-xs tabular-nums', secondsLeft <= 10 ? 'text-red-400 font-semibold' : 'text-slate-500'].join(' ')}
         aria-live="polite"
         data-testid="rematch-countdown"
       >
         {t('rematch.secondsRemaining', { count: secondsLeft })}
-      </p>
+      </p>}
 
     </div>
   );

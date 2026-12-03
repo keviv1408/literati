@@ -140,7 +140,7 @@ describe('GET /api/stats/game-summary/:roomCode', () => {
 
   it('returns 200 with playerSummaries for a completed game', async () => {
     mockSupabase._chain.maybeSingle.mockResolvedValueOnce({
-      data: makeRoomRow(),
+      data: makeRoomRow({ game_state: makeFinalGameState({ matchDurationMs: 4502000 }) }),
       error: null,
     });
 
@@ -148,6 +148,7 @@ describe('GET /api/stats/game-summary/:roomCode', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.roomCode).toBe('ABC123');
+    expect(res.body.matchDurationMs).toBe(4502000);
     expect(res.body.winner).toBe(1);
     expect(res.body.tiebreakerWinner).toBeNull();
     expect(res.body.scores).toEqual({ team1: 5, team2: 3 });

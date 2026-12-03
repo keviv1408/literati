@@ -260,8 +260,6 @@ function PlayerGame({ params }: PageProps) {
     if (!roomCode || !myPlayerId || !gameBearerToken) return;
     saveRoomMembership(roomCode, myPlayerId, 'player');
   }, [roomCode, myPlayerId, gameBearerToken]);
-  // Guest-only mode: host detection not applicable (no Supabase user ID).
-  const isHostOfPrivateRoom = false;
 
   const shouldLoadGameSummary = Boolean(
     roomCode &&
@@ -845,7 +843,7 @@ function PlayerGame({ params }: PageProps) {
       : (gameSummary?.declaredSuits ?? []);
 
   // Only a seated player has controls that a stopped socket disables.
-  const wsErrorBanner = wsStatus === 'error' && wsError && myPlayerId ? (
+  const wsErrorBanner = (wsStatus === 'error' || rematchVote?.majorityReached) && wsError && myPlayerId ? (
     <div
       className="relative z-10 flex items-center justify-center gap-2 px-4 py-1.5 bg-rose-900/60 border-b border-rose-700/40 text-xs text-rose-200"
       role="alert"
@@ -903,21 +901,11 @@ function PlayerGame({ params }: PageProps) {
               rematchDeclined={rematchDeclined}
               myPlayerId={myPlayerId}
               onVote={sendRematchVote}
+              onStart={sendRematchInitiate}
               voteStartedAt={voteStartedAt}
               disabled={!canSend}
             />
           )
-        )}
-
-        {isHostOfPrivateRoom && !roomDissolved && (
-          <button
-            onClick={() => roomCode && sendRematchInitiate(roomCode)}
-            disabled={!canSend}
-            className="py-3 px-6 rounded-xl font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400"
-            data-testid="host-rematch-button"
-            aria-label={t('game.page.initiateRematchAsHost')}
-          >
-            {t('game.page.rematch')}</button>
         )}
 
         <BackToHomeButton onClick={handleGoHome} />
@@ -945,6 +933,7 @@ function PlayerGame({ params }: PageProps) {
             myTeamId={myTeamId}
             myPlayerId={myPlayerId}
             players={players}
+            matchDurationMs={gameState?.matchDurationMs ?? gameSummary?.matchDurationMs}
             playerSummaries={gameSummary?.playerSummaries}
             mvpPlayerId={gameSummary?.mvpPlayerId ?? null}
             variant={t(VARIANT_LABEL_KEYS[room.card_removal_variant])}

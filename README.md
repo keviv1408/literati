@@ -166,7 +166,7 @@ Highlights:
 
 ## Database
 
-Supabase migrations live in `backend/supabase/migrations`.
+Supabase migrations live in `backend/supabase/migrations`. Apply `20261203045620_approve_game_rematch.sql` before deploying host-started rematches. It saves the approved ballot so the host can start after a reconnect or server restart.
 
 When upgrading to private games only, drain the old backend, apply `20261202040000_private_games_only.sql`, then start the new backend before accepting traffic. The migration clears spectator tokens and keeps saved games and ordinary waiting-room invites. It closes waiting matchmaking rooms and waiting lobbies with a previous game generation. Players in a game whose room code appeared in the old directory can still return and vote for a rematch. To invite new players after such a game, the host creates a fresh room.
 

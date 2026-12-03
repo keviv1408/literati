@@ -1214,6 +1214,7 @@ async function handleStartGame(ctx) {
       gameState = await gameServer.startGame({
         roomCode,
         roomId,
+        hostPlayerId: ctx.userId,
         variant,
         playerCount,
         generation: claimed.game_start_id,
@@ -1435,6 +1436,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
       gameState = await gameServer.startGame({
         roomCode:    code,
         roomId,
+        hostPlayerId: storedHostId(dbRoom),
         variant,
         playerCount,
         generation: claimed.game_start_id,
