@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   }
 
   const room = request.cookies.get(SIGN_IN_ROOM_COOKIE)?.value;
-  const destination = room && /^[A-Z0-9]{6}$/.test(room) ? `/room/${room}` : '/';
+  const destination = room && /^[A-Z0-9]{6}$/.test(room) ? `/auth/return/${room}` : '/';
   return new Response(null, {
     status: 303,
     headers: {

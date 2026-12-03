@@ -19,7 +19,7 @@ describe('Sign-in callback', () => {
   });
 
   it.each([
-    ['AB12CD', '/room/AB12CD'],
+    ['AB12CD', '/auth/return/AB12CD'],
     ['example.invalid', '/'],
   ])('only returns to a valid saved lobby code %s', async (room, destination) => {
     mockExchange.mockResolvedValue({ error: null });
