@@ -591,6 +591,7 @@
     "thisLobbyIsClosedForEveryone": "Esta sala de espera está cerrada para todos.",
     "reconnecting": "Reconectando…",
     "sessionExpired": "Sesión vencida",
+    "continueInOtherTab": "Continúa en la pestaña donde iniciaste sesión",
     "yourSessionHasExpiredPleaseSignIn": "Tu sesión venció. Vuelve a iniciar sesión para continuar.",
     "connectionError": "Error de conexión",
     "couldNotReachTheServerPleaseCheck": "No se pudo contactar al servidor. Revisa tu conexión.",

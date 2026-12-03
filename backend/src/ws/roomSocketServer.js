@@ -60,6 +60,7 @@
  * 4009 — Room is full
  * 4011 — Game completed
  * 4012 — Game abandoned
+ * 4013 - Guest seat moved to the signed-in tab
  * 4500 — Temporary admission failure
  * 4010 — Kicked by host
  */
@@ -1663,7 +1664,7 @@ function attachRoomSocketServer(httpServer) {
     if (guestSeat) {
       const previous = clients.get(previousGuestId);
       clients.delete(previousGuestId);
-      if (previous) closeWithNotice(previous.ws, 4006, 'This room was opened in another tab or window');
+      if (previous) closeWithNotice(previous.ws, 4013, 'Continue in the tab where you signed in');
       _forgetDeparture(roomCode, previousGuestId);
       const rematch = getPendingRematch(roomCode)?.players;
       const seat = rematch?.find(player => player.playerId === previousGuestId);

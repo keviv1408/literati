@@ -1,5 +1,15 @@
 export const SIGN_IN_ROOM_COOKIE = 'literati_signin_room';
 
+let guestLobbyPath: string | null = null;
+
+export function isLobbySignInSource(path: string | null) {
+  return guestLobbyPath !== null && guestLobbyPath === path;
+}
+
+export function clearLobbySignInSource() {
+  guestLobbyPath = null;
+}
+
 export function currentLobbyCode(): string | undefined {
   if (window.location.pathname === '/settings') {
     const room = new URLSearchParams(window.location.search).get('room');
@@ -10,6 +20,7 @@ export function currentLobbyCode(): string | undefined {
 
 export function signInCallbackUrl(): string {
   const code = currentLobbyCode();
+  if (code && window.location.pathname !== '/settings') guestLobbyPath = window.location.pathname;
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
   // Keep the allowlisted callback fixed even when the email opens in another tab.
   document.cookie = `${SIGN_IN_ROOM_COOKIE}=${code?.toUpperCase() ?? ''}; Path=/; Max-Age=${code ? 3600 : 0}; SameSite=Lax${secure}`;

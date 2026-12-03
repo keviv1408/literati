@@ -168,6 +168,7 @@ describe('lobby socket lifecycle', () => {
     const account = connect(MEMBER_TWO_TOKEN, ROOM_CODE, hostToken);
     expect(await received(account, 'room_players')).toBe(true);
     expect(await received(host, 'closing')).toBe(true);
+    expect(host.messages).toContainEqual({ type: 'closing', code: 4013, reason: 'Continue in the tab where you signed in' });
     expect(players(account)).toHaveLength(6);
     expect(players(account).filter(player => player.isHost)).toEqual([
       expect.objectContaining({ userId: 'member-two', teamId: seat.teamId, isGuest: false }),

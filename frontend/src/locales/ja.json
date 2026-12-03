@@ -587,6 +587,7 @@
     "thisLobbyIsClosedForEveryone": "このロビーにはもう参加できません。",
     "reconnecting": "再接続中…",
     "sessionExpired": "セッションの有効期限が切れました",
+    "continueInOtherTab": "ログインしたタブで続けてください",
     "yourSessionHasExpiredPleaseSignIn": "セッションの有効期限が切れました。もう一度ログインしてください。",
     "connectionError": "接続エラー",
     "couldNotReachTheServerPleaseCheck": "サーバーに接続できませんでした。通信環境を確認してください。",

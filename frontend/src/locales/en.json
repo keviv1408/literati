@@ -587,6 +587,7 @@
     "thisLobbyIsClosedForEveryone": "This lobby is closed for everyone.",
     "reconnecting": "Reconnecting…",
     "sessionExpired": "Session Expired",
+    "continueInOtherTab": "Continue in the tab where you signed in",
     "yourSessionHasExpiredPleaseSignIn": "Your session has expired. Please sign in again to continue.",
     "connectionError": "Connection Error",
     "couldNotReachTheServerPleaseCheck": "Could not reach the server. Please check your connection.",

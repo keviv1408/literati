@@ -449,6 +449,15 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
 
   const report = <ReportProblem path={roomPath(roomCode)} roomCode={roomCode} />;
 
+  if (stopCode === 4013) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper">
+        <h1 className="text-2xl font-bold">{t('lobby.continueInOtherTab')}</h1>
+        <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
+      </main>
+    );
+  }
+
   if (closedMessage) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper" data-testid="closed-lobby">

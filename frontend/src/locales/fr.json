@@ -608,6 +608,7 @@
     "thisLobbyIsClosedForEveryone": "Ce salon est fermé pour tout le monde.",
     "reconnecting": "Reconnexion…",
     "sessionExpired": "Session expirée",
+    "continueInOtherTab": "Continue dans l’onglet où tu t’es connecté",
     "yourSessionHasExpiredPleaseSignIn": "Ta session a expiré. Reconnecte-toi pour continuer.",
     "connectionError": "Erreur de connexion",
     "couldNotReachTheServerPleaseCheck": "Impossible de joindre le serveur. Vérifie ta connexion.",

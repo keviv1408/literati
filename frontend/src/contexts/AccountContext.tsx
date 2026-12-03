@@ -1,6 +1,8 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { clearLobbySignInSource, isLobbySignInSource } from '@/lib/signInReturn';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { t, type Language } from '@/lib/i18n';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -55,13 +57,18 @@ function AccountProfileProvider({ id, children }: { id: string; children: ReactN
 }
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const pathname = usePathname();
+  const [authSession, setAuthSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!isAndroidBuild());
+  // Keep the guest socket alive when the sign-in tab broadcasts its account.
+  const session = isLobbySignInSource(pathname) ? null : authSession;
+
+  useEffect(() => clearLobbySignInSource, [pathname]);
 
   useEffect(() => {
     if (isAndroidBuild()) return;
     const { data } = getSupabaseBrowserClient().auth.onAuthStateChange((_event: AuthChangeEvent, next: Session | null) => {
-      setSession(next);
+      setAuthSession(next);
       setLoading(false);
     });
     return () => data.subscription.unsubscribe();
