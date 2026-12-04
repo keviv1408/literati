@@ -528,7 +528,7 @@ describe('declare_selecting — private suit selection ', () => {
 
   it('keeps edits from older clients private through cancel and reveals the final submitted assignment', async () => {
     const { ws: declarer } = await waitForInit(`token=${p1Token}`, 'game_init');
-    const { ws: opponent } = await waitForInit(`token=${p2Token}&updates=delta-v1`, 'game_init');
+    const { ws: opponent } = await waitForInit(`token=${p2Token}&updates=delta-v1`, 'turn_timer');
     const frames = [];
     opponent.on('message', raw => frames.push(JSON.parse(raw.toString())));
     const send = message => declarer.send(JSON.stringify(message));
