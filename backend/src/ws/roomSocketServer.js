@@ -746,12 +746,16 @@ function handleKickPlayer(ctx, message) {
  * }} ctx
  * @param {{ type: string, teamId?: number, payload?: { teamId?: number } }} message
  */
+// Support both flat { teamId } and wrapped { payload: { teamId } }.
+function _teamIdFrom(message) {
+  const raw = message.teamId ?? message.payload?.teamId;
+  // Number() throws on some objects, so only primitives are coerced.
+  return typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
+}
+
 function handleChangeTeam(ctx, message) {
   const { ws, userId, roomCode, clients } = ctx;
-
-  // Support both flat { teamId } and wrapped { payload: { teamId } }
-  const rawTeamId = message.teamId ?? message.payload?.teamId;
-  const teamId = Number(rawTeamId);
+  const teamId = _teamIdFrom(message);
 
   if (teamId !== 1 && teamId !== 2) {
     ws.send(
@@ -881,9 +885,7 @@ function handleReassignTeam(ctx, message) {
   const rawTargetId = message.targetId ?? message.payload?.targetId;
   const targetId =
     typeof rawTargetId === 'string' ? rawTargetId.trim() : null;
-
-  const rawTeamId = message.teamId ?? message.payload?.teamId;
-  const teamId = Number(rawTeamId);
+  const teamId = _teamIdFrom(message);
 
   // Authorization
   if (!isHost) {
@@ -1816,7 +1818,16 @@ function attachRoomSocketServer(httpServer) {
     }
 
     // ── Message handler ─────────────────────────────────────────────────────
+    // A throw escaping a synchronous listener would end the process and every game on it.
     ws.on('message', (data) => {
+      try {
+        _onMessage(data);
+      } catch (err) {
+        console.error(`[RoomWS] Message handler failed for user="${userId}" room="${roomCode}"`, err);
+      }
+    });
+
+    function _onMessage(data) {
       // ── Per-connection rate limiting ──────────────────────────────────────
       const rlResult = rateLimiter.check(ws);
       if (rlResult === 'disconnect') {
@@ -1879,7 +1890,7 @@ function attachRoomSocketServer(httpServer) {
       } else if (message.type === 'start_game') {
         handleStartGame({ ws, userId, isHost: liveIsHost, roomCode, clients }, message);
       }
-    });
+    }
 
     // ── Disconnect handler ──────────────────────────────────────────────────
     function _onClose() {

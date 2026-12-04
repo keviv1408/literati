@@ -22,6 +22,7 @@ const { once } = require('node:events');
 const { _setSupabaseClient } = require('../db/supabase');
 const guests = require('../sessions/guestSessionStore');
 const room = require('../ws/roomSocketServer');
+const rateLimiter = require('../ws/rateLimiter');
 const rematches = require('../game/pendingRematchStore');
 const app = require('../index');
 
@@ -681,6 +682,21 @@ describe('lobby socket lifecycle', () => {
     expect(roster(returning)).toEqual(['Friend']);
   });
 
+
+  it('keeps serving the lobby after a message handler throws', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const checkSpy = jest.spyOn(rateLimiter, 'check').mockImplementationOnce(() => { throw new Error('handler failed'); });
+    const host = connect(hostToken);
+    await received(host, 'room_players');
+
+    host.ws.send(JSON.stringify({ type: 'change_team', teamId: 2 }));
+    host.ws.send(JSON.stringify({ type: 'change_team', teamId: 2 }));
+
+    expect(await until(() => players(host)[0]?.teamId === 2)).toBe(true);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('[RoomWS]'), expect.any(Error));
+    checkSpy.mockRestore();
+    errorSpy.mockRestore();
+  });
 
   it('assigns the saved avatar and name on entry', async () => {
     memberProfile = { display_name: 'Renamed', avatar_id: 'avatar-6' };
