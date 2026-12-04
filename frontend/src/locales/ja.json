@@ -1332,7 +1332,8 @@
     "askCount_other": "要求{{count}}回",
     "cardCount_one": "{{count}}枚獲得",
     "cardCount_other": "{{count}}枚獲得",
-    "matchDuration": "対戦時間：{{minutes}}分{{seconds}}秒"
+    "matchDurationLabel": "対戦時間",
+    "matchDuration": "{{minutes}}分{{seconds}}秒"
   },
   "taunts": {
     "title": "カスタムセリフ",

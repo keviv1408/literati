@@ -20,7 +20,7 @@ export default function PlayerSettingsPage() {
         <Link className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-gold hover:underline" href={room ? `/room/${room}` : '/'}>
           <span aria-hidden="true">←</span>{room ? t('home.returnToYourRoom') : t('stats.backHome')}
         </Link>
-        <section className="rounded-xl border border-sage/40 bg-felt-panel p-5 sm:p-8">
+        <section className="rounded-2xl border border-sage/40 bg-felt-panel p-5 sm:p-8">
           <h1 className="mb-6 font-serif text-3xl">{t('account.playerProfile')}</h1>
           {loading ? <p role="status">{t('shared.loading')}</p>
             : session ? <div key={session.user.id}>

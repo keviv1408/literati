@@ -307,6 +307,20 @@ export default function GameOverScreen({
         </h1>
       </section>
 
+      {seconds != null && (
+        <dl className="flex w-full max-w-xl flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl border border-gold/70 bg-felt-panel px-5 py-3 text-paper">
+          <dt className="flex items-center gap-2 text-sm font-semibold">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className="text-gold">
+              <circle cx="12" cy="13" r="8" /><path d="M12 8v5l3 2M10 2h4m-2 0v3" />
+            </svg>
+            {t('results.matchDurationLabel')}
+          </dt>
+          <dd className="text-2xl font-bold tabular-nums text-gold">
+            <time dateTime={`PT${seconds}S`}>{t('results.matchDuration', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })}</time>
+          </dd>
+        </dl>
+      )}
+
       {/* ── Final score ────────────────────────────────────────────────────── */}
       <section
         className="flex items-center justify-center gap-6"
@@ -335,12 +349,6 @@ export default function GameOverScreen({
           </span>
         </div>
       </section>
-
-      {seconds != null && (
-        <p className="text-sm tabular-nums text-slate-300">
-          {t('results.matchDuration', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })}
-        </p>
-      )}
 
       {children}
 

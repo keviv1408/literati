@@ -1332,7 +1332,8 @@
     "askCount_other": "{{count}} asks",
     "cardCount_one": "{{count}} card won",
     "cardCount_other": "{{count}} cards won",
-    "matchDuration": "Match duration: {{minutes}}m {{seconds}}s"
+    "matchDurationLabel": "Match duration",
+    "matchDuration": "{{minutes}}m {{seconds}}s"
   },
   "taunts": {
     "title": "Custom taunts",

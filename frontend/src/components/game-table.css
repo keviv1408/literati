@@ -85,21 +85,48 @@
 .hand-half-suit {
   position: relative;
   flex: none;
-  transition: transform 140ms ease;
+  --stack-light: 0;
+  --stack-lift: 0px;
 }
 
-.hand-half-suit:has(button:focus-visible) {
-  transform: translateY(-4px);
+.hand-half-suit-stack {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: center;
+}
+
+.hand-half-suit-stack::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: .5rem;
+  background: linear-gradient(130deg, #91f9d9 10%, #e7fff5 42%, #bea8ff 80%);
+  box-shadow: -2px 1px 8px #6cecc391, 2px 2px 8px #b899ff87;
+  opacity: var(--stack-light);
+}
+
+.hand-half-suit:has(button:enabled:is(:focus-visible, :active, [data-pressed])) {
+  --stack-light: 1;
+  --stack-lift: -4px;
 }
 
 @media (hover: hover) {
   .hand-half-suit:has(button:enabled:hover) {
-    transform: translateY(-4px);
+    --stack-light: 1;
+    --stack-lift: -4px;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hand-half-suit { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .hand-half-suit-surface {
+    transform: translateY(var(--stack-lift));
+    transition: transform 150ms ease-out;
+  }
+  .hand-half-suit-stack::before { transition: opacity 120ms ease-out; }
+  .hand-half-suit:has(button:is(:active, [data-pressed])) .hand-half-suit-stack::before { transition: none; }
 }
 
 .held-card-label {
@@ -695,10 +722,27 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   line-height: 1rem;
 }
 .animate-seat-glow.asked-seat {
-  --seat-glow-rgb: 103 216 255;
+  --seat-glow-rgb: 129 224 255;
 }
-@media (prefers-reduced-motion: reduce) {
-  .game-table-seat .animate-seat-glow { animation-play-state: paused; }
+
+.seat-signal-ring {
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  border-radius: .6rem;
+  border: 1px solid rgb(var(--seat-glow-rgb) / .4);
+  background: radial-gradient(ellipse at 50% 24%, rgb(var(--seat-glow-rgb) / .24), transparent 68%);
+}
+
+.animate-seat-glow .speech-avatar {
+  filter: drop-shadow(0 1px 3px rgb(var(--seat-glow-rgb) / .85));
+}
+
+.asked-seat .seat-signal-ring { border-style: dashed; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .seat-signal-ring { animation: seat-light-in 240ms ease-out; }
+  @keyframes seat-light-in { from { opacity: .3; } }
 }
 .asked-card-fan { position: absolute; inset: 0; container-type: inline-size; pointer-events: none; }
 .asked-card-leaf {

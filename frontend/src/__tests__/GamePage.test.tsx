@@ -2647,7 +2647,8 @@ describe('GamePage — rematch vote UI and room_dissolved', () => {
     await setupCompletedGame();
     const init = makeCompletedGameInit();
     act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, matchDurationMs: 612000 } }));
-    expect(screen.getByText('Match duration: 10m 12s')).toBeVisible();
+    expect(screen.getByText('Match duration')).toBeVisible();
+    expect(screen.getByText('10m 12s')).toHaveAttribute('datetime', 'PT612S');
     const start = () => screen.queryByRole('button', { name: 'Start Rematch' });
     expect(start()).toBeNull();
     const approved = { roundId: 'round', yesCount: 4, majorityReached: true };

@@ -35,7 +35,7 @@
   position: absolute; z-index: 10; top: calc(100% + .5rem); right: 0;
   max-height: calc(100dvh - 5rem); overflow-y: auto;
   width: min(17rem, calc(100vw - 2 * var(--gutter))); padding: .75rem;
-  border: 1px solid var(--menu-border); border-radius: .65rem;
+  border: 1px solid var(--menu-border); border-radius: var(--radius-2xl);
   color: var(--color-paper); background: var(--menu-surface); color-scheme: dark;
   box-shadow: 0 .65rem 1.5rem #071a1770; overflow-wrap: anywhere; font-size: .875rem;
 }

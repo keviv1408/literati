@@ -1373,7 +1373,8 @@
     "failures_many": "{{count}} errores",
     "askCount_many": "{{count}} pedidos",
     "cardCount_many": "{{count}} cartas obtenidas",
-    "matchDuration": "Duración de la partida: {{minutes}} min {{seconds}} s"
+    "matchDurationLabel": "Duración de la partida",
+    "matchDuration": "{{minutes}} min {{seconds}} s"
   },
   "taunts": {
     "title": "Frases personalizadas",
