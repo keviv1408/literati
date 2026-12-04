@@ -90,6 +90,7 @@ export const DEFAULT_BOT_DELAY_MS = MIN_BOT_DELAY_MS;
 
 /** Public game state broadcast to all players. */
 export interface PublicGameState {
+  hostPlayerId?: string | null;
   matchDurationMs?: number;
   botDifficulty?: BotDifficulty;
   memoryHintsEnabled?: boolean;

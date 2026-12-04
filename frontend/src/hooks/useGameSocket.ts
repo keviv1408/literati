@@ -242,6 +242,8 @@ export interface UseGameSocketReturn {
   sendGameAdvance: () => void;
   /** Set the bot move delay (ms) for everyone in this game. */
   sendBotSpeed: (delayMs: number) => void;
+  sendAbandonGame: () => void;
+  abandonPending: boolean;
   /**
    * IDs of all non-eliminated players with at least one card
    * remaining, as of the most recent declaration.
@@ -356,6 +358,7 @@ export function useGameSocket({
 }: UseGameSocketOptions): UseGameSocketReturn {
   const [rewardReceipt, setRewardReceipt] = useState<string>();
   const [wsStatus, setWsStatus]         = useState<GameWsStatus>('idle');
+  const [abandonPending, setAbandonPending] = useState(false);
   const [stopCode, setStopCode] = useState<number | null>(null);
   const [myPlayerId, setMyPlayerId]      = useState<string | null>(null);
   const [myHand, setMyHand]              = useState<CardId[]>([]);
@@ -862,6 +865,7 @@ export function useGameSocket({
         }
 
         case 'error': {
+          setAbandonPending(false);
           const { message: errMsg, code } = msg as { message: string; code?: string };
           console.warn('[game-ws] Server error:', code, errMsg);
           setError(() => playerError({ code, message: errMsg }, 'game.socket.unknown'));
@@ -880,6 +884,7 @@ export function useGameSocket({
       getUrl: () => toWsUrl(roomCode, tokenRef.current, guestRecoveryKey),
       onMessage,
       onStatus: (status, stop) => {
+        setAbandonPending(false);
         setWsStatus(status);
         setStopCode(stop?.code ?? null);
         if (status === 'reconnecting' || status === 'error') _resetAskPlayback();
@@ -992,6 +997,10 @@ export function useGameSocket({
     socketRef.current?.send({ type: 'game_advance' });
   }, []);
 
+  const sendAbandonGame = useCallback(() => {
+    if (socketRef.current?.send({ type: 'abandon_game' })) setAbandonPending(true);
+  }, []);
+
   const sendBotSpeed = useCallback((delayMs: number) => {
     socketRef.current?.send({ type: 'set_bot_speed', delayMs });
   }, []);
@@ -1052,6 +1061,8 @@ export function useGameSocket({
     sendDeclareSelecting,
     sendGameAdvance,
     sendBotSpeed,
+    sendAbandonGame,
+    abandonPending,
     sendChooseNextTurn,
     retryNow,
     error,

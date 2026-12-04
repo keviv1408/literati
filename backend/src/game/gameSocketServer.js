@@ -507,6 +507,7 @@ function scheduleTurnTimerIfNeeded(gs) {
 }
 
 const _roomActions = new WeakMap();
+const _abandoningSeats = new Set();
 
 function _serializeAction(handler) {
   return function run(roomCode, ...args) {
@@ -796,12 +797,59 @@ const _abandonGameIfAllBots = _serializeAction(async (roomCode) => {
     status: 'abandoned',
     lastMove: 'All human players disconnected, so the game was abandoned.',
   });
+  _finishAbandonedGame(gs);
+});
+
+function _finishAbandonedGame(gs) {
+  const { roomCode } = gs;
   broadcastStateUpdate(gs);
   broadcastToGame(roomCode, { type: 'room_dissolved', reason: 'all_bots' });
 
   _clearRoomRuntimeState(roomCode);
   clearBlocklistRoom(roomCode);
   deleteGame(roomCode);
+}
+
+const _abandonSeat = _serializeAction(async (roomCode, playerId, ws) => {
+  const gs = getGame(roomCode);
+  if (!gs || gs.status !== 'active') {
+    sendJson(ws, { type: 'error', code: 'GAME_NOT_ACTIVE', message: 'Game is not active' });
+    return;
+  }
+  const remaining = gs.players.filter(player => player.playerId !== playerId &&
+    !_isBotSeat(player) && getConnection(roomCode, player.playerId)?.readyState === 1);
+  const players = gs.players.map(player => player.playerId === playerId
+    ? { ...player, isBot: true, abandoned: true } : player);
+  const changes = { players };
+  if (!remaining.length) {
+    changes.status = 'abandoned';
+    changes.lastMove = 'All human players disconnected, so the game was abandoned.';
+  } else if (gs.hostPlayerId === playerId) {
+    changes.hostPlayerId = remaining[crypto.randomInt(remaining.length)].playerId;
+  }
+  await _commitDraft(gs, changes);
+
+  removeConnection(roomCode, playerId);
+  closeWithNotice(ws, 4014, 'You abandoned this game');
+  _cancelSeatHold(roomCode, playerId);
+  _cancelReconnectWindow(`${roomCode}:${playerId}`);
+  removeFromReclaimQueue(roomCode, playerId);
+  if (gs.status === 'abandoned') {
+    _finishAbandonedGame(gs);
+    return;
+  }
+  broadcastStateUpdate(gs);
+  if (gs.currentTurnPlayerId !== playerId) return;
+  handleDeclareSelecting(roomCode, playerId, null);
+  clearPartialSelection(roomCode, playerId);
+  cancelTurnTimer(roomCode);
+  const selection = _postDeclarationTimers.get(roomCode);
+  if (selection) {
+    const recipient = chooseBotTurnRecipient(gs, playerId, selection.eligiblePlayers);
+    if (recipient) await _handleChooseNextTurn(roomCode, playerId, recipient, null);
+  } else if (!_botDeclarationTimers.has(roomCode)) {
+    scheduleBotTurnIfNeeded(gs);
+  }
 });
 
 /**
@@ -1080,8 +1128,8 @@ function _holdAbsentSeats(gs) {
 }
 
 // Account and guest IDs are UUIDs. Older saves only identify a temporary stand-in by its owner's ID.
-function _isOriginalBot(player) {
-  return player.isBot && !player.isGuest && !player.botReplacedAt && !isUuid(player.playerId);
+function _isBotSeat(player) {
+  return player.abandoned === true || (player.isBot && !player.isGuest && !player.botReplacedAt && !isUuid(player.playerId));
 }
 
 function _cancelSeatHold(roomCode, playerId) {
@@ -1099,7 +1147,7 @@ function _clearAllSeatHolds() {
 const _reclaimSeat = _serializeAction(async (roomCode, gs, playerId, event, identity) => {
   if (getGame(roomCode) !== gs || gs.status !== 'active') return;
   const player = gs.players.find(p => p.playerId === playerId);
-  if (!player?.isBot) return;
+  if (!player?.isBot || player.abandoned) return;
   if (event === 'seat_reclaimed' && !isInReclaimQueue(roomCode, playerId)) {
     if (gs.currentTurnPlayerId === playerId) scheduleBotTurnIfNeeded(gs);
     return;
@@ -2574,7 +2622,7 @@ function _openRematchVote(gs) {
   const window = gs.rematchWindow;
   if (gs.status !== 'completed' || getGame(gs.roomCode) !== gs || hasRematch(gs.roomCode)) return;
   if (window && !window.approvedVotes && window.expiresAt <= Date.now()) return;
-  const players = gs.players.map(player => ({ ...player, isBot: _isOriginalBot(player) }));
+  const players = gs.players.map(player => ({ ...player, isBot: _isBotSeat(player) }));
   const summary = initRematch(gs.roomCode, players, _handleRematchTimeout, {
     hostPlayerId: gs.hostPlayerId,
     botDifficulty: gs.botDifficulty,
@@ -2893,13 +2941,13 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
   const sourcePlayers = config?.players ?? finishedGs?.players ?? [];
   const seats = sourcePlayers.map((p) => ({
     seatIndex:   p.seatIndex,
-    playerId:    p.playerId,
+    playerId:    p.abandoned ? `bot_${p.seatIndex}` : p.playerId,
     displayName: p.displayName,
     avatarId:    p.avatarId ?? null,
     teamId:      p.teamId,
-    isBot:       _isOriginalBot(p),
-    isGuest:     p.isGuest,
-    ...(p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
+    isBot:       _isBotSeat(p),
+    isGuest:     !p.abandoned && p.isGuest,
+    ...(!p.abandoned && p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
   }));
 
   const rematchRoomId      = config?.roomId      ?? finishedGs?.roomId;
@@ -3154,7 +3202,7 @@ async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
     .then(async seatNames => {
       if (snapshot.status !== 'active') return recoverGame(roomCode, roomId, snapshot, seatNames, db);
       snapshot.players = snapshot.players.map(player =>
-        player.isBot && !player.botReplacedAt && !_isOriginalBot(player) ? { ...player, isBot: false } : player);
+        player.isBot && !player.botReplacedAt && !_isBotSeat(player) ? { ...player, isBot: false } : player);
       const saved = await checkpointRecoveredGame(db, roomId, snapshot);
       return recoverGame(roomCode, roomId, saved, seatNames, db);
     })
@@ -3402,6 +3450,15 @@ function attachGameSocketServer(httpServer) {
       return;
     }
 
+    const seatKey = `${roomCode}:${playerId}`;
+    if (_abandoningSeats.has(seatKey)) {
+      closeWithNotice(ws, 1011, 'Seat change in progress');
+      return;
+    }
+    if (!findReturningSeat(gs.players, playerId)) {
+      closeWithNotice(ws, 4003, 'Player not in game');
+      return;
+    }
     // Register the connection
     if (superseded()) {
       closeWithNotice(ws, 4006, 'This game was opened in another tab or window');
@@ -3423,7 +3480,7 @@ function attachGameSocketServer(httpServer) {
 
     // Send game init to this player
     sendGameInit(gs, playerId, ws);
-    if (gs.status === 'completed' && !_isOriginalBot(playerInGame)) {
+    if (gs.status === 'completed' && !_isBotSeat(playerInGame)) {
       if (playerInGame.isGuest) _deliverRewards(gs,new Map([[playerId,ws]]));
       const summary = getVoteSummary(roomCode);
       if (summary && !_closingVote.has(gs)) sendJson(ws, { type: 'rematch_vote_update', ...summary });
@@ -3487,7 +3544,7 @@ function attachGameSocketServer(httpServer) {
 
     // ── Message handler ──────────────────────────────────────────────────────
     ws.on('message', async (data) => {
-      if (getConnection(roomCode, playerId) !== ws) return;
+      if (_abandoningSeats.has(seatKey) || getConnection(roomCode, playerId) !== ws) return;
 
       // ── Per-connection rate limiting ────────────────────────────────────────
       const rlResult = rateLimiter.check(ws);
@@ -3512,6 +3569,15 @@ function attachGameSocketServer(httpServer) {
       if (!msg || typeof msg.type !== 'string') return;
 
       switch (msg.type) {
+        case 'abandon_game':
+          _abandoningSeats.add(seatKey);
+          try {
+            await _abandonSeat(roomCode, playerId, ws);
+          } finally {
+            _abandoningSeats.delete(seatKey);
+          }
+          break;
+
         case 'ask_card': {
           const { targetPlayerId, cardId } = msg;
           if (!targetPlayerId || !cardId) {

@@ -746,6 +746,9 @@
     },
     "CountdownTimer": {},
     "GameHeader": {
+      "abandon": "Abandon game",
+      "abandonTitle": "Abandon this game?",
+      "abandonWarning": "You can’t return to this game.",
       "score": "Score",
       "us": "Us",
       "them": "Them",

@@ -255,6 +255,7 @@ function serializePublicState(gs) {
   );
 
   return {
+    hostPlayerId:        gs.hostPlayerId,
     botDifficulty:       gs.botDifficulty ?? 'medium',
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
     voiceEnabled:        gs.voiceEnabled === true,
@@ -554,7 +555,7 @@ function _isPlayerSeat(seat) {
 }
 
 function findReturningSeat(players, playerId, recoveryKey) {
-  const seats = players.filter(_isPlayerSeat);
+  const seats = players.filter(player => _isPlayerSeat(player) && !player.abandoned);
   return seats.find(player => player.playerId === playerId)
     ?? (recoveryKey ? seats.find(player => player.guestRecoveryKey === recoveryKey) : undefined);
 }

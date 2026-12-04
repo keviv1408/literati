@@ -108,7 +108,9 @@ function _captureWrite(journal, gs, snapshot) {
   if (journal.fields && !changes.length && !moves.length) return;
 
   const sequence = journal.sequence + 1;
-  const checkpoint = journal.legacy || sequence % CHECKPOINT_INTERVAL === 0 || fields.status !== 'active';
+  // The room's host columns change atomically with the checkpoint that transfers the seat.
+  const hostChanged = journal.fields && journal.fields.hostPlayerId !== fields.hostPlayerId;
+  const checkpoint = journal.legacy || hostChanged || sequence % CHECKPOINT_INTERVAL === 0 || fields.status !== 'active';
   const event = { changes };
   if (moves.length) event.moves = _copyJson(moves);
   journal.pending.push({

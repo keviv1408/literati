@@ -785,6 +785,9 @@
     },
     "CountdownTimer": {},
     "GameHeader": {
+      "abandon": "Abandonar partida",
+      "abandonTitle": "Abandonar esta partida?",
+      "abandonWarning": "Você não poderá voltar a esta partida.",
       "score": "Placar",
       "us": "Nós",
       "them": "Eles",

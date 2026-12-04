@@ -746,6 +746,9 @@
     },
     "CountdownTimer": {},
     "GameHeader": {
+      "abandon": "対局を退出",
+      "abandonTitle": "この対局から退出しますか？",
+      "abandonWarning": "退出すると、この対局には戻れません。",
       "score": "得点",
       "us": "自分のチーム",
       "them": "相手チーム",

@@ -767,6 +767,9 @@
     },
     "CountdownTimer": {},
     "GameHeader": {
+      "abandon": "Abandonner la partie",
+      "abandonTitle": "Abandonner cette partie ?",
+      "abandonWarning": "Tu ne pourras plus revenir dans cette partie.",
       "score": "Score",
       "us": "Nous",
       "them": "Eux",
