@@ -355,6 +355,25 @@ describe('handleChangeTeam — input validation', () => {
     const msg = lastSent(ws);
     expect(msg.type).toBe('error');
   });
+
+  it.each([
+    ['change_team', handleChangeTeam, PLAYER1],
+    ['reassign_team', handleReassignTeam, PLAYER2],
+  ])('%s rejects a teamId that cannot become a number', (type, handler, targetId) => {
+    const ws = createMockWs();
+    const clients = seedRoom(ROOM, 6, [
+      { userId: PLAYER1, ws, teamId: 1, displayName: 'A', isGuest: false, isHost: true },
+      { userId: PLAYER2, ws: createMockWs(), teamId: 1, displayName: 'B', isGuest: false, isHost: false },
+    ]);
+
+    handler(
+      { ws, userId: PLAYER1, isHost: true, roomCode: ROOM, clients },
+      { type, targetId, teamId: Object.create(null) },
+    );
+
+    expect(lastSent(ws).message).toMatch(/teamId must be 1 or 2/i);
+    expect(clients.get(targetId).teamId).toBe(1);
+  });
 });
 
 // ── handleChangeTeam — player not in room ────────────────────────────────────
