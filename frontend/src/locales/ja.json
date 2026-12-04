@@ -1112,6 +1112,7 @@
     "askedEarlier": "このセットのカードを以前に要求した人：{{names}}"
   },
   "moves": {
+    "lastPlayerLeft": "最後のプレイヤーが退出しました。",
     "abandoned": "人間のプレイヤーが全員切断したため、対局を終了しました。",
     "unknown": "不明な手",
     "declaration": {

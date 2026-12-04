@@ -342,7 +342,9 @@ describe('reconnect sockets', () => {
     expect(await first.closed).toBe(4014);
     expect(gs.status).toBe('abandoned');
     expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
-    expect(db.rpc).toHaveBeenCalledWith('save_game_update', expect.objectContaining({ p_status: 'abandoned' }));
+    expect(db.rpc).toHaveBeenCalledWith('save_game_update', expect.objectContaining({
+      p_status: 'abandoned', p_checkpoint: expect.objectContaining({ lastMove: 'The last player left the game.' }),
+    }));
     expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
   });
 

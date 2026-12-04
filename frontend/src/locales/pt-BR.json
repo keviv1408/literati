@@ -1175,6 +1175,7 @@
     "askedEarlier": "Quem já pediu cartas deste conjunto: {{names}}"
   },
   "moves": {
+    "lastPlayerLeft": "O último jogador saiu da partida.",
     "abandoned": "Todos os jogadores humanos se desconectaram e a partida foi abandonada.",
     "unknown": "Jogada desconhecida",
     "declaration": {

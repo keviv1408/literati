@@ -825,7 +825,7 @@ const _abandonSeat = _serializeAction(async (roomCode, playerId, ws) => {
   const changes = { players };
   if (!remaining.length) {
     changes.status = 'abandoned';
-    changes.lastMove = 'All human players disconnected, so the game was abandoned.';
+    changes.lastMove = 'The last player left the game.';
   } else if (gs.hostPlayerId === playerId) {
     changes.hostPlayerId = remaining[crypto.randomInt(remaining.length)].playerId;
   }
