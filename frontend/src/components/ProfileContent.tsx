@@ -35,11 +35,9 @@ function StatCard({
   value: string | number;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-700/60 bg-slate-900/70 px-4 py-4 shadow-lg shadow-slate-950/40">
-      <div className="text-2xl font-black text-white">{value}</div>
-      <div className="mt-1 text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
-        {label}
-      </div>
+    <div className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3">
+      <dt className="text-sm font-medium leading-snug text-slate-300">{label}</dt>
+      <dd className="text-2xl font-bold tabular-nums text-white">{value}</dd>
     </div>
   );
 }
@@ -161,7 +159,7 @@ export function ProfileContent({ username, userId }: { username?: string; userId
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {stats.map((stat) => (
           <StatCard
             key={stat.label}
@@ -169,7 +167,7 @@ export function ProfileContent({ username, userId }: { username?: string; userId
             value={stat.value}
           />
         ))}
-      </section>
+      </dl>
     </>
   );
 }

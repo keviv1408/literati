@@ -1373,7 +1373,8 @@
     "cardCount_one": "{{count}} carte gagnée",
     "cardCount_other": "{{count}} cartes gagnées",
     "cardCount_many": "{{count}} cartes gagnées",
-    "matchDuration": "Durée de la partie : {{minutes}} min {{seconds}} s"
+    "matchDurationLabel": "Durée de la partie",
+    "matchDuration": "{{minutes}} min {{seconds}} s"
   },
   "taunts": {
     "title": "Répliques personnalisées",

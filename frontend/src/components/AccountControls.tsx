@@ -140,7 +140,7 @@ export default function AccountControls({
         </>}
         {signedIn ? (
           <button type="button" onClick={_changeAccount} disabled={busy || loading || !hydrated}
-            className="mt-1 min-h-11 border-t border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60">
+            className="mt-1 min-h-11 rounded-lg border border-sage/40 px-2 text-start text-paper-muted hover:bg-felt-hover disabled:opacity-60">
             {t('account.signOut')}
           </button>
         ) : embedded && !loading ? <InAppSignInNotice visible={visible} />

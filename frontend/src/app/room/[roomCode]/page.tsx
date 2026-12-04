@@ -819,37 +819,11 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
                 disabled={wsStatus !== 'connected' || isStarting || lobbyStarting} />}
             </LobbySetting>
           )}
-          <div className="flex flex-col gap-3" data-testid="start-game-panel">
-            {amIHostLive && lobbyWaiting && (
-              <BotDifficultySelect value={botDifficulty} onChange={_selectBotDifficulty}
-                disabled={isStarting || lobbyStarting || wsStatus !== 'connected'} />
-            )}
-            <div className={amIHostLive ? 'grid grid-cols-2 items-start gap-2' : 'flex flex-col gap-3'}>
-              <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
-              {myWsPlayer && (amIHostLive || !lobbyStarting) && (
-                <LobbyStartControl
-                  isHost={amIHostLive}
-                  hostName={wsPlayers.find((player) => player.isHost)?.displayName ?? null}
-                >
-                  <button
-                    type="button"
-                    onClick={() => _startLobbyGame()}
-                    disabled={savingSetting || isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
-                    aria-busy={isStarting || lobbyStarting}
-                    data-testid="start-game-btn"
-                    className="min-h-12 rounded-xl bg-copper px-3 py-2 text-sm font-bold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage disabled:cursor-wait disabled:opacity-60"
-                  >
-                    {isStarting || lobbyStarting ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('lobby.starting')}</span> : startLabel}
-                  </button>
-                </LobbyStartControl>
-              )}
-            </div>
-            {wsError && !lobbyStarting && (
-              <p className="text-sm text-red-300" role="alert" data-testid="start-game-error">
-                {playerError({ message: wsError, code: lastErrorCode })}
-              </p>
-            )}
-          </div>
+          {amIHostLive && lobbyWaiting && (
+            <BotDifficultySelect value={botDifficulty} onChange={_selectBotDifficulty}
+              disabled={isStarting || lobbyStarting || wsStatus !== 'connected'} />
+          )}
+          <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
           {myWsPlayer && lobbyWaiting && !isStarting && !lobbyStarting && (
             <LobbyTutorial />
           )}
@@ -977,6 +951,30 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
             <p className="text-xs text-paper-muted">{t('lobby.theHostHasStartedTheGameRedirecting')}</p>
           </div>
         )}
+
+        <div className="flex flex-col gap-2 empty:hidden" data-testid="start-game-panel">
+          {myWsPlayer && (amIHostLive || !lobbyStarting) && (
+            <LobbyStartControl isHost={amIHostLive} hostName={wsPlayers.find((player) => player.isHost)?.displayName ?? null}>
+              <button
+                type="button"
+                onClick={() => _startLobbyGame()}
+                disabled={savingSetting || isStarting || lobbyStarting || !myPlayerId || wsStatus !== 'connected'}
+                aria-busy={isStarting || lobbyStarting}
+                data-testid="start-game-btn"
+                className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-wait disabled:opacity-60"
+              >
+                <span className="button-face flex min-h-12 items-center justify-center gap-2 rounded-xl bg-copper px-3 py-2 text-sm font-bold text-felt [--button-light:var(--color-copper)] group-enabled:group-hover:bg-copper-hover">
+                  {isStarting || lobbyStarting ? <><CardFan compact />{t('lobby.starting')}</> : startLabel}
+                </span>
+              </button>
+            </LobbyStartControl>
+          )}
+          {wsError && !lobbyStarting && (
+            <p className="text-sm text-red-300" role="alert" data-testid="start-game-error">
+              {playerError({ message: wsError, code: lastErrorCode })}
+            </p>
+          )}
+        </div>
 
         {amIHostLive && lobbyWaiting && (
           <>

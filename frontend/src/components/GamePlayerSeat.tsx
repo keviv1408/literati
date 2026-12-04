@@ -20,11 +20,7 @@ import { i18n, t } from '@/lib/i18n';
  * an initials circle deterministically coloured by display name.
  * - **Name**: plain text for humans; `<BotBadge>` widget for bots.
  * - **"You" pill**: appears when `player.playerId === myPlayerId`.
- * - **Active-turn glow**: outer container receives `animate-seat-glow`
- * (amber box-shadow keyframe from `globals.css`) + an inset amber ring
- * when it is this player's turn. Both effects are removed the moment
- * `currentTurnPlayerId` (or `isActiveTurn`) no longer matches, i.e.
- * as soon as the player takes an action and the server advances the turn.
+ * - **Seat glow**: gold for the current turn, ice blue for the player being asked.
  * - **Card count badge**: small circle showing remaining hand size.
  * - **Team colour**: border and background tinted coral (T1) or violet (T2).
  *
@@ -83,8 +79,7 @@ export interface GamePlayerSeatProps {
 
   /**
    * The player ID whose turn it currently is.
-   * When it matches `player.playerId`, the seat-glow animation and a pulsing
-   * amber ring are applied; the seat also scales up slightly to draw attention.
+   * The current player's seat scales up and gets an amber ring.
    */
   currentTurnPlayerId: string | null;
 
@@ -256,7 +251,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
         'transition-transform duration-100 transition-colors duration-200',
         // Eliminated players are visually dimmed and cannot act
         isEliminated ? 'opacity-50 grayscale pointer-events-none' : '',
-        showGlow ? 'animate-seat-glow scale-110 z-10 ring-[3px] ring-[rgb(var(--seat-glow-rgb))] ring-offset-2 ring-offset-slate-950' : '',
+        showGlow ? 'animate-seat-glow scale-110 z-10' : '',
         // eligible-for-turn highlight (cyan ring, raised z-index)
         isHighlighted && !isEliminated ? 'ring-2 ring-teal-400/90 ring-offset-1 ring-offset-slate-950 z-10' : '',
         isAskTargetable && !isEliminated ? 'ring-2 ring-cyan-400/90 ring-offset-1 ring-offset-slate-950 z-10' : '',
@@ -295,7 +290,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
     >
       {showGlow && (
         <span
-          className={`absolute inset-0 rounded-xl border-2 animate-pulse motion-reduce:animate-none pointer-events-none ${isAsked ? 'border-sky-300' : 'border-amber-300'}`}
+          className="seat-signal-ring"
           aria-hidden="true"
           data-testid={isAsked ? 'asked-ring' : 'turn-ring'}
         />

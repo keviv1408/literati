@@ -17,11 +17,13 @@ export default function ActionModeToggle({ declareMode, disabled, onChange }: Ac
           <button key={String(declare)} type="button" role="radio" aria-checked={selected}
             disabled={disabled} data-testid={declare ? 'toggle-declare' : 'toggle-ask'}
             onClick={() => { if (!selected) onChange(declare); }}
-            className={[
-              'relative z-10 px-3 py-1 text-xs font-semibold rounded-full transition-all duration-200',
-              selected ? `${declare ? 'bg-violet-600' : 'bg-emerald-600'} text-white shadow-sm` : 'text-slate-400 hover:text-white',
-              disabled ? 'opacity-50' : '',
-            ].join(' ')}>{label}</button>
+            className="group relative rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50">
+            <span className={[
+              'button-face block rounded-full px-3 py-1 text-xs font-semibold',
+              declare ? '[--button-light:var(--color-violet-400)]' : '[--button-light:var(--color-emerald-400)]',
+              selected ? `${declare ? 'bg-violet-600' : 'bg-emerald-700'} text-white` : 'text-slate-300 group-hover:bg-slate-600 group-hover:text-white',
+            ].join(' ')}>{label}</span>
+          </button>
         );
       })}
     </div>

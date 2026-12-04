@@ -1411,7 +1411,8 @@
     "askCount_many": "{{count}} pedidos",
     "cardCount_zero": "{{count}} cartas ganhas",
     "cardCount_many": "{{count}} cartas ganhas",
-    "matchDuration": "Duração da partida: {{minutes}} min {{seconds}} s"
+    "matchDurationLabel": "Duração da partida",
+    "matchDuration": "{{minutes}} min {{seconds}} s"
   },
   "taunts": {
     "title": "Falas personalizadas",

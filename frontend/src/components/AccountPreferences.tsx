@@ -22,7 +22,7 @@ export default function AccountPreferences() {
   if (!account.profile) return <p role="status">{t('shared.loading')}</p>;
   return <>
     <PreferencesForm profile={account.profile} save={account.save} />
-    <MuteToggle className="flex min-h-11 w-full items-center gap-2 border border-sage px-3" />
+    <MuteToggle className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-sage bg-felt-inset px-3 text-paper hover:bg-felt-hover" />
     <Suspense><SettingsCollection /></Suspense>
     <details className="settings-disclosure"
       onToggle={event => { if (event.currentTarget.open) setOpenedTaunts(true); }}>
@@ -72,18 +72,18 @@ function PreferencesForm({ profile, save }: {
     <form onSubmit={submit} className="pb-6">
       <fieldset disabled={status === 'saving'} className="space-y-5">
         <label className="block">{t('guest.displayName')}
-          <input className="mt-1 block min-h-11 w-full rounded-md border border-sage bg-felt px-3 py-2 text-paper"
+          <input className="mt-1 block min-h-11 w-full rounded-xl border border-sage bg-felt px-3 py-2 text-paper"
             value={name} maxLength={DISPLAY_NAME_MAX_LENGTH} required
             aria-invalid={!!nameError} aria-describedby={nameError ? 'nickname-audience settings-name-error' : 'nickname-audience'}
             onChange={event => { setName(event.target.value); setStatus('idle'); }} />
         </label>
         <p id="nickname-audience" className="text-sm text-paper-muted">{t('account.nicknameAudience')}</p>
         {nameError && <p role="alert" id="settings-name-error">{nameError}</p>}
-        <div className="[&>label]:grid [&>label]:gap-1 [&>label]:justify-normal">
+        <div className="[&>label]:grid [&>label]:gap-1 [&>label]:justify-normal [&_select]:rounded-xl">
           <LanguageControl value={language} label={t('account.defaultLanguage')}
             onChange={next => { setLanguage(next); setStatus('idle'); }} />
         </div>
-        <button type="submit" className="min-h-11 w-full rounded-lg bg-copper px-4 py-2 font-semibold text-felt disabled:opacity-60"
+        <button type="submit" className="min-h-11 w-full rounded-xl bg-copper px-4 py-2 font-semibold text-felt disabled:opacity-60"
           disabled={!!nameError || (name.trim() === profile.display_name && language === profile.default_language)}>
           {t('account.saveSettings')}
         </button>
