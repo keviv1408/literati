@@ -226,11 +226,12 @@ describe('reconnect sockets', () => {
       });
     });
     player(p1Id).guestRecoveryKey = 'former-seat-key';
+    const movesBeforeAbandon = gs.moveHistory.length;
     first.ws.send(JSON.stringify({ type: 'abandon_game' }));
     expect(await first.closed).toBe(4014);
     expect(gs.hostPlayerId).toBe(p2Id);
     expect(gs.hands.get(p1Id)).toEqual(hand);
-    expect(player(p1Id)).toMatchObject({ isBot: true, abandoned: true });
+    expect(player(p1Id)).toMatchObject({ isBot: true, abandoned: true, movesBeforeAbandon });
     expect(gameSocketServer._seatHolds.size).toBe(0);
     expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
     expect(other.messages).toContainEqual(expect.objectContaining({

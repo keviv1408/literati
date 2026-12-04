@@ -821,7 +821,7 @@ const _abandonSeat = _serializeAction(async (roomCode, playerId, ws) => {
   // A temporary bot keeps the seat reserved until the reconnect window expires.
   const remaining = connected.length ? connected : otherHumans.filter(player => !player.isBot || !player.botReplacedAt);
   const players = gs.players.map(player => player.playerId === playerId
-    ? { ...player, isBot: true, abandoned: true } : player);
+    ? { ...player, isBot: true, abandoned: true, movesBeforeAbandon: gs.moveHistory.length } : player);
   const changes = { players };
   if (!remaining.length) {
     changes.status = 'abandoned';
