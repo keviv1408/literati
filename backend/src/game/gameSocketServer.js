@@ -816,8 +816,10 @@ const _abandonSeat = _serializeAction(async (roomCode, playerId, ws) => {
     sendJson(ws, { type: 'error', code: 'GAME_NOT_ACTIVE', message: 'Game is not active' });
     return;
   }
-  const remaining = gs.players.filter(player => player.playerId !== playerId &&
-    !_isBotSeat(player) && getConnection(roomCode, player.playerId)?.readyState === 1);
+  const otherHumans = gs.players.filter(player => player.playerId !== playerId && !_isBotSeat(player));
+  const connected = otherHumans.filter(player => getConnection(roomCode, player.playerId)?.readyState === 1);
+  // A temporary bot keeps the seat reserved until the reconnect window expires.
+  const remaining = connected.length ? connected : otherHumans.filter(player => !player.isBot || !player.botReplacedAt);
   const players = gs.players.map(player => player.playerId === playerId
     ? { ...player, isBot: true, abandoned: true } : player);
   const changes = { players };

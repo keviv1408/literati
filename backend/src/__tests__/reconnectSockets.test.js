@@ -146,6 +146,12 @@ describe('reconnect sockets', () => {
 
   const player = (pid) => gs.players.find((p) => p.playerId === pid);
 
+  async function _disconnect(socket, playerId) {
+    const closed = new Promise(resolve => gameStore.getConnection(ROOM_CODE, playerId).once('close', resolve));
+    socket.ws.close();
+    await Promise.all([socket.closed, closed]);
+  }
+
   test('a second socket for the same player supersedes the first without bot-flagging the seat', async () => {
     const first  = await openPlayer(p1Token);
     const second = await openPlayer(p1Token);
@@ -241,6 +247,49 @@ describe('reconnect sockets', () => {
       expect(await new Promise(resolve => returning.once('close', resolve))).toBe(4003);
       expect(frames.some(frame => frame.type === 'game_init')).toBe(false);
     }
+  });
+
+  test.each(['seat hold', 'reconnect window'])('the remaining player can return as host during a %s', async phase => {
+    const host = await openPlayer(p1Token);
+    const other = await openPlayer(p2Token);
+    await _disconnect(other, p2Id);
+    expect(gameSocketServer._seatHolds.has(`${ROOM_CODE}:${p2Id}`)).toBe(true);
+    if (phase === 'reconnect window') {
+      gameSocketServer._cancelSeatHold(ROOM_CODE, p2Id);
+      gameSocketServer._startReconnectWindow(gs, player(p2Id));
+      expect(player(p2Id).isBot).toBe(true);
+    }
+    host.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await host.closed).toBe(4014);
+    expect(gs.status).toBe('active');
+    expect(gs.hostPlayerId).toBe(p2Id);
+    await openPlayer(p2Token);
+    expect(player(p2Id).isBot).toBe(false);
+    expect(player(p1Id)).toMatchObject({ isBot: true, abandoned: true });
+  });
+
+  test('a connected player gets the host role ahead of a held seat', async () => {
+    const third = guestSessionStore.createGuestSession('Carol');
+    const thirdId = third.session.sessionId;
+    Object.assign(player('bot-1'), { playerId: thirdId, isBot: false, isGuest: true });
+    gs.hands.set(thirdId, gs.hands.get('bot-1'));
+    gs.hands.delete('bot-1');
+    const host = await openPlayer(p1Token);
+    await openPlayer(p2Token);
+    const offline = await openPlayer(third.token);
+    await _disconnect(offline, thirdId);
+    expect(gameSocketServer._seatHolds.has(`${ROOM_CODE}:${thirdId}`)).toBe(true);
+    host.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await host.closed).toBe(4014);
+    expect(gs.hostPlayerId).toBe(p2Id);
+  });
+
+  test('an expired offline seat does not keep the room open', async () => {
+    const host = await openPlayer(p1Token);
+    Object.assign(player(p2Id), { isBot: true, botReplacedAt: Date.now() - 1000 });
+    host.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await host.closed).toBe(4014);
+    expect(gs.status).toBe('abandoned');
   });
 
   test('the bot resolves a pending turn choice when the chooser abandons', async () => {
