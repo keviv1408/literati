@@ -746,6 +746,9 @@
     },
     "CountdownTimer": {},
     "GameHeader": {
+      "abandon": "対局を退出",
+      "abandonTitle": "この対局から退出しますか？",
+      "abandonWarning": "退出すると、この対局には戻れません。",
       "score": "得点",
       "us": "自分のチーム",
       "them": "相手チーム",
@@ -1109,6 +1112,7 @@
     "askedEarlier": "このセットのカードを以前に要求した人：{{names}}"
   },
   "moves": {
+    "lastPlayerLeft": "最後のプレイヤーが退出しました。",
     "abandoned": "人間のプレイヤーが全員切断したため、対局を終了しました。",
     "unknown": "不明な手",
     "declaration": {

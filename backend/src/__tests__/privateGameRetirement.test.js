@@ -27,12 +27,15 @@ test('only saved player seats can return using an identity or guest recovery key
     { playerId: 'guest-a', guestRecoveryKey: 'seat-key' },
     { playerId: 'former-viewer', role: 'spectator', guestRecoveryKey: 'viewer-key' },
     { playerId: 'spectator_123' },
+    { playerId: 'former-player', guestRecoveryKey: 'former-key', abandoned: true },
   ];
   expect(findReturningSeat(seats, 'registered')).toBe(seats[0]);
   expect(findReturningSeat(seats, 'new-session', 'seat-key')).toBe(seats[1]);
   expect(findReturningSeat(seats, 'former-viewer')).toBeUndefined();
   expect(findReturningSeat(seats, 'new-session', 'viewer-key')).toBeUndefined();
   expect(findReturningSeat(seats, 'spectator_123')).toBeUndefined();
+  expect(findReturningSeat(seats, 'former-player')).toBeUndefined();
+  expect(findReturningSeat(seats, 'new-session', 'former-key')).toBeUndefined();
 });
 
 describe('retired socket access', () => {
@@ -103,14 +106,15 @@ describe('retired socket access', () => {
       .toEqual([{ type: 'closing', code: 4004, reason: 'Room not found' }]);
   });
 
-  test('a nonmember with a valid guest session cannot start a cold game from its snapshot', async () => {
+  test.each([false, true])('a rejected player cannot start a cold game from its snapshot (abandoned: %s)', async abandoned => {
     const guest = createGuestSession('Outside player');
+    const seat = abandoned ? { playerId: guest.session.sessionId, abandoned: true, isBot: true } : { playerId: 'seated' };
     const query = { select: () => query, eq: () => query, maybeSingle: async () => ({
-      data: { id: 'room-id', status: 'in_progress', game_state: { players: [{ playerId: 'seated' }] } },
+      data: { id: 'room-id', status: 'in_progress', game_state: { players: [seat] } },
     }) };
     getSupabaseClient.mockReturnValue({ from: () => query });
     const frames = await _framesOnClose('/ws/game/ABCDEF?token=' + guest.token);
-    expect(frames.map(frame => frame.code)).toEqual(['PLAYER_NOT_IN_GAME', 4003]);
+    expect(frames.map(frame => frame.code)).toEqual(abandoned ? [4014] : ['PLAYER_NOT_IN_GAME', 4003]);
     expect(getGame('ABCDEF')).toBeFalsy();
   });
 });

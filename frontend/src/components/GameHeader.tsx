@@ -20,6 +20,10 @@ interface GameHeaderProps {
   onToggleMute: () => void;
   onGoHome: () => void;
   onBotSpeed: (delayMs: number) => void;
+  onAbandon: () => void;
+  abandonPending: boolean;
+  error: string | null;
+  hostName?: string;
   guestVoiceSeat: boolean;
   voiceToken: string | null;
 }
@@ -77,10 +81,12 @@ function VoiceButtons({ voice, token }: { voice: ReturnType<typeof useVoice>; to
 
 export default function GameHeader({
   gameState, myTeamId, wsStatus, muted, onToggleMute, onGoHome, onBotSpeed, guestVoiceSeat, voiceToken,
+  onAbandon, abandonPending, error, hostName,
 }: GameHeaderProps) {
   const voice = useVoice();
   const [panel, setPanel] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const connected = wsStatus === 'connected';
   const status = t('game.connection.' + wsStatus);
@@ -125,6 +131,7 @@ export default function GameHeader({
           </button>
           {panel && (
             <div id="game-header-panel" className="header-panel" role="group" aria-label={t('game.GameHeader.gameControls')}>
+              {hostName && <div className="header-menu-row">{t('lobby.host')} <span className="menu-value">{hostName}</span></div>}
               <LanguageControl />
               <MuteToggle className="header-menu-row" muted={muted} onToggle={onToggleMute} />
               {gameState?.botDifficulty && (
@@ -138,6 +145,12 @@ export default function GameHeader({
                   onChange={(event) => onBotSpeed(Number(event.target.value))} disabled={!connected}
                   aria-label={t('game.GameHeader.botSpeed')} data-testid="bot-speed-slider" />
               </label>
+              {gameState?.status === 'active' && myTeamId && (
+                <button type="button" className="header-menu-row" aria-haspopup="dialog" disabled={!connected}
+                  onClick={() => { closePanel(); dialog.current?.showModal(); }}>
+                  {t('game.GameHeader.abandon')}
+                </button>
+              )}
               {!connected && (
                 <div className="header-connection" data-testid="ws-status-indicator">
                   <span className="offline-dot" aria-hidden="true" />
@@ -148,6 +161,20 @@ export default function GameHeader({
           )}
         </div>
       </div>
+      <dialog ref={dialog} role="alertdialog" aria-labelledby="abandon-game-title" aria-describedby="abandon-game-warning"
+        className="voice-signin-dialog" onClose={() => trigger.current?.focus()}
+        onCancel={event => { if (abandonPending) event.preventDefault(); }}>
+        <h2 id="abandon-game-title">{t('game.GameHeader.abandonTitle')}</h2>
+        <p id="abandon-game-warning">{t('game.GameHeader.abandonWarning')}</p>
+        {!connected && <p role="status">{status}</p>}
+        {error && <p role="alert">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button autoFocus type="button" className="rounded-lg px-3 py-2 hover:bg-slate-700" disabled={abandonPending}
+            onClick={() => dialog.current?.close()}>{t('voice.keepPlaying')}</button>
+          <button type="button" className="rounded-lg bg-red-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
+            aria-busy={abandonPending} disabled={abandonPending || !connected} onClick={onAbandon}>{t('game.GameHeader.abandon')}</button>
+        </div>
+      </dialog>
       {voice.canJoin && voice.error && <p className="header-voice-error" role="alert">{voice.error}</p>}
     </header>
   );

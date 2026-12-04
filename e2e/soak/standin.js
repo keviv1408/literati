@@ -235,6 +235,14 @@ function createStandin() {
       if (checkpoint.status !== (status === 'in_progress' ? 'active' : status)) {
         throw _error(400, 'P0001', 'Checkpoint status does not match the room');
       }
+      const previousHost = room.host_user_id ?? room.host_guest_id;
+      if (room.status === 'in_progress' && status === 'in_progress' && checkpoint.hostPlayerId &&
+          previousHost !== checkpoint.hostPlayerId && checkpoint.players?.some(seat => seat.playerId === previousHost && seat.abandoned)) {
+        const next = checkpoint.players.find(seat => seat.playerId === checkpoint.hostPlayerId && !seat.abandoned);
+        if (!next) throw _error(400, 'P0002', 'Missing successor');
+        room.host_guest_id = next.isGuest ? next.playerId : null;
+        room.host_user_id = next.isGuest ? null : next.playerId;
+      }
       room.game_start_id = null;
       room.game_state = checkpoint;
       room.checkpoint_sequence = sequence;

@@ -767,6 +767,9 @@
     },
     "CountdownTimer": {},
     "GameHeader": {
+      "abandon": "Abandonar partida",
+      "abandonTitle": "¿Abandonar esta partida?",
+      "abandonWarning": "No podrás volver a esta partida.",
       "score": "Puntuación",
       "us": "Nosotros",
       "them": "Ellos",
@@ -1142,6 +1145,7 @@
     "askedEarlier": "Pidieron cartas de este medio palo antes: {{names}}"
   },
   "moves": {
+    "lastPlayerLeft": "El último jugador abandonó la partida.",
     "abandoned": "Todos los jugadores humanos se desconectaron, así que la partida se abandonó.",
     "unknown": "Jugada desconocida",
     "declaration": {

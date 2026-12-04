@@ -17,7 +17,7 @@ import { createApiErrorReport } from '@/lib/apiErrorReport';
 import { gamePath, roomPath } from '@/lib/appPaths';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
-import { saveRoomMembership } from '@/lib/roomMembership';
+import { clearRoomMembership, saveRoomMembership } from '@/lib/roomMembership';
 import { useRewards } from '@/contexts/RewardsContext';
 import { useGuest } from '@/contexts/GuestContext';
 import { useCardDeck } from '@/hooks/useCardDeck';
@@ -237,7 +237,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     wsStatus, stopCode, myPlayerId, myHand, askHistory, players, gameState, variant, playerCount,
     lastAskResult, lastVisibleAskResult, nextAskAnimation, finishAskAnimation, lastDeclareResult, declarationReveal, turnTimer, declarationTimer,
     botTakeover, reclaimQueued, rematchVote, rematchDeclined, roomDissolved,
-    sendAsk, sendDeclare, sendRematchVote, sendRematchInitiate,
+    sendAsk, sendDeclare, sendRematchVote, sendRematchInitiate, sendAbandonGame, abandonPending,
     sendPartialSelection, sendDeclareSelecting,
     declareProgress,
     eligibleNextTurnPlayerIds,
@@ -273,6 +273,13 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     setRoom(null);
     setRoomLoad('loading');
   }, [roomLoad, roomDissolved, stopCode]);
+
+  useEffect(() => {
+    if (roomCode && stopCode === 4014) {
+      clearRoomMembership(roomCode);
+      router.replace('/');
+    }
+  }, [roomCode, stopCode, router]);
 
   const awaitingAdmission = roomLoad === 'lobby' && !roomDissolved && wsStatus !== 'error' &&
     reconnectStatus !== 'no_session' && reconnectStatus !== 'session_expired';
@@ -1022,6 +1029,10 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
         }}
         onGoHome={handleGoHome}
         onBotSpeed={sendBotSpeed}
+        onAbandon={sendAbandonGame}
+        abandonPending={abandonPending}
+        error={wsError}
+        hostName={gameState?.hostPlayerId ? getPlayerDisplayName(gameState.hostPlayerId) : undefined}
         guestVoiceSeat={guestVoiceSeat}
         voiceToken={gameBearerToken}
       />

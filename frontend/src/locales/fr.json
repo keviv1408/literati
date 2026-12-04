@@ -767,6 +767,9 @@
     },
     "CountdownTimer": {},
     "GameHeader": {
+      "abandon": "Abandonner la partie",
+      "abandonTitle": "Abandonner cette partie ?",
+      "abandonWarning": "Tu ne pourras plus revenir dans cette partie.",
       "score": "Score",
       "us": "Nous",
       "them": "Eux",
@@ -1155,6 +1158,7 @@
       "receivedMany": "<asker/><action> demande </action><cards/><action> à </action><target/><separator> : </separator><received>cartes reçues<receivedMark/></received>",
       "denied": "<asker/><action> demande </action><cards/><action> à </action><target/><separator> : </separator><denied>réponse négative<deniedMark/></denied>"
     },
+    "lastPlayerLeft": "Le dernier joueur a quitté la partie.",
     "abandoned": "Tous les joueurs humains se sont déconnectés. La partie a donc été abandonnée.",
     "unknown": "Coup inconnu"
   },

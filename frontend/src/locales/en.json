@@ -746,6 +746,9 @@
     },
     "CountdownTimer": {},
     "GameHeader": {
+      "abandon": "Abandon game",
+      "abandonTitle": "Abandon this game?",
+      "abandonWarning": "You can’t return to this game.",
       "score": "Score",
       "us": "Us",
       "them": "Them",
@@ -1109,6 +1112,7 @@
     "askedEarlier": "Asked about this set earlier: {{names}}"
   },
   "moves": {
+    "lastPlayerLeft": "The last player left the game.",
     "abandoned": "All human players disconnected, so the game was abandoned.",
     "unknown": "Unknown move",
     "declaration": {

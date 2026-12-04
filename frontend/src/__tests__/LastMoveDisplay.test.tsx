@@ -243,8 +243,10 @@ describe('legacy move banners', () => {
     expect(screen.getByText('Team 2 scores')).toHaveClass('text-violet-700');
   });
 
-  it('keeps exceptional messages as plain text', () => {
-    const message = 'All human players disconnected, so the game was abandoned.';
+  it.each([
+    'All human players disconnected, so the game was abandoned.',
+    'The last player left the game.',
+  ])('shows the reason a game ended as plain text: %s', message => {
     render(<LastMoveDisplay players={PLAYERS} message={message} />);
     const banner = screen.getByLabelText('Last move');
     expect(banner.textContent).toBe(message);
