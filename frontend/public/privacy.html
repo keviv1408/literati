@@ -10,12 +10,15 @@
     <header><a href="/">Literati</a></header>
     <main>
       <h1>Privacy Policy</h1>
-      <p class="date">Last updated <time datetime="2026-12-02">December 2, 2026</time></p>
-      <p>You can play Literati as a guest or sign in with Google to keep your stats across games.</p>
+      <p class="date">Last updated <time datetime="2026-12-04">December 4, 2026</time></p>
+      <p>You can play Literati as a guest or sign in with Google or an email address to keep your stats across games.</p>
       <h2>Playing as a guest</h2>
       <p>We use your display name and a guest identifier to seat you at a table and reconnect you if you leave. Literati uses cookies and device storage to remember sessions, recent rooms and preferences such as language.</p>
       <h2>Signing in with Google</h2>
       <p>When you choose Google sign-in, Google shares your account identifier, email address and basic profile information, which can include your name and profile picture. Supabase processes the sign-in and stores your account record. We use this information to recognize you and link game results to your Literati account.</p>
+      <h2>Signing in with email</h2>
+      <p>When you choose email sign-in, you enter your email address. Supabase Auth stores it in your account record. If no account exists for that address, signing in creates one. Supabase sends you an email with a sign-in code and link through Resend, an email delivery provider. We use your email address to sign you in. Other players do not see it.</p>
+      <h2>Your nickname</h2>
       <p>Literati assigns a nickname when you sign in. Before playing, you can keep it or choose your own. Other players see your public nickname at the table, on your profile and in rankings. You can change it in your profile settings.</p>
       <h2>Games and public profiles</h2>
       <p>We store room information, moves and game state to run the table and recover games after an interruption. Players can see names, moves and scores during play. Public profiles and rankings can show your display name, game avatar and stats such as games played and won.</p>
@@ -26,12 +29,18 @@
       <h2>Voice chat</h2>
       <p>If you join voice chat, we send Daily your room identifier, player identifier and display name to connect the call. When you turn on your microphone, Daily carries your audio to the other participants. We record the time your account spends connected to voice chat to calculate your monthly voice allowance, including time spent muted. You can mute yourself, leave the call or revoke microphone permission in your device settings.</p>
       <h2>Hosting and analytics</h2>
-      <p>Vercel serves the website, Render runs the game server and Supabase stores account and game data. These providers process information such as IP addresses and requests to deliver the service.</p>
-      <p>Where analytics are enabled, PostHog receives page views, game events, connection failures and error reports, along with browser and device information. We use them to understand how people play and diagnose problems. Session recording is disabled in the app.</p>
+      <p>Vercel serves the website, Render runs the game server and Supabase stores account and game data. Cloudflare handles requests to the game server on the way to Render. These providers process information such as IP addresses and requests to deliver the service.</p>
+      <p>Where analytics are enabled, PostHog’s EU cloud receives page views, game events, connection failures and error reports, along with browser and device information. We use them to understand how people play and diagnose problems. Session recording is disabled in the app.</p>
+      <p>PostHog sets a random identifier in a cookie and in local storage on your device. It uses the identifier to recognize your browser when you come back. The app does not link it to your account.</p>
+      <p>PostHog receives your IP address with each request. We turned on its setting that discards client IP data, so it does not store the address. It may use the address first to estimate an approximate location, such as country and city, and store that.</p>
+      <h2>Backups</h2>
+      <p>A scheduled GitHub Actions job makes a backup every day. It copies the database and the taunt audio files, encrypts the copy and stores it in a private Cloudflare R2 bucket. The database copy includes account records and email addresses, profiles, stats, game history with player names, rewards, taunt text and voice usage records.</p>
+      <p>We delete daily backups after seven days. A backup taken before a database change stays until we confirm the change works.</p>
       <h2>Children</h2>
       <p>Literati is for people aged 13 and older. If a child under 13 has used Literati, a parent or guardian can email <a href="mailto:literati.support@gmail.com">literati.support@gmail.com</a> to request deletion of their data.</p>
       <h2>Keeping or deleting your data</h2>
       <p>We keep account information and accumulated stats so you can return to your profile. Clearing site data removes locally stored information on that device. You can disconnect Literati in your <a href="https://myaccount.google.com/connections">Google Account connections</a>. Your existing Literati profile and stats stay on our servers when you disconnect.</p>
+      <p>When we delete your data, copies can remain in backups until those backups are deleted. See Backups above.</p>
       <p>To ask what we hold about you, request a correction or request deletion of your Literati account and associated data, email <a href="mailto:literati.support@gmail.com">literati.support@gmail.com</a>. Include your Literati display name and, if you signed in, contact us from the email address you used.</p>
     </main>
     <footer><a href="/">Literati home</a><a href="/terms.html">Terms of Service</a></footer>
