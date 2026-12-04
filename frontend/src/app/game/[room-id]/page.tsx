@@ -838,7 +838,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   if (loading) return <LoadingView wakingUp={roomRetrying} />;
   if (notFound) return <GameErrorView roomCode={roomCode} testId="not-found-view" emoji="🔍" title={t('game.page.roomNotFound')} body={<><Translate i18nKey="game.page.notFoundMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-emerald-400" /> }} /></>} onPrimary={handleGoHome} />;
   if (!room) return <GameErrorView roomCode={roomCode} testId="generic-error-view" emoji="⚠️" title={t('game.page.somethingWentWrong')} body={t('game.messages.couldNotLoadTheGame')} onPrimary={handleGoHome} />;
-  if (room.status === 'in_progress' && (reconnectStatus === 'no_session' || (wsStatus === 'error' && stopCode === 4003))) {
+  if (room.status === 'in_progress' && (reconnectStatus === 'no_session' || (wsStatus === 'error' && stopCode === 4003 && !myPlayerId))) {
     return <GameErrorView roomCode={roomCode} testId="game-already-started" emoji="🃏" title={t('lobby.gameAlreadyStarted')} body={t('lobby.seatsClosedAfterStart')} onPrimary={handleGoHome} />;
   }
   if (room.status === 'cancelled') return <GameErrorView roomCode={roomCode} testId="cancelled-view" emoji="🚫" title={t('game.page.gameCancelled')} body={<><Translate i18nKey="game.page.cancelledMessage" values={{ code: room.code }} components={{ code: <span className="font-mono text-slate-300" /> }} /></>} onPrimary={handleGoHome} />;

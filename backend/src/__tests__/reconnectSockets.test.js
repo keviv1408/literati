@@ -245,7 +245,7 @@ describe('reconnect sockets', () => {
       const returning = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?${credentials}`);
       const frames = [];
       returning.on('message', raw => frames.push(JSON.parse(raw)));
-      expect(await new Promise(resolve => returning.once('close', resolve))).toBe(4003);
+      expect(await new Promise(resolve => returning.once('close', resolve))).toBe(4014);
       expect(frames.some(frame => frame.type === 'game_init')).toBe(false);
     }
   });

@@ -554,10 +554,15 @@ function _isPlayerSeat(seat) {
     seat.isSpectator !== true && !seat.playerId.startsWith('spectator_');
 }
 
-function findReturningSeat(players, playerId, recoveryKey) {
-  const seats = players.filter(player => _isPlayerSeat(player) && !player.abandoned);
+function findPlayerSeat(players, playerId, recoveryKey) {
+  const seats = players.filter(_isPlayerSeat);
   return seats.find(player => player.playerId === playerId)
     ?? (recoveryKey ? seats.find(player => player.guestRecoveryKey === recoveryKey) : undefined);
+}
+
+function findReturningSeat(players, playerId, recoveryKey) {
+  const seat = findPlayerSeat(players, playerId, recoveryKey);
+  return seat?.abandoned ? undefined : seat;
 }
 
 function _voiceRoomKey(roomCode, roomId, seats) {
@@ -570,6 +575,7 @@ module.exports = {
   BOT_DIFFICULTIES,
   GAME_SNAPSHOT_FIELDS,
   readGameSnapshot,
+  findPlayerSeat,
   findReturningSeat,
   BOT_TURN_DELAY_MS,
   MIN_BOT_DELAY_MS,

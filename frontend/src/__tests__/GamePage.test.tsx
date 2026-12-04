@@ -943,6 +943,19 @@ describe('GamePage — in_progress game view', () => {
     );
   });
 
+  it('keeps the in-game error when a seated player misses the rematch', async () => {
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => {
+      openWs();
+      sendWsMessage(makeGameInit('me', [makePlayer('me', 'Me', 1, 0)]));
+      sendWsMessage({ type: 'rematch_starting', roomCode: 'ABC123' });
+      sendWsMessage({ type: 'closing', code: 4003, reason: 'Player not in game' });
+    });
+    expect(screen.queryByTestId('game-already-started')).toBeNull();
+    expect(screen.getByTestId('ws-error-banner')).toBeVisible();
+  });
+
   it('lets a player cancel, then abandon from the menu and go home after confirmation', async () => {
     HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     HTMLDialogElement.prototype.close = function () { this.open = false; };

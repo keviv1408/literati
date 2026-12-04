@@ -151,7 +151,7 @@ const {
   restoreGameState,
   readGameSnapshot,
   GAME_SNAPSHOT_FIELDS,
-  findReturningSeat,
+  findPlayerSeat,
   cardHalfSuit,
   getPlayerTeam,
   getTeamPlayers,
@@ -3197,6 +3197,20 @@ function recoverGame(roomCode, roomId, snapshot, seatNames, db) {
 
 const _pendingRecoveries = new Map();
 
+function _admitReturningSeat(ws, players, playerId, recoveryKey) {
+  const seat = findPlayerSeat(players, playerId, recoveryKey);
+  if (seat?.abandoned) {
+    closeWithNotice(ws, 4014, 'You abandoned this game');
+    return;
+  }
+  if (!seat) {
+    sendJson(ws, { type: 'error', code: 'PLAYER_NOT_IN_GAME', message: 'You are not a player in this game' });
+    closeWithNotice(ws, 4003, 'Player not in game');
+    return;
+  }
+  return seat;
+}
+
 async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
   if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
   if (_pendingRecoveries.has(roomCode)) return _pendingRecoveries.get(roomCode);
@@ -3329,11 +3343,7 @@ function attachGameSocketServer(httpServer) {
           if (!gs) {
             const snapshot = readGameSnapshot(room);
             snapshot.hostPlayerId ??= room.host_user_id ?? room.host_guest_id;
-            if (!findReturningSeat(snapshot.players, playerId, user.isGuest && guestRecoveryKey)) {
-              sendJson(ws, { type: 'error', code: 'PLAYER_NOT_IN_GAME', message: 'You are not a player in this game' });
-              closeWithNotice(ws, 4003, 'Player not in game');
-              return;
-            }
+            if (!_admitReturningSeat(ws, snapshot.players, playerId, user.isGuest && guestRecoveryKey)) return;
             gs = await _recoverSavedGame(supabase, roomCode, room.id, snapshot);
           }
         } else {
@@ -3359,24 +3369,18 @@ function attachGameSocketServer(httpServer) {
     // A socket that closed during the awaits above has no close listener yet.
     if (ws.readyState !== 1) return;
 
-    const playerInGame = findReturningSeat(gs.players, playerId, user.isGuest && guestRecoveryKey);
-    const recoveredIdentity = playerInGame && playerInGame.playerId !== playerId;
-    if (recoveredIdentity) {
-      playerId = playerInGame.playerId;
-      displayName = playerInGame.displayName || displayName;
-    }
+    const playerInGame = _admitReturningSeat(ws, gs.players, playerId, user.isGuest && guestRecoveryKey);
     if (!playerInGame) {
       console.warn(
         `[game-ws] Rejecting non-member player connection for room ${roomCode}: ` +
         `playerId=${playerId}, tokenProvided=${Boolean(token)}, guestRecoveryKey=${Boolean(guestRecoveryKey)}`
       );
-      sendJson(ws, {
-        type:    'error',
-        code:    'PLAYER_NOT_IN_GAME',
-        message: 'You are not a player in this game',
-      });
-      closeWithNotice(ws, 4003, 'Player not in game');
       return;
+    }
+    const recoveredIdentity = playerInGame.playerId !== playerId;
+    if (recoveredIdentity) {
+      playerId = playerInGame.playerId;
+      displayName = playerInGame.displayName || displayName;
     }
 
     const superseded = () => admissionOrders.get(getConnection(roomCode, playerId)) > admissionOrder;
@@ -3457,10 +3461,7 @@ function attachGameSocketServer(httpServer) {
       closeWithNotice(ws, 1011, 'Seat change in progress');
       return;
     }
-    if (!findReturningSeat(gs.players, playerId)) {
-      closeWithNotice(ws, 4003, 'Player not in game');
-      return;
-    }
+    if (!_admitReturningSeat(ws, gs.players, playerId)) return;
     // Register the connection
     if (superseded()) {
       closeWithNotice(ws, 4006, 'This game was opened in another tab or window');
