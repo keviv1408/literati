@@ -161,10 +161,9 @@ function AvatarPreview() {
 
   const speechBubble = useReactionBubble(reactionAsk, null, players) ?? askSpeechBubble;
 
-  const { preload, playAskSuccess, playAskFail, muted } = useAudio();
+  const { preload, muted } = useAudio();
   const message = useLastMoveRibbon({
     lastAsk: frame?.result ?? null, pendingAsk: active, reply: reactionAsk, players,
-    onReply: success => success ? playAskSuccess() : playAskFail(),
   });
 
   function _play(cards: CardId[]) {
