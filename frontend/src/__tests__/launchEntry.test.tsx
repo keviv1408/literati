@@ -3,20 +3,23 @@ import userEvent from '@testing-library/user-event';
 import AccountControls from '@/components/AccountControls';
 import { SignInNoticeVisit } from '@/components/InAppSignInNotice';
 import { trackEvent } from '@/lib/analytics';
+import { clearGoogleCredential, signInWithGoogle } from '@/lib/androidGoogleAuth';
 import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { pastedEmailLink } from '@/lib/signInReturn';
 import { supabaseUrl } from '@/lib/supabase/config';
 import { supportMail } from '@/lib/supportMail';
 
 const mockSignIn = jest.fn();
+const mockSignOut = jest.fn();
 const mockSendLink = jest.fn();
 const mockVerifyOtp = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
-  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn, signInWithOtp: mockSendLink, verifyOtp: mockVerifyOtp } }),
+  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn, signOut: mockSignOut, signInWithOtp: mockSendLink, verifyOtp: mockVerifyOtp } }),
 }));
 const mockAccount: { session: object | null; loading: boolean } = { session: null, loading: false };
 jest.mock('@/contexts/AccountContext', () => ({ useAccount: () => mockAccount }));
 jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
+jest.mock('@/lib/androidGoogleAuth', () => ({ clearGoogleCredential: jest.fn(), signInWithGoogle: jest.fn() }));
 
 const ios = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
 const android = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36';
@@ -93,6 +96,25 @@ it('starts Google OAuth in Safari and distinguishes both failure stages', async 
   expect(jest.mocked(trackEvent).mock.calls).toEqual([
     ['signin_failed', { stage: 'callback' }], ['signin_started'], ['signin_failed', { stage: 'start' }],
   ]);
+});
+
+it('uses the native Google picker on Android and opens the exported stats page', async () => {
+  const user = userEvent.setup();
+  process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
+  mockSignOut.mockResolvedValue({ error: null });
+  const view = render(<AccountControls />);
+
+  expect(screen.queryByRole('button', { name: 'Sign in with email' })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+  expect(signInWithGoogle).toHaveBeenCalledTimes(1);
+  expect(mockSignIn).not.toHaveBeenCalled();
+
+  mockAccount.session = {};
+  view.rerender(<AccountControls />);
+  expect(screen.getByRole('link', { name: 'My stats' })).toHaveAttribute('href', '/stats.html');
+  await user.click(screen.getByRole('button', { name: 'Sign out' }));
+  expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' });
+  expect(clearGoogleCredential).toHaveBeenCalledTimes(1);
 });
 
 it('requests a signup link and lets the player retry after a delivery failure', async () => {

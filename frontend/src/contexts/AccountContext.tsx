@@ -6,7 +6,6 @@ import { clearLobbySignInSource, isLobbySignInSource } from '@/lib/signInReturn'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { t, type Language } from '@/lib/i18n';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { isAndroidBuild } from '@/lib/appPaths';
 
 type Profile = { display_name: string; nickname_suggestion: string | null; avatar_id: string | null; default_language: Language | null };
 // A stalled profile lookup must still let the player enter in the device language.
@@ -59,14 +58,13 @@ function AccountProfileProvider({ id, children }: { id: string; children: ReactN
 export function AccountProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [authSession, setAuthSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(!isAndroidBuild());
+  const [loading, setLoading] = useState(true);
   // Keep the guest socket alive when the sign-in tab broadcasts its account.
   const session = isLobbySignInSource(pathname) ? null : authSession;
 
   useEffect(() => clearLobbySignInSource, [pathname]);
 
   useEffect(() => {
-    if (isAndroidBuild()) return;
     const { data } = getSupabaseBrowserClient().auth.onAuthStateChange((_event: AuthChangeEvent, next: Session | null) => {
       setAuthSession(next);
       setLoading(false);

@@ -6,6 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useAccount } from '@/contexts/AccountContext';
 import { trackEvent } from '@/lib/analytics';
+import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
 import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -25,6 +26,8 @@ export default function AccountControls({
   signInOnly = false, visible = true, showLegalNote = false, signInLabel, onSignInFailure,
 }: AccountControlsProps) {
   const { session, loading } = useAccount();
+  const android = isAndroidBuild();
+  const StatsLink = android ? 'a' : Link;
   const signedIn = !!session && !signInOnly;
   const [busy, setBusy] = useState(false);
   const [messageKey, setMessageKey] = useState('');
@@ -54,20 +57,34 @@ export default function AccountControls({
     setMessageKey('');
     let tab: Window | null = null;
     try {
-      if (!signedIn && currentLobbyCode()) {
+      const { auth } = getSupabaseBrowserClient();
+      if (signedIn) {
+        const { error } = await auth.signOut({ scope: 'local' });
+        if (error) throw error;
+        if (android) {
+          const { clearGoogleCredential } = await import('@/lib/androidGoogleAuth');
+          await clearGoogleCredential();
+        }
+        setBusy(false);
+        return;
+      }
+      if (android) {
+        const { signInWithGoogle } = await import('@/lib/androidGoogleAuth');
+        await signInWithGoogle(auth);
+        setBusy(false);
+        return;
+      }
+      if (currentLobbyCode()) {
         tab = window.open('about:blank', '_blank');
         if (tab) tab.opener = null;
       }
-      const { auth } = getSupabaseBrowserClient();
-      const result = signedIn
-        ? await auth.signOut({ scope: 'local' })
-        : await auth.signInWithOAuth({
-            provider: 'google',
-            options: { redirectTo: signInCallbackUrl(), ...(tab && { skipBrowserRedirect: true }) },
-          });
-      if (result.error) throw result.error;
-      if (tab && 'data' in result && result.data.url) {
-        tab.location.replace(result.data.url);
+      const { data, error } = await auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: signInCallbackUrl(), ...(tab && { skipBrowserRedirect: true }) },
+      });
+      if (error) throw error;
+      if (tab && data.url) {
+        tab.location.replace(data.url);
         setBusy(false);
       }
     } catch {
@@ -131,12 +148,12 @@ export default function AccountControls({
     <section aria-label={t('account.playerAccount')} className="space-y-2 text-sm text-paper">
       <div className="grid">
         {signedIn && <>
-          <Link className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href="/settings">
+          {!android && <Link className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href="/settings">
             {t('home.profile')}<span aria-hidden="true">›</span>
-          </Link>
-          <Link className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href="/stats">
+          </Link>}
+          <StatsLink className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href={android ? '/stats.html' : '/stats'}>
             {t('account.myStats')}<span aria-hidden="true">›</span>
-          </Link>
+          </StatsLink>
         </>}
         {signedIn ? (
           <button type="button" onClick={_changeAccount} disabled={busy || loading || !hydrated}
@@ -153,7 +170,7 @@ export default function AccountControls({
               <Image unoptimized src="/icons/google-g.svg" width="20" height="20" alt="" />
               {t('account.signInWithGoogle')}
             </button>
-            {emailStep === 'closed' ? (
+            {!android && (emailStep === 'closed' ? (
               <button type="button" className={buttonClass} disabled={busy || loading || !hydrated}
                 onClick={() => setEmailStep('enter')}>
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -181,7 +198,7 @@ export default function AccountControls({
               </form>
               <button type="button" className={buttonClass} disabled={busy}
                 onClick={() => { setEmailStep('enter'); setMessageKey(''); }}>{t('account.changeEmail')}</button>
-            </>}
+            </>)}
           </div>}
       </div>
       {showLegalNote && hydrated && !loading && !session && <LegalNote />}

@@ -2,21 +2,24 @@
  * Supabase browser client.
  *
  * Use this client in Client Components and browser-side code.
- * It stores the session in cookies (via @supabase/ssr) so the session
- * is available on both the client and the server without a round-trip.
+ * Web sessions use SSR cookies. The Android export persists its session in the app's WebView.
  *
  * Singleton pattern — one instance per browser tab.
  */
 
 import { supabaseUrl, supabaseAnonKey } from './config';
 import { createBrowserClient } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
+import { isAndroidBuild } from '@/lib/appPaths';
 
 let _client: ReturnType<typeof createBrowserClient> | null = null;
 
 export function getSupabaseBrowserClient() {
   if (_client) return _client;
 
-  _client = createBrowserClient(supabaseUrl, supabaseAnonKey);
+  _client = isAndroidBuild()
+    ? createClient(supabaseUrl, supabaseAnonKey, { auth: { detectSessionInUrl: false } })
+    : createBrowserClient(supabaseUrl, supabaseAnonKey);
   return _client;
 }
 

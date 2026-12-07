@@ -186,13 +186,13 @@ describe('Home entry points', () => {
     }
   });
 
-  it('keeps Google account controls off Android', () => {
+  it('offers Google sign-in from the Android profile', () => {
     process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
     render(<Home />);
     fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Mute game sounds' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Google/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
   });
 

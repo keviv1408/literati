@@ -73,7 +73,10 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
         )}
         {!session && <LanguageControl />}
         {open && <MuteToggle className={`${styles.profileMute} my-2 flex min-h-11 w-full items-center gap-2 border border-sage px-3`} />}
-        {!isAndroidBuild() && <AccountControls showLegalNote visible={open} onSignInFailure={showSignInError} />}
+        <AccountControls showLegalNote visible={open} onSignInFailure={showSignInError} />
+        {session && isAndroidBuild() && <a className="px-2 text-sm text-paper-muted underline" href="/privacy.html#delete-account">
+          {t('account.requestAccountDeletion')}
+        </a>}
       </div>
     </div>
   );
