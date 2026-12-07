@@ -1269,6 +1269,7 @@
   },
   "preview": {
     "storyPortraits": "大きなキャラクター画像",
+    "portraitGallery": "すべてのキャラクター画像",
     "greeting": "ロビーの挨拶",
     "unlockEntrance": "解放時の登場",
     "firstOpening": "初回開封の演出",

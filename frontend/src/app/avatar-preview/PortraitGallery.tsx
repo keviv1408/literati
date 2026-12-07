@@ -13,7 +13,7 @@ export default function PortraitGallery({ avatars, onPick, busy }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   return <>
-    <button type="button" onClick={() => dialog.current?.showModal()}>{t('stretchalot.closeUp')}</button>
+    <button type="button" onClick={() => dialog.current?.showModal()}>{t('preview.portraitGallery')}</button>
     <dialog ref={dialog} className={styles.gallery} aria-labelledby="portrait-gallery-title">
       <header>
         <h2 id="portrait-gallery-title">{t('rewards.avatars')}</h2>
@@ -23,7 +23,6 @@ export default function PortraitGallery({ avatars, onPick, busy }: {
         {avatars.map((id, index) => {
           const kind = getAvatarCreature(id, '');
           return <button key={id} type="button" disabled={busy}
-            aria-label={`${t('preview.asker')} · ${CREATURE_NAMES[kind]}`}
             onClick={() => { onPick(id); dialog.current?.close(); }}>
             <Image src={storyPortrait(kind)} alt="" width={640} height={640}
               loading={index < 6 ? 'eager' : 'lazy'} unoptimized />
