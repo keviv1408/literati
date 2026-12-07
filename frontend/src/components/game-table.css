@@ -75,8 +75,23 @@
   bottom: 0;
   right: .1rem;
 }
+.game-table[data-story-seats].seats-8 { --seat-y-scale: .86; }
+.game-table[data-story-seats].seats-8 .speech-avatar { width: clamp(4.25rem, 21cqw, 5.85rem); }
 @media (min-width: 64rem) {
   .game-table[data-story-seats] .speech-avatar { width: 8.5rem; }
+  .game-table[data-story-seats].seats-8 .speech-avatar { width: 7.5rem; }
+}
+@media (orientation: landscape) and (max-height: 31rem) {
+  .game-table[data-story-seats] {
+    width: min(100cqw, calc(100cqh * 1.9));
+    aspect-ratio: 1.9;
+  }
+  .game-table[data-story-seats].seats-8 { --seat-y-scale: .8; }
+  .game-table[data-story-seats] .speech-avatar,
+  .game-table[data-story-seats].seats-8 .speech-avatar {
+    width: 3.4rem;
+    margin-top: -1.5rem;
+  }
 }
 
 .tutorial-table-space {
