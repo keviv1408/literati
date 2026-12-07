@@ -7,6 +7,7 @@ const CREATURES_BY_ID: Record<string, CreatureKind> = {
   'avatar-10': 'gecko', 'avatar-11': 'beetle', 'avatar-12': 'butterfly',
 };
 export const AVATAR_IDS = Object.keys(CREATURES_BY_ID);
+export const ALL_AVATAR_IDS = [...AVATAR_IDS, 'avatar-13', 'avatar-14', 'avatar-15', 'avatar-16'];
 
 const BOT_CREATURES = new Map<string, CreatureKind>([
   ['ziggy', 'gecko'], ['mochi', 'penguin'], ['nova', 'butterfly'], ['tango', 'crab'],

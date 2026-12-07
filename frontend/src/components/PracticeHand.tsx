@@ -45,9 +45,10 @@ const playerName = (id: string) => PLAYERS.find(p => p.id === id)?.name;
 interface PracticeHandProps {
   returnTo: 'home' | 'lobby';
   onExit: () => void;
+  storyAvatar?: string;
 }
 
-function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
+function PracticeHand({ returnTo, onExit, storyAvatar }: PracticeHandProps) {
   const { muted } = useAudio();
   const started = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -77,6 +78,10 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
   };
   const table = declarationResult ? applyStep(state, declaration, PLAYERS) : state;
   const players = toGamePlayers(table);
+  if (storyAvatar) {
+    const viewer = players.find(player => player.playerId === 'you');
+    if (viewer) viewer.avatarId = storyAvatar;
+  }
   const remaining = diamonds.filter(card => !assignment[card]);
   const lastAskIndex = resolving ? played : played - 1;
   const lastAsk = useMemo(() => {
@@ -260,7 +265,7 @@ function PracticeHand({ returnTo, onExit }: PracticeHandProps) {
               {stage === 'play' && declarationResult && (
                 <DeclarationCardReveal reveal={declarationResult} players={players} variant={TUTORIAL_VARIANT} viewerId="you" />
               )}
-              <CircularGameTable players={players} myPlayerId="you" playerCount={6} currentTurnPlayerId={table.turn}
+              <CircularGameTable storyPortraits players={players} myPlayerId="you" playerCount={6} currentTurnPlayerId={table.turn}
                 indicatorActive={table.turn === 'you'} renderSeatWrapper={renderSeat} tableAsk={tableAsk}
                 presentingAskerId={askResult?.askerId} pendingAskTargetId={askResult?.targetId}
                 askTargetPlayerIds={requested.length ? opponents : undefined} onAskTargetClick={askSeat}>

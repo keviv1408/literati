@@ -5,7 +5,7 @@ import { useAvatarPreview } from '@/hooks/useAvatarPreview';
 import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
 import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
-import Avatar from './Avatar';
+import StoryPortraitArt from './StoryPortraitArt';
 import styles from './AvatarPlatform.module.css';
 import { CREATURE_NAMES } from './creatures/kind';
 
@@ -39,16 +39,14 @@ export default function AvatarPicker({ value, taken, onChange }: AvatarPickerPro
         return (
           <button key={id} type="button" aria-label={name} title={name}
             disabled={taken?.includes(id)} aria-pressed={value === id} className={styles.option}
-            data-shaking={selection.id === id ? '' : undefined}
-            onAnimationEnd={() => setSelection(active => active.id === id ? { ...active, id: '' } : active)}
             onClick={() => {
-              const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-              setSelection(previous => ({ id: reduceMotion ? '' : id, count: previous.count + 1 }));
+              setSelection(previous => ({ id, count: previous.count + 1 }));
               if (previewId !== id) setPreview({ roomValue: value, requests: [...preview.requests, id] });
               onChange(id);
               playPreview(creature);
             }}>
-            <Avatar key={selection.id === id ? selection.count : 0} displayName="" avatarId={id} variant="picker" />
+            <StoryPortraitArt key={selection.id === id ? selection.count : 0} creature={creature}
+              take={selection.id === id && previewId === id ? 'preview' : undefined} />
           </button>
         );
       })}

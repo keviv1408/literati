@@ -90,6 +90,7 @@ function buildDisplaySlots(
 // ── Props ──────────────────────────────────────────────────────────────────────
 
 export interface CircularGameTableProps {
+  storyPortraits?: boolean;
   players: GamePlayer[];
   myPlayerId: string | null;
   playerCount: 6 | 8;
@@ -119,6 +120,7 @@ export interface CircularGameTableProps {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export default function CircularGameTable({
+  storyPortraits,
   players,
   myPlayerId,
   playerCount,
@@ -149,6 +151,7 @@ export default function CircularGameTable({
       className={`game-table relative mx-auto seats-${playerCount}`}
       aria-label={t('game.CircularGameTable.gameTablePlayersSeatedInACircle')}
       data-testid="circular-game-table"
+      data-story-seats={storyPortraits || undefined}
     >
       <div className={`game-table-felt pointer-events-none absolute ${tabletopStyles.surface}`} aria-hidden="true">
         <div className={[
@@ -187,6 +190,7 @@ export default function CircularGameTable({
 
         const seatElement = (
           <GamePlayerSeat
+            storyPortraits={storyPortraits}
             key={playerId ?? `empty-${displayIdx}`}
             seatIndex={player?.seatIndex ?? displayIdx}
             player={player}

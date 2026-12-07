@@ -85,6 +85,27 @@ function makePlayer(seatIndex: number, overrides: Partial<LobbyPlayer> = {}): Lo
   };
 }
 
+it('greets on a confirmed avatar change and repeats only on the selecting player’s tile', () => {
+  const lobby = (localId: string, remoteId: string, avatarReplay = 0) => (
+    <DraggableLobbyTeamColumns playerCount={6} isHost avatarReplay={avatarReplay} seats={[
+      makePlayer(0, { playerId: 'me', avatarId: localId, isCurrentUser: true }),
+      makePlayer(1, { playerId: 'other', avatarId: remoteId }),
+    ]} />
+  );
+  const view = render(lobby('avatar-1', 'avatar-3'));
+  expect(view.container.querySelector('[data-take]')).toBeNull();
+  view.rerender(lobby('avatar-12', 'avatar-14'));
+  const mine = () => screen.getByRole('img', { name: 'Avatar for Player 0' }).querySelector('[data-take="preview"] img:last-child');
+  const theirs = () => screen.getByRole('img', { name: 'Avatar for Player 1' }).querySelector('[data-take="preview"] img:last-child');
+  const first = mine();
+  const remote = theirs();
+  expect(first).toHaveAttribute('src', '/creatures/story/butterfly-hello-v1.webp');
+  expect(remote).toHaveAttribute('src', '/creatures/story/mango-hello-v1.webp');
+  view.rerender(lobby('avatar-12', 'avatar-14', 1));
+  expect(mine()).not.toBe(first);
+  expect(theirs()).toBe(remote);
+});
+
 // ── Team column headers ───────────────────────────────────────────────────────
 
 describe('DraggableLobbyTeamColumns — team headers', () => {

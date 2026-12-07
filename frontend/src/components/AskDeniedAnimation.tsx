@@ -2,6 +2,8 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import type { AskDeniedCueState } from '@/hooks/useAskResultAnimations';
+import { storyDenialSheet } from '@/lib/storyPortraits';
+import { isCreatureKind } from './creatures/kind';
 import PlayingCard from './PlayingCard';
 
 const GAP = 6;
@@ -25,6 +27,30 @@ export default function AskDeniedAnimation({ cue, onComplete }: {
   useEffect(() => {
     const timer = setTimeout(finish, cue.durationMs);
     return () => clearTimeout(timer);
+  }, [cue]);
+
+  useLayoutEffect(() => {
+    const avatar = cue.seat.querySelector<HTMLElement>('.speech-avatar[data-story-portrait]');
+    const kind = avatar?.dataset.creature;
+    if (!avatar || !isCreatureKind(kind)) return;
+    const deadline = performance.now() + cue.durationMs;
+    const reaction = document.createElement('span');
+    reaction.className = 'story-denial';
+    reaction.setAttribute('aria-hidden', 'true');
+    const strip = new Image();
+    strip.alt = '';
+    strip.onload = () => {
+      const remaining = deadline - performance.now();
+      if (remaining < 100) return;
+      reaction.style.setProperty('--reaction-duration', `${remaining}ms`);
+      reaction.append(strip);
+      avatar.append(reaction);
+    };
+    strip.src = storyDenialSheet(kind);
+    return () => {
+      strip.onload = null;
+      reaction.remove();
+    };
   }, [cue]);
 
   useLayoutEffect(() => {

@@ -41,6 +41,7 @@
     "newAvatar": "A new face at the table",
     "unwrap": "Unwrap the deck",
     "meet": "Meet your avatar",
+    "replayIntroduction": "Replay introduction",
     "nextGift": "Open next gift",
     "openGift": "Open gift",
     "unlocked": "Unlocked {{names}}",
@@ -1267,8 +1268,11 @@
     "notFound": "Profile not found"
   },
   "preview": {
+    "storyPortraits": "Larger character portraits",
     "greeting": "Lobby greeting",
     "unlockEntrance": "Unlock entrance",
+    "firstOpening": "First opening",
+    "collectionGreeting": "Collection greeting",
     "back": "Back to Literati",
     "asker": "Asker",
     "opponent": "Opponent",
@@ -1278,6 +1282,7 @@
     "denied": "Denied ask",
     "twoYes": "Two cards, both yes",
     "fiveMixed": "Five cards, mixed",
+    "chooseStoryAsk": "On success, {{asker}} takes the card. On denial, {{opponent}} reacts.",
     "chooseAsk": "Choose an ask to play.",
     "progress": "{{current}} of {{total}} · ",
     "playerLabel": "{{label}} · {{player}}"

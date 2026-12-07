@@ -1,9 +1,11 @@
 "use client";
 
 import { t } from '@/lib/i18n';
-import React, { type CSSProperties } from "react";
+import React from "react";
 import Image from "next/image";
+import { preload } from 'react-dom';
 import { getAvatarColor, getAvatarCreature } from "@/utils/avatar";
+import { storyGrabSheet, storyPortrait } from '@/lib/storyPortraits';
 import styles from "./AvatarPlatform.module.css";
 
 type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl";
@@ -29,7 +31,7 @@ export interface AvatarProps {
   "aria-label"?: string;
   /** Whether to show a tooltip with the full display name on hover. */
   showTooltip?: boolean;
-  variant?: 'portrait' | 'platform' | 'picker';
+  variant?: 'portrait' | 'platform' | 'story';
 }
 
 const Avatar: React.FC<AvatarProps> = ({
@@ -45,6 +47,8 @@ const Avatar: React.FC<AvatarProps> = ({
   const color = getAvatarColor(displayName);
   const label = ariaLabel ?? t('shared.avatarFor', { name: displayName });
   const creature = getAvatarCreature(avatarId, displayName);
+  const story = variant === 'story';
+  if (story) preload(storyGrabSheet(creature), { as: 'image' });
 
   return (
     <div
@@ -57,6 +61,7 @@ const Avatar: React.FC<AvatarProps> = ({
         .join(" ")}
       role="img"
       data-creature={creature}
+      data-story-portrait={story ? '' : undefined}
       aria-label={label}
       title={showTooltip ? displayName : undefined}
       style={platform ? undefined : {
@@ -65,12 +70,9 @@ const Avatar: React.FC<AvatarProps> = ({
         boxShadow: "inset 0 0 0 1.5px rgba(255,255,255,0.15)",
       }}
     >
-      {variant === 'picker' && (
-        <span aria-hidden="true" className={styles.figurine}
-          style={{ '--denied-frames': `url("/creatures/platform/${creature}-denied.webp")` } as CSSProperties} />
-      )}
-      <Image unoptimized width={192} height={192} src={`/creatures/${platform ? 'platform/' : ''}${creature}.webp`}
-        alt="" className="h-full w-full" draggable={false} />
+      <Image unoptimized width={story ? 640 : 192} height={story ? 640 : 192}
+        src={story ? storyPortrait(creature) : `/creatures/${platform ? 'platform/' : ''}${creature}.webp`}
+        alt="" className="h-full w-full object-contain" draggable={false} />
     </div>
   );
 };

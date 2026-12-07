@@ -24,13 +24,13 @@ it('selects each avatar and plays its own recording, including on a repeat tap',
   const frog = screen.getByRole('button', { name: 'Frog' });
   fireEvent.pointerEnter(frog);
   fireEvent.focus(frog);
-  expect(frog).not.toHaveAttribute('data-shaking');
+  expect(frog.querySelector('[data-take]')).toBeNull();
   expect(play).not.toHaveBeenCalled();
   for (const [id, creature, voice] of [...AVATAR_VOICES, AVATAR_VOICES[11]]) {
     const option = screen.getByRole('button', { name: CREATURE_NAMES[creature] });
     fireEvent.click(option);
     view.rerender(<AvatarPicker value={id} onChange={select} />);
-    expect(option).toHaveAttribute('data-shaking');
+    expect(option.querySelector('[data-take="preview"] img:last-child')).toHaveAttribute('src', `/creatures/story/${creature}-hello-v1.webp`);
     expect(screen.getByText(en.avatarRoles[creature])).toBeVisible();
     expect(screen.queryByText(intros[creature])).toBeNull();
     const clip = '/sounds/table/en/' + voice + '/intro.mp3';
@@ -75,6 +75,25 @@ it('keeps taken avatars disabled and lets muted players choose silently', () => 
   fireEvent.click(screen.getByRole('button', { name: 'Frog' }));
   expect(select).toHaveBeenCalledWith('avatar-3');
   expect(play).not.toHaveBeenCalled();
+});
+
+it('plays a starter’s first meeting once and lets the player replay it after returning', () => {
+  setMuted(true);
+  const renderPicker = () => render(<RewardCollection initialReward={{ id: 'avatar-2', kind: 'avatar', games: 0 }} />);
+  const name = t('rewards.preview', { name: CREATURE_NAMES.crab });
+  const chooseCrab = () => fireEvent.click(screen.getByRole('button', { name }));
+  const sheet = () => screen.getByRole('region', { name }).querySelector('[data-take] img:last-child');
+  const view = renderPicker();
+  chooseCrab();
+  expect(sheet()).toHaveAttribute('src', '/creatures/story/crab-intro-v1.webp');
+  chooseCrab();
+  expect(sheet()).toHaveAttribute('src', '/creatures/story/crab-hello-v1.webp');
+  view.unmount();
+  renderPicker();
+  chooseCrab();
+  expect(sheet()).toHaveAttribute('src', '/creatures/story/crab-hello-v1.webp');
+  fireEvent.click(screen.getByRole('button', { name: 'Replay introduction' }));
+  expect(sheet()).toHaveAttribute('src', '/creatures/story/crab-intro-v1.webp');
 });
 
 it.each([false, true])('keeps the latest role through delayed room updates (reduced motion %s)', reducedMotion => {

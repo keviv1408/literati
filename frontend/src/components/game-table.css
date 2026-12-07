@@ -63,6 +63,22 @@
   zoom: min(1, tan(atan2(100cqw, var(--seat-fit-width, 23.5rem))));
 }
 
+.game-table[data-story-seats] { --seat-y-scale: .76; }
+.game-table[data-story-seats] .speech-avatar {
+  width: clamp(5rem, 24cqw, 6.5rem);
+  height: auto;
+  aspect-ratio: 1;
+  margin-top: -2.25rem;
+  vertical-align: bottom;
+}
+.game-table[data-story-seats] [data-testid='card-count-badge'] {
+  bottom: 0;
+  right: .1rem;
+}
+@media (min-width: 64rem) {
+  .game-table[data-story-seats] .speech-avatar { width: 8.5rem; }
+}
+
 .tutorial-table-space {
   --seat-fit-width: 37rem;
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { useAccount } from '@/contexts/AccountContext';
 import { useRewards } from '@/contexts/RewardsContext';
 import { useAvatarPreview } from '@/hooks/useAvatarPreview';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -9,6 +10,7 @@ import { isAndroidBuild } from '@/lib/appPaths';
 import { DEFAULT_DECK } from '@/lib/cardDeck';
 import { t } from '@/lib/i18n';
 import { rewardName, trailRewardName } from '@/lib/rewardNames';
+import type { StoryIntroduction } from '@/lib/storyPortraits';
 import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
 import AccountControls from './AccountControls';
 import RewardArt from './RewardArt';
@@ -42,10 +44,12 @@ export default function RewardCollection(props: Props) {
 
 function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [] }: Props) {
   const { catalog, progress, total, equip } = useRewards();
+  const { session } = useAccount();
+  const metHere = useRef(new Set<string>());
   const playPreview = useAvatarPreview();
   const [kind, setKind] = useState<'avatar' | 'deck'>(initialReward?.kind ?? 'avatar');
   const [preview, setPreview] = useState(initialReward?.id ?? '');
-  const [play, setPlay] = useState(0);
+  const [performance, setPerformance] = useState({ take: 'preview' as StoryIntroduction, replay: 0 });
   const stateId = useId();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,11 +74,26 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
   const wearing = equipped === id && (!avatar || !onAvatar || roomAvatar === id);
   const unavailable = avatar && !legendary && taken.includes(id);
 
-  function _preview(choice: string) {
+  function _preview(choice: string, replayIntroduction = false) {
+    let firstMeeting = false;
+    if (avatar && AVATAR_IDS.includes(choice)) {
+      const key = `literati.avatar.met.${session?.user.id ?? 'guest'}.${choice}`;
+      if (!metHere.current.has(key)) {
+        firstMeeting = true;
+        try {
+          firstMeeting = !window.localStorage.getItem(key);
+          if (firstMeeting) window.localStorage.setItem(key, '1');
+        } catch {
+          // Some browsers only allow remembering the introduction while the collection is open.
+        }
+        metHere.current.add(key);
+      }
+    }
+    const take = replayIntroduction || firstMeeting ? 'unlock' : 'preview';
     setFailed(false);
     setPreview(choice);
-    setPlay(value => value + 1);
-    playPreview(avatar ? getAvatarCreature(choice, '') : undefined);
+    setPerformance(previous => ({ take, replay: previous.replay + 1 }));
+    playPreview(avatar ? getAvatarCreature(choice, '') : undefined, take);
   }
 
   async function _equip() {
@@ -103,12 +122,14 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
       ))}
     </div>
     <section className={styles.spotlight} aria-label={t('rewards.preview', { name })}>
-      <div className={styles.portrait} key={id + play}>
-        <RewardArt id={id} kind={kind} mode="preview" />
+      <div className={styles.portrait} key={id + performance.replay}>
+        <RewardArt id={id} kind={kind} mode={avatar && preview === id ? performance.take : 'preview'} />
       </div>
       <div className={styles.caption}>
         <h3>{name}</h3>
         {avatar && <p>{t(`avatarRoles.${getAvatarCreature(id, '')}`)}</p>}
+        {avatar && <button type="button" className={styles.replay} onClick={() => _preview(id, true)}>
+          {t('rewards.replayIntroduction')}</button>}
         {wearing ? <span className={styles.wearing}><span aria-hidden="true">✓ </span><span>{t('rewards.equipped')}</span></span>
           : progress ? <button type="button" className={styles.equip} disabled={busy || unavailable}
               onClick={() => void _equip()}>{t(unavailable ? 'rewards.taken' : 'rewards.equip')}</button>

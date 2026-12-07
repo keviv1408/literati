@@ -304,6 +304,8 @@ it('keeps gifts unseen during play and plays a translated introduction on reques
   fireEvent.click(screen.getByRole('button', { name: '仲間に会う' }));
   expect(request).toHaveBeenLastCalledWith('seen/avatar-14', 'token', 'POST');
   expect(screen.getByRole('heading', { name: 'Mango' })).toBeVisible();
+  expect(screen.getByRole('dialog').querySelector('[data-take="unlock"] img:last-child'))
+    .toHaveAttribute('src', '/creatures/story/mango-intro-v1.webp');
   expect(play).toHaveBeenCalledTimes(1);
   expect(audio).not.toHaveBeenCalled();
   await act(async () => { await i18n.changeLanguage('en'); });
