@@ -63,6 +63,38 @@
   zoom: min(1, tan(atan2(100cqw, var(--seat-fit-width, 23.5rem))));
 }
 
+.game-table[data-story-seats] { --seat-y-scale: .76; }
+.game-table[data-story-seats] .speech-avatar {
+  width: clamp(5rem, 24cqw, 6.5rem);
+  height: auto;
+  aspect-ratio: 1;
+  margin-top: -2.25rem;
+  vertical-align: bottom;
+}
+.game-table[data-story-seats] [data-testid='card-count-badge'] {
+  bottom: 0;
+  right: .1rem;
+}
+.game-table[data-story-seats].seats-8 { --seat-y-scale: .86; }
+.game-table[data-story-seats].seats-8 .speech-avatar { width: clamp(4.25rem, 21cqw, 5.85rem); }
+@media (min-width: 64rem) {
+  .game-table[data-story-seats] .speech-avatar { width: 8.5rem; }
+  .game-table[data-story-seats].seats-8 .speech-avatar { width: 7.5rem; }
+}
+@media (orientation: landscape) and (max-height: 31rem) {
+  .game-table[data-story-seats] {
+    --seat-fit-width: 42rem;
+    width: min(100cqw, calc(100cqh * 3.15));
+    aspect-ratio: 3.15;
+  }
+  .game-table[data-story-seats].seats-8 { --seat-y-scale: .8; }
+  .game-table[data-story-seats] .speech-avatar,
+  .game-table[data-story-seats].seats-8 .speech-avatar {
+    width: 3.4rem;
+    margin-top: -1.5rem;
+  }
+}
+
 .tutorial-table-space {
   --seat-fit-width: 37rem;
 }

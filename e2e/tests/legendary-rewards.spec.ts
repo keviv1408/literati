@@ -627,7 +627,7 @@ test('renders Sly grabbing the seven for both players', async () => {
     await expect(hotelSeven.locator(centerPips)).toHaveCount(7);
     for (const c of clients) await expect(c.page.locator('[data-creature="sly"]').first()).toBeVisible();
     const animations = clients.map((c) =>
-      c.page.locator('[data-retrieving="sly"]').first().waitFor({ state: 'attached', timeout: 18000 }),
+      c.page.locator('canvas.story-pickup[data-creature="sly"]').waitFor({ state: 'attached', timeout: 18000 }),
     );
     sock.server!.send(JSON.stringify({ type: 'ask_card', targetPlayerId: b.id, cardId: '7_s' }));
     await Promise.all(animations);
@@ -833,7 +833,9 @@ for (const cast of [
         const grips = clients.map(async ({ page, deck }) => {
           if (cardId !== firstCard || !cast[asker].games) return;
           const snapshot = await page.waitForFunction(creature => {
-            const transfer = document.querySelector(`.game-table-space [data-testid="card-flight-card"][data-retrieving="${creature}"]`);
+            const pickup = document.querySelector(`.game-table-space canvas.story-pickup[data-creature="${creature}"]`);
+            if (!pickup) return;
+            const transfer = document.querySelector('.game-table-space [data-testid="card-flight-card"][data-retrieving="story"]');
             const card = transfer?.querySelector('.card-flight-face');
             if (!card || !card.getBoundingClientRect().width) return;
             const face = card.firstElementChild!;
@@ -889,7 +891,6 @@ for (const cast of [
         const [clips] = await Promise.all([Promise.all(captions), Promise.all(grips), hiddenBack]);
         expect(clips[0]).toEqual(clips[1]);
         for (const client of clients) {
-          await expect(client.page.locator('.game-table-space canvas.creature-retrieval')).toHaveAttribute('data-engine', /three/);
           await expect.poll(() => clips[0].every(clip => client.finished.has(result.voiceEventId + ':' + clip)), { timeout: 15000 }).toBe(true);
         }
         await expect.poll(() => !publicStateAt(socket).askHandoffFrom, { timeout: 15000 }).toBe(true);

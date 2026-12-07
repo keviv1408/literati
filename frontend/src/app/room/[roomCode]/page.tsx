@@ -212,6 +212,11 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   // server's live lobby flag (seeded from either host column, moved by a host
   // transfer), so no client-side spoofing is possible.
   const myWsPlayer = wsPlayers.find((p) => p.playerId === myPlayerId);
+  const [avatarReplay, setAvatarReplay] = useState(0);
+  function _selectAvatar(id: string) {
+    if (id === myWsPlayer?.avatarId) setAvatarReplay(count => count + 1);
+    setAvatar(id);
+  }
   const amIHostLive = myWsPlayer?.isHost ?? false;
   // Admission can succeed after the opening claim seen by the initial HTTP lookup expires.
   const lobbyWaiting = room?.status === 'waiting' || (room?.status === 'starting' && !!myWsPlayer);
@@ -843,6 +848,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           </h2>
 
           <DraggableLobbyTeamColumns
+            avatarReplay={avatarReplay}
             playerCount={room.player_count}
             seats={seats}
             isHost={amIHostLive}
@@ -855,8 +861,8 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
               <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
                 {t('lobby.yourAvatar')}
               </span>
-              <RewardCollection roomAvatar={myWsPlayer.avatarId} onAvatar={setAvatar} taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)}/>
-              <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={setAvatar}
+              <RewardCollection roomAvatar={myWsPlayer.avatarId} onAvatar={_selectAvatar} taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)}/>
+              <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={_selectAvatar}
                 taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)} />
             </div>
           )}

@@ -51,10 +51,13 @@ import { i18n, t } from '@/lib/i18n';
  */
 
 import React from 'react';
+import { preload } from 'react-dom';
 import Avatar from '@/components/Avatar';
 import { BotBadge } from '@/components/BotBadge';
 import PlayingCard from '@/components/PlayingCard';
 import { cardLabel } from '@/types/game';
+import { storyDenialSheet } from '@/lib/storyPortraits';
+import { getAvatarCreature } from '@/utils/avatar';
 import type { GamePlayer } from '@/types/game';
 import type { DeclarationSeatRevealCard } from '@/lib/declarationSeatReveal';
 import type { VoiceSeatState } from '@/hooks/useDailyVoice';
@@ -62,6 +65,7 @@ import type { VoiceSeatState } from '@/hooks/useDailyVoice';
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 export interface GamePlayerSeatProps {
+  storyPortraits?: boolean;
   /** Zero-based seat index (0 = bottom 6 o'clock). */
   seatIndex: number;
 
@@ -156,6 +160,7 @@ export interface GamePlayerSeatProps {
  * Accepts `GamePlayer | null` driven from live game socket state.
  */
 const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
+  storyPortraits,
   seatIndex,
   player,
   myPlayerId,
@@ -206,6 +211,9 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
 
   // ── Derived flags ───────────────────────────────────────────────────────────
   const { playerId, displayName, avatarId, teamId, cardCount, isBot, isCurrentTurn, isEliminated } = player;
+  if (storyPortraits && isAsked) {
+    preload(storyDenialSheet(getAvatarCreature(avatarId, displayName)), { as: 'image' });
+  }
 
   const isMe = playerId === myPlayerId;
 
@@ -379,7 +387,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
       {/* in turn-pass selection mode; 'sm' (32px) otherwise. */}
       <div className="relative">
         <Avatar
-          variant="platform"
+          variant={storyPortraits ? 'story' : 'platform'}
           displayName={displayName}
           avatarId={avatarId}
           size={avatarSize}

@@ -17,7 +17,8 @@ import {
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 
-import Avatar from "@/components/Avatar";
+import StoryPortraitArt from '@/components/StoryPortraitArt';
+import { getAvatarCreature } from '@/utils/avatar';
 import { BotBadge } from "@/components/BotBadge";
 import { getTeamForSeat, splitSeatsByTeam } from "@/types/lobby";
 import type { LobbyPlayer } from "@/types/lobby";
@@ -31,6 +32,7 @@ const _dropTargets: CollisionDetection = args => {
 };
 
 export interface DraggableLobbyTeamColumnsProps {
+  avatarReplay?: number;
   playerCount: 6 | 8;
   seats: Array<LobbyPlayer | null>;
   isHost: boolean;
@@ -42,6 +44,7 @@ export interface DraggableLobbyTeamColumnsProps {
 // ── Draggable player card ──────────────────────────────────────────────────────
 
 interface DraggablePlayerCardProps {
+  avatarReplay?: number;
   seatIndex: number;
   player: LobbyPlayer | null;
   isDragEnabled: boolean;
@@ -59,6 +62,7 @@ interface DraggablePlayerCardProps {
 }
 
 const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
+  avatarReplay = 0,
   seatIndex,
   player,
   isDragEnabled,
@@ -140,13 +144,8 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
       {isOccupied ? (
         <>
           {/* Avatar with optional host crown */}
-          <div className="relative">
-            <Avatar
-              variant="platform"
-              displayName={player.displayName}
-              avatarId={player.avatarId}
-              size="sm"
-            />
+          <div className="relative size-20 max-w-full sm:size-24">
+            <LobbySeatPortrait player={player} replay={avatarReplay} />
             {player.isHost && (
               <span
                 className="absolute -top-1 -right-1 text-[0.7rem] leading-none"
@@ -218,9 +217,20 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
   );
 };
 
+function LobbySeatPortrait({ player, replay }: { player: LobbyPlayer; replay: number }) {
+  const [previous, setPrevious] = useState({ id: player.avatarId, changed: false });
+  const [mountedReplay] = useState(replay);
+  if (previous.id !== player.avatarId) setPrevious({ id: player.avatarId, changed: true });
+  return <div className="size-full" role="img" aria-label={t('shared.avatarFor', { name: player.displayName })}>
+    <StoryPortraitArt key={`${player.avatarId}-${replay}`} creature={getAvatarCreature(player.avatarId, player.displayName)}
+      take={previous.changed || replay > mountedReplay ? 'preview' : undefined} />
+  </div>;
+}
+
 // ── Droppable team column ──────────────────────────────────────────────────────
 
 interface DroppableTeamColumnProps {
+  avatarReplay: number;
   team: 1 | 2;
   entries: Array<{ seatIndex: number; player: LobbyPlayer | null }>;
   seatsPerTeam: number;
@@ -232,6 +242,7 @@ interface DroppableTeamColumnProps {
 }
 
 const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
+  avatarReplay,
   team,
   entries,
   seatsPerTeam,
@@ -309,6 +320,7 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
         {entries.map(({ seatIndex, player }) => (
           <li key={player?.playerId ?? seatIndex} className={player ? "list-none animate-player-join" : "list-none"}>
             <DraggablePlayerCard
+              avatarReplay={player?.isCurrentUser ? avatarReplay : 0}
               seatIndex={seatIndex}
               player={player}
               isDragEnabled={!readOnly && !!player && (isHost || (!full && player.isCurrentUser))}
@@ -342,6 +354,7 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
 // ── Main component ────────────────────────────────────────────────────────────
 
 const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
+  avatarReplay = 0,
   playerCount,
   seats,
   isHost,
@@ -404,6 +417,7 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
         onKeyDown={event => { if (event.key === "Escape") setKeyboardSource(null); }}
       >
         <DroppableTeamColumn
+          avatarReplay={avatarReplay}
           team={1}
           entries={team1}
           seatsPerTeam={seatsPerTeam}
@@ -414,6 +428,7 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
           onActivate={_activate}
         />
         <DroppableTeamColumn
+          avatarReplay={avatarReplay}
           team={2}
           entries={team2}
           seatsPerTeam={seatsPerTeam}

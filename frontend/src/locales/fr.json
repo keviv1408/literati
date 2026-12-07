@@ -42,6 +42,7 @@
     "newAvatar": "Une nouvelle tête à table",
     "unwrap": "Déballer le paquet",
     "meet": "Découvrir votre avatar",
+    "replayIntroduction": "Revoir la présentation",
     "nextGift": "Ouvrir le cadeau suivant",
     "openGift": "Ouvrir le cadeau",
     "unlocked": "Récompenses débloquées : {{names}}",
@@ -1301,8 +1302,12 @@
     "notFound": "Profil introuvable"
   },
   "preview": {
+    "storyPortraits": "Grands portraits des personnages",
+    "portraitGallery": "Tous les portraits",
     "greeting": "Salutation du salon",
     "unlockEntrance": "Entrée en scène",
+    "firstOpening": "Première ouverture",
+    "collectionGreeting": "Salutation de la collection",
     "back": "Retour à Literati",
     "asker": "Joueur qui demande",
     "opponent": "Adversaire",
@@ -1312,6 +1317,7 @@
     "denied": "Carte absente",
     "twoYes": "Deux cartes, deux oui",
     "fiveMixed": "Cinq cartes, réponses mixtes",
+    "chooseStoryAsk": "Si la demande aboutit, {{asker}} prend la carte. En cas de refus, {{opponent}} réagit.",
     "chooseAsk": "Choisis une demande à animer.",
     "progress": "{{current}} sur {{total}} · ",
     "playerLabel": "{{label}} · {{player}}"

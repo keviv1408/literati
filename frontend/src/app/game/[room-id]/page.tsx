@@ -1131,6 +1131,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
                 <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} />
               )}
               <CircularGameTable
+                storyPortraits
                 tableAsk={tableAsk}
                 presentingAskerId={presentingAskerId}
                 pendingAskTargetId={nextAskAnimation?.targetId}

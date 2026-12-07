@@ -135,6 +135,103 @@
   .header { padding-block: 0; }
 }
 
-.introductions { display: flex; gap: 1rem; }
+.introductions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1rem;
+  font-size: .83rem;
+}
 .introductions button { min-height: 44px; color: #e5c78e; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .introductions button:disabled { opacity: .55; }
+
+.portraitTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .3rem 1rem;
+  width: min(100%, 55rem);
+  font-size: .88rem;
+}
+.portraitTools label { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+.portraitTools input { accent-color: #dfc392; }
+.portraitLinks { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem 1rem; }
+.portraitLinks > :is(a, button) { color: #e8cca0; cursor: pointer; text-decoration: underline; text-underline-offset: .22em; }
+.gallery {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 62rem);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid #758574;
+  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 2.2rem);
+  background: radial-gradient(ellipse at 45% 15%, #294838, #102921 78%);
+  color: #f2e8cf;
+}
+.gallery::backdrop { background: #061410c9; }
+.gallery header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.gallery h2, .figures strong { font-family: Georgia, serif; font-weight: normal; }
+.gallery h2 { font-size: 1.6rem; }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; }
+.figures img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.figures button {
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  padding: .5rem;
+  border-radius: .6rem;
+  cursor: pointer;
+}
+.figures button:is(:hover, :focus-visible) { background: #ffffff0d; }
+.figures strong, .figures span { display: block; }
+.figures strong { font-size: clamp(1.15rem, 2vw, 1.5rem); }
+.figures span { color: #c4c7af; }
+@media (max-width: 36rem) {
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+  .figures img { margin: auto; width: min(100%, 17rem); }
+}
+@media (orientation: landscape) and (max-height: 30rem) {
+  .preview[data-story-preview] {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 13rem;
+  }
+  .preview[data-story-preview] .header { grid-column: 1 / -1; }
+  .preview[data-story-preview] .controls {
+    align-content: center;
+    padding: .65rem;
+    border-top: none;
+    border-left: 1px solid #354743;
+  }
+  .preview[data-story-preview] .tools, .preview[data-story-preview] .pickers { grid-template-columns: 1fr; }
+  .preview[data-story-preview] .portraitTools { flex-wrap: wrap; gap: .35rem; }
+  .preview[data-story-preview] .table :global(.game-table[data-story-seats]) { --seat-y-scale: .80; }
+  .preview[data-story-preview] .table :global(.game-table[data-story-seats] .speech-avatar) {
+    width: min(14cqw, 4.5rem);
+    margin-top: -1rem;
+  }
+}
+
+.storyIntroduction {
+  width: min(94vw, 29rem);
+  text-align: center;
+}
+
+.storyIntroduction header { margin-bottom: .25rem; gap: .65rem; text-align: left; }
+.storyIntroduction header button { min-height: 2.75rem; cursor: pointer; }
+.storyRole { color: #c4c7af; font-size: .86rem; text-align: left; }
+
+.storyArt {
+  width: min(100%, 17rem, 42dvh);
+  aspect-ratio: 1;
+  margin: .35rem auto;
+}
+
+.storyCaption { margin-block: .5rem .85rem; font-size: .93rem; }
+.storyReplay button:first-child { color: #f4f0e8; background: #253833; border-color: #536963; }
+.storyReplay button[aria-pressed='true'] { color: #1f3024; background: #dfc392; border-color: #e6ce9c; }
+.introductions button:focus-visible, .storyIntroduction header button:focus-visible {
+  outline: 2px solid #f2d198;
+  outline-offset: 2px;
+}

@@ -2,9 +2,9 @@ import type { CreatureKind } from '@/components/creatures/kind';
 import { i18n, resolveLanguage } from '@/lib/i18n';
 import { AUDIO_SETTINGS_CHANGED, isMuted } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
+import type { StoryIntroduction as RewardClip } from './storyPortraits';
 import { hasLegendaryVoice, tableVoiceUrl, voiceFolder, type LegendaryVoice } from './tableVoice';
 
-type RewardClip = 'preview' | 'unlock';
 let playing: { clip: RewardClip; stop: () => void } | undefined;
 
 export function stopLegendaryVoice(clip: RewardClip) {
@@ -16,12 +16,12 @@ export function playLegendaryVoice(creature: LegendaryVoice, clip: RewardClip) {
   return _play(clip, url);
 }
 
-export function playAvatarPreview(creature: CreatureKind) {
-  if (hasLegendaryVoice(creature)) return playLegendaryVoice(creature, 'preview');
+export function playAvatarPreview(creature: CreatureKind, take: RewardClip = 'preview') {
+  if (hasLegendaryVoice(creature)) return playLegendaryVoice(creature, take);
   const language = resolveLanguage(i18n.resolvedLanguage);
   const folder = voiceFolder(language, creature);
   const clip = language === 'en' ? 'intro' : 'preview';
-  return _play('preview', tableVoiceUrl(language, `${folder}/${clip}`));
+  return _play(take, tableVoiceUrl(language, `${folder}/${clip}`));
 }
 
 function _play(clip: RewardClip, url: string | undefined) {

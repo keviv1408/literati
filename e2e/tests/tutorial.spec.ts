@@ -171,6 +171,7 @@ test('plays the asking and answering avatars in face-up practice', async ({ page
   await button('Got it').tap();
   await button('Understood!').tap();
   await button('Try asking in a game').tap();
+  await expect(tutorial.locator('.speech-avatar[data-story-portrait]')).toHaveCount(6);
 
   const playback = await page.evaluateHandle(() => {
     const counter = { starts: 0 };
@@ -189,10 +190,12 @@ test('plays the asking and answering avatars in face-up practice', async ({ page
   }
 
   await ask('6♦', 'Maya');
+  await expect(tutorial.locator('canvas.story-pickup[data-creature="frog"]')).toBeVisible({ timeout: 10_000 });
   await expect.poll(() => finished, { timeout: 10_000 }).toEqual([
     'frog/ask/6_d', expect.stringMatching(/^butterfly\/given\//),
   ]);
   await ask('2♦', 'Lin');
+  await expect(tutorial.locator('[data-player-id="lin"] .story-denial img')).toHaveAttribute('src', /octopus-deny-v1\.webp$/, { timeout: 10_000 });
   await expect.poll(() => finished.slice(2), { timeout: 30_000 }).toEqual([
     'frog/ask/2_d', expect.stringMatching(/^octopus\/deny\//),
     'octopus/ask/9_c', expect.stringMatching(/^beetle\/given\//),

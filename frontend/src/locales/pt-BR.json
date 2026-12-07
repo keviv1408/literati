@@ -42,6 +42,7 @@
     "newAvatar": "Uma cara nova na mesa",
     "unwrap": "Desembrulhar o baralho",
     "meet": "Conhecer seu avatar",
+    "replayIntroduction": "Rever apresentação",
     "nextGift": "Abrir o próximo presente",
     "openGift": "Abrir presente",
     "unlocked": "Você desbloqueou {{names}}",
@@ -1332,8 +1333,12 @@
     "notFound": "Perfil não encontrado"
   },
   "preview": {
+    "storyPortraits": "Retratos grandes dos personagens",
+    "portraitGallery": "Todos os retratos",
     "greeting": "Saudação na sala",
     "unlockEntrance": "Entrada de desbloqueio",
+    "firstOpening": "Primeira abertura",
+    "collectionGreeting": "Saudação da coleção",
     "back": "Voltar ao Literati",
     "asker": "Quem pede",
     "opponent": "Adversário",
@@ -1343,6 +1348,7 @@
     "denied": "Adversário sem a carta",
     "twoYes": "Duas cartas, dois sins",
     "fiveMixed": "Cinco cartas, respostas variadas",
+    "chooseStoryAsk": "Se o pedido der certo, {{asker}} pega a carta. Se for negado, {{opponent}} reage.",
     "chooseAsk": "Escolha um pedido para reproduzir.",
     "progress": "{{current}} de {{total}} · ",
     "playerLabel": "{{label}} · {{player}}"

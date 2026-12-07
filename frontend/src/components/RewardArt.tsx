@@ -1,8 +1,6 @@
-import { getAvatarCreature, getLegendaryCreature } from '@/utils/avatar';
-import { rewardName } from '@/lib/rewardNames';
-import Avatar from './Avatar';
+import { getAvatarCreature } from '@/utils/avatar';
+import StoryPortraitArt from './StoryPortraitArt';
 import PlayingCard from './PlayingCard';
-import platform from './AvatarPlatform.module.css';
 import styles from './RewardArt.module.css';
 
 type Props = {
@@ -19,7 +17,6 @@ export default function RewardArt({ id, kind, mode = 'thumbnail' }: Props) {
       <LockIcon />
     </div>;
   }
-  const legendary = getLegendaryCreature(id);
   return (
     <div aria-hidden="true" className={styles.art} data-kind={kind} data-mode={mode}>
       {kind === 'deck' ? (
@@ -28,11 +25,8 @@ export default function RewardArt({ id, kind, mode = 'thumbnail' }: Props) {
             <div key={card}><PlayingCard cardId={card} deckId={id} /></div>
           ))}
         </div>
-      ) : legendary && mode !== 'thumbnail' ? (
-        <span data-creature={legendary}
-          className={platform.greeting + (mode === 'unlock' ? ' ' + platform.entrance : '')} />
       ) : (
-        <Avatar avatarId={id} displayName={rewardName(id)} variant="platform" />
+        <StoryPortraitArt creature={getAvatarCreature(id, '')} take={mode === 'thumbnail' ? undefined : mode} />
       )}
     </div>
   );

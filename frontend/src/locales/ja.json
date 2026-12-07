@@ -41,6 +41,7 @@
     "newAvatar": "新しい仲間がやってきました",
     "unwrap": "デッキの包みを開ける",
     "meet": "仲間に会う",
+    "replayIntroduction": "自己紹介をもう一度見る",
     "nextGift": "次のギフトを開ける",
     "openGift": "ギフトを開ける",
     "unlocked": "{{names}}を獲得しました",
@@ -1267,8 +1268,12 @@
     "notFound": "プロフィールが見つかりません"
   },
   "preview": {
+    "storyPortraits": "大きなキャラクター画像",
+    "portraitGallery": "すべてのキャラクター画像",
     "greeting": "ロビーの挨拶",
     "unlockEntrance": "解放時の登場",
+    "firstOpening": "初回開封の演出",
+    "collectionGreeting": "コレクションでのあいさつ",
     "back": "Literatiに戻る",
     "asker": "要求する側",
     "opponent": "相手",
@@ -1278,6 +1283,7 @@
     "denied": "相手が持っていないとき",
     "twoYes": "2枚とも獲得",
     "fiveMixed": "5枚のうち一部を獲得",
+    "chooseStoryAsk": "成功すると「{{asker}}」がカードを取り、相手が持っていないと「{{opponent}}」が反応します。",
     "chooseAsk": "再生する要求を選んでください。",
     "progress": "{{current}}/{{total}}・",
     "playerLabel": "{{label}}・{{player}}"

@@ -8,6 +8,12 @@
   background: radial-gradient(ellipse at 16% 67%, #51654b 0%, #284d3e 38%, #203e33 80%);
 }
 .portrait { width: 100%; height: 6.8rem; display: grid; place-items: center; }
+.spotlight:has([data-kind='avatar']) { grid-template-columns: minmax(6rem, 43%) minmax(0, 1fr); }
+.spotlight:has([data-kind='avatar']) .portrait { height: clamp(7.5rem, 38cqw, 12rem); }
+.replay {
+  display: block; min-height: 44px; color: #f0d59e; text-align: start;
+  font-size: .8rem; text-decoration: underline; text-underline-offset: .2em; cursor: pointer;
+}
 @container (max-width: 26rem) {
   .spotlight:has([data-kind='deck']) {
     grid-template-columns: 40% minmax(0, 1fr);
