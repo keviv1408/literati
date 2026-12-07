@@ -49,7 +49,7 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
   const playPreview = useAvatarPreview();
   const [kind, setKind] = useState<'avatar' | 'deck'>(initialReward?.kind ?? 'avatar');
   const [preview, setPreview] = useState(initialReward?.id ?? '');
-  const [performance, setPerformance] = useState({ take: 'preview' as StoryIntroduction, replay: 0 });
+  const [introduction, setIntroduction] = useState({ take: 'preview' as StoryIntroduction, replay: 0 });
   const stateId = useId();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,7 +92,7 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
     const take = replayIntroduction || firstMeeting ? 'unlock' : 'preview';
     setFailed(false);
     setPreview(choice);
-    setPerformance(previous => ({ take, replay: previous.replay + 1 }));
+    setIntroduction(previous => ({ take, replay: previous.replay + 1 }));
     playPreview(avatar ? getAvatarCreature(choice, '') : undefined, take);
   }
 
@@ -122,8 +122,8 @@ function Picker({ initialReward, onAvatar, roomAvatar, rematchRoundId, taken = [
       ))}
     </div>
     <section className={styles.spotlight} aria-label={t('rewards.preview', { name })}>
-      <div className={styles.portrait} key={id + performance.replay}>
-        <RewardArt id={id} kind={kind} mode={avatar && preview === id ? performance.take : 'preview'} />
+      <div className={styles.portrait} key={id + introduction.replay}>
+        <RewardArt id={id} kind={kind} mode={avatar && preview === id ? introduction.take : 'preview'} />
       </div>
       <div className={styles.caption}>
         <h3>{name}</h3>
