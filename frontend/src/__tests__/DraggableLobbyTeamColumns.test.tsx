@@ -106,6 +106,19 @@ it('greets on a confirmed avatar change and repeats only on the selecting player
   expect(theirs()).toBe(remote);
 });
 
+it('does not repeat a past greeting when the selecting player moves to the other team', () => {
+  const lobby = (seatIndex: number, avatarReplay: number) => (
+    <DraggableLobbyTeamColumns playerCount={6} isHost avatarReplay={avatarReplay} seats={Array.from({ length: 6 }, (_, seat) =>
+      seat === seatIndex ? makePlayer(seat, { playerId: 'me', avatarId: 'avatar-12', isCurrentUser: true, displayName: 'Me' }) : null)} />
+  );
+  const view = render(lobby(0, 0));
+  view.rerender(lobby(0, 1));
+  const tile = () => screen.getByRole('img', { name: 'Avatar for Me' });
+  expect(tile().querySelector('[data-take="preview"]')).not.toBeNull();
+  view.rerender(lobby(1, 1));
+  expect(tile().querySelector('[data-take]')).toBeNull();
+});
+
 // ── Team column headers ───────────────────────────────────────────────────────
 
 describe('DraggableLobbyTeamColumns — team headers', () => {

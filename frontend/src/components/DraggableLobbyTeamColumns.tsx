@@ -219,10 +219,11 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
 
 function LobbySeatPortrait({ player, replay }: { player: LobbyPlayer; replay: number }) {
   const [previous, setPrevious] = useState({ id: player.avatarId, changed: false });
+  const [mountedReplay] = useState(replay);
   if (previous.id !== player.avatarId) setPrevious({ id: player.avatarId, changed: true });
   return <div className="size-full" role="img" aria-label={t('shared.avatarFor', { name: player.displayName })}>
     <StoryPortraitArt key={`${player.avatarId}-${replay}`} creature={getAvatarCreature(player.avatarId, player.displayName)}
-      take={previous.changed || replay > 0 ? 'preview' : undefined} />
+      take={previous.changed || replay > mountedReplay ? 'preview' : undefined} />
   </div>;
 }
 
