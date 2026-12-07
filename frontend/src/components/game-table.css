@@ -83,8 +83,9 @@
 }
 @media (orientation: landscape) and (max-height: 31rem) {
   .game-table[data-story-seats] {
-    width: min(100cqw, calc(100cqh * 1.9));
-    aspect-ratio: 1.9;
+    --seat-fit-width: 42rem;
+    width: min(100cqw, calc(100cqh * 3.15));
+    aspect-ratio: 3.15;
   }
   .game-table[data-story-seats].seats-8 { --seat-y-scale: .8; }
   .game-table[data-story-seats] .speech-avatar,
