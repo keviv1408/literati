@@ -1,25 +1,30 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRewards } from '@/contexts/RewardsContext';
 import { preload } from 'react-dom';
-import { backUrl, deckUrl, isDeckReady, warmCardDeck } from '@/lib/cardDeck';
+import { backUrl, deckSheet, isDeckReady, warmCardDeck } from '@/lib/cardDeck';
 
-export function useCardDeck() {
+export function useCardDeck(deckId?:string) {
+  const viewerDeck = useRewards().progress?.equipped.deckId;
+  const id = deckId ?? viewerDeck;
   preload(backUrl, { as: 'image' });
-  preload(deckUrl, { as: 'image' });
-  const [canShowCards, setCanShowCards] = useState(isDeckReady);
+  const sheet = deckSheet(id);
+  if (sheet) preload(sheet, { as: 'image' });
+  const [readySheet, setReadySheet] = useState<string | null>(null);
   useEffect(() => {
+    if (!sheet) return;
     let active = true;
     // A slow connection must not cost someone a turn.
-    const timeout = window.setTimeout(() => setCanShowCards(true), 2000);
-    void warmCardDeck().then(() => {
+    const timeout = window.setTimeout(() => setReadySheet(sheet), 2000);
+    void warmCardDeck(id).then(() => {
       window.clearTimeout(timeout);
-      if (active) setCanShowCards(true);
+      if (active) setReadySheet(sheet);
     });
     return () => {
       active = false;
       window.clearTimeout(timeout);
     };
-  }, []);
-  return canShowCards;
+  }, [id, sheet]);
+  return readySheet === sheet || isDeckReady(id);
 }

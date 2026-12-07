@@ -1,41 +1,21 @@
 'use strict';
 
-/**
- * Daily REST API helper for Literati voice rooms.
- *
- * Responsibilities:
- *   - Validate Daily env configuration
- *   - Lazily create one private Daily room per Literati room code
- *   - Mint short-lived meeting tokens for authenticated players
- *
- * Room strategy:
- *   literati-voice-<ROOMCODE>
- *
- * The room name is stable so rematches that stay inside the same Literati room
- * code can keep using the same voice room.
- */
+const { getSupabaseClient } = require('../db/supabase');
 
 const DAILY_API_BASE_URL = 'https://api.daily.co/v1';
-const DEFAULT_TOKEN_TTL_SECONDS = 60 * 60; // 1 hour
+const DAILY_REQUEST_TIMEOUT_MS = 5000;
 
 /** @type {Map<string, { name: string, url: string }>} */
 const roomCache = new Map();
 
 class DailyRequestError extends Error {
-  constructor(message, statusCode = 500, details) {
+  constructor(message, statusCode = 500, details, upstreamStatus) {
     super(message);
     this.name = 'DailyRequestError';
     this.statusCode = statusCode;
     this.details = details;
+    this.upstreamStatus = upstreamStatus;
   }
-}
-
-function normalizeRoomCode(roomCode) {
-  return String(roomCode || '').trim().toUpperCase();
-}
-
-function buildDailyRoomName(roomCode) {
-  return `literati-voice-${normalizeRoomCode(roomCode)}`;
 }
 
 function normalizeDailyDomain(domain) {
@@ -79,27 +59,32 @@ async function parseResponseBody(response) {
 
 async function dailyFetch(path, init = {}) {
   const { apiKey } = getConfig();
-
-  const response = await fetch(`${DAILY_API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      ...(init.headers || {}),
-    },
-  });
-
-  if (!response.ok) {
-    const body = await parseResponseBody(response);
-    const message =
-      (body && typeof body === 'object' && body.error) ||
-      (typeof body === 'string' && body) ||
-      `Daily API request failed with HTTP ${response.status}`;
-
-    throw new DailyRequestError(message, response.status, body);
+  const timeout = AbortSignal.timeout(DAILY_REQUEST_TIMEOUT_MS);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  let response;
+  let body;
+  try {
+    response = await fetch(`${DAILY_API_BASE_URL}${path}`, {
+      ...init,
+      signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        ...(init.headers || {}),
+      },
+    });
+    body = await parseResponseBody(response);
+    signal.throwIfAborted();
+  } catch (error) {
+    throw new DailyRequestError('The voice provider is temporarily unavailable.', 503, error);
   }
 
-  return parseResponseBody(response);
+  if (!response.ok) {
+    const statusCode = response.status === 503 ? 503 : 502;
+    throw new DailyRequestError('The voice provider rejected the request.', statusCode, body, response.status);
+  }
+
+  return body;
 }
 
 async function getRoomByName(roomName) {
@@ -108,7 +93,7 @@ async function getRoomByName(roomName) {
       method: 'GET',
     });
   } catch (error) {
-    if (error instanceof DailyRequestError && error.statusCode === 404) {
+    if (error.upstreamStatus === 404) {
       return null;
     }
     throw error;
@@ -134,6 +119,7 @@ async function createRoom(roomName) {
       name: roomName,
       privacy: 'private',
       properties: {
+        enforce_unique_user_ids: true,
         enable_chat: false,
         enable_people_ui: false,
         enable_prejoin_ui: false,
@@ -145,32 +131,46 @@ async function createRoom(roomName) {
   return toCachedRoom(room);
 }
 
-async function ensureRoom(roomCode) {
-  const normalizedRoomCode = normalizeRoomCode(roomCode);
-  const cachedRoom = roomCache.get(normalizedRoomCode);
-  if (cachedRoom) return cachedRoom;
+async function _configureExistingRoom(room) {
+  if (room.privacy === 'private' && room.config?.enforce_unique_user_ids === true) {
+    return toCachedRoom(room);
+  }
 
-  const roomName = buildDailyRoomName(normalizedRoomCode);
+  const updatedRoom = await dailyFetch(`/rooms/${encodeURIComponent(room.name)}`, {
+    method: 'POST',
+    body: JSON.stringify({
+      privacy: 'private',
+      properties: { enforce_unique_user_ids: true },
+    }),
+  });
+  return toCachedRoom(updatedRoom);
+}
+
+async function ensureRoom(roomName) {
+  const [roomCode] = roomName.split('-');
+  const cachedRoom = roomCache.get(roomCode);
+  if (cachedRoom?.name === roomName) return cachedRoom;
+
   const existingRoom = await getRoomByName(roomName);
 
   if (existingRoom) {
-    const cached = toCachedRoom(existingRoom);
-    roomCache.set(normalizedRoomCode, cached);
+    const cached = await _configureExistingRoom(existingRoom);
+    roomCache.set(roomCode, cached);
     return cached;
   }
 
   try {
     const createdRoom = await createRoom(roomName);
-    roomCache.set(normalizedRoomCode, createdRoom);
+    roomCache.set(roomCode, createdRoom);
     return createdRoom;
   } catch (error) {
     // Two players can race on first join. If another request created the room
     // after our GET but before our POST, re-fetch and continue.
-    if (error instanceof DailyRequestError && error.statusCode === 409) {
+    if (error.upstreamStatus === 409) {
       const room = await getRoomByName(roomName);
       if (room) {
-        const cached = toCachedRoom(room);
-        roomCache.set(normalizedRoomCode, cached);
+        const cached = await _configureExistingRoom(room);
+        roomCache.set(roomCode, cached);
         return cached;
       }
     }
@@ -178,12 +178,127 @@ async function ensureRoom(roomCode) {
   }
 }
 
-async function createMeetingToken({ roomName, userId, userName }) {
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  const expiresAtSeconds = nowSeconds + DEFAULT_TOKEN_TTL_SECONDS;
+async function _reserveVoiceWindow(userId, roomCode) {
+  const { data, error } = await getSupabaseClient().rpc('reserve_metered_voice_window', {
+    p_account_id: userId,
+    p_room_code: roomCode,
+  });
+  if (!error) {
+    if (data === null) return null;
+    if (data?.retry === true) {
+      throw new DailyRequestError('Please wait a moment and try joining voice again.', 503);
+    }
+    if (Number.isSafeInteger(data?.expires_at) &&
+        (data.call_seconds === undefined || (Number.isSafeInteger(data.call_seconds) && data.call_seconds > 0)) &&
+        (data.claim_id === null || typeof data.claim_id === 'string')) {
+      return data;
+    }
+  }
+  throw new DailyRequestError('Could not check the monthly voice allowance.', 503, error);
+}
+
+async function _reportedCalls(window, providerRoom, signal) {
+  const params = new URLSearchParams({ room: providerRoom, limit: '100' });
+  const calls = new Map();
+  let oldestEnd;
+  do {
+    const page = await dailyFetch(`/meetings?${params}`, { signal });
+    if (!Array.isArray(page?.data)) throw new DailyRequestError('Could not read voice usage.', 503);
+    for (const meeting of page.data) {
+      if (!Array.isArray(meeting.participants)) throw new DailyRequestError('Incomplete meeting history.', 503);
+      for (const participant of meeting.participants) {
+        if (participant.user_id !== window.account_id) continue;
+        const start = participant.join_time;
+        const duration = participant.duration;
+        if (!Number.isFinite(start) || !Number.isFinite(duration)) {
+          throw new DailyRequestError('Incomplete participant history.', 503);
+        }
+        if (start >= window.expires_at || start + duration < window.started_at - 15) continue;
+        // Daily can split one uninterrupted participant across consecutive meetings.
+        const id = participant.participant_id;
+        const previous = calls.get(id);
+        const joined = Math.min(previous?.joined_at ?? start, start);
+        const end = Math.max(previous ? previous.joined_at + previous.duration : 0, start + duration);
+        calls.set(id, { session_id: id, joined_at: joined, duration: end - joined });
+      }
+    }
+    const last = page.data.at(-1);
+    if (page.data.length < 100) break;
+    if (!last?.id || params.get('starting_after') === last.id) throw new DailyRequestError('Incomplete meeting history.', 503);
+    params.set('starting_after', last.id);
+    oldestEnd = last.start_time + last.duration;
+  } while (oldestEnd >= window.started_at);
+  return Array.from(calls.values());
+}
+
+async function _reconcileVoiceWindows(userId, includeOthers, signal) {
+  const db = getSupabaseClient();
+  const { data: windows, error } = await db.rpc('unsettled_voice_windows', {
+    p_account_id: userId, p_include_others: includeOthers,
+  });
+  if (error) throw new DailyRequestError('Could not check voice usage.', 503, error);
+  // A token may still be funding a live call after its admission deadline.
+  const now = Date.now() / 1000;
+  const presence = windows.some(window => window.expires_at + 15 > now)
+    ? await dailyFetch('/presence', { signal }) : {};
+  if (!presence || typeof presence !== 'object' || Array.isArray(presence)) {
+    throw new DailyRequestError('Could not check who is in voice.', 503);
+  }
+  for (const window of windows) {
+    // Before roster-specific rooms, Daily prefixed the six-character game code.
+    const providerRoom = window.room_code.length === 6 ? `literati-voice-${window.room_code}` : window.room_code;
+    const participant = presence[providerRoom]?.find(person => person.userId === window.account_id);
+    if (participant) {
+      const joinedAt = Date.parse(participant.joinTime) / 1000;
+      if (!Number.isFinite(joinedAt) || !Number.isFinite(participant.duration) || participant.duration < 0) {
+        throw new DailyRequestError('Incomplete voice presence.', 503);
+      }
+      if (joinedAt >= window.started_at && joinedAt < window.expires_at) {
+        const { data: activeGrantId, error: joinError } = await db.rpc('record_voice_participation', {
+          p_account_id: window.account_id, p_room_code: window.room_code,
+          p_session_id: participant.id, p_joined_at: joinedAt, p_duration: null,
+          p_observed_seconds: participant.duration,
+        });
+        if (joinError) throw new DailyRequestError('Could not record the active call.', 503, joinError);
+        if (activeGrantId === window.grant_id) continue;
+      }
+    }
+    const calls = await _reportedCalls(window, providerRoom, signal);
+    const { error: updateError } = await db.rpc('reconcile_voice_history', {
+      p_grant_id: window.grant_id, p_calls: calls,
+    });
+    if (updateError) throw new DailyRequestError('Could not reconcile voice usage.', 503, updateError);
+  }
+  return windows.length > 0;
+}
+
+async function getVoiceBalance(userId) {
+  await _reconcileVoiceWindows(userId, false);
+  const { data, error } = await getSupabaseClient().rpc('voice_balance', { p_account_id: userId });
+  if (error || !Number.isInteger(data?.remainingSeconds) || !Number.isInteger(data?.totalSeconds)) {
+    throw new DailyRequestError('Could not read the voice balance.', 503, error);
+  }
+  return data;
+}
+
+async function _finishVoiceWindow(claimId, issued) {
+  const { data, error } = await getSupabaseClient().rpc('finish_voice_window', {
+    p_claim_id: claimId,
+    p_issued: issued,
+  });
+  if (error || (issued && data !== true)) {
+    throw new DailyRequestError('Could not confirm the voice reservation. Try joining again.', 503, error);
+  }
+}
+
+async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds, callSeconds }, signal) {
+  if (expiresAtSeconds <= Math.floor(Date.now() / 1000)) {
+    throw new DailyRequestError('The voice window expired. Try joining again.', 503);
+  }
 
   const response = await dailyFetch('/meeting-tokens', {
     method: 'POST',
+    signal,
     body: JSON.stringify({
       properties: {
         room_name: roomName,
@@ -191,13 +306,19 @@ async function createMeetingToken({ roomName, userId, userName }) {
         user_name: userName,
         is_owner: false,
         exp: expiresAtSeconds,
-        start_audio_off: true,
+        ...(callSeconds ? { eject_after_elapsed: callSeconds, eject_at_token_exp: false } : { eject_at_token_exp: true }),
+        start_audio_off: false,
         start_video_off: true,
         enable_prejoin_ui: false,
         enable_screenshare: false,
+        permissions: { canSend: ['audio'] },
       },
     }),
   });
+
+  if (typeof response?.token !== 'string' || !response.token) {
+    throw new DailyRequestError('The voice provider did not return a meeting token.', 502);
+  }
 
   return {
     token: response.token,
@@ -205,17 +326,45 @@ async function createMeetingToken({ roomName, userId, userName }) {
   };
 }
 
-async function joinRoom({ roomCode, userId, userName }) {
-  if (!roomCode || !userId || !userName) {
-    throw new DailyRequestError('roomCode, userId, and userName are required');
+async function joinRoom({ voiceRoomKey, userId, userName }, signal) {
+  if (!voiceRoomKey || !userId || !userName) {
+    throw new DailyRequestError('voiceRoomKey, userId, and userName are required');
   }
 
-  const room = await ensureRoom(roomCode);
-  const meetingToken = await createMeetingToken({
-    roomName: room.name,
-    userId,
-    userName,
-  });
+  getConfig();
+  signal?.throwIfAborted();
+  const room = await ensureRoom(voiceRoomKey);
+  signal?.throwIfAborted();
+  let reservation = await _reserveVoiceWindow(userId, voiceRoomKey);
+  if (reservation === null && await _reconcileVoiceWindows(userId, true, signal)) {
+    reservation = await _reserveVoiceWindow(userId, voiceRoomKey);
+  }
+  if (reservation === null) return null;
+
+  const claimId = reservation.claim_id;
+  let meetingToken;
+  try {
+    signal?.throwIfAborted();
+    meetingToken = await createMeetingToken({
+      roomName: room.name,
+      userId,
+      userName,
+      expiresAtSeconds: reservation.expires_at,
+      callSeconds: reservation.call_seconds,
+    }, signal);
+    signal?.throwIfAborted();
+  } catch (error) {
+    if (claimId) {
+      try {
+        await _finishVoiceWindow(claimId, false);
+      } catch (releaseError) {
+        console.error('[voice] Failed to release the pending reservation:', releaseError);
+      }
+    }
+    throw error;
+  }
+
+  if (claimId) await _finishVoiceWindow(claimId, true);
 
   return {
     roomName: room.name,
@@ -231,7 +380,7 @@ function _clearRoomCache() {
 
 module.exports = {
   DailyRequestError,
-  buildDailyRoomName,
+  getVoiceBalance,
   joinRoom,
   _clearRoomCache,
 };

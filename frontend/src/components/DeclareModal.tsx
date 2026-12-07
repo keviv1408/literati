@@ -14,11 +14,6 @@ import DeclarationDndContext from '@/components/DeclarationDndContext';
  * Cards in the player's hand are auto-assigned and shown in the "You" zone.
  * Remaining cards start in an unassigned pool and can be dragged to any
  * teammate zone (or tap-to-assign on mobile).
- *
- * Real-time broadcast:
- * While in Step 2, the modal calls `onDeclareProgress` on every assignment
- * change so the parent can forward it to the server as a `declare_progress`
- * WebSocket message. `onDeclareProgress(null, {})` signals cancellation.
  */
 
 import { useState, useEffect, useCallback } from 'react';
@@ -246,7 +241,6 @@ interface DeclareModalProps {
   onCancel: () => void;
   isLoading?: boolean;
   turnTimer?: TurnTimerPayload | null;
-  onDeclareProgress?: (halfSuitId: HalfSuitId | null, assignment: Record<CardId, string>) => void;
   onSuitSelect?: (halfSuitId: HalfSuitId | null) => void;
   declarationTimer?: DeclarationTimerPayload | null;
 }
@@ -263,7 +257,6 @@ export default function DeclareModal({
   onCancel,
   isLoading = false,
   turnTimer,
-  onDeclareProgress,
   onSuitSelect,
   declarationTimer,
 }: DeclareModalProps) {
@@ -271,7 +264,7 @@ export default function DeclareModal({
   const myTeamId  = myPlayer?.teamId;
   // Sort teammates by seatIndex so the left-right order reflects the table.
   const teammates = players
-    .filter((p) => p.teamId === myTeamId)
+    .filter((p) => p.teamId === myTeamId && p.cardCount > 0 && !p.isEliminated)
     .sort((a, b) => a.seatIndex - b.seatIndex);
 
   const declaredIds    = new Set(declaredSuits.map((d) => d.halfSuitId));
@@ -305,16 +298,8 @@ export default function DeclareModal({
       // Non-hand cards start unassigned — player drags them to teammates.
     }
     setAssignment(initial);
-    onDeclareProgress?.(selectedSuit, initial);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSuit]);
-
-  // Broadcast progress whenever assignment changes while in Step 2.
-  useEffect(() => {
-    if (!selectedSuit || Object.keys(assignment).length === 0) return;
-    onDeclareProgress?.(selectedSuit, assignment);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignment]);
 
   // ── DnD handlers ─────────────────────────────────────────────────────────
   const handleDragStart = useCallback((event: DragStartEvent) => {
@@ -381,7 +366,6 @@ export default function DeclareModal({
   // ── Navigation & submission ──────────────────────────────────────────────
   function handleBack() {
     onSuitSelect?.(null);
-    onDeclareProgress?.(null, {});
     setSelectedSuit(null);
     setAssignment({});
     setSelectedCard(null);
@@ -390,7 +374,6 @@ export default function DeclareModal({
   function handleCancel() {
     if (selectedSuit) {
       onSuitSelect?.(null);
-      onDeclareProgress?.(null, {});
     }
     onCancel();
   }
@@ -409,7 +392,8 @@ export default function DeclareModal({
     const firstOther = teammates.find((p) => p.playerId !== myPlayerId);
     for (const card of cards) {
       if (!filled[card]) {
-        filled[card] = firstOther?.playerId ?? myPlayerId;
+        if (!firstOther) return;
+        filled[card] = firstOther.playerId;
       }
     }
     onConfirm(selectedSuit, filled);

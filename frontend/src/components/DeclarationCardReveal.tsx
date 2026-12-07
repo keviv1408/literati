@@ -1,51 +1,81 @@
-import { t } from '@/lib/i18n';
-
-import Translate from '@/components/Translate';
-
 import PlayingCard from '@/components/PlayingCard';
-import {
-  buildDeclarationSeatRevealMap,
-  buildSuccessfulDeclarationSeatRevealMap,
-} from '@/lib/declarationSeatReveal';
-import type { DeclarationReveal, GamePlayer } from '@/types/game';
+import Translate from '@/components/Translate';
+import { compareDeclaration } from '@/lib/declarationSeatReveal';
+import { t } from '@/lib/i18n';
+import { cardLabel, halfSuitLabel, SUIT_SYMBOLS, type CardSuit, type DeclarationReveal, type GamePlayer } from '@/types/game';
 import type { CardRemovalVariant } from '@/types/room';
 
 interface DeclarationCardRevealProps {
-  reveal: DeclarationReveal | null;
+  reveal: DeclarationReveal;
   players: GamePlayer[];
   variant: CardRemovalVariant;
+  viewerId?: string | null;
 }
 
-export default function DeclarationCardReveal({ reveal, players, variant }: DeclarationCardRevealProps) {
-  if (!reveal) return null;
-  const cardsByHolder = 'actualHolders' in reveal
-    ? buildDeclarationSeatRevealMap(reveal, players, variant)
-    : buildSuccessfulDeclarationSeatRevealMap(reveal, variant);
-  if (!cardsByHolder.size) return null;
+export default function DeclarationCardReveal({ reveal, players, variant, viewerId }: DeclarationCardRevealProps) {
+  const { correct, total, missed, correctByHolder } = compareDeclaration(reveal, variant);
+  const suit = reveal.halfSuitId.split('_')[1] as CardSuit;
+  const isDeclarer = viewerId === reveal.declarerId;
+
+  function _name(id: string | undefined) {
+    if (!id) return t('game.labels.unknown');
+    if (id === viewerId) return t('declarations.DeclareModal.you');
+    return players.find(player => player.playerId === id)?.displayName ?? id;
+  }
+
+  const declaredBy = isDeclarer ? t('declarations.result.youDeclared')
+    : t('declarations.result.playerDeclared', { name: _name(reveal.declarerId) });
 
   return (
     <section className="declaration-reveal" aria-label={t('declarations.DeclarationCardReveal.declaredCardsByActualHolder')}>
-      <div className="reveal-holders">
-        {Array.from(cardsByHolder, ([holderId, cards]) => {
-          const name = players.find(player => player.playerId === holderId)?.displayName ?? holderId;
-          return cards.map(({ cardId, isWrong, claimedByName }) => (
-            <figure className="reveal-card" key={cardId}>
-              <PlayingCard cardId={cardId} size="sm" />
-              <figcaption>
-                <span className="reveal-holder">
-                  <span aria-hidden="true">✓ </span>
-                  <Translate i18nKey="declarations.heldBy" values={{ name }} components={{ hint: <span className="sr-only" /> }} />
-                </span>
-                {isWrong && (
-                  <span className="reveal-guess">
-                    <Translate i18nKey="declarations.guessedFor" values={{ name: claimedByName ?? t('game.labels.unknown') }} components={{ hint: <span className="sr-only" />, name: <s /> }} />
-                  </span>
+      <header className="reveal-header" aria-live="polite">
+        <h2>
+          <span><span className="reveal-suit" aria-hidden="true">{SUIT_SYMBOLS[suit]}</span> {halfSuitLabel(reveal.halfSuitId)}</span>
+          <span className="reveal-count">{t('declarations.result.countCorrect', { correct, total })}</span>
+        </h2>
+        <p data-team={reveal.winningTeam}>
+          {!isDeclarer && !missed.length && <span className="reveal-declarer">{declaredBy} · </span>}
+          {t('declarations.result.point', { team: reveal.winningTeam })}
+        </p>
+      </header>
+      {missed.length > 0 && (
+        <table className="reveal-misses">
+          <caption>{t('declarations.result.missedCards')}</caption>
+          <thead><tr>
+            <th scope="col">{t('declarations.result.card')}</th>
+            <th scope="col">{declaredBy}</th>
+            <th scope="col">{t('declarations.result.actualHolder')}</th>
+          </tr></thead>
+          <tbody>
+            {missed.map(({ card, claimed, holder }) => (
+              <tr key={card}>
+                <th scope="row"><div className="reveal-rank">
+                  <PlayingCard cardId={card} size="sm" /><span aria-hidden="true">{cardLabel(card)}</span>
+                </div></th>
+                <td className="reveal-claimed">{_name(claimed)}</td>
+                <td className="reveal-actual">{_name(holder)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {correctByHolder.size > 0 && (
+        <div className="reveal-correct">
+          <h3><span aria-hidden="true">✓ </span>{t('declarations.result.correctGuesses')}</h3>
+          <ul>
+            {Array.from(correctByHolder, ([holder, cards]) => (
+              <li key={holder}>
+                {missed.length ? cards.map(cardLabel).join(' ') : (
+                  <div className="reveal-faces">{cards.map(card => <PlayingCard key={card} cardId={card} size="sm" />)}</div>
                 )}
-              </figcaption>
-            </figure>
-          ));
-        })}
-      </div>
+                <span aria-hidden="true"> → </span>
+                <strong><Translate i18nKey="declarations.heldBy" values={{ name: _name(holder) }}
+                  components={{ hint: <span className="sr-only" /> }} /></strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

@@ -134,3 +134,7 @@
   .controls { padding-block: .25rem; gap: .1rem; }
   .header { padding-block: 0; }
 }
+
+.introductions { display: flex; gap: 1rem; }
+.introductions button { min-height: 44px; color: #e5c78e; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.introductions button:disabled { opacity: .55; }

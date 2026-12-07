@@ -8,7 +8,7 @@ import type { AskDeniedCueState, CardFlightState } from '@/hooks/useAskResultAni
 
 jest.mock('@/components/creatures/retrievalScene', () => ({ createRetrievalScene: jest.fn() }));
 
-it('waits for a successful grab and keeps a denied card visible if the creature scene stops early', async () => {
+it.each(['frog','sly','mango','agent-hue','sir-stretchalot'])('waits for a successful %s grab and keeps a denied card visible on interruption', async creature => {
   jest.useFakeTimers();
   const replacements = {
     WebGL2RenderingContext: class {},
@@ -30,8 +30,8 @@ it('waits for a successful grab and keeps a denied card visible if the creature 
   });
   const complete = jest.fn();
   const content = (flight: CardFlightState | null, denial?: AskDeniedCueState) => <div className="game-table-space">
-    <div data-player-id="asker"><span className="speech-avatar" data-creature="frog" /></div>
-    <div data-player-id="other"><span className="speech-avatar" data-creature="frog" /></div>
+    <div data-player-id="asker"><span className="speech-avatar" data-creature={creature} /></div>
+    <div data-player-id="other"><span className="speech-avatar" data-creature={creature} /></div>
     <TableCardTransfer denial={denial} flight={flight} onComplete={complete} />
   </div>;
   const view = render(content(null));
@@ -56,7 +56,7 @@ it('waits for a successful grab and keeps a denied card visible if the creature 
       askerId: 'asker', targetId: 'other', cardId: '4_d',
       seat: targetSeat, durationMs: 4000,
     }));
-    expect(view.container.querySelectorAll('[data-creature="frog"][data-denial-role]')).toHaveLength(2);
+    expect(view.container.querySelectorAll('[data-denial-role]')).toHaveLength(2);
     expect(view.queryByTestId('card-flight-card')).toBeNull();
     expect(view.getByTestId('ask-denied-animation').parentElement).toBe(targetSeat.parentElement);
     act(() => jest.advanceTimersByTime(80));

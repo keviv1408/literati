@@ -1,4 +1,5 @@
 import { expect, test, type WebSocketRoute, type Page } from '@playwright/test';
+import ja from '../../frontend/src/locales/ja.json';
 import fr from '../../frontend/src/locales/fr.json';
 import es from '../../frontend/src/locales/es.json';
 import ptBR from '../../frontend/src/locales/pt-BR.json';
@@ -118,7 +119,7 @@ test('Japanese declarations describe keyboard assignment and announce the drop t
   await button('ダイヤのロー').click();
 
   const card = button('2♦。味方にドラッグしてください');
-  await expect(card).toHaveAccessibleDescription(/Enterキーかスペースキーで未割り当てのカードを選びます。/);
+  await expect(card).toHaveAccessibleDescription(ja.declarations.inlineInstructions);
   await card.press('Space');
   await button('選んだカードをAnaに割り当てる').press('Enter');
   await button('Anaから2♦の割り当てを外すか、別の味方にドラッグしてください').press('Space');

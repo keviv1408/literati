@@ -8,7 +8,7 @@ const { randomUUID } = require('node:crypto');
  * After a game completes the server initiates a rematch vote window.
  * Bots automatically cast yes votes; human players may vote yes or no.
  * When yes-vote count reaches a strict majority of total players the
- * rematch is triggered. If the timeout expires or a majority-no is
+ * host can start the next game. If the timeout expires or a majority-no is
  * reached before that, the vote is declined.
  *
  * Majority threshold: Math.floor(totalPlayerCount 2) + 1
@@ -17,7 +17,7 @@ const { randomUUID } = require('node:crypto');
  */
 
 /** Milliseconds players have to cast a rematch vote before room dissolution. */
-const REMATCH_VOTE_TIMEOUT_MS = 30_000;
+const REMATCH_VOTE_TIMEOUT_MS = 3 * 60_000;
 
 /**
  * @typedef {Object} RematchState
@@ -73,21 +73,23 @@ function initRematch(roomCode, players, onTimeout, gameConfig = {}) {
   // Strict majority of ALL players (bots count — their auto-yes votes matter)
   const majority = Math.floor(totalCount / 2) + 1;
 
-  const votes = new Map();
+  const votes = new Map(Object.entries(gameConfig.approvedVotes ?? {}));
 
   // Auto-cast yes votes for bots
   for (const p of players) {
     if (p.isBot) votes.set(p.playerId, true);
   }
 
-  const timer = setTimeout(() => {
+  const expiresAt = gameConfig.expiresAt ?? Date.now() + REMATCH_VOTE_TIMEOUT_MS;
+  const timer = gameConfig.approvedVotes ? null : setTimeout(() => {
     _rematchState.delete(code);
     onTimeout(code);
-  }, REMATCH_VOTE_TIMEOUT_MS);
+  }, Math.max(0, expiresAt - Date.now()));
 
   _rematchState.set(code, {
-    roundId: randomUUID(),
-    expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS,
+    hostPlayerId: gameConfig.hostPlayerId,
+    roundId: gameConfig.roundId ?? randomUUID(),
+    expiresAt,
     votes,
     players,
     totalCount,
@@ -99,6 +101,7 @@ function initRematch(roomCode, players, onTimeout, gameConfig = {}) {
     roomId:      gameConfig.roomId      ?? null,
     variant:     gameConfig.variant     ?? null,
     playerCount: gameConfig.playerCount ?? null,
+    botDifficulty: gameConfig.botDifficulty,
   });
 
   return getVoteSummary(code);
@@ -118,7 +121,8 @@ function initRematch(roomCode, players, onTimeout, gameConfig = {}) {
 function castVote(roomCode, playerId, vote) {
   const code  = roomCode.toUpperCase();
   const state = _rematchState.get(code);
-  if (!state) return null;
+  if (!state || (state.timer && Date.now() >= state.expiresAt)) return null;
+  if (!state.timer) return getVoteSummary(code);
 
   // Validate the player is in this game
   const player = state.players.find((p) => p.playerId === playerId);
@@ -128,7 +132,12 @@ function castVote(roomCode, playerId, vote) {
   if (player.isBot) return getVoteSummary(code);
 
   state.votes.set(playerId, vote);
-  return getVoteSummary(code);
+  const summary = getVoteSummary(code);
+  if (summary.majorityReached) {
+    clearTimeout(state.timer);
+    state.timer = null;
+  }
+  return summary;
 }
 
 /**
@@ -184,6 +193,7 @@ function getVoteSummary(roomCode) {
     && (yesCount + remainingVotes < state.majority || humansUndecided === 0);
 
   return {
+    hostPlayerId:     state.hostPlayerId,
     roundId:          state.roundId,
     expiresAt:        state.expiresAt,
     yesCount,
@@ -218,6 +228,7 @@ function getRematchGameConfig(roomCode) {
     roomId:      state.roomId,
     variant:     state.variant,
     playerCount: state.playerCount,
+    botDifficulty: state.botDifficulty,
     // Return a shallow copy of the players array so callers cannot mutate the store.
     players:     [...state.players],
   };

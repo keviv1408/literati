@@ -58,8 +58,7 @@ async function _startGame(page: Page) {
     }).observe(document.body, { childList: true, subtree: true });
   });
   await page.getByTestId('game-menu-toggle').click();
-  await page.getByTestId('bot-speed-slider').fill('3000');
-  await expect(page.getByTestId('bot-speed-value')).toHaveText('3s');
+  await expect(page.getByTestId('bot-speed-value')).toHaveText('6s');
   await page.getByTestId('game-menu-toggle').click();
 }
 
@@ -113,6 +112,7 @@ async function _askAndSeeResult(page: Page, socket: GameSocket, me: string): Pro
     await expect(page.locator(`[data-testid="game-player-seat"][data-player-id="${me}"]`)).not.toHaveAttribute(
       'data-active-turn',
       'true',
+      { timeout: result.msg.animation.checkMs + result.msg.animation.replyMs + result.msg.animation.motionMs + 5000 },
     );
   }
   return result;
@@ -162,6 +162,10 @@ test("30 seconds of silence on the player's turn", async ({ page }) => {
   log("player's turn_timer forwarded", timer.at);
 
   const attempts = wire.sockets.length;
+  // The deal animation can outlast the opening heartbeat. Start the cut with a fresh server frame.
+  await expect.poll(() => Date.now() - socket.frames.at(-1)!.at, {
+    timeout: 17_000, intervals: [100], message: 'no fresh game frame before the cut',
+  }).toBeLessThan(1_000);
   const lastFrameAt = socket.frames.at(-1)!.at;
   const cutAt = Date.now();
   log('last frame forwarded before the cut', lastFrameAt);

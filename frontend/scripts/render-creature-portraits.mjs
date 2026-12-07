@@ -35,10 +35,11 @@ async function _render() {
     });
     await page.goto('http://portraits.test/');
     const platforms = process.argv.includes('--platforms');
-    const portraits = await page.evaluate(async platforms => {
+    const only = process.argv.find(arg => arg.startsWith('--only='))?.slice(7);
+    const portraits = await page.evaluate(async ({platforms,only}) => {
       const T = await import('three');
       const { createCreature } = await import('/models');
-      const { CREATURE_NAMES } = await import('/kind');
+      const kinds = only ? [only] : Object.keys((await import('/kind')).CREATURE_NAMES);
       const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(192, 192, false);
       const scene = new T.Scene();
@@ -87,20 +88,21 @@ async function _render() {
         shadow.position.y = 0.04;
         base.add(shadow);
         renderer.render(scene, camera);
-        save('base');
+        if (!only) save('base');
         scene.remove(base);
       }
 
-      for (const kind of Object.keys(CREATURE_NAMES)) {
+      for (const kind of kinds) {
         const model = createCreature(kind);
         scene.add(model.root);
         if (platforms) {
           model.pose(0, 0, 'giver');
           const bounds = new T.Box3().setFromObject(model.root, true);
           const size = bounds.getSize(new T.Vector3());
-          const scale = Math.min(1.82 / size.x, 1.56 / size.y);
+          const scale = kind === 'sir-stretchalot' ? 1 : Math.min(1.82 / size.x, 1.56 / size.y);
           model.root.scale.setScalar(scale);
           model.root.position.set(-scale * (bounds.min.x + bounds.max.x) / 2, floor - scale * bounds.min.y, 0);
+          if (kind === 'sir-stretchalot') model.root.position.set(0,0,0);
           const sheet = document.createElement('canvas');
           sheet.width = tile * frames;
           sheet.height = tile;
@@ -115,6 +117,63 @@ async function _render() {
             if (frame === 0) save(kind);
           }
           save(kind + '-denied', sheet);
+          if (kind === 'mango') {
+            const { mangoPortraitPose } = await import('/mango');
+            for (const action of ['greeting', 'entrance']) {
+              ctx.clearRect(0, 0, sheet.width, sheet.height);
+              for (let frame = 0; frame < frames; frame++) {
+                const phase = frame / (frames - 1);
+                model.pose(0, phase);
+                mangoPortraitPose(model.root, phase, action === 'entrance');
+                renderer.render(scene, camera);
+                ctx.drawImage(renderer.domElement, frame * tile, 0);
+              }
+              save(kind + '-' + action, sheet);
+            }
+          }
+          if (model.hue) {
+            for (const mode of ['preview', 'unlock']) {
+              ctx.clearRect(0, 0, sheet.width, sheet.height);
+              for (let frame = 0; frame < frames; frame++) {
+                const phase = frame / (frames - 1);
+                model.hue.introduction(mode, phase);
+                renderer.render(scene, camera);
+                ctx.drawImage(renderer.domElement, frame * tile, 0);
+              }
+              save(kind + '-' + mode, sheet);
+            }
+          }
+          if (kind === 'sir-stretchalot') {
+            model.root.rotation.set(0,0,0);
+            const resolution = 240;
+            const count = 33;
+            renderer.setSize(resolution,resolution,false);
+            const poses = document.createElement('canvas');
+            poses.width = resolution * count;
+            poses.height = resolution;
+            const ink = poses.getContext('2d');
+            for (const gesture of ['greeting','unlock']) {
+              ink.clearRect(0,0,poses.width,poses.height);
+              for (let i = 0; i < count; i++) {
+                const phase = i/(count-1);
+                model.pose(Math.sin(Math.PI*phase),phase,gesture);
+                renderer.render(scene,camera);
+                ink.drawImage(renderer.domElement,i*resolution,0);
+              }
+              save(kind+'-'+gesture,poses);
+            }
+            renderer.setSize(tile,tile,false);
+          }
+          if (kind === 'sly') {
+            ctx.clearRect(0,0,sheet.width,sheet.height);
+            for (let frame=0;frame<frames;frame++) {
+              const phase=frame/(frames-1);
+              model.pose(Math.sin(Math.PI*phase),phase,'asker');
+              renderer.render(scene,camera);
+              ctx.drawImage(renderer.domElement,frame*tile,0);
+            }
+            save('sly-greeting',sheet);
+          }
         } else {
           renderer.render(scene, camera);
           result.push({ name: kind, data: renderer.domElement.toDataURL('image/webp', 0.96).split(',')[1] });
@@ -124,7 +183,7 @@ async function _render() {
       }
       renderer.dispose();
       return result;
-    }, platforms);
+    }, {platforms,only});
     const output = path.join(frontend, 'public/creatures', platforms ? 'platform' : '');
     await fs.mkdir(output, { recursive: true });
     for (const { name, data } of portraits) {

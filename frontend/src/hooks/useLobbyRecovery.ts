@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { invalidateGuestToken } from '@/lib/api';
-import { clearRoomMembership } from '@/lib/roomMembership';
 import type { WsStatus } from '@/hooks/useRoomSocket';
 
 // The server forgot the session (e.g. it restarted), so the token is useless.
@@ -40,7 +39,6 @@ export function useLobbyRecovery({
 
   useEffect(() => {
     if (phase !== 'recovering' || !roomCode) return;
-    clearRoomMembership(roomCode);
     invalidateGuestToken();
     retry();
     // Runs once per entry into 'recovering'; roomCode and retry are read at that moment.

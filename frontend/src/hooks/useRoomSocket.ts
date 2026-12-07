@@ -40,16 +40,20 @@
  *
  * @param options.roomCode 6-char room code to join.
  * @param options.sessionId Caller's backend identity (guest sessionId or
- * Supabase user id). Pass null to skip connecting.
+ * Supabase user id), when validated by HTTP.
  * @param options.bearerToken Auth token passed as ?token= query param.
  * Pass null to skip connecting (server will reject).
  * @param options.onKicked Optional callback fired once when the server
  * sends 'you-were-kicked' to this client.
  */
 
+import { BOT_DIFFICULTIES, type BotDifficulty } from '@/types/game';
 import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { addKickedRoom } from '@/lib/kickedRooms';
+import { loadGuestSession } from '@/lib/guestSession';
+import { getCachedToken } from '@/lib/backendSession';
+import { loadRoomMembership } from '@/lib/roomMembership';
 import { API_URL } from '@/lib/api';
 import { createReconnectingSocket, type ReconnectingSocket } from '@/lib/reconnectingSocket';
 
@@ -100,8 +104,7 @@ export interface UseRoomSocketOptions {
    * - guest: the sessionId returned by POST /api/auth/guest
    * - registered: the Supabase user UUID from session.user.id
    *
-   * Pass null while the session is still loading; the hook will not connect
-   * until a non-null value is provided.
+   * May be null when the cached bearer token still needs socket confirmation.
    */
   sessionId: string | null;
   /**
@@ -192,10 +195,15 @@ export interface UseRoomSocketResult {
    * 'in_progress', and broadcasts 'lobby-starting' to all connected clients.
    * No-ops silently when the socket is not OPEN.
    */
-  startGame: () => boolean;
+  startGame: (botDifficulty?: BotDifficulty) => boolean;
+  rematchBotDifficulty?: BotDifficulty;
+  changeRematchBotDifficulty: (difficulty: BotDifficulty) => boolean;
   memoryHintsEnabled: boolean;
   hintsSaving: boolean;
   changeMemoryHints: (enabled: boolean) => void;
+  voiceEnabled: boolean | null;
+  voiceSaving: boolean;
+  changeVoiceEnabled: (enabled: boolean) => void;
   /**
    * Countdown timer state set when the server broadcasts 'lobby-timer-started'.
    * Null until the first player joins; cleared when the game starts.
@@ -214,6 +222,7 @@ export interface UseRoomSocketResult {
    * Cleared when a new WebSocket connection is opened.
    */
   lastError: string | null;
+  lastErrorCode: string | undefined;
   /** Increments on every server error frame, including repeats of the same message. */
   errorSeq: number;
   /** Close code the server stopped the socket with. Null on every new connection and while not in 'error'. */
@@ -243,13 +252,16 @@ export function useRoomSocket({
 }: UseRoomSocketOptions): UseRoomSocketResult {
   const [wsStatus, setWsStatus] = useState<WsStatus>('idle');
   const [memoryHintsEnabled, setMemoryHintsEnabled] = useState(true);
+  const [rematchBotDifficulty, setRematchBotDifficulty] = useState<BotDifficulty>();
   const [hintsSaving, setHintsSaving] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean | null>(null);
+  const [voiceSaving, setVoiceSaving] = useState(false);
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [isKicked, setIsKicked] = useState(false);
   const [lobbyTimer, setLobbyTimer] = useState<LobbyTimerState | null>(null);
   const [lobbyStarting, setLobbyStarting] = useState(false);
-  const [lastError, setLastError] = useState<string | null>(null);
+  const [lastError, setLastError] = useState<{ message: string; code?: string } | null>(null);
   const [errorSeq, setErrorSeq] = useState(0);
   const [stopCode, setStopCode] = useState<number | null>(null);
   const [hostChangedEvent, setHostChangedEvent] = useState<HostChangedEvent | null>(null);
@@ -262,12 +274,15 @@ export function useRoomSocket({
   if (previousRoom.roomCode !== roomCode || previousRoom.sessionId !== sessionId || previousRoom.hasToken !== hasToken) {
     setPreviousRoom({ roomCode, sessionId, hasToken });
     // Keep the roster during reconnects to the same room.
-    if (roomCode && sessionId && hasToken) {
+    if (roomCode && hasToken) {
       setPlayers([]);
       setMyPlayerId(null);
       setIsKicked(false);
       setLobbyTimer(null);
       setLobbyStarting(false);
+      setRematchBotDifficulty(undefined);
+      setVoiceEnabled(null);
+      setVoiceSaving(false);
       setLastError(null);
       setStopCode(null);
       setHostChangedEvent(null);
@@ -291,11 +306,8 @@ export function useRoomSocket({
   });
 
   useEffect(() => {
-    // Don't connect until we have a room code, session ID, and bearer token.
-    // bearerToken is set one render after sessionId (via a useEffect in the
-    // page component), so guarding on it prevents a wasted WS attempt that
-    // the backend would reject with 4001 (Unauthorized).
-    if (!roomCode || !sessionId || !hasToken) return;
+    // A cached guest token can still authenticate when the HTTP session check times out.
+    if (!roomCode || !hasToken) return;
 
     // Build WebSocket URL.
     // The room WS server listens at /ws/room/<ROOMCODE>; the room code is
@@ -306,11 +318,16 @@ export function useRoomSocket({
     const roomUrl = `${wsBase}/ws/room/${roomCode.toUpperCase()}`;
 
     const failWith = (code: number, reason: string) => {
-      setLastError(reason || null);
+      setLastError(reason ? { message: reason } : null);
       setErrorSeq((n) => n + 1);
       setStopCode(code);
       setWsStatus('error');
     };
+
+    const membership = loadRoomMembership(roomCode);
+    const guest = sessionId && membership && membership.playerId !== sessionId ? loadGuestSession() : null;
+    const cachedGuest = guest && getCachedToken(guest.displayName, guest.sessionId);
+    let guestToken = cachedGuest !== tokenRef.current ? cachedGuest : null;
 
     const onMessage = (msg: Record<string, unknown>) => {
       switch (msg.type) {
@@ -325,15 +342,28 @@ export function useRoomSocket({
             setLastError(null);
           }
           break;
+        case 'voice_enabled_changed':
+          if (typeof msg.enabled === 'boolean') {
+            setVoiceEnabled(msg.enabled);
+            setVoiceSaving(false);
+            setLastError(null);
+          }
+          break;
+        case 'rematch_bot_difficulty_changed': {
+          const difficulty = BOT_DIFFICULTIES.find(mode => mode === msg.botDifficulty);
+          if (difficulty) setRematchBotDifficulty(difficulty);
+          break;
+        }
         case 'connected': {
+          setRematchBotDifficulty(BOT_DIFFICULTIES.find(mode => mode === msg.botDifficulty));
           setMemoryHintsEnabled(msg.memoryHintsEnabled !== false);
           setHintsSaving(false);
-          const serverPlayerId =
-            (msg.userId as string | undefined) ??
-            (msg.playerId as string | undefined);
-          if (serverPlayerId) {
-            setMyPlayerId(serverPlayerId);
-          }
+          setVoiceEnabled(typeof msg.voiceEnabled === 'boolean' ? msg.voiceEnabled : null);
+          setVoiceSaving(false);
+          const serverPlayerId = msg.userId ?? msg.playerId;
+          if (typeof serverPlayerId !== 'string' || !serverPlayerId) break;
+          guestToken = null;
+          setMyPlayerId(serverPlayerId);
           // The server attaches its message handler right after sending this, so earlier sends would be lost.
           socket.confirm();
           // The room WS server joins the player automatically on connection;
@@ -468,9 +498,10 @@ export function useRoomSocket({
         // e.g. "Only the host can start the game", "Team X is full", etc.
         case 'error': {
           setHintsSaving(false);
+          setVoiceSaving(false);
           const errMessage = msg.message as string | undefined;
           if (typeof errMessage === 'string') {
-            setLastError(errMessage);
+            setLastError({ message: errMessage, code: typeof msg.code === 'string' ? msg.code : undefined });
             setErrorSeq((n) => n + 1);
           }
           break;
@@ -501,7 +532,9 @@ export function useRoomSocket({
 
     // The helper reconnects on its own, including after a socket that went silent without a close.
     const socket = createReconnectingSocket({
-      getUrl: () => `${roomUrl}?token=${encodeURIComponent(tokenRef.current ?? '')}`,
+      kind: 'lobby',
+      getUrl: () => `${roomUrl}?token=${encodeURIComponent(tokenRef.current ?? '')}${guestToken ? '&resumeGuest=1' : ''}`,
+      getInitialMessage: () => guestToken ? { guestToken } : null,
       onMessage,
       onStatus: (status, stop) => {
         if (status === 'error' && stop) failWith(stop.code, stop.reason);
@@ -564,8 +597,8 @@ export function useRoomSocket({
    * with the final seat list to all connected clients.
    * No-ops silently when the socket is not OPEN.
    */
-  const startGame = useCallback((): boolean => {
-    return socketRef.current?.send({ type: 'start_game' }) ?? false;
+  const startGame = useCallback((botDifficulty?: BotDifficulty): boolean => {
+    return socketRef.current?.send({ type: 'start_game', botDifficulty }) ?? false;
   }, []);
 
   return {
@@ -574,6 +607,11 @@ export function useRoomSocket({
     hintsSaving,
     changeMemoryHints(enabled) {
       if (socketRef.current?.send({ type: 'set_memory_hints', enabled })) setHintsSaving(true);
+    },
+    voiceEnabled,
+    voiceSaving,
+    changeVoiceEnabled(enabled) {
+      if (voiceEnabled !== null && socketRef.current?.send({ type: 'set_voice_enabled', enabled })) setVoiceSaving(true);
     },
     players,
     myPlayerId,
@@ -584,9 +622,16 @@ export function useRoomSocket({
     setAvatar,
     emit,
     startGame,
+    rematchBotDifficulty,
+    changeRematchBotDifficulty(difficulty) {
+      const sent = socketRef.current?.send({ type: 'set_rematch_bot_difficulty', botDifficulty: difficulty }) ?? false;
+      if (sent) setRematchBotDifficulty(difficulty);
+      return sent;
+    },
     lobbyTimer,
     lobbyStarting,
-    lastError,
+    lastError: lastError?.message ?? null,
+    lastErrorCode: lastError?.code,
     errorSeq,
     stopCode,
     hostChangedEvent,

@@ -1,18 +1,6 @@
 import { t } from '@/lib/i18n';
 import React from 'react';
 
-interface StartPanelState {
-  isSpectator: boolean;
-  amIHost: boolean;
-  isCancelled: boolean;
-  isMatchmaking: boolean;
-}
-
-// The server seats a spectate-page browser as a player and can flag it host, so the host flag wins.
-export function showStartPanel({ isSpectator, amIHost, isCancelled, isMatchmaking }: StartPanelState): boolean {
-  return !isCancelled && !isMatchmaking && (!isSpectator || amIHost);
-}
-
 interface LobbyStartControlProps {
   isHost: boolean;
   hostName: string | null;

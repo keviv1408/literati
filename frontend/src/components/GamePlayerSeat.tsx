@@ -20,11 +20,7 @@ import { i18n, t } from '@/lib/i18n';
  * an initials circle deterministically coloured by display name.
  * - **Name**: plain text for humans; `<BotBadge>` widget for bots.
  * - **"You" pill**: appears when `player.playerId === myPlayerId`.
- * - **Active-turn glow**: outer container receives `animate-seat-glow`
- * (amber box-shadow keyframe from `globals.css`) + an inset amber ring
- * when it is this player's turn. Both effects are removed the moment
- * `currentTurnPlayerId` (or `isActiveTurn`) no longer matches, i.e.
- * as soon as the player takes an action and the server advances the turn.
+ * - **Seat glow**: gold for the current turn, ice blue for the player being asked.
  * - **Card count badge**: small circle showing remaining hand size.
  * - **Team colour**: border and background tinted coral (T1) or violet (T2).
  *
@@ -83,8 +79,7 @@ export interface GamePlayerSeatProps {
 
   /**
    * The player ID whose turn it currently is.
-   * When it matches `player.playerId`, the seat-glow animation and a pulsing
-   * amber ring are applied; the seat also scales up slightly to draw attention.
+   * The current player's seat scales up and gets an amber ring.
    */
   currentTurnPlayerId: string | null;
 
@@ -118,12 +113,6 @@ export interface GamePlayerSeatProps {
    */
   onHighlightClick?: () => void;
 
-  /**
-   * Click handler that fires regardless of highlight state.
-   * Used for god-mode seat inspection in the spectator view, where all seats
-   * should be tappable without requiring them to be highlighted first.
-   */
-  onDirectClick?: () => void;
 
   /**
    * When true, this seat is an eligible ask target for the currently selected
@@ -175,7 +164,6 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
   isAsked = false,
   isHighlighted = false,
   onHighlightClick,
-  onDirectClick,
   isAskTargetable = false,
   onAskTargetClick,
   declarationRevealCards = null,
@@ -242,12 +230,10 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
   ].filter((status): status is string => Boolean(status));
   const statusList = new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'unit' }).format(seatStatuses);
 
-  // Clickable when the seat is either a post-declaration target, an ask target, or a direct-click target (god mode).
   const isHighlightClickable = isHighlighted && Boolean(onHighlightClick) && !isEliminated;
   const isAskClickable = isAskTargetable && Boolean(onAskTargetClick) && !isEliminated;
-  const isDirectClickable = Boolean(onDirectClick) && !isEliminated;
-  const isClickable = isHighlightClickable || isAskClickable || isDirectClickable;
-  const handleClick = isAskClickable ? onAskTargetClick : isHighlightClickable ? onHighlightClick : onDirectClick;
+  const isClickable = isHighlightClickable || isAskClickable;
+  const handleClick = isAskClickable ? onAskTargetClick : onHighlightClick;
 
   // AC 55: on mobile, avatar upgrades to 'md' (40 px) so the seat card itself
   // comfortably clears the 44 px minimum tap-target height. On desktop the
@@ -265,7 +251,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
         'transition-transform duration-100 transition-colors duration-200',
         // Eliminated players are visually dimmed and cannot act
         isEliminated ? 'opacity-50 grayscale pointer-events-none' : '',
-        showGlow ? 'animate-seat-glow scale-110 z-10 ring-[3px] ring-[rgb(var(--seat-glow-rgb))] ring-offset-2 ring-offset-slate-950' : '',
+        showGlow ? 'animate-seat-glow scale-110 z-10' : '',
         // eligible-for-turn highlight (cyan ring, raised z-index)
         isHighlighted && !isEliminated ? 'ring-2 ring-teal-400/90 ring-offset-1 ring-offset-slate-950 z-10' : '',
         isAskTargetable && !isEliminated ? 'ring-2 ring-cyan-400/90 ring-offset-1 ring-offset-slate-950 z-10' : '',
@@ -304,7 +290,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
     >
       {showGlow && (
         <span
-          className={`absolute inset-0 rounded-xl border-2 animate-pulse motion-reduce:animate-none pointer-events-none ${isAsked ? 'border-sky-300' : 'border-amber-300'}`}
+          className="seat-signal-ring"
           aria-hidden="true"
           data-testid={isAsked ? 'asked-ring' : 'turn-ring'}
         />

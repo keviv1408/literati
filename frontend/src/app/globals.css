@@ -60,11 +60,97 @@
   background: var(--felt-backdrop);
 }
 
+.button-face {
+  position: relative;
+  --edge: color-mix(in srgb, var(--button-light, var(--color-sage)) 46%, var(--color-felt-inset));
+  --halo: color-mix(in srgb, var(--button-light, var(--color-sage)) 30%, transparent);
+}
+
+button:enabled:not([aria-checked="false"]) > .button-face,
+input:enabled:checked + .button-face {
+  box-shadow: inset 0 1px rgb(255 250 225 / .35), 0 3px var(--edge), 0 4px 8px var(--halo);
+}
+
+.button-face::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, #fff8de55 48%, #fff8de22 52%, transparent 60%) 100% 0 / 260% 100%;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button-face {
+    translate: 0 var(--face-lift, 0px);
+    transition: translate 130ms ease-out, background-color 130ms ease-out, box-shadow 130ms ease-out;
+  }
+  @keyframes button-glint {
+    0% { opacity: 0; background-position-x: 100%; }
+    35% { opacity: 1; }
+    100% { opacity: 0; background-position-x: 0%; }
+  }
+}
+
+@media (hover: hover) {
+  button:enabled:hover > .button-face,
+  input:enabled:hover + .button-face {
+    --face-lift: -2px;
+    box-shadow: inset 0 1px rgb(255 250 225 / .5), 0 5px var(--edge), 0 5px 13px var(--halo);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button:enabled:hover > .button-face::before,
+    input:enabled:hover + .button-face::before { animation: button-glint 360ms ease-out; }
+  }
+}
+
+button:enabled:active > .button-face,
+input:enabled:active + .button-face {
+  --face-lift: 2px;
+  box-shadow: inset 0 1px rgb(255 250 225 / .2), 0 1px var(--edge), 0 1px 5px var(--halo);
+}
+
+.settings-disclosure {
+  width: 100%;
+  margin-block: .5rem;
+  padding: .25rem .75rem;
+  border: 1px solid #57786880;
+  border-radius: 1rem;
+  color: var(--color-paper);
+  background: #122f28;
+  text-align: start;
+}
+
+.settings-disclosure > summary {
+  padding-block: .75rem;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.settings-disclosure > summary::marker {
+  color: var(--color-gold);
+}
+
+.settings-disclosure > summary:focus-visible,
+.settings-disclosure button:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+html[data-language-pending] {
+  background: var(--color-felt) url('/icons/high-diamond.svg') center / 3rem no-repeat fixed;
+}
+
+html[data-language-pending] body {
+  visibility: hidden;
 }
 
 body {
@@ -95,25 +181,10 @@ body:has([role="dialog"]) {
   overflow: hidden;
 }
 
-/* ── Active-turn seat glow / ring pulse ── */
-@keyframes seat-glow {
-  0%, 100% {
-    box-shadow:
-      0 0 0 3px rgb(var(--seat-glow-rgb) / 0.70),
-      0 0 14px 4px rgb(var(--seat-glow-rgb) / 0.28),
-      inset 0 0 10px rgb(var(--seat-glow-rgb) / 0.12);
-  }
-  50% {
-    box-shadow:
-      0 0 0 3px rgb(var(--seat-glow-rgb) / 0.85),
-      0 0 28px 10px rgb(var(--seat-glow-rgb) / 0.45),
-      inset 0 0 18px rgb(var(--seat-glow-rgb) / 0.22);
-  }
-}
-
 .animate-seat-glow {
-  --seat-glow-rgb: 251 191 36;
-  animation: seat-glow 1.2s ease-in-out infinite;
+  --seat-glow-rgb: 255 202 100;
+  box-shadow: 0 0 0 2px rgb(var(--seat-glow-rgb)),
+    0 3px 14px rgb(var(--seat-glow-rgb) / .42);
 }
 
 .opening-deal {
@@ -179,6 +250,21 @@ body:has([role="dialog"]) {
 .animate-card-flight-table[data-retrieving],
 .animate-card-flight-table[data-retrieving] .card-flight-face { animation: none; }
 .animate-card-flight-table[data-retrieving]::before { content: none; }
+
+.game-table-space:has(.speech-avatar[data-creature='mango'][data-retrieving]) [data-placement='above'] { translate: 0 -0.6rem; }
+.game-table-space:has(.speech-avatar[data-creature='mango'][data-retrieving]) [data-placement='below'] { translate: 0 0.6rem; }
+
+.animate-card-flight-table[data-retrieving='mango'] { transform-style: preserve-3d; }
+.animate-card-flight-table[data-retrieving='mango'] .card-flight-face,
+.animate-card-flight-table[data-retrieving='mango']::after { backface-visibility: hidden; }
+.animate-card-flight-table[data-retrieving='mango']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 8% / 5.33%;
+  background: #223858 var(--flight-back) center / cover;
+  transform: rotateX(180deg);
+}
 
 .animate-card-flight-table {
   animation: transfer-to-seat 2s cubic-bezier(.38, 0, .26, 1) both;

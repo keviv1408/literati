@@ -17,7 +17,7 @@
  *   tiebreakerWinner — 1 | 2 | null (non-null when 4-4 tie was broken by high_d)
  *   scores           — { team1: number; team2: number }
  *   declaredSuits    — array of DeclaredSuit from the final game state
- *   myTeamId         — local player's team (null for spectators)
+ *   myTeamId         — local player's team (null until the team is known)
  *   players          — array of GamePlayer from the final game state (for stats table)
  *   variant          — card-removal variant label string (optional, for display)
  *   roomCode         — room code string (optional, shown as subtitle)
@@ -110,11 +110,12 @@ export interface PlayerDeclarationStats {
 
 export interface GameOverScreenProps {
   children?: React.ReactNode;
+  matchDurationMs?: number | null;
   winner: 1 | 2 | null;
   tiebreakerWinner: 1 | 2 | null;
   scores: { team1: number; team2: number };
   declaredSuits: DeclaredSuit[];
-  /** null = spectator; undefined = not yet known */
+  /** The local team may still be unknown at game end. */
   myTeamId?: 1 | 2 | null;
   /** Optional exact local-player id for row highlighting. */
   myPlayerId?: string | null;
@@ -211,6 +212,7 @@ export function computePlayerStats(
 
 export default function GameOverScreen({
   children,
+  matchDurationMs,
   winner,
   tiebreakerWinner,
   scores,
@@ -275,6 +277,7 @@ export default function GameOverScreen({
     return result;
   }, [playerSummaries, players]);
 
+  const seconds = matchDurationMs == null ? null : Math.floor(matchDurationMs / 1000);
   const tiedAtFour = scores.team1 === 4 && scores.team2 === 4;
   const winningTeam = tiedAtFour ? tiebreakerWinner ?? winner ?? declaredMap.get(TIEBREAKER_HALF_SUIT) ?? null : winner;
   const onHighDiamonds = tiedAtFour && winningTeam !== null;
@@ -303,6 +306,20 @@ export default function GameOverScreen({
           ) : t('results.tie')}
         </h1>
       </section>
+
+      {seconds != null && (
+        <dl className="flex w-full max-w-xl flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl border border-gold/70 bg-felt-panel px-5 py-3 text-paper">
+          <dt className="flex items-center gap-2 text-sm font-semibold">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className="text-gold">
+              <circle cx="12" cy="13" r="8" /><path d="M12 8v5l3 2M10 2h4m-2 0v3" />
+            </svg>
+            {t('results.matchDurationLabel')}
+          </dt>
+          <dd className="text-2xl font-bold tabular-nums text-gold">
+            <time dateTime={`PT${seconds}S`}>{t('results.matchDuration', { minutes: Math.floor(seconds / 60), seconds: seconds % 60 })}</time>
+          </dd>
+        </dl>
+      )}
 
       {/* ── Final score ────────────────────────────────────────────────────── */}
       <section

@@ -9,10 +9,11 @@ import AskDeniedAnimation from '../AskDeniedAnimation';
 
 const DENIED_SHAKE_MS = 1250;
 
-export default function TableCardTransfer({ flight, denial, onComplete }: {
+export default function TableCardTransfer({ flight, denial, onComplete, onReady }: {
   flight: CardFlightState | null;
   denial?: AskDeniedCueState | null;
   onComplete: () => void;
+  onReady?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -20,10 +21,14 @@ export default function TableCardTransfer({ flight, denial, onComplete }: {
   const sceneRef = useRef<ReturnType<typeof createRetrievalScene>>(null);
   const activeSceneFlight = useRef<CardFlightState | null>(null);
   const finish = useEffectEvent(onComplete);
+  const ready = useEffectEvent(() => onReady?.());
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !window.WebGL2RenderingContext || !window.ResizeObserver) return;
+    if (!canvas || !window.WebGL2RenderingContext || !window.ResizeObserver) {
+      ready();
+      return;
+    }
     let cancelled = false;
     import('./retrievalScene').then(({ createRetrievalScene }) => {
       if (cancelled) return;
@@ -34,8 +39,9 @@ export default function TableCardTransfer({ flight, denial, onComplete }: {
         sceneRef.current = scene;
         scene?.warm(new Set(Array.from(avatars, avatar => avatar.dataset.creature).filter(isCreatureKind)));
       }
+      ready();
     }).catch(() => {
-      // The normal card transfer also works when graphics are unavailable.
+      if (!cancelled) ready();
     });
     return () => {
       cancelled = true;

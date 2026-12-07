@@ -5,6 +5,10 @@ import {
 import { createCreature } from './models';
 import type { CreatureKind } from './kind';
 import type { Reaction } from './geometry';
+import { mangoMotion } from './mango';
+import { agentHueMotion } from './agentHue';
+import { stretchalotMotion } from './sirStretchalot';
+import { slyMotion } from './sly';
 import { createPickupMotion } from './pickup';
 import { createRetrievalLimb } from './retrievalLimb';
 
@@ -23,14 +27,14 @@ function _ease(t: number, start: number, end: number) {
 
 function _createActor(kind: CreatureKind) {
   const creature = createCreature(kind);
-  const limbs = kind === 'frog' ? [createRetrievalLimb('tongue')]
+  const limbs = (kind === 'frog' || kind === 'agent-hue') ? [createRetrievalLimb('tongue')]
     : kind === 'octopus' ? [createRetrievalLimb('arm'), createRetrievalLimb('arm')] : [];
   const idleArms = ['retrieval-arm-left', 'retrieval-arm-right'].map(name => creature.root.getObjectByName(name));
   const group = new Group();
   const effects = new Group();
   group.add(effects, creature.root, ...limbs.map(limb => limb.group));
   return {
-    group, effects, creature, limbs, idleArms,
+    group, effects, creature, limbs, idleArms, alternate: false,
     dispose() {
       const geometries = new Set<Mesh['geometry']>();
       const materials = new Set<Material>();
@@ -54,6 +58,14 @@ function _createMotion(args: RetrievalArgs, actor: ReturnType<typeof _createActo
   const frog = kind === 'frog';
   const start = new Vector2(home.x, -home.y);
   const end = new Vector2(source.x, -source.y);
+  if (kind === 'mango') return mangoMotion(root, start, end, home.size, card, width, height, actor.effects);
+  if (kind === 'agent-hue') {
+    const motion = agentHueMotion(root, actor.creature.hue!, actor.limbs[0], start, end, home.size, card, actor.alternate);
+    actor.alternate = !actor.alternate;
+    return motion;
+  }
+  if (kind === 'sir-stretchalot') return stretchalotMotion(root, start, end, home.size, card, width, height);
+  if (kind === 'sly') return slyMotion(root,actor.creature.pose,start,end,home.size,card);
   if (kind !== 'frog' && kind !== 'octopus' && kind !== 'butterfly') {
     return createPickupMotion(kind, start, end, home.size, root, actor.creature.pose, actor.effects, card);
   }

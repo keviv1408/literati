@@ -18,6 +18,7 @@
  *   6. Successful ask_card: turn stays with asker (regression guard)
  */
 
+const { startGameJournal } = require('../game/gameJournal');
 const http      = require('http');
 const express   = require('express');
 const WebSocket = require('ws');
@@ -25,7 +26,6 @@ const WebSocket = require('ws');
 // ── Test constants ──────────────────────────────────────────────────────────
 
 const ROOM_CODE     = 'FLTST1';
-const SPECTATOR_HEX = 'CCDDEEFF00112233445566778899AABB';
 
 // ── Supabase mock factory ───────────────────────────────────────────────────
 
@@ -85,7 +85,6 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
   // ── beforeAll ──────────────────────────────────────────────────────────────
 
   beforeAll((done) => {
-    jest.resetModules();
 
     mockSupabase = buildSupabaseMock();
     const { _setSupabaseClient } = require('../db/supabase');
@@ -184,9 +183,9 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       gameSocketServer.cancelBotTimer(ROOM_CODE);
     }
     if (gameSocketServer._cancelReconnectWindow) {
-      gameSocketServer._cancelReconnectWindow(p1Id);
-      gameSocketServer._cancelReconnectWindow(p2Id);
-      gameSocketServer._cancelReconnectWindow(p3Id);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p1Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p2Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p3Id}`);
     }
     // Nuke the entire map: handles any window created after per-player cancels.
     if (gameSocketServer._clearAllReconnectWindows) {
@@ -216,6 +215,7 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
     gs.winner              = null;
     gs.tiebreakerWinner    = null;
     gs.moveHistory         = [];
+    startGameJournal(gs, gs.roomId);
     gs.declaredSuits       = new Map();
 
     // Reset isBot to original values now that close events have been drained.
@@ -249,9 +249,9 @@ describe('AC 18 — Failed card request passes turn to the specific player who w
       gameSocketServer.cancelBotTimer(ROOM_CODE);
     }
     if (gameSocketServer._cancelReconnectWindow) {
-      gameSocketServer._cancelReconnectWindow(p1Id);
-      gameSocketServer._cancelReconnectWindow(p2Id);
-      gameSocketServer._cancelReconnectWindow(p3Id);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p1Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p2Id}`);
+      gameSocketServer._cancelReconnectWindow(`${ROOM_CODE}:${p3Id}`);
     }
     if (disconnectStore) {
       disconnectStore.cancelDisconnectTimer(ROOM_CODE, p1Id);

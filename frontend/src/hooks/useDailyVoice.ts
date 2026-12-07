@@ -6,11 +6,9 @@ import { playerError } from '@/lib/playerError';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DailyCall,
-  DailyEventObject,
   DailyParticipant,
   DailyParticipantsObject,
 } from '@daily-co/daily-js';
-import { useGuest } from '@/contexts/GuestContext';
 import { joinRoomVoice } from '@/lib/api';
 
 export interface VoiceParticipantState {
@@ -34,7 +32,7 @@ interface UseDailyVoiceOptions {
   roomCode: string | null;
   bearerToken: string | null;
   isGuest: boolean;
-  canJoin?: boolean;
+  canJoin: boolean;
 }
 
 export interface UseDailyVoiceReturn {
@@ -55,11 +53,11 @@ export interface UseDailyVoiceReturn {
   getSeatState: (playerId: string | null | undefined) => VoiceSeatState | null;
 }
 
-function getPlayerId(participant: DailyParticipant): string {
+function _getPlayerId(participant: DailyParticipant): string {
   return String(participant.user_id || participant.session_id || '').trim();
 }
 
-function getAudioTrack(participant: DailyParticipant): MediaStreamTrack | null {
+function _getAudioTrack(participant: DailyParticipant): MediaStreamTrack | null {
   return (
     participant.tracks?.audio?.persistentTrack ||
     participant.tracks?.audio?.track ||
@@ -68,12 +66,9 @@ function getAudioTrack(participant: DailyParticipant): MediaStreamTrack | null {
   );
 }
 
-function isParticipantMuted(participant: DailyParticipant): boolean {
-  return participant.tracks?.audio?.state !== 'playable';
-}
-
-function normalizeParticipants(
-  participantsObject: DailyParticipantsObject | undefined | null
+function _normalizeParticipants(
+  participantsObject: DailyParticipantsObject | undefined | null,
+  localMicEnabled: boolean,
 ): Record<string, VoiceParticipantState> {
   const next: Record<string, VoiceParticipantState> = {};
 
@@ -82,7 +77,7 @@ function normalizeParticipants(
   for (const participant of Object.values(participantsObject)) {
     if (!participant) continue;
 
-    const playerId = getPlayerId(participant);
+    const playerId = _getPlayerId(participant);
     if (!playerId) continue;
 
     next[playerId] = {
@@ -91,232 +86,188 @@ function normalizeParticipants(
       get displayName() { return participant.user_name || t('shared.player'); },
       local: Boolean(participant.local),
       connected: true,
-      muted: isParticipantMuted(participant),
-      audioTrack: getAudioTrack(participant),
+      muted: participant.local ? !localMicEnabled : participant.tracks?.audio?.state !== 'playable',
+      audioTrack: _getAudioTrack(participant),
     };
   }
 
   return next;
 }
 
+// Daily allows one call object per window, even across game-page mounts.
+let _destroyingCall = Promise.resolve();
+
 export function useDailyVoice({
   roomCode,
   bearerToken,
   isGuest,
-  canJoin = true,
+  canJoin,
 }: UseDailyVoiceOptions): UseDailyVoiceReturn {
-  const { guestSession } = useGuest();
+  const eligible = Boolean(roomCode && bearerToken && !isGuest && canJoin);
+  const session = useRef<AbortController | null>(null);
   const callObjectRef = useRef<DailyCall | null>(null);
+  const microphoneRef = useRef<{ track: MediaStreamTrack; enabled: boolean } | null>(null);
   const [participants, setParticipants] = useState<Record<string, VoiceParticipantState>>({});
   const [activeSpeakerSessionId, setActiveSpeakerSessionId] = useState<string | null>(null);
-  const [isJoined, setIsJoined] = useState(false);
-  const [isJoining, setIsJoining] = useState(false);
-  const [isLeaving, setIsLeaving] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'joining' | 'joined' | 'leaving'>('idle');
   const [isMicOn, setIsMicOn] = useState(false);
   const [error, setError] = useLocalizedMessage();
 
-  const clearVoiceState = useCallback(() => {
+  const endCall = useCallback(async () => {
+    if (!session.current) return;
+    session.current.abort();
+    session.current = null;
+    microphoneRef.current = null;
+    const call = callObjectRef.current;
+    callObjectRef.current = null;
     setParticipants({});
     setActiveSpeakerSessionId(null);
-    setIsJoined(false);
-    setIsJoining(false);
-    setIsLeaving(false);
     setIsMicOn(false);
+    if (call) {
+      setStatus('leaving');
+      _destroyingCall = call.destroy().catch(() => {});
+      await _destroyingCall;
+    }
+    if (!session.current) setStatus('idle');
   }, []);
-
-  const syncParticipants = useCallback((participantsObject?: DailyParticipantsObject | null) => {
-    const source = participantsObject || callObjectRef.current?.participants();
-    const next = normalizeParticipants(source);
-    const localParticipant = Object.values(next).find((participant) => participant.local);
-
-    setParticipants(next);
-    setIsMicOn(Boolean(localParticipant && !localParticipant.muted));
-  }, []);
-
-  const ensureCallObject = useCallback(async () => {
-    if (callObjectRef.current) return callObjectRef.current;
-
-    const DailyIframe = (await import('@daily-co/daily-js')).default;
-    const callObject = DailyIframe.createCallObject({
-      activeSpeakerMode: true,
-      subscribeToTracksAutomatically: true,
-      startAudioOff: true,
-      startVideoOff: true,
-      audioSource: true,
-      videoSource: false,
-    });
-
-    callObject.on('joined-meeting', (event: DailyEventObject<'joined-meeting'>) => {
-      setError(null);
-      setIsJoined(true);
-      setIsJoining(false);
-      setIsLeaving(false);
-      syncParticipants(event.participants);
-    });
-
-    callObject.on('left-meeting', () => {
-      clearVoiceState();
-    });
-
-    callObject.on('participant-joined', () => {
-      syncParticipants();
-    });
-
-    callObject.on('participant-updated', () => {
-      syncParticipants();
-    });
-
-    callObject.on('participant-left', () => {
-      syncParticipants();
-    });
-
-    callObject.on('active-speaker-change', (event: DailyEventObject<'active-speaker-change'>) => {
-      setActiveSpeakerSessionId(event.activeSpeaker?.peerId ?? null);
-    });
-
-    callObject.on('error', (event: DailyEventObject<'error'>) => {
-      setError(() => playerError(event.errorMsg, 'voice.unavailable'));
-      clearVoiceState();
-    });
-
-    callObject.on('nonfatal-error', (event: DailyEventObject<'nonfatal-error'>) => {
-      setError(() => playerError(event.errorMsg, 'voice.unavailable'));
-    });
-
-    callObjectRef.current = callObject;
-    return callObject;
-  }, [clearVoiceState, syncParticipants, setError]);
 
   const joinVoice = useCallback(async () => {
-    if (isJoining || isJoined) return;
-
-    if (!roomCode || !bearerToken) {
-      setError(() => t('voice.credentialsMissing'));
+    if (session.current) return;
+    if (!eligible || !roomCode || !bearerToken) {
+      setError(() => t(isGuest ? 'voice.guestHint' : 'voice.seatRequired'));
       return;
     }
 
-    if (!canJoin) {
-      setError(() => t('voice.seatRequired'));
-      return;
-    }
-
+    const attempt = new AbortController();
+    session.current = attempt;
     setError(null);
-    setIsJoining(true);
+    setStatus('joining');
 
+    const microphoneFailed = () => {
+      if (attempt.signal.aborted) return;
+      setError(() => t('voice.microphoneUnavailable'));
+      void endCall();
+    };
     try {
-      const callObject = await ensureCallObject();
-      const voiceSession = await joinRoomVoice(
-        roomCode,
-        bearerToken,
-        isGuest && guestSession
-          ? { displayName: guestSession.displayName, recoveryKey: guestSession.sessionId }
-          : undefined,
-      );
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      } catch {
+        microphoneFailed();
+        return;
+      }
+      const stopMicrophone = () => stream.getTracks().forEach(track => track.stop());
+      if (attempt.signal.aborted) {
+        stopMicrophone();
+        return;
+      }
+      attempt.signal.addEventListener('abort', stopMicrophone, { once: true });
+      const [microphone] = stream.getAudioTracks();
+      if (!microphone || microphone.readyState === 'ended') {
+        microphoneFailed();
+        return;
+      }
+      const input = { track: microphone, enabled: true };
+      microphoneRef.current = input;
+      microphone.addEventListener('ended', microphoneFailed, { once: true, signal: attempt.signal });
+      const { default: Daily } = await import('@daily-co/daily-js');
+      await _destroyingCall;
+      if (attempt.signal.aborted) return;
 
-      await callObject.join({
-        url: voiceSession.roomUrl,
-        token: voiceSession.meetingToken,
+      const call = Daily.createCallObject({
         activeSpeakerMode: true,
-        subscribeToTracksAutomatically: true,
-        startAudioOff: true,
-        startVideoOff: true,
-        audioSource: true,
+        audioSource: microphone,
         videoSource: false,
+        startAudioOff: false,
+        startVideoOff: true,
+      });
+      callObjectRef.current = call;
+      const sync = () => {
+        if (attempt.signal.aborted) return;
+        const source = call.participants();
+        const audio = source.local?.tracks.audio;
+        if (audio?.state === 'blocked') {
+          microphoneFailed();
+          return;
+        }
+        if (audio?.off?.byRemoteRequest || audio?.off?.byCanSendPermission) input.enabled = false;
+        // A delayed SDK update must preserve the latest choice on the caller-owned track.
+        input.track.enabled = input.enabled;
+        setIsMicOn(input.enabled);
+        setParticipants(_normalizeParticipants(source, input.enabled));
+      };
+      call.on('participant-joined', sync);
+      call.on('participant-updated', sync);
+      call.on('participant-left', sync);
+      call.on('active-speaker-change', event => {
+        if (!attempt.signal.aborted) setActiveSpeakerSessionId(event.activeSpeaker?.peerId ?? null);
+      });
+      call.on('camera-error', event => {
+        if (event.errorMsg.audioOk !== true) microphoneFailed();
+      });
+      call.on('left-meeting', () => {
+        if (!attempt.signal.aborted) void endCall();
+      });
+      call.on('error', event => {
+        if (attempt.signal.aborted) return;
+        setError(() => playerError(event.errorMsg, 'voice.unavailable'));
+        void endCall();
+      });
+      call.on('nonfatal-error', event => {
+        if (!attempt.signal.aborted) setError(() => playerError(event.errorMsg, 'voice.unavailable'));
       });
 
-      callObject.setLocalAudio(false);
-      syncParticipants();
-    } catch (joinError) {
-      clearVoiceState();
-
-      setError(() => playerError(joinError, 'voice.unavailable'));
+      const credentials = await joinRoomVoice(roomCode, bearerToken, attempt.signal);
+      if (attempt.signal.aborted) return;
+      await call.join({ url: credentials.roomUrl, token: credentials.meetingToken });
+      if (attempt.signal.aborted) return;
+      if (call.participants().local?.tracks.audio.state === 'off') input.enabled = false;
+      sync();
+      if (!attempt.signal.aborted) setStatus('joined');
+    } catch (cause) {
+      if (attempt.signal.aborted) return;
+      setError(() => cause instanceof Error && cause.name === 'NotAllowedError'
+        ? t('voice.microphoneUnavailable') : playerError(cause, 'voice.unavailable'));
+      await endCall();
     }
-  }, [
-    bearerToken,
-    canJoin,
-    clearVoiceState,
-    ensureCallObject,
-    guestSession,
-    isGuest,
-    isJoined,
-    isJoining,
-    roomCode,
-    setError,
-    syncParticipants,
-  ]);
+  }, [eligible, roomCode, bearerToken, isGuest, endCall, setError]);
 
-  const leaveVoice = useCallback(async () => {
-    const callObject = callObjectRef.current;
-
-    if (!callObject) {
-      clearVoiceState();
-      return;
-    }
-
+  const leaveVoice = useCallback(() => {
     setError(null);
-    setIsLeaving(true);
-
-    try {
-      await callObject.leave();
-    } catch {
-      // Ignore leave failures; gameplay should continue either way.
-    } finally {
-      clearVoiceState();
-    }
-  }, [clearVoiceState, setError]);
+    return endCall();
+  }, [endCall, setError]);
 
   const toggleMic = useCallback(() => {
-    const callObject = callObjectRef.current;
-    if (!callObject || !isJoined) return;
-
+    const call = callObjectRef.current;
+    const input = microphoneRef.current;
+    if (!call || !input || status !== 'joined') return;
+    if (input.track.readyState === 'ended') {
+      setError(() => t('voice.microphoneUnavailable'));
+      void endCall();
+      return;
+    }
     setError(null);
-
-    const nextMicState = !callObject.localAudio();
-    callObject.setLocalAudio(nextMicState);
-    setIsMicOn(nextMicState);
-
-    setParticipants((currentParticipants) => {
-      const localParticipant = Object.values(currentParticipants).find(
-        (participant) => participant.local,
-      );
-
-      if (!localParticipant) return currentParticipants;
-
-      return {
-        ...currentParticipants,
-        [localParticipant.playerId]: {
-          ...localParticipant,
-          muted: !nextMicState,
-        },
-      };
-    });
-  }, [isJoined, setError]);
+    input.enabled = !input.enabled;
+    input.track.enabled = input.enabled;
+    try {
+      call.setLocalAudio(input.enabled);
+      setIsMicOn(input.enabled);
+      setParticipants(_normalizeParticipants(call.participants(), input.enabled));
+    } catch {
+      setError(() => t('voice.microphoneUnavailable'));
+      void endCall();
+    }
+  }, [status, setError, endCall]);
 
   useEffect(() => {
+    const disconnect = () => { void endCall(); };
+    window.addEventListener('pagehide', disconnect);
     return () => {
-      const callObject = callObjectRef.current;
-      callObjectRef.current = null;
-
-      if (!callObject) return;
-
-      clearVoiceState();
-
-      Promise.resolve().then(async () => {
-        try {
-          if (!callObject.isDestroyed()) {
-            try {
-              await callObject.leave();
-            } catch {
-              // Best-effort cleanup only.
-            }
-            await callObject.destroy();
-          }
-        } catch {
-          // Ignore cleanup failures during navigation.
-        }
-      });
+      window.removeEventListener('pagehide', disconnect);
+      disconnect();
+      setError(null);
     };
-  }, [clearVoiceState]);
+  }, [eligible, roomCode, endCall, setError]);
 
   const activeSpeakerId = useMemo(
     () =>
@@ -361,11 +312,11 @@ export function useDailyVoice({
     leaveVoice,
     toggleMic,
     clearError: () => setError(null),
-    isJoined,
-    isJoining,
-    isLeaving,
+    isJoined: status === 'joined',
+    isJoining: status === 'joining',
+    isLeaving: status === 'leaving',
     isMicOn,
-    canJoin: Boolean(roomCode && bearerToken && canJoin),
+    canJoin: eligible,
     participantCount,
     participants,
     remoteAudioParticipants,

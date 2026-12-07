@@ -1,0 +1,246 @@
+.page {
+  min-height: 100svh;
+  padding: max(1.1rem, env(safe-area-inset-top)) 1rem max(1.4rem, env(safe-area-inset-bottom));
+  color: #f4e8c8;
+  background: radial-gradient(ellipse at 50% 26%, #20463e, #102921 62%, #0d201c);
+  display: grid;
+  align-content: center;
+  gap: 1.15rem;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+.nav,
+.case,
+.controls {
+  width: min(100%, 34rem);
+  margin-inline: auto;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+.nav a,
+.controls a {
+  padding: 0.6rem 0;
+  color: #ede3c7;
+}
+.nav span {
+  color: #dbc188;
+  font-variant-numeric: tabular-nums;
+}
+.case {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid #89794c;
+  outline: 1px solid #4f664e;
+  outline-offset: -6px;
+  border-radius: 1.7rem 1.7rem 0.6rem 0.6rem;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 49% 55%, #496650 0%, #2a4c3d 43%, #193a30 73%, #183429);
+  box-shadow:
+    0 15px 35px #08151080,
+    inset 0 1px 0 #c9ba8852;
+}
+.heading {
+  text-align: center;
+  padding: 2.1rem 0.5rem 0.1rem;
+}
+.heading p {
+  color: #e9cf97;
+  text-transform: uppercase;
+  letter-spacing: 0.23em;
+  font-size: 0.65rem;
+  font-weight: 650;
+}
+.heading h1 {
+  font:
+    normal clamp(2.3rem, 10vw, 3.4rem)/1.14 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+  color: #fff1cb;
+  margin-top: 0.45rem;
+  text-shadow: 0 2px 5px #142e22;
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: clamp(15rem, 35svh, 21rem);
+}
+.dial {
+  position: absolute;
+  width: 86%;
+  height: 80%;
+  bottom: 5%;
+  left: 7%;
+  border-radius: 50% 50% 3% 3% / 91% 91% 5% 5%;
+  border: 1px solid #d5be822c;
+  box-shadow: inset 0 0 0 5px #718b6120;
+}
+.dial::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: inherit;
+  border-top: 2px dotted #cfbc8055;
+}
+.plinth {
+  position: absolute;
+  left: 12%;
+  bottom: 9%;
+  width: 54%;
+  height: 13%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 56% 33%, #8e9b6a, #596f4d 65%, #b2a875 68%, #726e48 72%);
+  box-shadow:
+    0 4px 0 #555d3a,
+    0 6px 0 #b6a16d,
+    0 11px 0 #263e31,
+    0 16px 13px #152d23;
+}
+.actor {
+  position: absolute;
+  width: min(57%, 14rem);
+  aspect-ratio: 1;
+  left: 39%;
+  bottom: 10%;
+  transform: translateX(-50%);
+}
+.figurine,
+.figurine img,
+.pose {
+  width: 100%;
+  height: 100%;
+}
+.figurine {
+  position: relative;
+}
+.figurine img {
+  object-fit: contain;
+}
+.card {
+  position: absolute;
+  left: 83%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+}
+.pose {
+  position: absolute;
+  inset: 0;
+  background: left center / 3300% 100% no-repeat;
+}
+.pose[data-gesture='greeting'] {
+  background-image: url('/creatures/platform/sir-stretchalot-greeting.webp');
+}
+.pose[data-gesture='unlock'] {
+  background-image: url('/creatures/platform/sir-stretchalot-unlock.webp');
+}
+.pose[data-gesture='denied'] {
+  background-image: url('/creatures/platform/sir-stretchalot-denied.webp');
+  background-size: 2100% 100%;
+}
+.figurine:has(.pose) img {
+  visibility: hidden;
+}
+.caption {
+  min-height: 6.15rem;
+  padding: 0.8rem 1.6rem 1.25rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font:
+    italic 1rem/1.38 Georgia,
+    serif;
+  color: #f8edcd;
+}
+.caption span {
+  color: #d4b67a;
+}
+.caption q {
+  quotes: '“' '”';
+}
+.controls {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+}
+.takes {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.takes button {
+  padding: 0.65rem;
+  min-height: 2.8rem;
+  border-radius: 0.45rem;
+  border: 1px solid #607260;
+  background: #234335;
+  color: #f5eacb;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.takes button:first-child {
+  color: #24352b;
+  background: #e6cc95;
+  border-color: #f0daa9;
+  font-weight: 650;
+}
+.takes button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #d6b973;
+}
+.controls a {
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+  font-size: 0.87rem;
+}
+.page :is(a, button):focus-visible {
+  outline: 2px solid #ffe3a0;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .figurine:not([data-retrieving]):not(:has(.pose)) img {
+    animation: atRest 4.2s ease-in-out infinite;
+    transform-origin: 50% 93%;
+  }
+  .pose[data-gesture='greeting'] {
+    animation: gesture 2.2s steps(32, end) both;
+  }
+  .pose[data-gesture='unlock'] {
+    animation: gesture 3.3s steps(32, end) both;
+  }
+  .pose[data-gesture='denied'] {
+    animation: gesture 1.5s steps(20, end) both;
+  }
+  @keyframes gesture {
+    from {
+      background-position: left;
+    }
+    to {
+      background-position: right;
+    }
+  }
+  @keyframes atRest {
+    50% {
+      transform: scale(1.007, 0.99);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pose {
+    background-position: 50% center;
+  }
+}
+@media (max-height: 700px) {
+  .page {
+    gap: 0.55rem;
+  }
+  .heading {
+    padding-top: 1.25rem;
+  }
+  .stage {
+    height: 14rem;
+  }
+}

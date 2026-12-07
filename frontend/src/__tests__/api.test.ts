@@ -2,11 +2,16 @@
  * @jest-environment jsdom
  */
 
+import { takeCreatedRoomSession } from '@/lib/createdRoomSession';
+import { trackEvent } from '@/lib/analytics';
+import { createApiErrorReport } from '@/lib/apiErrorReport';
 import type { CreateRoomPayload } from '@/types/room';
 
 const mockGetCachedToken = jest.fn<string | null, [string]>();
 const mockSaveToken = jest.fn<void, [string, number, string, string | undefined]>();
 const mockClearToken = jest.fn<void, []>();
+
+jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 
 jest.mock('@/lib/backendSession', () => ({
   getCachedToken: (...args: [string]) => mockGetCachedToken(...args),
@@ -15,11 +20,15 @@ jest.mock('@/lib/backendSession', () => ({
 }));
 
 import {
+  analyticsApiPath,
   ApiError,
+  createMyTaunt,
   createRoom,
   getGuestBearerToken,
+  getMyTaunts,
   getRoomByCode,
   joinRoomVoice,
+  saveMyTaunt,
 } from '@/lib/api';
 
 const payload: CreateRoomPayload = {
@@ -77,8 +86,8 @@ describe('createRoom', () => {
             id: 'room-1',
             code: 'ABC123',
             invite_code: 'invite-code',
-            spectator_token: 'spectator-token',
             host_user_id: null,
+            host_guest_id: 'guest-session-1',
             player_count: 6,
             card_removal_variant: 'remove_7s',
             status: 'waiting',
@@ -91,6 +100,9 @@ describe('createRoom', () => {
     const result = await createRoom(payload, 'Viv');
 
     expect(result.room.code).toBe('ABC123');
+    expect(takeCreatedRoomSession('ABC123')).toMatchObject({
+      bearerToken: 'fresh-guest-token', sessionId: 'guest-session-1',
+    });
     expect(mockClearToken).toHaveBeenCalledTimes(1);
     expect(mockSaveToken).toHaveBeenCalledWith(
       'fresh-guest-token',
@@ -224,12 +236,8 @@ describe('getGuestBearerToken', () => {
 
 describe('joinRoomVoice', () => {
   const originalFetch = global.fetch;
-  const guest = { displayName: 'Viv', recoveryKey: 'rk' };
 
   beforeEach(() => {
-    mockGetCachedToken.mockReset();
-    mockSaveToken.mockReset();
-    mockClearToken.mockReset();
     global.fetch = jest.fn();
   });
 
@@ -237,130 +245,26 @@ describe('joinRoomVoice', () => {
     global.fetch = originalFetch;
   });
 
-  const unauthorized = (error = 'Unauthorized') =>
-    ({
-      ok: false,
-      status: 401,
-      json: async () => ({ error }),
-    }) as Response;
-
-  const guestResponse = (token: string) =>
-    ({
-      ok: true,
-      status: 201,
-      json: async () => ({
-        token,
-        session: {
-          sessionId: 'guest-session-1',
-          displayName: 'Viv',
-          avatarId: 'avatar-1',
-          isGuest: true,
-          expiresAt: 1_900_000_000_000,
-        },
-        validAvatarIds: ['avatar-1'],
-        sessionTtlMs: 86_400_000,
-      }),
-    }) as Response;
-
-  const voiceResponse = {
-    roomName: 'room-abc123',
-    roomUrl: 'https://example.daily.co/room-abc123',
-    meetingToken: 'meeting-token',
-    expiresAt: '2026-11-26T01:00:00.000Z',
-  };
-
-  const voiceCalls = (fetchMock: jest.MockedFunction<typeof fetch>) =>
-    fetchMock.mock.calls.filter(([url]) => String(url).includes('/voice/join'));
-
-  it("sends the page's room token first, not another guest's cached one", async () => {
-    mockGetCachedToken.mockImplementation((...args: unknown[]) =>
-      args[0] === 'Viv' && args[1] === 'rk' ? 'other-guest-token' : null,
-    );
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => voiceResponse,
-    } as Response);
-
-    await expect(joinRoomVoice('abc123', 'room-member-token', guest)).resolves.toEqual(
-      voiceResponse,
-    );
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(voiceCalls(fetchMock)[0][1]).toEqual(
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: 'Bearer room-member-token' }),
-      }),
-    );
-    expect(mockClearToken).not.toHaveBeenCalled();
-    expect(mockSaveToken).not.toHaveBeenCalled();
+  it('uses the registered seat token and lets navigation cancel the request', async () => {
+    const credentials = {
+      roomName: 'room-abc123',
+      roomUrl: 'https://example.daily.co/room-abc123',
+      meetingToken: 'meeting-token',
+      expiresAt: '2026-11-26T01:00:00.000Z',
+    };
+    const fetchMock = jest.mocked(global.fetch);
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => credentials } as Response);
+    const { signal } = new AbortController();
+    await expect(joinRoomVoice('abc123', 'registered-user-jwt', signal)).resolves.toEqual(credentials);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/rooms/ABC123/voice/join'), expect.objectContaining({
+      method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer registered-user-jwt' }), signal,
+    }));
   });
 
-  it('registers again and retries once with the fresh token after a guest 401', async () => {
-    mockGetCachedToken.mockReturnValue(null);
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(unauthorized())
-      .mockResolvedValueOnce(guestResponse('fresh-guest-token'))
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => voiceResponse,
-      } as Response);
-
-    await expect(joinRoomVoice('abc123', 'stale-guest-token', guest)).resolves.toEqual(
-      voiceResponse,
-    );
-
-    expect(mockClearToken).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      expect.stringContaining('/api/auth/guest'),
-      expect.objectContaining({
-        body: JSON.stringify({ displayName: 'Viv', recoveryKey: 'rk' }),
-      }),
-    );
-    const calls = voiceCalls(fetchMock);
-    expect(calls).toHaveLength(2);
-    expect(calls[0][1]).toEqual(
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: 'Bearer stale-guest-token' }),
-      }),
-    );
-    expect(calls[1][1]).toEqual(
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: 'Bearer fresh-guest-token' }),
-      }),
-    );
-  });
-
-  it('rejects with the 401 after two voice requests when the retry is refused too', async () => {
-    mockGetCachedToken.mockReturnValue(null);
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock
-      .mockResolvedValueOnce(unauthorized())
-      .mockResolvedValueOnce(guestResponse('fresh-guest-token'))
-      .mockResolvedValueOnce(unauthorized('Unauthorized again'));
-
-    await expect(joinRoomVoice('abc123', 'stale-guest-token', guest)).rejects.toMatchObject({
-      status: 401,
-      message: 'Unauthorized again',
-    });
-
-    expect(voiceCalls(fetchMock)).toHaveLength(2);
-  });
-
-  it('does not retry without a guest identity', async () => {
-    const fetchMock = global.fetch as jest.MockedFunction<typeof fetch>;
-    fetchMock.mockResolvedValueOnce(unauthorized());
-
-    await expect(joinRoomVoice('abc123', 'registered-user-jwt')).rejects.toEqual(
-      new ApiError(401, 'Unauthorized', { error: 'Unauthorized' }),
-    );
-
-    expect(mockGetCachedToken).not.toHaveBeenCalled();
-    expect(mockClearToken).not.toHaveBeenCalled();
+  it('returns an expired account token error after one request', async () => {
+    const fetchMock = jest.mocked(global.fetch);
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) } as Response);
+    await expect(joinRoomVoice('abc123', 'expired')).rejects.toEqual(new ApiError(401, 'Unauthorized', { error: 'Unauthorized' }));
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
@@ -390,4 +294,116 @@ describe('getRoomByCode', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1]?.signal).toBe(signal);
   });
+});
+
+it('requests the equipped avatar’s taunts with the account token', async () => {
+  const originalFetch = global.fetch;
+  const request = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ slots: [] }) });
+  try {
+    global.fetch = request;
+    await getMyTaunts('account-token', 'avatar-14');
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/api\/taunts\/me\?avatarId=avatar-14$/), expect.objectContaining({
+      method: 'GET', headers: expect.objectContaining({ Authorization: 'Bearer account-token' }),
+    }));
+  } finally { global.fetch = originalFetch; }
+});
+
+it('appends via POST and removes an arbitrary saved slot via PUT', async () => {
+  const original = global.fetch;
+  const request = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ slot: {} }) });
+  try {
+    global.fetch = request;
+    await createMyTaunt('account-token', 'denied', { text: 'No!', avatarId: 'avatar-13' });
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/api\/taunts\/me\/denied$/), expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ text: 'No!', avatarId: 'avatar-13' }),
+    }));
+    await saveMyTaunt('account-token', 'denied', 42, { text: '', avatarId: 'avatar-13' });
+    expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/api\/taunts\/me\/denied\/42$/), expect.objectContaining({
+      method: 'PUT', body: JSON.stringify({ text: '', avatarId: 'avatar-13' }),
+    }));
+    jest.mocked(trackEvent).mockClear();
+    request.mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({ code: 'monthly_recording_limit' }) });
+    await expect(createMyTaunt('account-token', 'denied', { text: 'No!', avatarId: 'avatar-13' })).rejects.toMatchObject({ status: 429 });
+    expect(trackEvent).not.toHaveBeenCalled();
+  } finally { global.fetch = original; }
+});
+
+it.each([
+  ['/api/rooms/ABC123/voice/join', '/api/rooms/:code/voice/join'],
+  ['/api/rooms/ABC123/abandon', '/api/rooms/:code/abandon'],
+  ['/api/rooms/invite/secret?token=private', '/api/rooms/invite/:inviteCode'],
+  ['/api/stats/game-summary/ABC123', '/api/stats/game-summary/:code'],
+  ['/api/stats/profile/by-username/Ada%20L', '/api/stats/profile/by-username/:username'],
+  ['/api/stats/profile/account-id', '/api/stats/profile/:id'],
+  ['/api/rewards/seen/player-item', '/api/rewards/seen/:id'],
+  ['/api/taunts/me/denied', '/api/taunts/me/:outcome'],
+  ['/api/taunts/me/given/1', '/api/taunts/me/:outcome/:slot'],
+  ['/api/stats/leaderboard?offset=13', '/api/stats/leaderboard'],
+  ['/api/private/new-endpoint/secret', '/api/:unknown'],
+])('reports only the template for %s', (path, expected) => expect(analyticsApiPath(path)).toBe(expected));
+
+it('reports sanitized HTTP and network errors without changing what callers catch', async () => {
+  const fetch = global.fetch;
+  jest.mocked(trackEvent).mockClear();
+  try {
+    const offline = new Error('private network details');
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: false, status: 403, json: async () => ({ error: 'private user details' }),
+    }).mockRejectedValueOnce(offline);
+    await expect(joinRoomVoice('ABC123', 'secret')).rejects.toMatchObject({ status: 403 });
+    await expect(getRoomByCode('ABC123')).rejects.toBe(offline);
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([
+      ['api_error', { path: '/api/rooms/:code', method: 'GET', status: 0 }],
+    ]);
+  } finally {
+    global.fetch = fetch;
+  }
+});
+
+it('reports exhausted operations independently and stays silent for recovered retries and expected responses', async () => {
+  const original = global.fetch;
+  const request = jest.fn();
+  global.fetch = request;
+  jest.mocked(trackEvent).mockClear();
+  async function lookup(statuses: number[]) {
+    const errors = createApiErrorReport();
+    for (const status of statuses) {
+      request.mockResolvedValueOnce({ ok: status === 200, status, json: async () => ({}) });
+      try {
+        await getRoomByCode('ABC123', undefined, errors.record);
+        return;
+      } catch {}
+    }
+    errors.finish();
+    errors.finish();
+  }
+  try {
+    await lookup([503, 200]);
+    await lookup([503, 404]);
+    await lookup([401]);
+    expect(trackEvent).not.toHaveBeenCalled();
+    await lookup([502, 503]);
+    await lookup([503, 503]);
+    await lookup([405]);
+    expect(jest.mocked(trackEvent).mock.calls.map(([, props]) => props?.status)).toEqual([503, 503, 405]);
+  } finally {
+    global.fetch = original;
+  }
+});
+
+it('counts a timed-out request and skips a request cancelled when leaving the page', async () => {
+  const fetch = global.fetch;
+  jest.mocked(trackEvent).mockClear();
+  try {
+    global.fetch = jest.fn((_url, init) => Promise.reject(init.signal.reason));
+    const deadline = AbortSignal.abort(new DOMException('Request timed out', 'TimeoutError'));
+    await expect(getRoomByCode('ABC123', deadline)).rejects.toBe(deadline.reason);
+    const navigation = AbortSignal.abort();
+    await expect(getRoomByCode('ABC123', navigation)).rejects.toBe(navigation.reason);
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([
+      ['api_error', { path: '/api/rooms/:code', status: 0, method: 'GET' }],
+    ]);
+  } finally {
+    global.fetch = fetch;
+  }
 });

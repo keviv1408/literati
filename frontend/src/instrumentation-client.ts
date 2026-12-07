@@ -9,6 +9,8 @@ if (key) {
       api_host: 'https://eu.i.posthog.com',
       defaults: '2026-08-30',
       autocapture: false,
+      mask_personal_data_properties: true,
+      custom_personal_data_properties: ['mc_cid', 'gad_source'],
       disable_session_recording: true,
       capture_exceptions: true,
       capture_pageview: 'history_change',

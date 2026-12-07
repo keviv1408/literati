@@ -1,58 +1,42 @@
 'use client';
+import { isRetiredRoomLink } from '@/lib/roomJoinInput';
 import { useLanguage } from '@/hooks/useLanguage';
 import { t } from '@/lib/i18n';
-import DeclarationDndContext from '@/components/DeclarationDndContext';
+import DeclarationDndContext, { declarationSeatCollision } from '@/components/DeclarationDndContext';
 
 import Translate from '@/components/Translate';
 
-/**
- * Game View — /game/[room-id]
- *
- * Full game interface with real-time card play, ask/declare flows,
- * turn indicators, score tracking, and bot support.
- *
- * Spectator support:
- * When the WebSocket server sends `spectator_init` (i.e. the connecting
- * client's bearer token is not mapped to any player in the game), this page
- * automatically switches to the read-only `SpectatorView` component. The
- * detection is purely reactive: `myPlayerId` stays `null` while `players`
- * becomes non-empty after `spectator_init` is received.
- *
- * Spectators connect to /ws/game/<ROOMCODE>?token=<any-valid-bearer> — any
- * guest or registered token works. The backend classifies the connection as
- * a spectator if the playerId is not in the game's player list.
- */
-
+import NotFoundPage from '@/components/NotFoundPage';
 import CardFan from '@/components/CardFan';
+import ReportProblem from '@/components/ReportProblem';
 import BackToHomeButton from '@/components/BackToHomeButton';
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getRoomByCode, getGameSummary, ApiError } from '@/lib/api';
-import { roomPath } from '@/lib/appPaths';
+import { createApiErrorReport } from '@/lib/apiErrorReport';
+import { gamePath, roomPath } from '@/lib/appPaths';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
-import { saveRoomMembership } from '@/lib/roomMembership';
+import { clearRoomMembership, saveRoomMembership } from '@/lib/roomMembership';
+import { useRewards } from '@/contexts/RewardsContext';
 import { useGuest } from '@/contexts/GuestContext';
 import { useCardDeck } from '@/hooks/useCardDeck';
 import { useReconnect } from '@/hooks/useReconnect';
 import { useGameSocket, type PartialSelectionPayload } from '@/hooks/useGameSocket';
 import { useAudio } from '@/hooks/useAudio';
+import { unlockGameAudio, watchGameAudio } from '@/lib/audio';
 import { useTurnIndicator } from '@/hooks/useTurnIndicator';
 import { GameProvider } from '@/contexts/GameContext';
 import { VoiceProvider } from '@/contexts/VoiceContext';
 import HalfSuitHand from '@/components/HalfSuitHand';
-import PlayingCard from '@/components/PlayingCard';
 import InlineAskTray, { getAvailableAskHalfSuits } from '@/components/InlineAskTray';
 import {
   DragEndEvent,
-  DragOverlay,
-  DragStartEvent,
   PointerSensor,
   useSensor,
   useSensors,
-  pointerWithin,
 } from '@dnd-kit/core';
-import { DeclareDropSeat } from '@/components/InlineDeclare';
+import { DeclareDragOverlay, DeclareDropSeat } from '@/components/InlineDeclare';
 import InlineDeclareTray from '@/components/InlineDeclareTray';
 import DeclarationProgressBanner from '@/components/DeclarationProgressBanner';
 import LastMoveDisplay from '@/components/LastMoveDisplay';
@@ -60,11 +44,12 @@ import DeclarationCardReveal from '@/components/DeclarationCardReveal';
 import CircularGameTable from '@/components/CircularGameTable';
 import RematchVotePanel from '@/components/RematchVotePanel';
 import ReconnectBar from '@/components/ReconnectBar';
+import RewardResults from '@/components/RewardResults';
 import GameOverScreen from '@/components/GameOverScreen';
-import SpectatorView from '@/components/SpectatorView';
-import { takeOpeningDeal } from '@/lib/openingDeal';
+import { takeOpeningDeal, type GameRoom } from '@/lib/openingDeal';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
-import AskSpeechBubbleOverlay from '@/components/AskSpeechBubbleOverlay';
+import { hasTableVoice } from '@/lib/tableVoice';
+import TableVoiceControl from '@/components/TableVoiceControl';
 import DeclaredBooksTable from '@/components/DeclaredBooksTable';
 import CountdownTimer from '@/components/CountdownTimer';
 import DeclarationTurnPassPrompt from '@/components/DeclarationTurnPassPrompt';
@@ -74,8 +59,7 @@ import ActionModeToggle from '@/components/ActionModeToggle';
 import VoiceAudioLayer from '@/components/VoiceAudioLayer';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
-import type { Room } from '@/types/room';
-import { cardLabel, getHalfSuitCards, halfSuitLabel } from '@/types/game';
+import { cardLabel, getHalfSuitCards, halfSuitLabel, hasEnoughVoicePlayers } from '@/types/game';
 import type { CardId, HalfSuitId, GameOverPayload, GameSummaryResponse, DeclaredSuit } from '@/types/game';
 
 const ROOM_CODE_RE = /^[A-Z0-9]{6}$/;
@@ -94,6 +78,11 @@ interface PageProps {
   params: Promise<{ 'room-id': string }>;
 }
 
+interface GameEntry {
+  roomCode: string;
+  openingRoom: GameRoom | null;
+}
+
 interface PendingAskBatch {
   targetPlayerId: string;
   requestedCardIds: CardId[];
@@ -109,11 +98,31 @@ function _askPartial(halfSuitId: HalfSuitId, cardIds: CardId[]): PartialSelectio
 }
 
 export default function GamePage({ params }: PageProps) {
-  useLanguage();
+  const retired = isRetiredRoomLink(useSearchParams());
+  const [entry, setEntry] = useState<GameEntry | null>(null);
+  useEffect(() => {
+    if (retired) return;
+    let current = true;
+    params.then(({ 'room-id': id }) => {
+      if (!current) return;
+      const roomCode = (id ?? '').toUpperCase();
+      setEntry({ roomCode, openingRoom: takeOpeningDeal(roomCode) });
+    });
+    return () => { current = false; };
+  }, [params, retired]);
+
+  if (retired) return <NotFoundPage />;
+  if (!entry) return <LoadingView />;
+  return <PlayerGame key={entry.roomCode} {...entry} />;
+}
+
+function PlayerGame({ roomCode, openingRoom }: GameEntry) {
+  const language = useLanguage();
   const canShowCards = useCardDeck();
   const router = useRouter();
-  const searchParams = useSearchParams();
+
   const { guestSession } = useGuest();
+  const { refresh: refreshRewards } = useRewards();
   const { status: reconnectStatus, sessionId, bearerToken: reconnectBearerToken, isGuest, retry: retrySession } = useReconnect();
   const sessionRetriesRef = useRef(0);
 
@@ -128,22 +137,20 @@ export default function GamePage({ params }: PageProps) {
     return () => clearTimeout(timer);
   }, [reconnectStatus, retrySession]);
 
-  const [roomCode, setRoomCode]           = useState<string | null>(null);
-  const [room, setRoom]                   = useState<Room | null>(null);
-  const [loading, setLoading]             = useState(true);
+  const [room, setRoom]                   = useState(openingRoom);
+  const [roomLoad, setRoomLoad] = useState<'lobby' | 'loading' | 'done'>(openingRoom ? 'lobby' : 'loading');
+  const loading = roomLoad === 'loading';
+  const openingDealPending = useRef(Boolean(openingRoom));
   const [roomRetrying, setRoomRetrying]   = useState(false);
   const [serverUnreachable, setServerUnreachable] = useState(false);
   const [invalidFormat, setInvalidFormat] = useState(false);
   const [notFound, setNotFound]           = useState(false);
   const gameBearerToken = reconnectStatus === 'ready' ? reconnectBearerToken : null;
-  const spectatorToken = searchParams.get('spectatorToken');
 
   const [declareMode, setDeclareMode]     = useState(false);
   const [declareSelectedSuit, setDeclareSelectedSuit] = useState<HalfSuitId | null>(null);
   const [declareAssignment, setDeclareAssignment] = useState<Record<CardId, string>>({});
-  const [declareActiveDragId, setDeclareActiveDragId] = useState<string | null>(null);
   const [declareSelectedCard, setDeclareSelectedCard] = useState<CardId | null>(null);
-  const declareTrayRef = useRef<HTMLDivElement | null>(null);
   const [showAskInline, setShowAskInline] = useState(false);
   const askTrayRef = useRef<HTMLDivElement | null>(null);
   const [selectedAskHalfSuit, setSelectedAskHalfSuit] = useState<HalfSuitId | null>(null);
@@ -152,7 +159,7 @@ export default function GamePage({ params }: PageProps) {
   const [pendingAskBatch, setPendingAskBatch] = useState<PendingAskBatch | null>(null);
   const pendingAskBatchRef = useRef<PendingAskBatch | null>(null);
   const processedAskResultKeyRef = useRef<string | null>(null);
-  const [gameOver, setGameOver]           = useState<GameOverPayload | null>(null);
+  const [gameOver, setGameOver]           = useState<(GameOverPayload & { rewardRevision?: number }) | null>(null);
   const [gameSummary, setGameSummary]     = useState<GameSummaryResponse | null>(null);
   const [rematchStarted, setRematchStarted] = useState(false);
   const [voteStartedAt, setVoteStartedAt]   = useState<number | undefined>(undefined);
@@ -175,33 +182,31 @@ export default function GamePage({ params }: PageProps) {
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    params.then((resolved) => {
-      const raw = resolved['room-id'];
-      setRoomCode((raw ?? '').toUpperCase());
-    });
-  }, [params]);
-
-  useEffect(() => {
-    if (roomCode === null) return;
-    if (!ROOM_CODE_RE.test(roomCode)) { setInvalidFormat(true); setLoading(false); return; }
+    if (!loading) return;
+    if (!ROOM_CODE_RE.test(roomCode)) { setInvalidFormat(true); setRoomLoad('done'); return; }
     let attempt = 0;
-    const unreachableTimer = setTimeout(() => setServerUnreachable(true), _SERVER_UNREACHABLE_MS);
+    const errors = createApiErrorReport();
+    const unreachableTimer = setTimeout(() => {
+      errors.finish();
+      setServerUnreachable(true);
+    }, _SERVER_UNREACHABLE_MS);
     const cancel = retryWithBackoff(async (signal) => {
       attempt += 1;
       if (attempt > 1) setRoomRetrying(true);
       try {
-        const { room: fetched } = await getRoomByCode(roomCode, signal);
+        const { room: fetched } = await getRoomByCode(roomCode, signal, errors.record);
         if (signal.aborted) return false;
         clearTimeout(unreachableTimer);
-        if (fetched.status === 'waiting' || fetched.status === 'starting') { router.replace(roomPath(fetched.code)); return true; }
+        if (fetched.status === 'starting') return false;
+        if (fetched.status === 'waiting') { router.replace(roomPath(fetched.code)); return true; }
         setRoom(fetched);
-        setLoading(false);
+        setRoomLoad('done');
         return true;
       } catch (err: unknown) {
         if (signal.aborted || !(err instanceof ApiError && err.status === 404)) return false;
         clearTimeout(unreachableTimer);
         setNotFound(true);
-        setLoading(false);
+        setRoomLoad('done');
         return true;
       }
     }, { attemptTimeoutMs: _ROOM_LOAD_ATTEMPT_MS });
@@ -209,7 +214,7 @@ export default function GamePage({ params }: PageProps) {
       cancel();
       clearTimeout(unreachableTimer);
     };
-  }, [roomCode, router]);
+  }, [roomCode, router, loading]);
 
   useEffect(() => {
     setGameSummary(null);
@@ -229,25 +234,25 @@ export default function GamePage({ params }: PageProps) {
   }
 
   const {
-    wsStatus, myPlayerId, myHand, spectatorHands, spectatorMoveHistory, askHistory, players, gameState, variant, playerCount,
+    wsStatus, stopCode, myPlayerId, myHand, askHistory, players, gameState, variant, playerCount,
     lastAskResult, lastVisibleAskResult, nextAskAnimation, finishAskAnimation, lastDeclareResult, declarationReveal, turnTimer, declarationTimer,
     botTakeover, reclaimQueued, rematchVote, rematchDeclined, roomDissolved,
-    sendAsk, sendDeclare, sendRematchVote, sendRematchInitiate,
-    sendPartialSelection, sendDeclareProgress, sendDeclareSelecting,
+    sendAsk, sendDeclare, sendRematchVote, sendRematchInitiate, sendAbandonGame, abandonPending,
+    sendPartialSelection, sendDeclareSelecting,
     declareProgress,
     eligibleNextTurnPlayerIds,
     postDeclarationHighlight, sendChooseNextTurn, sendBotSpeed,
     postDeclarationTimer, pendingTurnPassAck,
     retryNow,
+    rewardReceipt,
     error: wsError,
   } = useGameSocket({
     roomCode: isGameActive ? roomCode : null,
     sessionId,
     bearerToken: gameBearerToken,
     guestRecoveryKey: isGuest ? guestSession?.sessionId ?? null : null,
-    spectatorToken,
     onGameOver: (payload) => {
-      setGameOver(payload);
+      setGameOver({ ...payload, rewardRevision: myPlayerId ? refreshRewards() : undefined });
       setVoteStartedAt(Date.now());
     },
     onRematchStart: () => {
@@ -255,10 +260,34 @@ export default function GamePage({ params }: PageProps) {
     },
     onRematchStarting: clearPostGameState,
     onGameInit: (status) => {
+      if (roomLoad === 'lobby') setRoomLoad('done');
       // A client that was away for rematch_starting learns of the rematch from this init alone.
       if (status === 'active' && (gameOver || gameSummary || room?.status === 'completed')) clearPostGameState();
     },
   });
+
+  useEffect(() => {
+    // The room can close while the browser is navigating from the lobby.
+    if (roomLoad !== 'lobby' || roomDissolved || (stopCode !== 4004 && stopCode !== 4005)) return;
+    openingDealPending.current = false;
+    setRoom(null);
+    setRoomLoad('loading');
+  }, [roomLoad, roomDissolved, stopCode]);
+
+  useEffect(() => {
+    if (roomCode && stopCode === 4014) {
+      clearRoomMembership(roomCode);
+      router.replace('/');
+    }
+  }, [roomCode, stopCode, router]);
+
+  const awaitingAdmission = roomLoad === 'lobby' && !roomDissolved && wsStatus !== 'error' &&
+    reconnectStatus !== 'no_session' && reconnectStatus !== 'session_expired';
+  useEffect(() => {
+    if (!awaitingAdmission) return;
+    const timer = setTimeout(() => setServerUnreachable(true), _SERVER_UNREACHABLE_MS);
+    return () => clearTimeout(timer);
+  }, [awaitingAdmission]);
 
   const canSend = wsStatus === 'connected';
 
@@ -266,17 +295,6 @@ export default function GamePage({ params }: PageProps) {
     if (!roomCode || !myPlayerId || !gameBearerToken) return;
     saveRoomMembership(roomCode, myPlayerId, 'player');
   }, [roomCode, myPlayerId, gameBearerToken]);
-
-  // ── Host detection for private-room Rematch button ───────────
-  //
-  // Only registered users can be hosts (guests cannot create rooms).
-  // A player is the host when:
-  // 1. Their Supabase user ID matches the room's host_user_id.
-  // 2. The room is NOT a matchmaking room (private rooms only).
-  //
-  // This flag gates the "🔄 Rematch" button shown only at game-end.
-  // Guest-only mode: host detection not applicable (no Supabase user ID).
-  const isHostOfPrivateRoom = false;
 
   const shouldLoadGameSummary = Boolean(
     roomCode &&
@@ -288,17 +306,19 @@ export default function GamePage({ params }: PageProps) {
 
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const errors = createApiErrorReport();
     let attempt = 0;
 
     const loadSummary = async () => {
       attempt += 1;
       try {
-        const summary = await getGameSummary(roomCode);
+        const summary = await getGameSummary(roomCode, errors.record);
         if (!cancelled) {
           setGameSummary(summary);
         }
       } catch {
-        if (cancelled || attempt >= 5) return;
+        if (cancelled) return;
+        if (attempt >= 5) { errors.finish(); return; }
         retryTimer = setTimeout(loadSummary, attempt === 1 ? 300 : 1000);
       }
     };
@@ -311,21 +331,11 @@ export default function GamePage({ params }: PageProps) {
     };
   }, [roomCode, shouldLoadGameSummary]);
 
-  // ── Audio sound callbacks ─────────────────────────────────────────────────
-  //
-  // `useAudio` provides stable callbacks for all game-event sound cues.
-  // Called here (before the game-event effects below) so the callbacks are
-  // in scope when the effects' dep arrays are evaluated.
-  const {
-    muted,
-    toggleMute,
-    preload,
-    playDealSound,
-    playAskSuccess,
-    playAskFail,
-    playDeclarationSuccess,
-    playDeclarationFail,
-  } = useAudio();
+  const { muted, toggleMute, playDealSound, playAskSuccess, playAskFail, playDeclarationSuccess, playDeclarationFail } = useAudio();
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  useEffect(() => {
+    if (!muted) return watchGameAudio(setAudioBlocked);
+  }, [muted]);
 
   const getAskBubbleCardIds = useCallback((result: { targetId: string; cardId: CardId }) => {
     const activeBatch = pendingAskBatchRef.current;
@@ -358,7 +368,7 @@ export default function GamePage({ params }: PageProps) {
     getAskBubbleCardIds,
     getPlayerDisplayName,
   });
-  const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players);
+  const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players, gameState?.botDelayMs);
   const speechBubble = reactionBubble ?? askSpeechBubble;
 
   const playReply = useCallback((success: boolean) => {
@@ -369,7 +379,7 @@ export default function GamePage({ params }: PageProps) {
     lastAsk: myPlayerId ? lastAskResult : null, pendingAsk: nextAskAnimation, reply: reactionAsk,
     question: askSpeechBubble ? tableAsk : undefined,
     savedMove: gameState?.lastMove, savedDetails: gameState?.lastMoveDetails,
-    declaration: lastDeclareResult, players, onReply: playReply,
+    declaration: lastDeclareResult, players, onReply: !hasTableVoice(language) || tableAsk?.isBatch ? playReply : undefined,
   });
 
   const updatePendingAskBatch = useCallback((nextBatch: PendingAskBatch | null) => {
@@ -447,19 +457,13 @@ export default function GamePage({ params }: PageProps) {
 
   useEffect(() => {
     if (lastDeclareResult) {
-      // ── Declaration result sound: correct vs incorrect ───────────────────
-      if (lastDeclareResult.correct) {
-        playDeclarationSuccess();
-      } else {
-        playDeclarationFail();
-      }
-
+      if (lastDeclareResult.correct) playDeclarationSuccess();
+      else playDeclarationFail();
       updatePendingAskBatch(null);
       setActionLoading(false);
       setDeclareMode(false);
       setDeclareSelectedSuit(null);
       setDeclareAssignment({});
-      setDeclareActiveDragId(null);
       setDeclareSelectedCard(null);
       setSelectedAskCardIds([]);
       setSelectedAskHalfSuit(null);
@@ -468,11 +472,12 @@ export default function GamePage({ params }: PageProps) {
   }, [lastDeclareResult, playDeclarationSuccess, playDeclarationFail, updatePendingAskBatch]);
 
   useEffect(() => {
-    if (!roomCode || !canShowCards || !myPlayerId || !myHand.length || !takeOpeningDeal(roomCode)) return;
+    if (!openingDealPending.current || !canShowCards || !myPlayerId || !myHand.length) return;
+    openingDealPending.current = false;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     setIsDealAnimating(true);
     playDealSound();
-  }, [roomCode, canShowCards, myPlayerId, myHand.length, playDealSound]);
+  }, [canShowCards, myPlayerId, myHand.length, playDealSound]);
 
   // Redirect to room lobby when rematch is accepted
   useEffect(() => {
@@ -500,7 +505,7 @@ export default function GamePage({ params }: PageProps) {
   // a new turn begins (i.e. when the server sends a new `turn_timer` event).
   useEffect(() => {
     // A backend restart gives the turn a fresh deadline, so the old one must not close trays during a drop.
-    if (!turnTimer || !canSend) return;
+    if (!turnTimer || !canSend || (declareSelectedSuit && declarationTimer)) return;
 
     const remaining = Math.max(0, turnTimer.expiresAt - Date.now());
 
@@ -510,7 +515,6 @@ export default function GamePage({ params }: PageProps) {
       setDeclareMode(false);
       setDeclareSelectedSuit(null);
       setDeclareAssignment({});
-      setDeclareActiveDragId(null);
       setDeclareSelectedCard(null);
       setShowAskInline(false);
       updatePendingAskBatch(null);
@@ -519,7 +523,7 @@ export default function GamePage({ params }: PageProps) {
 
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnTimer?.expiresAt, canSend]);
+  }, [turnTimer?.expiresAt, canSend, declareSelectedSuit, declarationTimer?.expiresAt]);
 
   const myPlayer          = players.find((p) => p.playerId === myPlayerId) ?? null;
   const myTeamId          = myPlayer?.teamId ?? null;
@@ -545,6 +549,11 @@ export default function GamePage({ params }: PageProps) {
       .map((player) => player.playerId),
   );
 
+  const declareTeammateIds = useMemo(() => players
+    .filter(p => p.teamId === myTeamId && p.playerId !== myPlayerId && p.cardCount > 0 && !p.isEliminated)
+    .sort((a, b) => a.seatIndex - b.seatIndex)
+    .map(p => p.playerId), [players, myTeamId, myPlayerId]);
+
   const resetAskMode = useCallback(() => {
     setShowAskInline(false);
     setSelectedAskHalfSuit(null);
@@ -554,14 +563,12 @@ export default function GamePage({ params }: PageProps) {
   const resetDeclareMode = useCallback(() => {
     if (declareSelectedSuit) {
       sendDeclareSelecting(undefined);
-      sendDeclareProgress(null, {});
     }
     setDeclareMode(false);
     setDeclareSelectedSuit(null);
     setDeclareAssignment({});
-    setDeclareActiveDragId(null);
     setDeclareSelectedCard(null);
-  }, [declareSelectedSuit, sendDeclareSelecting, sendDeclareProgress]);
+  }, [declareSelectedSuit, sendDeclareSelecting]);
 
   const handKey = [...myHand].sort().join(',');
   const declaredKey = declaredSuits.map((d) => d.halfSuitId).sort().join(',');
@@ -590,7 +597,6 @@ export default function GamePage({ params }: PageProps) {
       if (selectedAskHalfSuit) sendPartialSelection(_askPartial(selectedAskHalfSuit, selectedAskCardIds));
       if (declareSelectedSuit) {
         sendDeclareSelecting(declareSelectedSuit);
-        sendDeclareProgress(declareSelectedSuit, declareAssignment);
       }
       return;
     }
@@ -598,8 +604,8 @@ export default function GamePage({ params }: PageProps) {
     resetDeclareMode();
   }, [
     wsStatus, isMyTurn, handKey, declaredKey, resetAskMode, resetDeclareMode, updatePendingAskBatch,
-    selectedAskHalfSuit, selectedAskCardIds, declareSelectedSuit, declareAssignment,
-    sendPartialSelection, sendDeclareSelecting, sendDeclareProgress,
+    selectedAskHalfSuit, selectedAskCardIds, declareSelectedSuit,
+    sendPartialSelection, sendDeclareSelecting,
   ]);
 
   const handleAskHalfSuitSelect = useCallback((halfSuitId: HalfSuitId) => {
@@ -632,11 +638,9 @@ export default function GamePage({ params }: PageProps) {
     setDeclareSelectedSuit(halfSuitId);
     setDeclareAssignment(initial);
     setDeclareSelectedCard(null);
-    setDeclareActiveDragId(null);
 
     sendDeclareSelecting(halfSuitId);
-    sendDeclareProgress(halfSuitId, initial);
-  }, [resolvedVariant, declaredSuits, myHand, myPlayerId, sendDeclareSelecting, sendDeclareProgress]);
+  }, [resolvedVariant, declaredSuits, myHand, myPlayerId, sendDeclareSelecting]);
 
   // ── Inline declare: DnD sensors ──────────────────────────────
   const declareSensors = useSensors(
@@ -644,26 +648,18 @@ export default function GamePage({ params }: PageProps) {
   );
 
   // ── Inline declare: DnD handlers ────────────────────────────
-  const handleDeclareDragStart = useCallback((event: DragStartEvent) => {
-    if (!canSend) return;
-    setDeclareActiveDragId(String(event.active.id));
-    setDeclareSelectedCard(null);
-  }, [canSend]);
-
   const assignDeclareCard = useCallback((cardId: CardId, playerId: string) => {
     if (!canSend || actionLoading || !declareSelectedSuit || myHand.includes(cardId)) return;
-    if (playerId === myPlayerId || !players.some(p => p.playerId === playerId && p.teamId === myTeamId)) return;
+    if (!declareTeammateIds.includes(playerId)) return;
     if (declareAssignment[cardId] !== playerId) {
       const next = { ...declareAssignment, [cardId]: playerId };
       setDeclareAssignment(next);
-      sendDeclareProgress(declareSelectedSuit, next);
     }
     setDeclareSelectedCard(null);
-  }, [canSend, actionLoading, declareSelectedSuit, myHand, myPlayerId, players, myTeamId, declareAssignment, sendDeclareProgress]);
+  }, [canSend, actionLoading, declareSelectedSuit, myHand, declareTeammateIds, declareAssignment]);
 
   const handleDeclareDragEnd = useCallback(({ active, over }: DragEndEvent) => {
-    setDeclareActiveDragId(null);
-    if (over) assignDeclareCard(String(active.id).replace(/^declare-/, ''), String(over.id));
+    if (over) assignDeclareCard(active.data.current?.cardId, String(over.id));
   }, [assignDeclareCard]);
 
   const handleDeclareTapCard = useCallback((cardId: CardId) => {
@@ -676,8 +672,7 @@ export default function GamePage({ params }: PageProps) {
     const next = { ...declareAssignment };
     delete next[cardId];
     setDeclareAssignment(next);
-    sendDeclareProgress(declareSelectedSuit, next);
-  }, [canSend, actionLoading, declareSelectedSuit, myHand, declareAssignment, sendDeclareProgress]);
+  }, [canSend, actionLoading, declareSelectedSuit, myHand, declareAssignment]);
 
   const handleDeclareConfirm = useCallback(() => {
     if (!canSend || !declareSelectedSuit || actionLoading) return;
@@ -693,24 +688,20 @@ export default function GamePage({ params }: PageProps) {
   const handleDeclareTimerExpiry = useCallback(() => {
     if (!canSend || !declareSelectedSuit || actionLoading) return;
     const suitCards = getHalfSuitCards(declareSelectedSuit, resolvedVariant);
-    const teammates = players.filter((p) => p.teamId === myTeamId).sort((a, b) => a.seatIndex - b.seatIndex);
-    const firstOther = teammates.find((p) => p.playerId !== myPlayerId);
     const filled = { ...declareAssignment };
     for (const card of suitCards) {
       if (!filled[card]) {
-        filled[card] = firstOther?.playerId ?? myPlayerId!;
+        if (!declareTeammateIds.length) return;
+        filled[card] = declareTeammateIds[0];
       }
     }
     setActionLoading(true);
     clearIndicator();
     sendDeclare(declareSelectedSuit, filled);
-  }, [canSend, declareSelectedSuit, actionLoading, resolvedVariant, players, myTeamId, myPlayerId, declareAssignment, clearIndicator, sendDeclare]);
+  }, [canSend, declareSelectedSuit, actionLoading, resolvedVariant, declareTeammateIds, declareAssignment, clearIndicator, sendDeclare]);
 
   // ── Inline declare: derived data ─────────────────────────────
   const declareSuitCards = declareSelectedSuit ? getHalfSuitCards(declareSelectedSuit, resolvedVariant) : [];
-  const declareUnassignedCards = declareSuitCards.filter((c) => !declareAssignment[c]);
-  const declareIsComplete = declareSuitCards.length > 0 && declareSuitCards.every((c) => declareAssignment[c]);
-  const declareAssignedCount = declareSuitCards.length - declareUnassignedCards.length;
 
   const handleAskCardToggle = useCallback((cardId: CardId) => {
     if (!canSend || !selectedAskHalfSuit) return;
@@ -738,23 +729,6 @@ export default function GamePage({ params }: PageProps) {
       document.removeEventListener('click', handleOutsideClick, true);
     };
   }, [canSend, resetAskMode, selectedAskCardIds.length, selectedAskHalfSuit, showAskInline]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const unlockAudio = () => preload();
-
-    const options: AddEventListenerOptions = { once: true, passive: true };
-    window.addEventListener('pointerdown', unlockAudio, options);
-    window.addEventListener('keydown', unlockAudio, { once: true });
-    window.addEventListener('touchstart', unlockAudio, options);
-
-    return () => {
-      window.removeEventListener('pointerdown', unlockAudio);
-      window.removeEventListener('keydown', unlockAudio);
-      window.removeEventListener('touchstart', unlockAudio);
-    };
-  }, [preload]);
 
   // ── Post-declaration seat highlight ───────────────────────────
   //
@@ -788,24 +762,6 @@ export default function GamePage({ params }: PageProps) {
   const isSelectingNextTurn = postDeclarationHighlight !== null || pendingTurnPassAck;
   const isTurnPassMode = isMyTurn && isSelectingNextTurn;
   const showDeclareTray = declareMode && !!declareSelectedSuit && isMyTurn && !isTurnPassMode;
-
-  useEffect(() => {
-    if (!canSend || !showDeclareTray) return;
-
-    const handleOutsideClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (declareTrayRef.current?.contains(target) || target.closest('[data-memory-hints]')) return;
-      if (target.closest('[data-testid="declare-drop-seat"]')) return;
-      if (target.closest('[data-testid="ws-reconnecting-banner"]')) return;
-      resetDeclareMode();
-    };
-
-    document.addEventListener('click', handleOutsideClick, true);
-    return () => {
-      document.removeEventListener('click', handleOutsideClick, true);
-    };
-  }, [canSend, resetDeclareMode, showDeclareTray]);
 
   const handleAsk = useCallback((targetId: string, cardId: CardId, batchCardIds?: CardId[]) => {
     setActionLoading(true);
@@ -876,16 +832,20 @@ export default function GamePage({ params }: PageProps) {
 
   const handleGoHome = useCallback(() => router.push('/'), [router]);
 
-  if (reconnectStatus === 'session_expired' && !spectatorToken) return <GameErrorView testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
-  if (invalidFormat) return <GameErrorView testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
-  if (loading && serverUnreachable) return <GameErrorView testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;
+  if (reconnectStatus === 'session_expired') return <GameErrorView roomCode={roomCode} testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
+  if (invalidFormat) return <GameErrorView roomCode={roomCode} testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
+  if ((loading || awaitingAdmission) && serverUnreachable) return <GameErrorView roomCode={roomCode} testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;
   if (loading) return <LoadingView wakingUp={roomRetrying} />;
-  if (notFound) return <GameErrorView testId="not-found-view" emoji="🔍" title={t('game.page.roomNotFound')} body={<><Translate i18nKey="game.page.notFoundMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-emerald-400" /> }} /></>} onPrimary={handleGoHome} />;
-  if (!room) return <GameErrorView testId="generic-error-view" emoji="⚠️" title={t('game.page.somethingWentWrong')} body={t('game.messages.couldNotLoadTheGame')} onPrimary={handleGoHome} />;
-  if (room.status === 'cancelled') return <GameErrorView testId="cancelled-view" emoji="🚫" title={t('game.page.gameCancelled')} body={<><Translate i18nKey="game.page.cancelledMessage" values={{ code: room.code }} components={{ code: <span className="font-mono text-slate-300" /> }} /></>} onPrimary={handleGoHome} />;
+  if (notFound) return <GameErrorView roomCode={roomCode} testId="not-found-view" emoji="🔍" title={t('game.page.roomNotFound')} body={<><Translate i18nKey="game.page.notFoundMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-emerald-400" /> }} /></>} onPrimary={handleGoHome} />;
+  if (!room) return <GameErrorView roomCode={roomCode} testId="generic-error-view" emoji="⚠️" title={t('game.page.somethingWentWrong')} body={t('game.messages.couldNotLoadTheGame')} onPrimary={handleGoHome} />;
+  if (room.status === 'in_progress' && (reconnectStatus === 'no_session' || (wsStatus === 'error' && stopCode === 4003 && !myPlayerId))) {
+    return <GameErrorView roomCode={roomCode} testId="game-already-started" emoji="🃏" title={t('lobby.gameAlreadyStarted')} body={t('lobby.seatsClosedAfterStart')} onPrimary={handleGoHome} />;
+  }
+  if (room.status === 'cancelled') return <GameErrorView roomCode={roomCode} testId="cancelled-view" emoji="🚫" title={t('game.page.gameCancelled')} body={<><Translate i18nKey="game.page.cancelledMessage" values={{ code: room.code }} components={{ code: <span className="font-mono text-slate-300" /> }} /></>} onPrimary={handleGoHome} />;
   if (room.status === 'abandoned' || roomDissolved?.reason === 'all_bots') {
     return (
       <GameErrorView
+        roomCode={roomCode}
         testId="abandoned-view"
         emoji="🤖"
         title={t('game.page.gameAbandoned')}
@@ -919,7 +879,7 @@ export default function GamePage({ params }: PageProps) {
       : (gameSummary?.declaredSuits ?? []);
 
   // Only a seated player has controls that a stopped socket disables.
-  const wsErrorBanner = wsStatus === 'error' && wsError && myPlayerId ? (
+  const wsErrorBanner = (wsStatus === 'error' || rematchVote?.majorityReached) && wsError && myPlayerId ? (
     <div
       className="relative z-10 flex items-center justify-center gap-2 px-4 py-1.5 bg-rose-900/60 border-b border-rose-700/40 text-xs text-rose-200"
       role="alert"
@@ -945,6 +905,13 @@ export default function GamePage({ params }: PageProps) {
 
     const resultActions = (
       <div className="flex w-full max-w-sm flex-col items-center gap-2">
+        {myPlayerId && <RewardResults
+          token={reconnectBearerToken}
+          guest={!!isGuest}
+          rewardReceipt={rewardReceipt}
+          rematchRoundId={rematchVote?.roundId}
+          rewardRevision={gameOver?.rewardRevision}
+        />}
         {roomDissolved ? (
           <div
             className="flex flex-col items-center gap-3 px-4 py-4 rounded-2xl border border-slate-700/60 bg-slate-800/70 backdrop-blur-sm w-full max-w-sm text-center"
@@ -963,28 +930,18 @@ export default function GamePage({ params }: PageProps) {
             </p>
           </div>
         ) : (
-          /* Rematch voting panel — only shown to actual players (not spectators) */
+          /* Rematch voting panel — only shown to actual players */
           myPlayerId && (rematchVote || rematchDeclined) && (
             <RematchVotePanel
               rematchVote={rematchVote}
               rematchDeclined={rematchDeclined}
               myPlayerId={myPlayerId}
               onVote={sendRematchVote}
+              onStart={sendRematchInitiate}
               voteStartedAt={voteStartedAt}
               disabled={!canSend}
             />
           )
-        )}
-
-        {isHostOfPrivateRoom && !roomDissolved && (
-          <button
-            onClick={() => roomCode && sendRematchInitiate(roomCode)}
-            disabled={!canSend}
-            className="py-3 px-6 rounded-xl font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400"
-            data-testid="host-rematch-button"
-            aria-label={t('game.page.initiateRematchAsHost')}
-          >
-            {t('game.page.rematch')}</button>
         )}
 
         <BackToHomeButton onClick={handleGoHome} />
@@ -1012,6 +969,7 @@ export default function GamePage({ params }: PageProps) {
             myTeamId={myTeamId}
             myPlayerId={myPlayerId}
             players={players}
+            matchDurationMs={gameState?.matchDurationMs ?? gameSummary?.matchDurationMs}
             playerSummaries={gameSummary?.playerSummaries}
             mvpPlayerId={gameSummary?.mvpPlayerId ?? null}
             variant={t(VARIANT_LABEL_KEYS[room.card_removal_variant])}
@@ -1030,60 +988,15 @@ export default function GamePage({ params }: PageProps) {
     );
   }
 
-  // ── Spectator mode ────────────────────────────────────────────
-  //
-  // When the WebSocket server sends `spectator_init` the hook populates
-  // `players` but leaves `myPlayerId` as null. We detect this combination
-  // once the socket is connected (or reconnecting after a drop) AND players have
-  // been received: if players are populated but the current client has no
-  // assigned player ID, we are a spectator.
-  //
-  // This must only trigger after `spectator_init` is actually received — NOT
-  // during the initial connection phase when both players[] and myPlayerId are
-  // still empty (that state is shared with legitimate players pre-game_init).
   if (!canShowCards) return <LoadingView label={t('game.messages.loadingCardArt')} />;
-  const isSpectatorMode =
-    (wsStatus === 'connected' || wsStatus === 'reconnecting') && players.length > 0 && !myPlayerId;
-
-  if (isSpectatorMode && room) {
-    return (
-      <VoiceProvider
-        roomCode={room.code}
-        bearerToken={gameBearerToken}
-        isGuest={isGuest}
-        canJoin={false}
-      >
-        <SpectatorView
-          wsStatus={wsStatus}
-          players={players}
-          spectatorHands={spectatorHands}
-          spectatorMoveHistory={spectatorMoveHistory}
-          gameState={gameState}
-          variant={variant}
-          playerCount={playerCount}
-          turnTimer={turnTimer}
-          declarationTimer={declarationTimer}
-          lastAskResult={lastAskResult}
-          lastVisibleAskResult={lastVisibleAskResult}
-          nextAskAnimation={nextAskAnimation}
-          finishAskAnimation={finishAskAnimation}
-          onAskReply={playReply}
-          lastDeclareResult={lastDeclareResult}
-          declareProgress={declareProgress ?? null}
-          declarationReveal={declarationReveal}
-          postDeclarationTimer={postDeclarationTimer}
-          roomCode={room.code}
-          cardRemovalVariant={room.card_removal_variant}
-          gamePlayerCount={room.player_count}
-          onGoHome={handleGoHome}
-          onRetry={retryNow}
-        />
-      </VoiceProvider>
-    );
-  }
-
   const effectiveVariant = resolvedVariant;
   const effectivePlayerCount = playerCount ?? room.player_count;
+  const hasVoiceSeat = Boolean(
+    gameState?.voiceEnabled === true && gameState.status === 'active' && room.code === roomCode &&
+    myPlayer && !myPlayer.isBot && hasEnoughVoicePlayers(players),
+  );
+  const guestVoiceSeat = hasVoiceSeat && (isGuest || Boolean(myPlayer?.isGuest));
+  const canJoinVoice = hasVoiceSeat && !guestVoiceSeat && myPlayer?.isGuest === false && sessionId === myPlayerId;
 
   return (
     <GameProvider value={{
@@ -1097,7 +1010,7 @@ export default function GamePage({ params }: PageProps) {
       roomCode={room.code}
       bearerToken={gameBearerToken}
       isGuest={isGuest}
-      canJoin={Boolean(myPlayerId)}
+      canJoin={canJoinVoice}
     >
     <div className="flex h-[100dvh] flex-col bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950 overflow-hidden" data-testid="game-view">
       <div className="pointer-events-none fixed inset-0 overflow-hidden opacity-5 select-none" aria-hidden="true">
@@ -1110,12 +1023,31 @@ export default function GamePage({ params }: PageProps) {
         myTeamId={myTeamId}
         wsStatus={wsStatus}
         muted={muted}
-        onToggleMute={toggleMute}
+        onToggleMute={() => {
+          if (muted) unlockGameAudio();
+          toggleMute();
+        }}
         onGoHome={handleGoHome}
         onBotSpeed={sendBotSpeed}
+        onAbandon={sendAbandonGame}
+        abandonPending={abandonPending}
+        error={wsError}
+        hostName={gameState?.hostPlayerId ? getPlayerDisplayName(gameState.hostPlayerId) : undefined}
+        guestVoiceSeat={guestVoiceSeat}
+        voiceToken={gameBearerToken}
       />
 
-      <VoiceAudioLayer />
+      {!muted && audioBlocked && (
+        <button type="button" onClick={unlockGameAudio}
+          className="relative self-center rounded-full bg-slate-800 px-4 py-1.5 text-sm font-medium text-emerald-200">
+          {t('sound.enable')}
+        </button>
+      )}
+      {canJoinVoice && <VoiceAudioLayer />}
+      {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code}
+        players={players}
+        botDelayMs={gameState?.botDelayMs} move={nextAskAnimation ?? lastVisibleAskResult} latestAskId={lastAskResult?.voiceEventId}
+        declarationActive={!!lastDeclareResult && !lastAskResult} currentTurnId={gameState?.currentTurnPlayerId} getDisplayName={getPlayerDisplayName} />}
 
       {/*
        * Bot-takeover banner
@@ -1159,17 +1091,9 @@ export default function GamePage({ params }: PageProps) {
         </div>
       )}
 
-      <LastMoveDisplay
-        message={currentLastMoveMessage}
-        players={players}
-      />
-      <DeclarationCardReveal
-        reveal={declarationReveal}
-        players={players}
-        variant={effectiveVariant}
-      />
+      <LastMoveDisplay message={currentLastMoveMessage} players={players} concealed={!!declarationReveal} />
 
-      {declareProgress && declareProgress.halfSuitId && declareProgress.declarerId !== myPlayerId && (
+      {declareProgress && declareProgress.declarerId !== myPlayerId && (
         <div className="relative z-10 px-4 py-2 border-b border-amber-800/40">
           <DeclarationProgressBanner
             progress={declareProgress}
@@ -1182,31 +1106,30 @@ export default function GamePage({ params }: PageProps) {
       {/* Render function that wraps teammate seats with DeclareDropSeat during inline declare */}
       {(() => {
         const declareSeatWrapper = declareMode && declareSelectedSuit
-          ? (player: import('@/types/game').GamePlayer, seatElement: React.ReactNode) => {
-              if (player.teamId === myTeamId) {
-                return (
-                  <DeclareDropSeat
-                    playerId={player.playerId}
-                    name={player.displayName}
-                    assignedCards={declareSuitCards.filter(card => declareAssignment[card] === player.playerId)}
-                    onRemoveCard={handleDeclareRemoveCard}
-                    disabled={!canSend || actionLoading}
-                    hasSelectedCard={!!declareSelectedCard}
-                    onTapZone={() => { if (declareSelectedCard) assignDeclareCard(declareSelectedCard, player.playerId); }}
-                    isMe={player.playerId === myPlayerId}
-                  >
-                    {seatElement}
-                  </DeclareDropSeat>
-                );
-              }
-              return seatElement;
-            }
+          ? (player: import('@/types/game').GamePlayer, seatElement: React.ReactNode) => (
+              <DeclareDropSeat
+                playerId={player.playerId}
+                isOpponent={player.teamId !== myTeamId}
+                name={player.displayName}
+                assignedCards={declareSuitCards.filter(card => declareAssignment[card] === player.playerId)}
+                onRemoveCard={handleDeclareRemoveCard}
+                disabled={!canSend || actionLoading || !declareTeammateIds.includes(player.playerId)}
+                hasSelectedCard={!!declareSelectedCard}
+                onTapZone={() => { if (declareSelectedCard) assignDeclareCard(declareSelectedCard, player.playerId); }}
+                isMe={player.playerId === myPlayerId}
+              >
+                {seatElement}
+              </DeclareDropSeat>
+            )
           : undefined;
 
         const mainContent = (
           <>
           <main className="relative z-10 flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 sm:py-3 lg:px-5 xl:px-6">
             <div className="game-table-space h-full w-full">
+              {declarationReveal && (
+                <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} />
+              )}
               <CircularGameTable
                 tableAsk={tableAsk}
                 presentingAskerId={presentingAskerId}
@@ -1239,9 +1162,7 @@ export default function GamePage({ params }: PageProps) {
           const currentPlayer = players.find((player) => player.playerId === (presentingAskerId ?? gameState?.currentTurnPlayerId));
           handPrompt = currentPlayer ? t('game.playerTurn', { name: currentPlayer.displayName }) : t('game.labels.waitingForTheNextTurn');
         } else if (declareMode) {
-          if (!declareSelectedSuit) handPrompt = t('game.labels.pickAHalfSuitToDeclare');
-          else if (declareIsComplete) handPrompt = t('game.labels.reviewAndConfirm');
-          else handPrompt = declareSelectedCard ? t('game.labels.tapATeammateToAssign') : t('game.labels.dragOrTapACardToAssign');
+          handPrompt = t('game.labels.pickAHalfSuitToDeclare');
         } else if (selectedAskCardIds.length) {
           handPrompt = selectedAskCardIds.length === 1
             ? t('asks.tapOpponentForCard', { card: cardLabel(selectedAskCardIds[0]) })
@@ -1254,6 +1175,13 @@ export default function GamePage({ params }: PageProps) {
 
         const askTraySuit = showAskInline && isMyTurn && !isTurnPassMode ? selectedAskHalfSuit : null;
         const hintSuit = showDeclareTray ? declareSelectedSuit : askTraySuit;
+        const memoryHints = hintSuit && gameState && gameState.memoryHintsEnabled !== false && (
+          <KnowledgePanel
+            players={players} myPlayerId={myPlayerId} myHand={myHand} askHistory={askHistory}
+            declaredSuits={declaredSuits.map(suit => suit.halfSuitId)} variant={effectiveVariant}
+            key={hintSuit} selectedSuit={hintSuit}
+          />
+        );
         const handTimer = handoffPending ? null : postDeclarationTimer ?? (isSelectingNextTurn ? null : turnTimer);
         const isMyTimer = postDeclarationTimer ? isMyTurn : turnTimer?.playerId === myPlayerId;
 
@@ -1262,7 +1190,7 @@ export default function GamePage({ params }: PageProps) {
           <footer className="relative z-20 border-t hand-tray px-3 py-2.5 lg:px-5 lg:py-3" data-testid="player-hand-area">
             {myPlayer ? (
               <div className="mx-auto flex w-full max-w-[82rem] flex-col gap-2 xl:max-w-[90rem] 2xl:max-w-[98rem]" data-testid="game-controls">
-                <div className="hand-status">
+                {!showDeclareTray && <div className="hand-status">
                   {isSelectingNextTurn ? (
                     <DeclarationTurnPassPrompt
                       isMyTurn={isMyTurn}
@@ -1276,13 +1204,7 @@ export default function GamePage({ params }: PageProps) {
                       {handPrompt}
                     </span>
                   )}
-                  {hintSuit && gameState && gameState.memoryHintsEnabled !== false && (
-                    <KnowledgePanel
-                      players={players} myPlayerId={myPlayerId} myHand={myHand} askHistory={askHistory}
-                      declaredSuits={declaredSuits.map(suit => suit.halfSuitId)} variant={effectiveVariant}
-                      key={hintSuit} selectedSuit={hintSuit}
-                    />
-                  )}
+                  {memoryHints}
                   {handTimer && gameState && (
                     <CountdownTimer
                       className="tray-timer"
@@ -1309,7 +1231,7 @@ export default function GamePage({ params }: PageProps) {
                       />
                     </div>
                   )}
-                </div>
+                </div>}
                 {askTraySuit && (
                   <div ref={askTrayRef} role="dialog" aria-modal="true" aria-label={t('game.page.askForACard')}>
                     <InlineAskTray
@@ -1323,22 +1245,22 @@ export default function GamePage({ params }: PageProps) {
                   </div>
                 )}
                 {showDeclareTray && (
-                  <div ref={declareTrayRef} role="dialog" aria-modal="true" aria-label={t('game.page.declareAHalfSuit')}>
-                    <InlineDeclareTray
-                      halfSuitId={declareSelectedSuit!}
-                      unassignedCards={declareUnassignedCards}
-                      selectedCard={declareSelectedCard}
-                      onTapCard={handleDeclareTapCard}
-                      totalCards={declareSuitCards.length}
-                      assignedCount={declareAssignedCount}
-                      declarationTimer={declarationTimer}
-                      onTimerExpiry={handleDeclareTimerExpiry}
-                      isComplete={declareIsComplete}
-                      isLoading={actionLoading}
-                      disabled={!canSend}
-                      onConfirm={handleDeclareConfirm}
-                    />
-                  </div>
+                  <InlineDeclareTray
+                    halfSuitId={declareSelectedSuit!}
+                    cards={declareSuitCards}
+                    assignment={declareAssignment}
+                    players={players}
+                    myPlayerId={myPlayer.playerId}
+                    hints={memoryHints}
+                    selectedCard={declareSelectedCard}
+                    onTapCard={handleDeclareTapCard}
+                    declarationTimer={declarationTimer}
+                    onTimerExpiry={handleDeclareTimerExpiry}
+                    isLoading={actionLoading}
+                    disabled={!canSend}
+                    onConfirm={handleDeclareConfirm}
+                    onCancel={resetDeclareMode}
+                  />
                 )}
                 <div className={[
                   'transition-opacity',
@@ -1357,20 +1279,10 @@ export default function GamePage({ params }: PageProps) {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-2 text-xs text-slate-500 py-2" data-testid="spectator-status">
-                {/*
-                 * Distinguish "truly spectating" (spectator_init was received so
-                 * players is populated but myPlayerId was never set) from
-                 * "still connecting / awaiting game_init". This prevents the
-                 * "Watching as spectator" label from briefly flashing for
-                 * legitimate players who connected but haven't yet received
-                 * their personalised game_init message.
-                 */}
+              <div className="flex items-center justify-center gap-2 text-xs text-slate-500 py-2" data-testid="seat-status">
                 {(wsStatus === 'reconnecting' || wsStatus === 'connecting' || (wsStatus === 'connected' && !players.length)) && <CardFan compact />}
                 {wsStatus === 'reconnecting'
                   ? t('game.labels.reconnecting')
-                  : wsStatus === 'connected' && players.length > 0
-                  ? t('game.labels.watchingAsSpectator')
                   : (wsStatus === 'connected' || wsStatus === 'connecting')
                   ? t('game.labels.connectingToGame')
                   : wsStatus === 'error'
@@ -1386,20 +1298,14 @@ export default function GamePage({ params }: PageProps) {
           return (
             <DeclarationDndContext
               sensors={declareSensors}
-              collisionDetection={pointerWithin}
-              onDragStart={handleDeclareDragStart}
+              collisionDetection={declarationSeatCollision}
+              autoScroll={false}
+              onDragStart={() => setDeclareSelectedCard(null)}
               onDragEnd={handleDeclareDragEnd}
-              onDragCancel={() => setDeclareActiveDragId(null)}
             >
               {mainContent}
               {footerContent}
-              <DragOverlay dropAnimation={null}>
-                {declareActiveDragId ? (
-                  <div className="opacity-90 scale-110 rotate-3 pointer-events-none">
-                    <PlayingCard cardId={declareActiveDragId.replace(/^declare-/, '')} size="md" selected />
-                  </div>
-                ) : null}
-              </DragOverlay>
+              <DeclareDragOverlay />
             </DeclarationDndContext>
           );
         }
@@ -1414,8 +1320,6 @@ export default function GamePage({ params }: PageProps) {
           </div>
         </div>
       )}
-
-      {speechBubble && <AskSpeechBubbleOverlay bubble={speechBubble} />}
 
     </div>
     </VoiceProvider>
@@ -1440,11 +1344,12 @@ function LoadingView({ wakingUp = false, label = t('game.labels.loadingGame') }:
   );
 }
 
-function GameErrorView({ emoji, title, body, onPrimary, testId }: { emoji: string; title: string; body: React.ReactNode; onPrimary: () => void; testId?: string; }) {
+function GameErrorView({ roomCode, emoji, title, body, onPrimary, testId }: { roomCode: string | null; emoji: string; title: string; body: React.ReactNode; onPrimary: () => void; testId?: string; }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950 px-4 gap-6" data-testid={testId}>
       <div className="text-center max-w-sm"><div className="text-5xl mb-4">{emoji}</div><h1 className="text-2xl font-bold text-white mb-3">{title}</h1><p className="text-slate-300 text-sm">{body}</p></div>
       <BackToHomeButton onClick={onPrimary} />
+      <ReportProblem path={gamePath(roomCode ?? '')} roomCode={roomCode} />
     </div>
   );
 }

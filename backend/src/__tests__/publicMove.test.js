@@ -1,6 +1,6 @@
 'use strict';
 
-const { createGameState, serializePublicState, serializeSpectatorMoveHistory, buildPersistedSnapshot, restoreGameState } = require('../game/gameState');
+const { createGameState, serializePublicState, buildPersistedSnapshot, restoreGameState } = require('../game/gameState');
 const { applyAsk, applyDeclaration, applyForcedFailedDeclaration } = require('../game/gameEngine');
 
 function _game() {
@@ -21,7 +21,6 @@ it('restores the latest public ask facts without hands or internal history field
   const restored = restoreGameState(buildPersistedSnapshot(gs));
   const details = serializePublicState(restored).lastMoveDetails;
   expect(details).toEqual({ type: 'ask', askerId: 'p0', targetId: 'p1', cardId: '9_h', success: true });
-  expect(serializeSpectatorMoveHistory(restored)[0].move).toEqual(details);
 });
 
 it.each([false, true])('restores declaration facts with timedOut=%s without exposing assignments', (timedOut) => {
@@ -32,7 +31,6 @@ it.each([false, true])('restores declaration facts with timedOut=%s without expo
   expect(serializePublicState(restored).lastMoveDetails).toEqual({
     type: 'declaration', declarerId: 'p0', halfSuitId: 'low_s', correct: false, winningTeam: 2, timedOut,
   });
-  expect(serializeSpectatorMoveHistory(restored)[0].move).not.toHaveProperty('assignment');
 });
 
 it('falls back to the legacy string for old snapshots and exceptional messages', () => {
@@ -45,4 +43,16 @@ it('falls back to the legacy string for old snapshots and exceptional messages',
   expect(serializePublicState(gs).lastMoveDetails).toBeNull();
   gs.status = 'active';
   expect(serializePublicState(gs).lastMoveDetails).toBeNull();
+});
+
+it('restores a member nickname in the roster and last move without changing the saved hand', () => {
+  const gs = _game();
+  applyAsk(gs, 'p0', 'p1', '9_h');
+  const snapshot = buildPersistedSnapshot(gs);
+  const restored = restoreGameState(snapshot, gs.roomCode, gs.roomId, new Map([['p0', 'New Nick']]));
+  expect(restored.players[0].displayName).toBe('New Nick');
+  expect(restored.hands.get('p0')).toEqual(gs.hands.get('p0'));
+  expect(restored.lastMove).toBe(gs.lastMove.replace('Player 0', 'New Nick'));
+  expect(serializePublicState(restored).lastMoveDetails).toEqual(serializePublicState(gs).lastMoveDetails);
+  expect(snapshot.players[0].displayName).toBe('Player 0');
 });

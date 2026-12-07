@@ -3,10 +3,7 @@
 /**
  * Game Initialization Service
  *
- * Provides the canonical empty-seat detection and bot auto-fill pipeline
- * that runs at game start for both private rooms (host-initiated via the
- * REST endpoint POST /api/rooms/:code/start) and matchmaking rooms
- * (auto-start triggered by handleAutoStartMatchmaking in roomSocketServer).
+ * Fills empty seats with bots when a private game starts.
  *
  * ── Empty-Seat Detection Pipeline ─────────────────────────────────────────
  *
@@ -43,7 +40,7 @@
  * @module gameInitService
  */
 
-const { fillWithBots } = require('../matchmaking/botFiller');
+const { fillWithBots } = require('./botFiller');
 
 // ---------------------------------------------------------------------------
 // Empty-seat detection

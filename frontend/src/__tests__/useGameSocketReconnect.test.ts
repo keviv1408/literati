@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import posthog from 'posthog-js';
 import { i18n } from '@/lib/i18n';
+import { DEFAULT_BOT_DELAY_MS } from '@/types/game';
 import { useGameSocket } from '@/hooks/useGameSocket';
 import { useAskResultAnimations } from '@/hooks/useAskResultAnimations';
 import {
@@ -94,15 +95,6 @@ const GAME_INIT = {
   playerCount: 6,
 };
 
-const SPECTATOR_INIT = {
-  type: 'spectator_init',
-  players: [],
-  hands: {},
-  moveHistory: [],
-  gameState: { status: 'active' },
-  variant: 'remove_7s',
-  playerCount: 6,
-};
 
 function _latestWs(): MockWsInstance {
   return wsInstances[wsInstances.length - 1];
@@ -112,11 +104,6 @@ function _renderPlayer() {
   return renderHook(() => useGameSocket({ roomCode: 'ABCDEF', bearerToken: 't' }));
 }
 
-function _renderSpectator() {
-  return renderHook(() =>
-    useGameSocket({ roomCode: 'ABCDEF', bearerToken: null, spectatorToken: 's' }),
-  );
-}
 
 function _open(ws: MockWsInstance) {
   act(() => {
@@ -154,6 +141,72 @@ function _callOrder(...fns: unknown[]): number[] {
 }
 
 describe('useGameSocket reconnect', () => {
+  it('reports a dealt rematch once across both voters, using the new seats', () => {
+    _renderPlayer();
+    const first = _latestWs();
+    _renderPlayer();
+    const second = _latestWs();
+    const players = Array.from({ length: 6 }, (_, i) => ({ playerId: 'p' + (i + 1), isBot: i >= 2 }));
+    const init = (id: string) => ({ ...GAME_INIT, myPlayerId: id, players });
+    const accepted = {
+      type: 'rematch_vote_update', majorityReached: true,
+      hostPlayerId: 'p1', votes: { bot: true, p1: true, p2: true },
+      playerVotes: [
+        { playerId: 'p1', isBot: false, vote: true }, { playerId: 'p2', isBot: false, vote: true },
+        { playerId: 'bot', isBot: true, vote: true },
+      ],
+    };
+    _confirm(first, init('p1'));
+    _confirm(second, init('p2'));
+    for (const socket of [first, second]) {
+      _message(socket, accepted);
+      _message(socket, { type: 'rematch_starting' });
+    }
+    expect(trackEvent).not.toHaveBeenCalled();
+    _message(second, init('p2'));
+    expect(trackEvent).not.toHaveBeenCalled();
+    _message(first, init('p1'));
+    _message(first, init('p1'));
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([['lobby_game_started', {
+      player_count: 6, human_count: 2, bot_count: 4, started_from_home_with_bots: false,
+    }]]);
+    for (const type of ['rematch_declined', 'rematch_start']) {
+      _message(first, accepted);
+      _message(first, { type });
+      _message(first, init('p1'));
+    }
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+    _message(first, accepted);
+    _message(first, { type: 'rematch_starting' });
+    _message(first, init('p1'));
+    expect(trackEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('merges consecutive state and seat changes and a reconnect replaces them', () => {
+    const { result } = _renderPlayer();
+    const ws = _latestWs();
+    const players = [
+      { playerId: 'p1', displayName: 'Alice', cardCount: 4, isCurrentTurn: true },
+      { playerId: 'p2', displayName: 'Bob', cardCount: 4, isCurrentTurn: false },
+    ];
+    expect(new URL(ws.url).searchParams.get('updates')).toBe('delta-v1');
+    _confirm(ws, { ...GAME_INIT, players, myHand: ['1_s'], gameState: { status: 'active', currentTurnPlayerId: 'p1' } });
+    _message(ws, { type: 'game_delta', state: { askHandoffFrom: 'p1' }, players: [{ playerId: 'p1', cardCount: 5 }] });
+    expect(result.current.players[0]).toEqual({ ...players[0], cardCount: 5 });
+    expect(result.current.gameState?.askHandoffFrom).toBe('p1');
+    _message(ws, { type: 'game_delta', state: { askHandoffFrom: null, currentTurnPlayerId: 'p2' } });
+    expect(result.current.gameState).toEqual({ status: 'active', currentTurnPlayerId: 'p2' });
+    expect(result.current.players[1]).toEqual(players[1]);
+    expect(result.current.myHand).toEqual(['1_s']);
+    _serverClose(ws, 1006);
+    _advance(1000);
+    _confirm(_latestWs(), { ...GAME_INIT, players, myHand: ['4_h'] });
+    expect(result.current.players).toEqual(players);
+    expect(result.current.gameState).toEqual(GAME_INIT.gameState);
+    expect(result.current.myHand).toEqual(['4_h']);
+  });
+
+
   it('keeps the game connected on token refresh and uses the new token for the next handshake', () => {
     const { rerender } = renderHook(
       ({ bearerToken }) => useGameSocket({ roomCode: 'ABCDEF', sessionId: 'player', bearerToken }),
@@ -224,7 +277,7 @@ describe('useGameSocket reconnect', () => {
       _message(ws, { ...ask, cardId: '3_h' });
       _advance(20);
       expect(result.current.animation.askSpeechBubble?.variant).toBe('ask');
-      _advance(4000);
+      _advance(DEFAULT_BOT_DELAY_MS - 1000);
       expect(result.current.animation.cardFlight?.cardId).toBe('2_h');
       const staleComplete = result.current.animation.clearAskAnimation;
       hidden.mockReturnValue(true);
@@ -251,7 +304,7 @@ describe('useGameSocket reconnect', () => {
       _message(ws, { ...ask, cardId: '6_h' });
       _advance(20);
       expect(result.current.animation.askSpeechBubble).toMatchObject({ variant: 'ask', cards: ['6_h'] });
-      _advance(4000);
+      _advance(DEFAULT_BOT_DELAY_MS - 1000);
       act(staleComplete);
       expect(result.current.animation.cardFlight?.cardId).toBe('6_h');
     } finally {
@@ -279,7 +332,7 @@ describe('useGameSocket reconnect', () => {
       _message(_latestWs(), ask);
       _advance(20);
       _advance(20);
-      _advance(4000);
+      _advance(DEFAULT_BOT_DELAY_MS - 1000);
       expect(result.current.cardFlight?.cardId).toBe('3_h');
       const completeOldFlight = result.current.clearAskAnimation;
       _serverClose(_latestWs(), 1006);
@@ -290,7 +343,7 @@ describe('useGameSocket reconnect', () => {
       expect(result.current.cardFlight).toBeNull();
       _message(_latestWs(), ask);
       _advance(20);
-      _advance(4000);
+      _advance(DEFAULT_BOT_DELAY_MS - 1000);
       const newFlight = result.current.cardFlight;
       expect(newFlight?.cardId).toBe('3_h');
       act(completeOldFlight);
@@ -331,14 +384,6 @@ describe('useGameSocket reconnect', () => {
     expect(second).toHaveBeenCalledWith('active');
   });
 
-  it('calls onGameInit on spectator_init', () => {
-    const onGameInit = jest.fn();
-    renderHook(() =>
-      useGameSocket({ roomCode: 'ABCDEF', bearerToken: null, spectatorToken: 's', onGameInit }),
-    );
-    _confirm(_latestWs(), SPECTATOR_INIT);
-    expect(onGameInit).toHaveBeenCalledWith('active');
-  });
 
   it.each([
     ['onGameOver', { type: 'game_over', winner: 1, tiebreakerWinner: null, scores: { team1: 5, team2: 3 } }],
@@ -471,17 +516,6 @@ describe('useGameSocket reconnect', () => {
     expect(trackSocketDropped).not.toHaveBeenCalled();
   });
 
-  it('tracks nothing for a spectator drop and recovery', () => {
-    const { result } = _renderSpectator();
-    _confirm(_latestWs(), SPECTATOR_INIT);
-    _serverClose(_latestWs(), 1006);
-    _advance(2000);
-    _confirm(_latestWs(), SPECTATOR_INIT);
-    expect(result.current.wsStatus).toBe('connected');
-    expect(trackSocketDropped).not.toHaveBeenCalled();
-    expect(reportPendingSocketDrop).not.toHaveBeenCalled();
-    expect(trackSocketRecovered).not.toHaveBeenCalled();
-  });
 
   it('stops on a closing 4006 notice', () => {
     const { result } = _renderPlayer();
@@ -553,7 +587,6 @@ describe('useGameSocket reconnect', () => {
 
 describe.each([
   ['player', _renderPlayer, GAME_INIT],
-  ['spectator', _renderSpectator, SPECTATOR_INIT],
 ] as const)('latest move for a %s', (_viewer, renderViewer, init) => {
   const declaration = { type: 'declaration_result', declarerId: 'p1', halfSuitId: 'low_h',
     correct: false, winningTeam: 2, assignment: {}, newTurnPlayerId: 'p2', lastMove: 'Old declaration' };

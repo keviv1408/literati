@@ -1,4 +1,5 @@
 const { createClient } = require('@supabase/supabase-js');
+const { fetchWithSocketSignal } = require('../ws/socketRead');
 
 // ---------------------------------------------------------------------------
 // Service-role client (bypasses RLS; used for admin operations)
@@ -23,6 +24,7 @@ function getSupabaseClient() {
   }
 
   supabaseClient = createClient(url, key, {
+    global: { fetch: fetchWithSocketSignal },
     auth: {
       autoRefreshToken: false,
       persistSession: false,

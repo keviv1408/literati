@@ -52,7 +52,9 @@ import { useEffect, useState, useCallback } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
 import { clearToken, getCachedToken } from '@/lib/backendSession';
+import type { CreatedRoomSession } from '@/lib/createdRoomSession';
 import { getGuestBearerToken, validateSession, ApiError, type MeResponse } from '@/lib/api';
+import { ignoreRetryFailure } from '@/lib/apiErrorReport';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -109,18 +111,33 @@ const _EMPTY_SESSION = {
   errorMessage: null,
 };
 
-export function useReconnect(): ReconnectResult {
+export function useReconnect(createdHost: CreatedRoomSession | null = null): ReconnectResult {
   useLanguage();
   const { session: account, loading: accountLoading } = useAccount();
   const { guestSession } = useGuest();
   const accountToken = account?.access_token;
   const identity = accountToken && account?.user.id ? account.user.id : guestSession;
-  const [source, setSource] = useState({ identity, accountToken });
-  const [validated, setValidated] = useState<Omit<ReconnectResult, 'retry'> | null>(null);
+  const [source, setSource] = useState(() => ({
+    identity,
+    accountToken,
+    fromCreate: !!createdHost && !accountLoading && (typeof identity === 'string'
+      ? createdHost.sessionId === identity && createdHost.bearerToken === accountToken
+      : !!identity && createdHost.recoveryKey === identity.sessionId && createdHost.displayName === identity.displayName),
+  }));
+  const [validated, setValidated] = useState<Omit<ReconnectResult, 'retry'> | null>(() =>
+    source.fromCreate && createdHost ? {
+      status: 'ready',
+      sessionId: createdHost.sessionId,
+      bearerToken: createdHost.bearerToken,
+      displayName: createdHost.displayName,
+      isGuest: typeof identity !== 'string',
+      errorMessage: null,
+    } : null
+  );
   const [retryCounter, setRetryCounter] = useState(0);
 
   if (source.identity !== identity || source.accountToken !== accountToken) {
-    setSource({ identity, accountToken });
+    setSource({ identity, accountToken, fromCreate: false });
     // Keep a verified account connected while its replacement token is validated.
     if (source.identity !== identity || validated?.status !== 'ready') setValidated(null);
   }
@@ -131,12 +148,12 @@ export function useReconnect(): ReconnectResult {
   }, []);
 
   useEffect(() => {
-    if (accountLoading || !identity) return;
+    if (accountLoading || !identity || (source.fromCreate && retryCounter === 0)) return;
     let cancelled = false;
 
     if (typeof identity === 'string') {
       if (!accountToken) return;
-      validateSession(accountToken).then(me => {
+      validateSession(accountToken, ignoreRetryFailure).then(me => {
         if (cancelled) return;
         if (me.isGuest || me.id !== identity) throw new ApiError(401, 'Account mismatch');
         setValidated({
@@ -176,7 +193,7 @@ export function useReconnect(): ReconnectResult {
           const cachedToken = getCachedToken(name, sessionId);
           if (cachedToken) {
             try {
-              const me = await validateSession(cachedToken);
+              const me = await validateSession(cachedToken, ignoreRetryFailure);
               _acceptGuest(cachedToken, me);
               return;
             } catch (err) {
@@ -191,9 +208,9 @@ export function useReconnect(): ReconnectResult {
             }
           }
 
-          const freshToken = await getGuestBearerToken(name, sessionId);
+          const freshToken = await getGuestBearerToken(name, sessionId, ignoreRetryFailure);
           if (cancelled) return;
-          const me = await validateSession(freshToken);
+          const me = await validateSession(freshToken, ignoreRetryFailure);
           _acceptGuest(freshToken, me);
         } catch {
           if (cancelled) return;
@@ -207,7 +224,7 @@ export function useReconnect(): ReconnectResult {
     }
 
     return () => { cancelled = true; };
-  }, [accountLoading, identity, accountToken, retryCounter]);
+  }, [accountLoading, identity, accountToken, retryCounter, source.fromCreate]);
 
   if (accountLoading) return { ..._EMPTY_SESSION, status: 'loading', retry };
   if (!identity || (typeof identity !== 'string' && !identity.displayName)) {

@@ -1,21 +1,72 @@
 'use client';
 
-import { t } from '@/lib/i18n';
-import { createContext, Fragment, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { clearLobbySignInSource, isLobbySignInSource } from '@/lib/signInReturn';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { t, type Language } from '@/lib/i18n';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
+type Profile = { display_name: string; nickname_suggestion: string | null; avatar_id: string | null; default_language: Language | null };
+// A stalled profile lookup must still let the player enter in the device language.
+const PROFILE_TIMEOUT_MS = 8000;
+const columns = 'display_name, avatar_id, default_language, nickname_suggestion';
 const AccountContext = createContext<{ session: Session | null; loading: boolean }>({
   session: null, loading: false,
 });
+const ProfileContext = createContext<{
+  profile: Profile | null;
+  failed: boolean;
+  retry: () => void;
+  save: (changes: Partial<Omit<Profile, 'nickname_suggestion'>>) => Promise<void>;
+} | null>(null);
 
-export function AccountProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+function AccountProfileProvider({ id, children }: { id: string; children: ReactNode }) {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const { data, error } = await getSupabaseBrowserClient().from('user_profiles')
+          .select(columns).eq('id', id).abortSignal(AbortSignal.timeout(PROFILE_TIMEOUT_MS)).single();
+        if (error) throw error;
+        if (active) setProfile(data);
+      } catch {
+        if (active) setFailed(true);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [id, attempt]);
+
+  async function save(changes: Partial<Omit<Profile, 'nickname_suggestion'>>) {
+    const { data, error } = await getSupabaseBrowserClient().from('user_profiles')
+      .update(changes).eq('id', id).select(columns).single();
+    if (error) throw error;
+    setProfile(data);
+  }
+  function retry() {
+    setFailed(false);
+    setAttempt(value => value + 1);
+  }
+  return <ProfileContext.Provider value={{ profile, failed, save, retry }}>{children}</ProfileContext.Provider>;
+}
+
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const [authSession, setAuthSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  // Keep the guest socket alive when the sign-in tab broadcasts its account.
+  const session = isLobbySignInSource(pathname) ? null : authSession;
+
+  useEffect(() => clearLobbySignInSource, [pathname]);
 
   useEffect(() => {
     const { data } = getSupabaseBrowserClient().auth.onAuthStateChange((_event: AuthChangeEvent, next: Session | null) => {
-      setSession(next);
+      setAuthSession(next);
       setLoading(false);
     });
     return () => data.subscription.unsubscribe();
@@ -23,17 +74,18 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AccountContext.Provider value={{ session, loading }}>
-      <Fragment key={session?.user.id ?? 'guest'}>{children}</Fragment>
+      {session ? <AccountProfileProvider key={session.user.id} id={session.user.id}>{children}</AccountProfileProvider> : children}
     </AccountContext.Provider>
   );
 }
 
+export function useAccountProfile() {
+  return useContext(ProfileContext);
+}
+
 export function useAccount() {
   const account = useContext(AccountContext);
-  const user = account.session?.user;
-  const metadata = user?.user_metadata;
-  const name = [metadata?.display_name, metadata?.full_name, metadata?.name, user?.email?.split('@')[0]]
-    .find((value): value is string => typeof value === 'string' && !!value.trim());
-  const displayName = user ? Array.from(name?.trim() || t('account.player')).slice(0, 20).join('') : null;
+  const profile = useAccountProfile()?.profile;
+  const displayName = account.session ? profile?.display_name?.trim() || t('account.player') : null;
   return { ...account, displayName };
 }

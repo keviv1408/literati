@@ -1,6 +1,4 @@
 'use client';
-import { useLanguage } from '@/hooks/useLanguage';
-import { t } from '@/lib/i18n';
 
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
@@ -26,7 +24,6 @@ export interface AskDeniedCueState {
 
 export type { AskSpeechBubbleState };
 
-const CHECK_HAND_MS = 1400;
 const REPLY_LEAD_MS = 400;
 const DENIAL_MS = 1750;
 
@@ -36,6 +33,7 @@ export interface TableAsk {
   cards: CardId[];
   denied: CardId | null;
   exitMs?: number;
+  isBatch?: boolean;
 }
 
 interface AskFrame {
@@ -59,15 +57,6 @@ export function getPlayerSeatElement(playerId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`.game-table-space [data-player-id="${playerId}"]`);
 }
 
-const BOT_ASK_BUBBLE_LEAD_INS = {
-  known_holder: ['asks.leadIns.locking_in', 'asks.leadIns.pretty_sure'],
-  teammate_signal_followup: ['asks.leadIns.following_clues', 'asks.leadIns.reading_signals'],
-  closeout_push: ['asks.leadIns.closing_in', 'asks.leadIns.pressing_now'],
-  priority_guess: ['asks.leadIns.highly_likely', 'asks.leadIns.best_guess'],
-  signal_probe: ['asks.leadIns.testing_waters', 'asks.leadIns.worth_probing'],
-  emergency_guess: ['asks.leadIns.just_guessing', 'asks.leadIns.last_resort'],
-} as const;
-
 function _stableHash(input: string): number {
   let hash = 2166136261;
 
@@ -79,25 +68,8 @@ function _stableHash(input: string): number {
   return hash >>> 0;
 }
 
-function _botAskLeadIn(result: AskResultPayload): string {
-  const narration = result.botAskNarration;
-  if (!narration) return '';
-
-  const templateKey = [
-    result.askerId,
-    result.targetId,
-    result.cardId,
-    narration.reason,
-    narration.sourcePlayerId ?? '',
-  ].join('|');
-
-  const leadIns = BOT_ASK_BUBBLE_LEAD_INS[narration.reason];
-  const leadIn = leadIns[_stableHash(templateKey) % leadIns.length];
-  return t(leadIn);
-}
-
 function _localAskTiming(speed: number, continuation: boolean, success: boolean, paced: boolean) {
-  const checkMs = continuation ? 0 : Math.min(CHECK_HAND_MS, Math.max(1000, speed - 2000));
+  const checkMs = continuation ? 0 : Math.max(1000, Math.round(speed / 3));
   const leadMs = Math.min(REPLY_LEAD_MS, Math.max(150, speed - 3000));
   const readMs = speed - 1000;
   const holdFan = paced && !continuation;
@@ -110,7 +82,6 @@ export function useAskResultAnimations(
   lastAskResult: AskResultPayload | null,
   options: UseAskResultAnimationsOptions = {},
 ) {
-  useLanguage();
   const readAskContext = useEffectEvent((result: AskResultPayload) => ({
     cards: options.getAskBubbleCardIds?.(result) ?? result.batchCardIds ?? [result.cardId],
     botDelayMs: options.botDelayMs ?? DEFAULT_BOT_DELAY_MS,
@@ -136,7 +107,10 @@ export function useAskResultAnimations(
 
       const index = cards.indexOf(result.cardId);
       const remaining = index < 0 ? [result.cardId] : cards.slice(index);
-      const tableAsk = { askerId: result.askerId, targetId: result.targetId, cards: remaining, denied: null };
+      const tableAsk = {
+        askerId: result.askerId, targetId: result.targetId, cards: remaining, denied: null,
+        isBatch: cards.length > 1 || (result.batchCardIds?.length ?? 0) > 1,
+      };
       const reply: AskFrame = { result, tableAsk: result.success ? tableAsk : {
         ...tableAsk, cards: [result.cardId], denied: result.cardId,
       } };
@@ -186,9 +160,9 @@ export function useAskResultAnimations(
     const targetName = options.getPlayerDisplayName?.(active.result.targetId);
     const { seat, cards } = active.question;
     askSpeechBubble = {
-      seat, variant: 'ask', text: '', cards, targetName,
-      leadIn: cards.length === 1 ? _botAskLeadIn(active.result) : '',
-      questionKey: targetName ? 'named' : 'unnamed',
+      seat, variant: 'ask', text: '', cards, targetName, voiceEventId: active.result.voiceEventId,
+      askerId: active.tableAsk.isBatch ? undefined : active.result.askerId,
+      askPatternSeed: !active.tableAsk.isBatch && active.result.voiceEventId ? _stableHash(active.result.voiceEventId) : undefined,
     };
   }
   return {

@@ -270,6 +270,9 @@ function validateDeclaration(gs, declarerId, halfSuitId, assignment) {
     if (assigneeTeam !== declarerTeam) {
       return { valid: false, error: 'Cannot assign cards to opponents', errorCode: 'CROSS_TEAM_ASSIGN' };
     }
+    if (getCardCount(gs, assignedPlayerId) === 0) {
+      return { valid: false, error: 'Target player has no cards', errorCode: 'TARGET_EMPTY' };
+    }
   }
 
   return { valid: true };

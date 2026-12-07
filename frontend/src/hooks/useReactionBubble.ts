@@ -1,15 +1,20 @@
 'use client';
 import { useLanguage } from '@/hooks/useLanguage';
-import { t } from '@/lib/i18n';
+import { t, type Language } from '@/lib/i18n';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
-import { cardLabel, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
-import { hashString } from '@/utils/avatar';
+import { cardLabel, DEFAULT_BOT_DELAY_MS, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
+import { hasLegendaryVoice, hasTableVoice, legendaryCaption } from '@/lib/tableVoice';
+import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
+import frenchVoices from '@/locales/fr-avatar-voices.json';
+import spanishReplies from '@/locales/es-avatar-replies.json';
+import japaneseReplies from '@/locales/ja-avatar-replies.json';
+import avatarReplies from '@/locales/en-avatar-replies.json';
+import { AVATAR_IDS, getAvatarCreature, getLegendaryCreature, hashString } from '@/utils/avatar';
 
-export const REACTION_BUBBLE_MS = 1200;
-const DENIED_REPLY_MS = 1000;
+const DECLARATION_BUBBLE_MS = 1200;
 const GIVEN_LINES = [
   'asks.reactions.given_lines0',
   'asks.reactions.given_lines1',
@@ -36,32 +41,71 @@ const DECLARED_LINES = ['asks.reactions.declared_lines0', 'asks.reactions.declar
 
 // Keyed on the event so every client shows the same line.
 function _pickLine(lines: readonly string[], key: string): string {
-  return t(lines[hashString(key) % lines.length]);
+  return lines[hashString(key) % lines.length];
 }
 
-function _askReply(move: AskResultPayload, players: readonly GamePlayer[]): string {
+function _askReply(move: AskResultPayload, players: readonly GamePlayer[], language: Language) {
   const lines = move.success ? GIVEN_LINES : DENIED_LINES;
-  const key = `${move.askerId}|${move.targetId}|${move.cardId}`;
-  const line = lines[hashString(key) % (lines.length + 1)];
-  if (line) return t(line);
+  const seed = hashString(`${move.askerId}|${move.targetId}|${move.cardId}`);
+  if (hasTableVoice(language) && (language !== 'fr' || (move.batchCardIds?.length ?? 0) < 2)) {
+    const target = players.find(player => player.playerId === move.targetId);
+    const kind = move.success ? 'given' : 'denied';
+    const custom = language === 'en' && !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind]?.filter(taunt =>
+      taunt.avatarId === target.avatarId && (AVATAR_IDS.includes(taunt.avatarId) || getLegendaryCreature(taunt.avatarId)) && taunt.text && taunt.audioUrl,
+    ) ?? [] : [];
+    const creature = target ? getAvatarCreature(target.avatarId, target.displayName) : 'raccoon';
+    const folder = move.success ? 'given' : 'deny';
+    const legendary = hasLegendaryVoice(creature);
+    const replies = legendary ? undefined : language === 'en'
+      ? (creature !== 'raccoon' ? avatarReplies[creature][kind] : undefined)
+      : { ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast, 'pt-BR': portugueseVoices }[language][creature][kind];
+    const stockCount = legendary ? 10 : (replies?.length ?? lines.length);
+    const replySeed = (legendary || custom.length > 0) && move.voiceEventId ? hashString(move.voiceEventId) : seed;
+    const index = replySeed % (stockCount + custom.length);
+    if (index >= stockCount) {
+      const taunt = custom[index - stockCount];
+      return { line: taunt.text, replyAudioUrl: taunt.audioUrl };
+    }
+    if (legendary) {
+      if (language !== 'en' || (move.batchCardIds?.length ?? 0) >= 2) return { line: t(lines[index % lines.length]) };
+      const replyClip = `${creature}/${folder}/${kind}_lines${index}`;
+      return { line: legendaryCaption(replyClip), replyClip };
+    }
+    if (replies) {
+      return { line: replies[index], replyClip: `${creature}/${folder}/${kind}_lines${index}` };
+    }
+    const key = lines[index];
+    return { line: t(key), replyClip: 'amuro/' + folder + '/' + key.split('.').pop() };
+  }
+  const key = lines[seed % (lines.length + 1)];
+  if (key) return { line: t(key) };
 
   const asker = players.find(player => player.playerId === move.askerId);
   const alternatives = players.filter(player =>
     asker && player.teamId !== asker.teamId && player.playerId !== move.targetId &&
     player.cardCount > 0 && !player.isEliminated,
   ).sort((a, b) => a.seatIndex - b.seatIndex);
-  if (!alternatives.length) return _pickLine(lines, key);
-  const other = alternatives[hashString(key) % alternatives.length];
-  return t('asks.reactions.otherPlayer', { name: other.displayName });
+  if (!alternatives.length) {
+    const fallback = lines[seed % lines.length];
+    return { line: t(fallback) };
+  }
+  const other = alternatives[seed % alternatives.length];
+  return { line: t('asks.reactions.otherPlayer', { name: other.displayName }) };
+}
+
+export function getReplyReadMs(botDelayMs = DEFAULT_BOT_DELAY_MS) {
+  return Math.round(botDelayMs * 0.4);
 }
 
 export function useReactionBubble(
   reactionAsk: AskResultPayload | null,
   lastDeclareResult: DeclarationResultPayload | null,
   players: readonly GamePlayer[],
+  botDelayMs = DEFAULT_BOT_DELAY_MS,
 ): AskSpeechBubbleState | null {
   const move = reactionAsk ?? lastDeclareResult;
-  useLanguage();
+  const language = useLanguage();
+  const readReplyDuration = useEffectEvent(() => getReplyReadMs(botDelayMs));
   const [shown, setShown] = useState<{ move: typeof move; seat: HTMLElement } | null>(null);
 
   useEffect(() => {
@@ -69,7 +113,7 @@ export function useReactionBubble(
     const isAsk = move.type === 'ask_result';
     if (!isAsk && (!move.correct || move.timedOut)) return;
     const playerId = isAsk ? move.targetId : move.declarerId;
-    const duration = isAsk && !move.success ? DENIED_REPLY_MS : REACTION_BUBBLE_MS;
+    const duration = isAsk ? readReplyDuration() : DECLARATION_BUBBLE_MS;
     const showTimer = setTimeout(() => {
       const seat = getPlayerSeatElement(playerId);
       if (seat) setShown({ move, seat });
@@ -84,10 +128,13 @@ export function useReactionBubble(
   if (!move || shown?.move !== move) return null;
   const seat = shown.seat;
   if (move.type !== 'ask_result') {
-    return { seat, variant: 'declared', text: _pickLine(DECLARED_LINES, `${move.declarerId}|${move.halfSuitId}`) };
+    return { seat, variant: 'declared', text: t(_pickLine(DECLARED_LINES, `${move.declarerId}|${move.halfSuitId}`)) };
   }
-  const line = _askReply(move, players);
-  const text = (move.batchCardIds?.length ?? 0) < 2 ? line :
+  const { line, replyClip, replyAudioUrl } = _askReply(move, players, language);
+  const replyCard = (move.batchCardIds?.length ?? 0) >= 2 ? move.cardId : undefined;
+  const text = !replyCard ? line :
     t(move.success ? 'asks.reactions.batchYes' : 'asks.reactions.batchNo', { card: cardLabel(move.cardId), line });
-  return { seat, variant: move.success ? 'given' : 'denied', text };
+  const clearGrab = move.success && !replyCard && players.some(player =>
+    player.playerId === move.askerId && player.avatarId === 'avatar-16');
+  return { seat, clearGrab, variant: move.success ? 'given' : 'denied', text, replyCard, replyClip, replyAudioUrl };
 }

@@ -47,6 +47,7 @@ const {
 
 const { setGame, getGame, registerConnection, removeConnection, getRoomConnections } = require('../game/gameStore');
 const { createGameState } = require('../game/gameState');
+const { enableCompactUpdates } = require('../game/gameBroadcast');
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -58,8 +59,8 @@ jest.mock('../db/supabase', () => ({
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       update: () => ({ eq: () => Promise.resolve({ error: null }) }),
-      rpc:    () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
@@ -67,14 +68,6 @@ jest.mock('../db/supabase', () => ({
 // Mock guestSessionStore
 jest.mock('../sessions/guestSessionStore', () => ({
   getGuestSession: () => null,
-}));
-
-// Mock liveGamesStore
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
 }));
 
 // Mock botLogic so we can control decisions
@@ -186,6 +179,29 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('scheduleTurnTimerIfNeeded', () => {
+  it('executes an expired turn in a compact-only room without sending ticks', async () => {
+    const gs = makeGame();
+    gs.hands.set('p1', new Set(['1_s']));
+    gs.hands.set('p2', new Set(['2_s']));
+    setGame(gs.roomCode, gs);
+    const ws = makeMockWs();
+    enableCompactUpdates(ws);
+    registerConnection(gs.roomCode, 'p1', ws);
+    try {
+      sendGameInit(gs, 'p1', ws);
+      mockCompleteBotFromPartial.mockReturnValue({ action: 'ask', targetId: 'p2', cardId: '2_s' });
+      scheduleTurnTimerIfNeeded(gs);
+      const { expiresAt } = ws._messages.find(msg => msg.type === 'turn_timer');
+      await jest.advanceTimersByTimeAsync(expiresAt - Date.now() - 1);
+      expect(ws._messages.map(msg => msg.type)).toEqual(['game_init', 'turn_timer']);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(ws._messages.find(msg => msg.type === 'ask_result')).toMatchObject({ cardId: '2_s', success: true });
+      expect(gs.hands.get('p1').has('2_s')).toBe(true);
+    } finally {
+      removeConnection(gs.roomCode, 'p1');
+    }
+  });
+
   it('1. does NOT schedule when game status is not active', () => {
     const gs = makeGame({ status: 'completed', currentPlayer: 'p1' });
     setGame('TIMER1', gs);
@@ -365,7 +381,7 @@ describe('scheduleBotTurnIfNeeded', () => {
     removeConnection('TIMER1', 'p1');
   });
 
-  it.each([3000, 5000, 12000])('lets a successful bot pickup finish at room speed %i', async speed => {
+  it.each([6000, 8000, 10000])('lets a successful bot pickup finish at room speed %i', async speed => {
     const gs = makeGame({ botPlayers: ['p1'] });
     gs.botDelayMs = speed;
     gs.hands.set('p1', new Set(['1_h']));
@@ -376,6 +392,7 @@ describe('scheduleBotTurnIfNeeded', () => {
     try {
       await handleAskCard('TIMER1', 'p1', 'p2', '2_h', undefined, null, true);
       const { animation } = ws._messages.find(m => m.type === 'ask_result');
+      expect(animation.checkMs).toBe(Math.round(speed / 3));
       expect(animation.checkMs + animation.replyMs).toBe(speed - 1000);
       jest.advanceTimersByTime(speed - 1000 + animation.motionMs);
       expect(mockDecideBotMove).not.toHaveBeenCalled();
@@ -419,7 +436,6 @@ describe('scheduleBotTurnIfNeeded', () => {
 
   it.each([false, true])('hands over at denial exit and paces the next bot (respondent is a bot: %s)', async isBot => {
     const gs = makeGame({ botPlayers: isBot ? ['p2'] : [] });
-    gs.botDelayMs = 5000;
     gs.hands.set('p1', new Set(['1_h']));
     gs.hands.set('p2', new Set(['3_h']));
     setGame('TIMER1', gs);

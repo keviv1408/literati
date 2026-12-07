@@ -20,21 +20,14 @@
  * Strategy:
  * - No real DB or WebSocket ports are opened — everything is mocked.
  * - Supabase is injected via _setSupabaseClientFactory.
- * - cancelLobbyTimer is mocked via jest.mock.
  * - gameSocketServer is injected via _setGameServer.
  * - roomClients and roomMeta are populated directly.
  * - _startingRooms is cleared manually between tests.
  * - _resetRoomState() resets roomClients + roomMeta between tests.
  */
 
-// Mock cancelLobbyTimer before requiring the module under test.
-jest.mock('../matchmaking/lobbyTimer', () => ({
-  cancelLobbyTimer: jest.fn(),
-  startLobbyTimer:  jest.fn(),
-}));
 
 const { WebSocket } = require('ws');
-const { cancelLobbyTimer } = require('../matchmaking/lobbyTimer');
 const {
   handleStartGame,
   roomClients,
@@ -105,7 +98,7 @@ function buildMockSupabase({ roomData = null, updateError = null } = {}) {
 /** Build a minimal mock game server (injectable via _setGameServer). */
 function buildMockGameServer() {
   return {
-    createGame:               jest.fn().mockReturnValue({ players: [], currentTurnPlayerId: null }),
+    startGame:               jest.fn().mockReturnValue({ players: [], currentTurnPlayerId: null }),
     scheduleBotTurnIfNeeded:  jest.fn(),
   };
 }
@@ -248,9 +241,10 @@ describe('handleStartGame ', () => {
   // ── 5. Full room — no bots needed ───────────────────────────────────────────
 
   it('starts with no bots when all 6 seats are occupied by humans', async () => {
-    const mockSupa = buildMockSupabase({ roomData: makeFakeRoomData() });
+    const mockSupa = buildMockSupabase({ roomData: makeFakeRoomData({ voice_enabled: true }) });
     _setSupabaseClientFactory(() => mockSupa);
-    _setGameServer(buildMockGameServer());
+    const gameServer = buildMockGameServer();
+    _setGameServer(gameServer);
 
     const ws = () => createMockWs();
     const wsList = [ws(), ws(), ws(), ws(), ws(), ws()];
@@ -266,6 +260,7 @@ describe('handleStartGame ', () => {
 
     await handleStartGame({ ws: wsList[0], userId: 'h1', isHost: true, roomCode: ROOM, clients: roomClients.get(ROOM) });
 
+    expect(gameServer.startGame.mock.calls[0][0].voiceEnabled).toBe(true);
     const payload = lastSent(wsList[0]);
     expect(payload.type).toBe('lobby-starting');
     expect(payload.seats).toHaveLength(6);
@@ -349,7 +344,7 @@ describe('handleStartGame ', () => {
 
     // Supabase.from('rooms').update({ status: 'starting' }).eq('code', ROOM) called
     expect(mockSupa.from).toHaveBeenCalledWith('rooms');
-    expect(mockSupa._update).toHaveBeenCalledWith({ status: 'starting' });
+    expect(mockSupa._update).toHaveBeenCalledWith({ status: 'starting', game_start_id: expect.any(String) });
     expect(mockSupa._eqWrite).toHaveBeenCalledWith('code', ROOM);
   });
 
@@ -466,20 +461,5 @@ describe('handleStartGame ', () => {
     });
   });
 
-  // ── 13. cancelLobbyTimer called ─────────────────────────────────────────────
 
-  it('calls cancelLobbyTimer when starting the game', async () => {
-    const mockSupa = buildMockSupabase({ roomData: makeFakeRoomData() });
-    _setSupabaseClientFactory(() => mockSupa);
-    _setGameServer(buildMockGameServer());
-
-    const hostWs = createMockWs();
-    setupRoom(ROOM, 6, [
-      { userId: 'h1', displayName: 'Host', isHost: true, teamId: 1, ws: hostWs },
-    ]);
-
-    await handleStartGame({ ws: hostWs, userId: 'h1', isHost: true, roomCode: ROOM, clients: roomClients.get(ROOM) });
-
-    expect(cancelLobbyTimer).toHaveBeenCalledWith(ROOM);
-  });
 });

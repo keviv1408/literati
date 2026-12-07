@@ -1,0 +1,242 @@
+{
+  "card": "{rank} de {suit}",
+  "ranks": [
+    "l’as",
+    "le deux",
+    "le trois",
+    "le quatre",
+    "le cinq",
+    "le six",
+    "le sept",
+    "le huit",
+    "le neuf",
+    "le dix",
+    "le valet",
+    "la dame",
+    "le roi"
+  ],
+  "suits": {
+    "s": "pique",
+    "h": "cœur",
+    "d": "carreau",
+    "c": "trèfle"
+  },
+  "cast": {
+    "raccoon": {
+      "ask": "Tu aurais {card} ?",
+      "denied": [
+        "Non, mais j’ai retrouvé ma liste !",
+        "Rien ici. Un parapluie, peut-être ?",
+        "Pas cette carte. Une moufle cherche sa famille !",
+        "Non, même la boîte est perdue !",
+        "Je ne l’ai pas. Ça, c’est le reçu !"
+      ],
+      "given": [
+        "Tiens. Je commençais à m’y attacher.",
+        "La voilà. Encore une étiquette à refaire.",
+        "Prends-la. Je garde la boîte.",
+        "Tiens. Mon tiroir va sonner creux.",
+        "Elle est à toi. Signe là, pour ma collection."
+      ],
+      "preview": "Qui a perdu le guichet ?"
+    },
+    "crab": {
+      "ask": "Dans la salle, avez-vous {card} ?",
+      "denied": [
+        "Non ! J’ai du crabe, mais c’est moi.",
+        "Rien en stock. Qui veut le seau ?",
+        "Non, ce lot sent la crevette !",
+        "Pas cette carte ! La criée continue.",
+        "Je ne l’ai pas. Mes pinces sont témoins !"
+      ],
+      "given": [
+        "Adjugé. Même pas une sardine en échange.",
+        "La voici. Le marteau reste ici.",
+        "Prenez-la. Peuchère, à ce prix-là…",
+        "Elle est à vous. Ça me fend la pince.",
+        "Tenez. Mon plus beau lot."
+      ],
+      "preview": "Qui dit mieux sur le quai ?"
+    },
+    "frog": {
+      "ask": "Tu me passes {card} ?",
+      "denied": [
+        "Non. En rêve, peut-être !",
+        "Pas ici. J’ai soulevé ma feuille !",
+        "Non, ça, c’est une mouche !",
+        "Je ne l’ai pas. Bonne sieste !",
+        "Rien de tel. Belle mare, hein ?"
+      ],
+      "given": [
+        "Tiens. C’était mon oreiller.",
+        "Prends-la. Doucement, l’eau dort.",
+        "La voilà. Je venais de me coucher.",
+        "Tiens. Fais-moi un peu d’ombre.",
+        "Elle est à toi. Je referme un œil."
+      ],
+      "preview": "Je veille… d’un œil."
+    },
+    "octopus": {
+      "ask": "Vous auriez {card} ?",
+      "denied": [
+        "Non. Huit poches, huit mouchoirs !",
+        "Pas ici. Un manteau vous tente ?",
+        "Je ne l’ai pas. J’ai compté les bras !",
+        "Non, c’est un ticket de vestiaire !",
+        "Aucune trace. Même sous les cintres !"
+      ],
+      "given": [
+        "La voici. Pardon pour les ventouses.",
+        "Prenez-la. Le cintre, je le garde.",
+        "Tenez. Elle allait si bien au manteau.",
+        "Elle est à vous. Une poche de libre…",
+        "La voilà. J’aimais bien son petit numéro."
+      ],
+      "preview": "Un instant, je me démêle."
+    },
+    "toucan": {
+      "ask": "Allô, vous avez {card} ?",
+      "denied": [
+        "Non ! À vous les studios.",
+        "Pas ici ! On me le confirme à l’antenne.",
+        "Non. Merci pour ce beau direct !",
+        "Je ne l’ai pas. Place à la météo !",
+        "Non ! Vous m’entendez au moins ?"
+      ],
+      "given": [
+        "Elle est à vous. On coupe le micro ?",
+        "Tenez. Ça méritait un peu de musique.",
+        "La voici. J’avais préparé tout un suspense.",
+        "Prenez-la. Moi, je garde le jingle.",
+        "Je vous la passe. Quel silence en studio…"
+      ],
+      "preview": "Micro ouvert, bec aussi !"
+    },
+    "elephant": {
+      "ask": "Dis, tu aurais {card} ?",
+      "denied": [
+        "Non. Mes piles sont formelles !",
+        "Pas celle-là. Je connais mon tiroir !",
+        "Non, j’y ai déjà regardé deux fois !",
+        "Je ne l’ai pas. Un bonbon, peut-être ?",
+        "Non. Pour une fois, j’ai bien rangé !"
+      ],
+      "given": [
+        "Tiens. Elle était pile à sa place.",
+        "Prends-la. Je referai ma pile.",
+        "La voilà. Je l’avais depuis tout petit.",
+        "Tiens. Garde-la bien à plat.",
+        "Elle est à toi. Quand j’étais gone, j’avais la même."
+      ],
+      "preview": "Qui a rangé mes lunettes ?"
+    },
+    "kangaroo": {
+      "ask": "Tu me confies {card} ?",
+      "denied": [
+        "Non. Mauvais code postal !",
+        "Pas ici. Ma poche fait relâche !",
+        "Non. Ce colis, c’est mon goûter !",
+        "Je ne l’ai pas. Même en express !",
+        "Rien pour toi. J’ai sauté une rue !"
+      ],
+      "given": [
+        "Tiens. J’avais déjà collé le timbre.",
+        "Prends-la. Ma tournée raccourcit.",
+        "La voilà. Un saut pour rien.",
+        "Tiens. Je garde le papier bulle.",
+        "Elle est à toi. Même pas un reçu ?"
+      ],
+      "preview": "Colis pour le fond de la salle !"
+    },
+    "penguin": {
+      "ask": "Puis-je vous prendre {card} ?",
+      "denied": [
+        "Non. Ce soir, on sert du hareng !",
+        "Pas en cuisine. J’ai soulevé la cloche !",
+        "Non, ça, c’est la carte des vins !",
+        "Je ne l’ai pas. Un peu d’eau fraîche ?",
+        "Non. Le chef propose un glaçon !"
+      ],
+      "given": [
+        "La voici. Mon plateau fait bien vide.",
+        "Tenez. Attention, l’assiette glisse.",
+        "Elle est à vous. Le service est compris.",
+        "Prenez-la. Je venais de la dresser.",
+        "La voilà. J’emporte la cloche."
+      ],
+      "preview": "Vous avez réservé sur la banquise ?"
+    },
+    "spider": {
+      "ask": "Vous me passez {card} ?",
+      "denied": [
+        "Non. Du fil, en revanche !",
+        "Pas celle-là. J’ai fouillé mes bobines !",
+        "Non, ça, c’est un patron !",
+        "Je ne l’ai pas. Un ourlet, peut-être ?",
+        "Non. Mes huit manches sont vides !"
+      ],
+      "given": [
+        "Tenez. Je coupe le dernier fil.",
+        "La voici. J’aimais bien le motif.",
+        "Prenez-la. Gare à l’épingle.",
+        "Elle est à vous. Sans les retouches.",
+        "La voilà. Je découds la poche."
+      ],
+      "preview": "Ne bougez plus, je prends vos mesures."
+    },
+    "gecko": {
+      "ask": "Tu peux me passer {card} ?",
+      "denied": [
+        "Non ! Hypothèse suivante.",
+        "Pas ici. J’ai vérifié au plafond !",
+        "Non. Ça, c’est mon ombre !",
+        "Je ne l’ai pas. Expérience concluante !",
+        "Non ! Même en retournant le tableau."
+      ],
+      "given": [
+        "Tiens. Je perds mon échantillon.",
+        "Prends-la. Je note la chute.",
+        "La voilà. J’avais presque fini le calcul.",
+        "Tiens. Ma ventouse lâche prise.",
+        "Elle est à toi. Mon graphique va être plat."
+      ],
+      "preview": "Vu d’ici, le sol est en haut !"
+    },
+    "beetle": {
+      "ask": "Tu me donnes {card} ?",
+      "denied": [
+        "Non ! Même sous le banc, rien.",
+        "Pas ici. J’ai soulevé tout le paquet !",
+        "Non. Ça, c’est ma barre !",
+        "Je ne l’ai pas. Mais quelle détente !",
+        "Non ! Juste une miette de compétition."
+      ],
+      "given": [
+        "Tiens. C’était mon poids lourd.",
+        "Prends-la. Je redescends d’une catégorie.",
+        "La voilà. Mon record s’en va.",
+        "Tiens. À deux pattes, surtout.",
+        "Elle est à toi. Je reprends avec une miette."
+      ],
+      "preview": "Une miette de plus sur la barre !"
+    },
+    "butterfly": {
+      "ask": "De grâce, auriez-vous {card} ?",
+      "denied": [
+        "Non ! Quelle entrée, tout de même !",
+        "Pas ce soir. La carte fait relâche !",
+        "Non, elle a manqué son audition !",
+        "Je ne l’ai pas. Rideau !",
+        "Non ! Essayez côté jardin."
+      ],
+      "given": [
+        "Prenez-la. C’était mon seul duo.",
+        "La voici. Son rôle était si beau.",
+        "Elle est à vous. Je salue seule.",
+        "Tenez. Laissez-moi le dernier mot.",
+        "La voilà. Adieu, partenaire de scène."
+      ],
+      "preview": "Le rideau se lève sur mes ailes !"
+    }
+  }
+}

@@ -60,7 +60,7 @@ async function _restartGame(browser: Browser, seed: number, plan: Kill[]) {
   }
   const restarts = result.kills.filter((record) => record.kill.kind === 'restart');
   expect(result.lostMoves).toHaveLength(restarts.length);
-  for (const lost of result.lostMoves) expect(lost).toBeLessThanOrEqual(2);
+  for (const lost of result.lostMoves) expect(lost).toBe(0);
   for (const record of restarts) expect(record.backMs).toBeLessThanOrEqual(20_000);
   return result;
 }
@@ -139,12 +139,23 @@ test('a game with no kills finishes', async ({ browser }) => {
   expect(result.moves).toBeGreaterThanOrEqual(8);
   expect(result.moves).toBeLessThanOrEqual(400);
 
+  const summaryUrl = `${BACKEND_URL}/api/stats/game-summary/${result.roomCode}`;
+  const before = await fetch(summaryUrl);
+  expect(before.status).toBe(200);
+  const summary = await before.json();
+  await stack.killBackend();
+  await stack.startBackend();
+  const after = await fetch(summaryUrl);
+  expect(after.status).toBe(200);
+  expect(await after.json()).toEqual(summary);
+
   const files = readdirSync(outDir);
   const frameFiles = [0, 1, 2, 3, 4, 5].map((n) => `frames-seat${n}.jsonl`);
   expect(files).toEqual(expect.arrayContaining(['plan.json', 'run.log', 'model.json', ...frameFiles]));
   for (const file of frameFiles) {
     const text = readFileSync(path.join(outDir, file), 'utf8');
-    expect(text.length, file).toBeGreaterThan(0);
+    expect(text, file).toContain('"type":"game_delta"');
+    expect(text, file).not.toMatch(/"type":"(?:game_state|game_players|timer_tick|spectator_delta)"/);
     expect(text, file).not.toContain('token=');
     expect(text, file).not.toContain('guestRecoveryKey');
   }

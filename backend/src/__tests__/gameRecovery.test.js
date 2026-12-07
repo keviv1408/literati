@@ -15,25 +15,22 @@ jest.mock('../db/supabase', () => ({
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
 
-const mockLiveGamesStore = {
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(undefined),
-};
-jest.mock('../liveGames/liveGamesStore', () => mockLiveGamesStore);
 
-const { recoverGame, cancelBotTimer } = require('../game/gameSocketServer');
+const { registerConnection, _clearAll } = require('../game/gameStore');
+const { recoverGame, cancelBotTimer, cancelTurnTimer, _clearAllSeatHolds, _clearAllReconnectWindows, SEAT_HOLD_MS } = require('../game/gameSocketServer');
 
 describe('recoverGame', () => {
   afterEach(() => {
     cancelBotTimer('RECOVR');
+    cancelTurnTimer('RECOVR');
+    _clearAllSeatHolds();
+    _clearAllReconnectWindows();
+    _clearAll();
     jest.clearAllTimers();
     jest.clearAllMocks();
-    mockLiveGamesStore.get.mockReturnValue(undefined);
   });
 
-  it('rehydrates the live-games store and resumes bot timers for recovered active games', () => {
+  it('resumes bot timers for recovered active games', () => {
     const snapshot = {
       variant: 'remove_7s',
       playerCount: 6,
@@ -65,18 +62,15 @@ describe('recoverGame', () => {
       turnRecipients: {},
     };
 
-    recoverGame('RECOVR', 'room-id', snapshot);
+    const gs = recoverGame('RECOVR', 'room-id', snapshot);
 
-    expect(mockLiveGamesStore.addGame).toHaveBeenCalledWith(
-      expect.objectContaining({
-        roomCode: 'RECOVR',
-        playerCount: 6,
-        currentPlayers: 5,
-        cardVariant: 'remove_7s',
-        scores: { team1: 1, team2: 0 },
-        status: 'in_progress',
-      })
-    );
     expect(jest.getTimerCount()).toBeGreaterThan(0);
+    cancelBotTimer('RECOVR');
+    registerConnection('RECOVR', 'p2', { readyState: 1, send: jest.fn() });
+    jest.advanceTimersByTime(SEAT_HOLD_MS - 1);
+    expect(gs.players.filter(player => player.isBot)).toHaveLength(1);
+    jest.advanceTimersByTime(1);
+    expect(gs.players.filter(player => !player.isBot).map(player => player.playerId)).toEqual(['p2']);
+    expect([...gs.hands.get('p3')]).toEqual(['3_s']);
   });
 });

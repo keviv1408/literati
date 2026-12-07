@@ -50,11 +50,17 @@
  * }
  */
 
+const { createHash } = require('node:crypto');
+const { isVoicePlayer, hasEnoughVoicePlayers } = require('../lib/voicePlayers');
+const { GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot } = require('./gameJournal');
 const { buildDeck, shuffleDeck, dealCards, cardLabel } = require('./deck');
 const { buildCardToHalfSuitMap, halfSuitLabel } = require('./halfSuits');
 
 /** Default delay before a bot takes its turn (ms). Adjustable per game via `set_bot_speed`. */
-const BOT_TURN_DELAY_MS = 5_000;
+const MIN_BOT_DELAY_MS = 6_000;
+const MAX_BOT_DELAY_MS = 10_000;
+const BOT_TURN_DELAY_MS = MIN_BOT_DELAY_MS;
+const BOT_DIFFICULTIES = ['easy', 'medium', 'hard'];
 
 /**
  * Create a brand-new game state from a lobby seat snapshot.
@@ -77,7 +83,7 @@ const BOT_TURN_DELAY_MS = 5_000;
  * }} options
  * @returns {Object} A fresh GameState
  */
-function createGameState({ roomCode, roomId, variant, playerCount, seats, memoryHintsEnabled = true }) {
+function createGameState({ roomCode, roomId, variant, playerCount, seats, botDifficulty = 'medium', memoryHintsEnabled = true, voiceEnabled = false, generation, hostPlayerId }) {
   // Sort seats by seatIndex to get a consistent player order.
   const sortedSeats = [...seats].sort((a, b) => a.seatIndex - b.seatIndex);
 
@@ -94,12 +100,18 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
 
   // The first turn goes to the player in seat 0.
   const firstTurnPlayerId = sortedSeats[0].playerId;
+  const enableVoice = voiceEnabled === true && hasEnoughVoicePlayers(seats);
 
-  return {
+  const gs = {
     roomCode,
     roomId,
+    hostPlayerId: hostPlayerId ?? sortedSeats.find(seat => !seat.isBot)?.playerId ?? null,
+    startedAt: Date.now(),
     variant,
+    botDifficulty,
     memoryHintsEnabled,
+    voiceEnabled: enableVoice,
+    voiceRoomKey: enableVoice ? _voiceRoomKey(roomCode, roomId, seats) : null,
     playerCount,
     status: 'active',
     currentTurnPlayerId: firstTurnPlayerId,
@@ -114,6 +126,7 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
       seatIndex:   s.seatIndex,
       isBot:       s.isBot,
       isGuest:     s.isGuest,
+      ...(s.customTaunts ? { customTaunts: s.customTaunts } : {}),
       ...(s.guestRecoveryKey ? { guestRecoveryKey: s.guestRecoveryKey } : {}),
     })),
 
@@ -153,6 +166,8 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, memory
     /** @type {Map<string, string>} */
     turnRecipients: new Map(),
   };
+  startGameJournal(gs, generation);
+  return gs;
 }
 
 // ---------------------------------------------------------------------------
@@ -240,8 +255,12 @@ function serializePublicState(gs) {
   );
 
   return {
+    hostPlayerId:        gs.hostPlayerId,
+    botDifficulty:       gs.botDifficulty ?? 'medium',
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
+    voiceEnabled:        gs.voiceEnabled === true,
     status:              gs.status,
+    ...(gs.matchDurationMs != null && { matchDurationMs: gs.matchDurationMs }),
     currentTurnPlayerId: gs.currentTurnPlayerId,
     ...(gs.askHandoff && { askHandoffFrom: gs.askHandoff.askerId }),
     scores:              { ...gs.scores },
@@ -275,6 +294,7 @@ function serializePlayers(gs) {
       seatIndex:     p.seatIndex,
       isBot:         p.isBot,
       isGuest:       p.isGuest,
+      ...(p.customTaunts && !p.isBot && !p.isGuest ? { customTaunts: p.customTaunts } : {}),
       cardCount:     hand.size,
       isCurrentTurn: p.playerId === gs.currentTurnPlayerId,
       // true when this player has no cards left (hand emptied by declaration)
@@ -317,25 +337,6 @@ function serializeAskHistory(gs) {
     .map(({ askerId, targetId, cardId, success }) => ({ askerId, targetId, cardId, success }));
 }
 
-/**
- * Build the full hand map for God-mode spectators.
- *
- * Unlike `serializePlayers()`, this includes every player's exact cards and is
- * intended ONLY for spectator-targeted payloads (`spectator_init`,
- * `spectator_hands`). Never include this in shared player broadcasts.
- *
- * @param {Object} gs
- * @returns {Record<string, string[]>}
- */
-function serializeSpectatorHands(gs) {
-  return Object.fromEntries(
-    gs.players.map((player) => [
-      player.playerId,
-      Array.from(getHand(gs, player.playerId)),
-    ])
-  );
-}
-
 function _publicMove(move) {
   if (move?.type === 'ask' && typeof move.askerId === 'string' &&
       typeof move.targetId === 'string' && typeof move.cardId === 'string' &&
@@ -376,8 +377,16 @@ function _latestPublicMove(gs) {
   return entry.message === gs.lastMove ? entry.move : null;
 }
 
-function serializeSpectatorMoveHistory(gs) {
-  return (gs.moveHistory ?? []).map(move => _serializeMove(gs, move));
+function _serializeNestedMap(entries) {
+  return Object.fromEntries(Array.from(entries ?? [], ([id, values]) => [
+    id, Object.fromEntries(values instanceof Set ? Array.from(values, key => [key, 1]) : values),
+  ]));
+}
+
+function _restoreNestedMap(entries, castKey = String) {
+  return new Map(Object.entries(entries ?? {}).map(([id, values]) => [
+    castKey(id), new Map(Object.entries(values ?? {})),
+  ]));
 }
 
 /**
@@ -388,9 +397,16 @@ function serializeSpectatorMoveHistory(gs) {
  */
 function buildPersistedSnapshot(gs) {
   return {
+    hostPlayerId: gs.hostPlayerId,
+    ...(gs.startedAt != null && { startedAt: gs.startedAt }),
+    ...(gs.matchDurationMs != null && { matchDurationMs: gs.matchDurationMs }),
+    ...(gs.rematchWindow && { rematchWindow: gs.rematchWindow }),
     variant:             gs.variant,
     playerCount:         gs.playerCount,
+    botDifficulty:       gs.botDifficulty ?? 'medium',
     memoryHintsEnabled:  gs.memoryHintsEnabled ?? true,
+    voiceEnabled:        gs.voiceEnabled === true,
+    voiceRoomKey:        gs.voiceRoomKey ?? null,
     status:              gs.status,
     currentTurnPlayerId: gs.currentTurnPlayerId,
     players:             gs.players,
@@ -406,89 +422,27 @@ function buildPersistedSnapshot(gs) {
     tiebreakerWinner: gs.tiebreakerWinner,
     botDelayMs:     gs.botDelayMs,
     moveHistory:    gs.moveHistory,
-    teamIntentMemory: Object.fromEntries(
-      Array.from(gs.teamIntentMemory ?? new Map()).map(([teamId, suitMap]) => [
-        String(teamId),
-        Object.fromEntries(Array.from(suitMap ?? new Map())),
-      ])
-    ),
+    teamIntentMemory: _serializeNestedMap(gs.teamIntentMemory),
+    botKnowledge: _serializeNestedMap(gs.botKnowledge),
+    botHalfSuitPresence: _serializeNestedMap(gs.botHalfSuitPresence),
     // persist eliminated player IDs and turn recipients
     eliminatedPlayerIds: Array.from(gs.eliminatedPlayerIds ?? []),
     turnRecipients:      Object.fromEntries(gs.turnRecipients ?? new Map()),
   };
 }
 
-/**
- * Persist the game state snapshot to Supabase.
- * Called after every move to enable crash recovery.
- * Non-fatal: if it fails we log and continue.
- *
- * @param {Object} gs - GameState
- * @param {Object} supabase - Supabase client
- * @returns {Promise<void>}
- */
-async function persistGameState(gs, supabase) {
-  const snapshot = buildPersistedSnapshot(gs);
-  const roomStatus = gs.status === 'completed'
-    ? 'completed'
-    : gs.status === 'abandoned'
-    ? 'abandoned'
-    : 'in_progress';
-
-  try {
-    await supabase
-      .from('rooms')
-      .update({ game_state: snapshot, status: roomStatus })
-      .eq('code', gs.roomCode);
-  } catch (err) {
-    console.error('[gameState] Failed to persist game state for room', gs.roomCode, ':', err);
-  }
+function persistGameState(gs, supabase, draft = gs) {
+  return saveGameSnapshot(gs, supabase, buildPersistedSnapshot(draft));
 }
 
-/**
- * Mark a room as abandoned in Supabase.
- *
- * Called when an in-progress game is cleaned up without ever completing (e.g.
- * all players disconnected and the reconnect window expired with no activity,
- * or the game was explicitly dissolved before all 8 half-suits were declared).
- *
- * IMPORTANT: stats are NEVER written for abandoned games — updateStats() in
- * gameSocketServer.js guards `gs.status !== 'completed'` before touching the
- * user_stats table, and this function is only called when the game is NOT
- * completing normally.
- *
- * Non-fatal: failures are logged but do not propagate.
- *
- * @param {string} roomCode
- * @param {Object} supabase - Supabase client (service-role)
- * @param {Object|null} [snapshotSource=null] - Optional GameState to persist as
- * the final abandoned snapshot so recovery cannot resurrect an old active game.
- * @returns {Promise<void>}
- */
 async function markRoomAbandoned(roomCode, supabase, snapshotSource = null) {
-  const updatePayload = { status: 'abandoned' };
   if (snapshotSource) {
-    updatePayload.game_state = buildPersistedSnapshot(snapshotSource);
+    const draft = Object.assign(Object.create(snapshotSource), { status: 'abandoned' });
+    return persistGameState(snapshotSource, supabase, draft);
   }
-
-  try {
-    const { error } = await supabase
-      .from('rooms')
-      .update(updatePayload)
-      .eq('code', roomCode)
-      .in('status', ['in_progress', 'starting', 'waiting']);
-
-    if (error) {
-      console.warn(
-        `[gameState] markRoomAbandoned: failed to update room ${roomCode}:`,
-        error.message
-      );
-    } else {
-      console.log(`[gameState] Room ${roomCode} marked as abandoned`);
-    }
-  } catch (err) {
-    console.error('[gameState] markRoomAbandoned error:', err);
-  }
+  const { error } = await supabase.from('rooms').update({ status: 'abandoned' })
+    .eq('code', roomCode).in('status', ['in_progress', 'starting', 'waiting']);
+  if (error) throw error;
 }
 
 /**
@@ -540,16 +494,23 @@ async function markStaleGamesAbandoned(supabase, staleAfterMs = 2 * 60 * 60 * 10
  * @param {string} roomId
  * @returns {Object} Restored GameState
  */
-function restoreGameState(snapshot, roomCode, roomId) {
+function restoreGameState(snapshot, roomCode, roomId, seatNames) {
   const gs = {
     roomCode,
     roomId,
+    hostPlayerId: snapshot.hostPlayerId ?? snapshot.players.find(seat => _isPlayerSeat(seat) && !seat.isBot)?.playerId ?? null,
+    startedAt: snapshot.startedAt,
+    matchDurationMs: snapshot.matchDurationMs,
+    ...(snapshot.rematchWindow && { rematchWindow: snapshot.rematchWindow }),
     variant:             snapshot.variant,
+    botDifficulty:       snapshot.botDifficulty ?? 'medium',
     memoryHintsEnabled:  snapshot.memoryHintsEnabled ?? true,
+    voiceEnabled:        snapshot.voiceEnabled === true && Boolean(snapshot.voiceRoomKey),
+    voiceRoomKey:        snapshot.voiceRoomKey ?? null,
     playerCount:         snapshot.playerCount,
     status:              snapshot.status,
     currentTurnPlayerId: snapshot.currentTurnPlayerId,
-    players:             snapshot.players,
+    players:             snapshot.players.filter(_isPlayerSeat).map(_restoreSeat),
     hands:               new Map(
       Object.entries(snapshot.hands).map(([pid, cards]) => [pid, new Set(cards)])
     ),
@@ -558,30 +519,67 @@ function restoreGameState(snapshot, roomCode, roomId) {
     lastMove:      snapshot.lastMove,
     winner:        snapshot.winner,
     tiebreakerWinner: snapshot.tiebreakerWinner,
-    botDelayMs:    snapshot.botDelayMs ?? BOT_TURN_DELAY_MS,
-    botKnowledge:  new Map(),
-    teamIntentMemory: new Map(
-      Object.entries(snapshot.teamIntentMemory ?? {}).map(([teamId, suitMap]) => [
-        Number(teamId),
-        new Map(Object.entries(suitMap ?? {})),
-      ])
-    ),
+    botDelayMs: Number.isFinite(snapshot.botDelayMs)
+      ? Math.max(MIN_BOT_DELAY_MS, Math.min(MAX_BOT_DELAY_MS, snapshot.botDelayMs))
+      : BOT_TURN_DELAY_MS,
+    botKnowledge: _restoreNestedMap(snapshot.botKnowledge),
+    botHalfSuitPresence: _restoreNestedMap(snapshot.botHalfSuitPresence),
+    teamIntentMemory: _restoreNestedMap(snapshot.teamIntentMemory, Number),
     moveHistory:   snapshot.moveHistory ?? [],
     // restore elimination state
     eliminatedPlayerIds: new Set(snapshot.eliminatedPlayerIds ?? []),
     turnRecipients:      new Map(Object.entries(snapshot.turnRecipients ?? {})),
   };
+  resumeGameJournal(gs, snapshot.gameCursor, buildPersistedSnapshot(gs));
+  if (seatNames && gs.players.some(p => seatNames.has(p.playerId) && seatNames.get(p.playerId) !== p.displayName)) {
+    const move = _latestPublicMove(gs);
+    gs.players = gs.players.map(p => ({ ...p, displayName: seatNames.get(p.playerId) ?? p.displayName }));
+    // Free-text legacy moves can include a previous name that no longer appears in the roster.
+    gs.lastMove = move ? _serializeMove(gs, gs.moveHistory.at(-1)).message : null;
+  }
   return gs;
 }
 
+function _restoreSeat(player) {
+  if (!player.customTaunts) return player;
+  // Older snapshots included lines from other avatars on the same account.
+  const { customTaunts, ...seat } = player;
+  const given = customTaunts.given.filter(line => line.avatarId === seat.avatarId);
+  const denied = customTaunts.denied.filter(line => line.avatarId === seat.avatarId);
+  return given.length || denied.length ? { ...seat, customTaunts: { given, denied } } : seat;
+}
+
+function _isPlayerSeat(seat) {
+  return typeof seat?.playerId === 'string' && seat.role !== 'spectator' &&
+    seat.isSpectator !== true && !seat.playerId.startsWith('spectator_');
+}
+
+function findPlayerSeat(players, playerId, recoveryKey) {
+  const seats = players.filter(_isPlayerSeat);
+  return seats.find(player => player.playerId === playerId)
+    ?? (recoveryKey ? seats.find(player => player.guestRecoveryKey === recoveryKey) : undefined);
+}
+
 function findReturningSeat(players, playerId, recoveryKey) {
-  return players.find(player => player.playerId === playerId)
-    ?? (recoveryKey ? players.find(player => player.guestRecoveryKey === recoveryKey) : undefined);
+  const seat = findPlayerSeat(players, playerId, recoveryKey);
+  return seat?.abandoned ? undefined : seat;
+}
+
+function _voiceRoomKey(roomCode, roomId, seats) {
+  const accounts = seats.filter(isVoicePlayer).map(seat => seat.playerId).sort();
+  const roster = createHash('sha256').update(JSON.stringify([roomId, accounts])).digest('hex').slice(0, 32);
+  return `${roomCode.toUpperCase()}-${roster}`;
 }
 
 module.exports = {
+  BOT_DIFFICULTIES,
+  GAME_SNAPSHOT_FIELDS,
+  readGameSnapshot,
+  findPlayerSeat,
   findReturningSeat,
   BOT_TURN_DELAY_MS,
+  MIN_BOT_DELAY_MS,
+  MAX_BOT_DELAY_MS,
   createGameState,
   getTeamPlayers,
   getPlayerTeam,
@@ -592,8 +590,6 @@ module.exports = {
   serializePublicState,
   serializePlayers,
   serializeForPlayer,
-  serializeSpectatorHands,
-  serializeSpectatorMoveHistory,
   buildPersistedSnapshot,
   persistGameState,
   restoreGameState,

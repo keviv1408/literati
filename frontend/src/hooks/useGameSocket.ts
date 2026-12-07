@@ -19,6 +19,7 @@ import { playerError } from '@/lib/playerError';
  */
 
 import { useEffect, useEffectEvent, useRef, useState, useCallback } from 'react';
+import { recordReceipt } from '@/lib/rewardReceipts';
 import { API_URL } from '@/lib/api';
 import {
   reportPendingSocketDrop,
@@ -28,6 +29,7 @@ import {
   trackSocketDropped,
   trackSocketRecovered,
 } from '@/lib/analytics';
+import { trackLobbyGameStarted } from '@/lib/trackLobbyGameStarted';
 import { DECLARATION_REVEAL_MS } from '@/lib/declarationSeatReveal';
 import { createReconnectingSocket, type ReconnectingSocket, type SocketDrop } from '@/lib/reconnectingSocket';
 import type {
@@ -35,8 +37,6 @@ import type {
   GamePlayer,
   PublicGameState,
   HalfSuitId,
-  SpectatorHands,
-  SpectatorMoveEntry,
   AskResultPayload,
   AskRecord,
   DeclarationResultPayload,
@@ -65,14 +65,13 @@ const _DROP_COUNTED_AFTER_MS = 2_000;
 function toWsUrl(
   roomCode: string,
   token: string | null,
-  spectatorToken: string | null,
   guestRecoveryKey: string | null,
 ): string {
   const wsBase = API_URL.replace(/^https?/, (p) => (p === 'https' ? 'wss' : 'ws'));
   const params = new URLSearchParams();
   if (token) params.set('token', token);
-  if (spectatorToken) params.set('spectatorToken', spectatorToken);
   if (guestRecoveryKey) params.set('guestRecoveryKey', guestRecoveryKey);
+  params.set('updates', 'delta-v1');
   return `${wsBase}/ws/game/${roomCode}?${params.toString()}`;
 }
 
@@ -80,7 +79,6 @@ interface UseGameSocketOptions {
   roomCode: string | null;
   bearerToken: string | null;
   sessionId?: string | null;
-  spectatorToken?: string | null;
   guestRecoveryKey?: string | null;
   onGameOver?: (payload: GameOverPayload) => void;
   onRematchStart?: (payload: RematchStartPayload) => void;
@@ -143,11 +141,11 @@ export type PartialSelectionPayload =
   | { flow: 'declare'; halfSuitId: string; assignment?: Record<string, string> };
 
 export interface UseGameSocketReturn {
+  rewardReceipt?: string;
   wsStatus: GameWsStatus;
+  stopCode: number | null;
   myPlayerId: string | null;
   myHand: CardId[];
-  spectatorHands: SpectatorHands;
-  spectatorMoveHistory: SpectatorMoveEntry[];
   /** Every ask this game, oldest first. Seeded from game_init, appended on ask_result. */
   askHistory: AskRecord[];
   players: GamePlayer[];
@@ -200,37 +198,11 @@ export interface UseGameSocketReturn {
    * with a countdown on the affected seat.
    */
   reconnectWindows: Record<string, { expiresAt: number; reconnectWindowMs: number }>;
-  /**
-   * Live card-assignment progress from another player's in-progress declaration.
-   * Non-null while someone else is filling out the DeclareModal Step 2 form.
-   * Cleared automatically when declaration_result or a cancel (halfSuitId: null)
-   * arrives. Components render a live "X is declaring Low Spades (3/6)" banner.
-   */
   declareProgress: DeclareProgressPayload | null;
   sendAsk: (targetPlayerId: string, cardId: CardId, batchCardIds?: CardId[]) => void;
   sendDeclare: (halfSuitId: HalfSuitId, assignment: Record<CardId, string>) => void;
-  /**
-   * Stream in-progress card assignment progress to all other connected clients
-   * while the DeclareModal Step 2 form is being filled out.
-   *
-   * Call this every time a card assignment changes in the DeclareModal.
-   * Pass `halfSuitId: null` when the player cancels (back button or close).
-   * The server re-broadcasts to all OTHER clients as a `declare_progress` event.
-   * This is fire-and-forget — no response is sent back.
-   */
-  sendDeclareProgress: (halfSuitId: HalfSuitId | null, assignment: Record<CardId, string>) => void;
   sendRematchVote: (vote: boolean) => void;
-  /**
-   * Host-only rematch initiation for private rooms.
-   *
-   * Sends `rematch_initiate` to the server with the current room code.
-   * Only visible and callable for the registered host of a non-matchmaking room.
-   * The server validates host identity via DB lookup and immediately broadcasts
-   * `rematch_start` to all connected clients without requiring a majority vote.
-   *
-   * @param roomCode The current room code (6-char upper-case).
-   */
-  sendRematchInitiate: (roomCode: string) => void;
+  sendRematchInitiate: (roundId: string) => void;
   /**
    * Report partial wizard selection progress to the server (fire-and-forget).
    * The server stores this transiently and uses it to deterministically
@@ -270,6 +242,8 @@ export interface UseGameSocketReturn {
   sendGameAdvance: () => void;
   /** Set the bot move delay (ms) for everyone in this game. */
   sendBotSpeed: (delayMs: number) => void;
+  sendAbandonGame: () => void;
+  abandonPending: boolean;
   /**
    * IDs of all non-eliminated players with at least one card
    * remaining, as of the most recent declaration.
@@ -315,9 +289,6 @@ export interface UseGameSocketReturn {
    *
    * Cleared when `post_declaration_turn_selected` arrives (either because a
    * player chose, or the 30-second timer expired and the server auto-selected).
-   *
-   * Components use this to render a countdown bar visible to all players and
-   * spectators so everyone sees the selection window expiring.
    */
   postDeclarationTimer: PostDeclarationTimerPayload | null;
   /**
@@ -361,20 +332,6 @@ export interface PostDeclarationHighlight {
   eligibleSameTeamIds: string[];
 }
 
-function sortSpectatorHands(
-  hands: SpectatorHands | null | undefined,
-  variant: CardVariant | null,
-): SpectatorHands {
-  if (!hands) return {};
-
-  return Object.fromEntries(
-    Object.entries(hands).map(([playerId, hand]) => [
-      playerId,
-      variant ? sortHandByHalfSuit(hand, variant) : hand,
-    ]),
-  );
-}
-
 function describeClose(code: number): string | null {
   switch (code) {
     case 4000: return t('game.socket.invalidRoom');
@@ -393,18 +350,18 @@ export function useGameSocket({
   roomCode,
   bearerToken,
   sessionId,
-  spectatorToken = null,
   guestRecoveryKey = null,
   onGameOver,
   onRematchStart,
   onRematchStarting,
   onGameInit,
 }: UseGameSocketOptions): UseGameSocketReturn {
+  const [rewardReceipt, setRewardReceipt] = useState<string>();
   const [wsStatus, setWsStatus]         = useState<GameWsStatus>('idle');
+  const [abandonPending, setAbandonPending] = useState(false);
+  const [stopCode, setStopCode] = useState<number | null>(null);
   const [myPlayerId, setMyPlayerId]      = useState<string | null>(null);
   const [myHand, setMyHand]              = useState<CardId[]>([]);
-  const [spectatorHands, setSpectatorHands] = useState<SpectatorHands>({});
-  const [spectatorMoveHistory, setSpectatorMoveHistory] = useState<SpectatorMoveEntry[]>([]);
   const [askHistory, setAskHistory] = useState<AskRecord[]>([]);
   const [players, setPlayers]            = useState<GamePlayer[]>([]);
   const [gameState, setGameState]        = useState<PublicGameState | null>(null);
@@ -458,12 +415,21 @@ export function useGameSocket({
 
   // ── Connect / reconnect when roomCode and token are ready ─────────────────
   useEffect(() => {
-    if (!roomCode || (!playerIdentity && !spectatorToken)) return;
+    if (!roomCode || !playerIdentity) return;
 
     let lost: { drop: SocketDrop; at: number } | null = null;
     let countTimer: ReturnType<typeof setTimeout> | undefined;
 
-    let handoffPending = false;
+    let currentState: PublicGameState | null = null;
+    let rematchReporter: string | undefined;
+
+    function _applyState(state: PublicGameState) {
+      if (currentState?.askHandoffFrom && !state.askHandoffFrom) _discardAskAnimations();
+      currentState = state;
+      setGameState(state);
+      if (state.status === 'completed' || state.status === 'abandoned') _resetAskPlayback();
+      if (state.status === 'abandoned') setLastDeclareResult(null);
+    }
 
     function _discardAskAnimations() {
       setAskAnimations([]);
@@ -499,7 +465,6 @@ export function useGameSocket({
       setRematchVote(null);
       setRematchDeclined(null);
       setError(null);
-      if (spectatorToken) return;
       if (countTimer !== undefined) {
         clearTimeout(countTimer);
         countTimer = undefined;
@@ -512,6 +477,7 @@ export function useGameSocket({
     const onMessage = (msg: Record<string, unknown>) => {
       switch (msg.type) {
         case 'game_init': {
+          setRewardReceipt(undefined);
           confirmSocket();
           setLastDeclareResult(null);
           const payload = msg as unknown as {
@@ -534,45 +500,19 @@ export function useGameSocket({
           // Auto-sort hand by half-suit on initial deal
           const initHand = payload.myHand ?? [];
           setMyHand(initVariant ? sortHandByHalfSuit(initHand, initVariant) : initHand);
-          setSpectatorHands({});
-          setSpectatorMoveHistory([]);
           setPlayers(payload.players ?? []);
-          handoffPending = Boolean(payload.gameState?.askHandoffFrom);
-          setGameState(payload.gameState ?? null);
+          currentState = payload.gameState ?? null;
+          setGameState(currentState);
           setVariant(initVariant);
           setPlayerCount(payload.playerCount ?? null);
           // Reset ephemeral timer state on fresh init to avoid stale countdowns
           // from a previous turn/room before the next timer event arrives.
           setTurnTimer(null);
           trackGameInit(roomCode, payload.gameState?.status, payload.playerCount);
-          if (payload.gameState) _handleGameInit(payload.gameState.status);
-          break;
-        }
-
-        case 'spectator_init': {
-          confirmSocket();
-          setLastDeclareResult(null);
-          const payload = msg as unknown as {
-            players: GamePlayer[];
-            hands: SpectatorHands;
-            moveHistory: SpectatorMoveEntry[];
-            gameState: PublicGameState;
-            variant: 'remove_2s' | 'remove_7s' | 'remove_8s';
-            playerCount: 6 | 8;
-          };
-          const spectatorVariant = payload.variant ?? null;
-          variantRef.current = spectatorVariant;
-          setMyPlayerId(null);
-          setMyHand([]);
-          setPlayers(payload.players ?? []);
-          setSpectatorHands(sortSpectatorHands(payload.hands, spectatorVariant));
-          setSpectatorMoveHistory(payload.moveHistory ?? []);
-          handoffPending = Boolean(payload.gameState?.askHandoffFrom);
-          setGameState(payload.gameState ?? null);
-          setVariant(spectatorVariant);
-          setPlayerCount(payload.playerCount ?? null);
-          // Spectators should not carry over a player's previous turn timer.
-          setTurnTimer(null);
+          if (rematchReporter && payload.gameState?.status === 'active') {
+            if (payload.myPlayerId === rematchReporter) trackLobbyGameStarted(payload.players, false);
+            rematchReporter = undefined;
+          }
           if (payload.gameState) _handleGameInit(payload.gameState.status);
           break;
         }
@@ -593,24 +533,37 @@ export function useGameSocket({
           break;
         }
 
-        case 'spectator_hands': {
-          const { hands, moveHistory } = msg as {
-            hands: SpectatorHands;
-            moveHistory?: SpectatorMoveEntry[];
-          };
-          setSpectatorHands(sortSpectatorHands(hands, variantRef.current));
-          if (Array.isArray(moveHistory)) setSpectatorMoveHistory(moveHistory);
+        case 'game_state': {
+          const { state } = msg as { state: PublicGameState };
+          if (state) _applyState(state);
           break;
         }
 
-        case 'game_state': {
-          const { state } = msg as { state: PublicGameState };
+        case 'game_delta': {
+          if (!currentState) break;
+          const { state, players: updates } = msg as {
+            state?: Partial<Omit<PublicGameState, 'askHandoffFrom'>> & { askHandoffFrom?: string | null };
+            players?: (Partial<Omit<GamePlayer, 'customTaunts'>> & {
+              playerId: string;
+              customTaunts?: GamePlayer['customTaunts'] | null;
+            })[];
+          };
           if (state) {
-            if (handoffPending && !state.askHandoffFrom) _discardAskAnimations();
-            handoffPending = Boolean(state.askHandoffFrom);
-            setGameState(state);
-            if (state.status === 'completed' || state.status === 'abandoned') _resetAskPlayback();
-            if (state.status === 'abandoned') setLastDeclareResult(null);
+            const next = { ...currentState };
+            Object.assign(next, state);
+            if (state.askHandoffFrom === null) delete next.askHandoffFrom;
+            _applyState(next);
+          }
+          if (updates) {
+            const byId = new Map(updates.map(update => [update.playerId, update]));
+            setPlayers(previous => previous.map(player => {
+              const update = byId.get(player.playerId);
+              if (!update) return player;
+              const next = { ...player };
+              Object.assign(next, update);
+              if (update.customTaunts === null) delete next.customTaunts;
+              return next;
+            }));
           }
           break;
         }
@@ -619,6 +572,7 @@ export function useGameSocket({
           const payload = msg as unknown as AskResultPayload;
           setLastDeclareResult(null);
           setLastAskResult(payload);
+          setDeclareProgress(null);
           if (!document.hidden) {
             setLastVisibleAskResult(payload);
             // A new ask supersedes any earlier denial, while successful card transfers stay in order.
@@ -712,13 +666,10 @@ export function useGameSocket({
           break;
         }
 
-        case 'declare_progress': {
-          const payload = msg as unknown as DeclareProgressPayload;
-          if (payload.halfSuitId === null) {
-            // Declarant cancelled — clear the progress banner
-            setDeclareProgress(null);
-          } else {
-            setDeclareProgress(payload);
+        case 'declaration_activity': {
+          const { declarerId, active } = msg;
+          if (typeof declarerId === 'string' && typeof active === 'boolean') {
+            setDeclareProgress(active ? { type: 'declaration_activity', declarerId, active } : null);
           }
           break;
         }
@@ -726,6 +677,7 @@ export function useGameSocket({
         case 'bot_takeover': {
           const payload = msg as unknown as BotTakeoverPayload;
           setBotTakeover(payload);
+          setDeclareProgress(null);
           // Turn timer has already expired once takeover begins.
           setTurnTimer(null);
           // Bot is taking over — clear the declaration phase timer so the
@@ -741,10 +693,6 @@ export function useGameSocket({
         }
 
         case 'declaration_timer': {
-          // 36: 60-second declaration phase timer broadcast to ALL
-          // connected clients (players + spectators) so the entire table can follow
-          // the declarant's countdown. Drives DeclarationTimerBar in DeclareModal
-          // (for the declaring player) and in SpectatorView (for spectators).
           const payload = msg as unknown as DeclarationTimerPayload;
           setDeclarationTimer(payload);
           break;
@@ -764,22 +712,35 @@ export function useGameSocket({
           break;
         }
 
+        case 'reward_receipt':
+          if (typeof msg.receipt === 'string') {
+            recordReceipt(msg.receipt);
+            setRewardReceipt(msg.receipt);
+          }
+          break;
+
         case 'game_over': {
           _resetAskPlayback();
           const payload = msg as unknown as GameOverPayload;
-          if (!spectatorToken) trackGameOver(roomCode);
+          trackGameOver(roomCode);
           _handleGameOver(payload);
           break;
         }
 
         case 'rematch_vote_update': {
           const payload = msg as unknown as RematchVoteUpdatePayload;
+          // Older servers designate the last human yes by vote order.
+          rematchReporter = payload.majorityReached
+            ? payload.hostPlayerId ?? Object.keys(payload.votes).reverse().find(id =>
+                payload.playerVotes.some(player => player.playerId === id && !player.isBot && player.vote === true))
+            : undefined;
           setRematchDeclined(null);
           setRematchVote(payload);
           break;
         }
 
         case 'rematch_start': {
+          rematchReporter = undefined;
           const payload = msg as unknown as RematchStartPayload;
           setRematchVote(null);
           setRematchDeclined(null);
@@ -788,7 +749,7 @@ export function useGameSocket({
         }
 
         case 'rematch_starting': {
-          // majority yes — new game created server-side with same
+          // The host started the new game with the same
           // teams/seats. Clear vote state and notify the page so it can clear
           // the post-game screen before the incoming game_init arrives.
           const payload = msg as unknown as RematchStartingPayload;
@@ -799,6 +760,7 @@ export function useGameSocket({
         }
 
         case 'rematch_declined': {
+          rematchReporter = undefined;
           const payload = msg as unknown as RematchDeclinedPayload;
           setRematchDeclined(payload);
           setRematchVote(null);
@@ -806,6 +768,7 @@ export function useGameSocket({
         }
 
         case 'room_dissolved': {
+          rematchReporter = undefined;
           _resetAskPlayback();
           const payload = msg as unknown as RoomDissolvedPayload;
           setRoomDissolved(payload);
@@ -884,7 +847,6 @@ export function useGameSocket({
         case 'post_declaration_timer': {
           // Broadcast to ALL after a human makes a correct declaration.
           // Gives the declaring team 30 seconds to choose who takes the next turn.
-          // Renders a countdown bar visible to all players and spectators.
           const payload = msg as unknown as PostDeclarationTimerPayload;
           setPostDeclarationTimer(payload);
           break;
@@ -903,6 +865,7 @@ export function useGameSocket({
         }
 
         case 'error': {
+          setAbandonPending(false);
           const { message: errMsg, code } = msg as { message: string; code?: string };
           console.warn('[game-ws] Server error:', code, errMsg);
           setError(() => playerError({ code, message: errMsg }, 'game.socket.unknown'));
@@ -917,10 +880,13 @@ export function useGameSocket({
     };
 
     const socket = createReconnectingSocket({
-      getUrl: () => toWsUrl(roomCode, tokenRef.current, spectatorToken, guestRecoveryKey),
+      kind: 'game',
+      getUrl: () => toWsUrl(roomCode, tokenRef.current, guestRecoveryKey),
       onMessage,
       onStatus: (status, stop) => {
+        setAbandonPending(false);
         setWsStatus(status);
+        setStopCode(stop?.code ?? null);
         if (status === 'reconnecting' || status === 'error') _resetAskPlayback();
         if (status === 'connecting') setError(null);
         if (status !== 'error') return;
@@ -930,7 +896,6 @@ export function useGameSocket({
       },
       onDrop: (drop) => {
         lost = { drop, at: Date.now() };
-        if (spectatorToken) return;
         countTimer = setTimeout(() => {
           countTimer = undefined;
           trackSocketDropped(drop);
@@ -947,9 +912,10 @@ export function useGameSocket({
       socketRef.current = null;
       // close() is silent, so nothing else marks the hook as unconnected.
       setWsStatus('idle');
+      setStopCode(null);
       _resetAskPlayback();
     };
-  }, [roomCode, playerIdentity, spectatorToken, guestRecoveryKey, setError]);
+  }, [roomCode, playerIdentity, guestRecoveryKey, setError]);
 
   useEffect(() => {
     if (!declarationReveal) return;
@@ -986,14 +952,9 @@ export function useGameSocket({
     trackEvent('rematch_vote_submitted', { vote: vote ? 'yes' : 'no' });
   }, []);
 
-  /**
-   * Host-only rematch initiation for private rooms.
-   * Sends `rematch_initiate` with the room code so the server can
-   * validate host identity and immediately trigger rematch_start.
-   */
-  const sendRematchInitiate = useCallback((roomCode: string) => {
-    socketRef.current?.send({ type: 'rematch_initiate', roomCode });
-  }, []);
+  const sendRematchInitiate = useCallback((roundId: string) => {
+    if (socketRef.current?.send({ type: 'rematch_initiate', roundId })) setError(null);
+  }, [setError]);
 
   /**
    * Report the current wizard step to the server (fire-and-forget).
@@ -1003,25 +964,6 @@ export function useGameSocket({
    */
   const sendPartialSelection = useCallback((partial: PartialSelectionPayload) => {
     socketRef.current?.send({ type: 'partial_selection', ...partial });
-  }, []);
-
-  /**
-   * Stream declaration card-assignment progress to the server (fire-and-forget).
-   * The server re-broadcasts to all OTHER connected clients as `declare_progress`
-   * so they can show a live "X is declaring Low Spades (3/6)" banner.
-   *
-   * Call on every card assignment change in DeclareModal Step 2.
-   * Pass `halfSuitId: null` when cancelling (back button or modal close).
-   */
-  const sendDeclareProgress = useCallback((
-    halfSuitId: HalfSuitId | null,
-    assignment: Record<CardId, string>,
-  ) => {
-    socketRef.current?.send({
-      type:       'declare_progress',
-      halfSuitId: halfSuitId ?? null,
-      assignment,
-    });
   }, []);
 
   /**
@@ -1055,6 +997,10 @@ export function useGameSocket({
     socketRef.current?.send({ type: 'game_advance' });
   }, []);
 
+  const sendAbandonGame = useCallback(() => {
+    if (socketRef.current?.send({ type: 'abandon_game' })) setAbandonPending(true);
+  }, []);
+
   const sendBotSpeed = useCallback((delayMs: number) => {
     socketRef.current?.send({ type: 'set_bot_speed', delayMs });
   }, []);
@@ -1078,11 +1024,11 @@ export function useGameSocket({
   const retryNow = useCallback(() => socketRef.current?.retryNow(), []);
 
   return {
+    rewardReceipt,
     wsStatus,
+    stopCode,
     myPlayerId,
     myHand,
-    spectatorHands,
-    spectatorMoveHistory,
     askHistory,
     players,
     gameState,
@@ -1109,13 +1055,14 @@ export function useGameSocket({
     pendingTurnPassAck,
     sendAsk,
     sendDeclare,
-    sendDeclareProgress,
     sendRematchVote,
     sendRematchInitiate,
     sendPartialSelection,
     sendDeclareSelecting,
     sendGameAdvance,
     sendBotSpeed,
+    sendAbandonGame,
+    abandonPending,
     sendChooseNextTurn,
     retryNow,
     error,

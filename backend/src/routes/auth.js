@@ -11,6 +11,7 @@
 
 const express = require('express');
 const rateLimit = require('express-rate-limit');
+const { rateLimitHandler } = require('../middleware/rateLimitHandler');
 
 const {
   createGuestSession,
@@ -23,7 +24,7 @@ const {
   SESSION_TTL_MS,
 } = require('../sessions/guestSessionStore');
 
-const { requireAuth, extractBearerToken } = require('../middleware/auth');
+const { loadPlayerProfile, requireAuth, extractBearerToken } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -36,6 +37,7 @@ const guestCreateLimiter = rateLimit({
   max: 20,                   // max 20 guest sessions per IP per window
   standardHeaders: true,
   legacyHeaders: false,
+  handler: rateLimitHandler('guest-create', 'POST /api/auth/guest'),
   message: {
     error: 'Too Many Requests',
     message: 'Too many guest sessions created from this IP. Please try again later.',
@@ -211,7 +213,7 @@ router.delete('/guest', requireAuth, (req, res) => {
  *
  * Response 401: No valid session
  */
-router.get('/me', requireAuth, (req, res) => {
+router.get('/me', requireAuth, loadPlayerProfile, (req, res) => {
   const { user } = req;
 
   return res.status(200).json({

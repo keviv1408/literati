@@ -1,5 +1,8 @@
 'use strict';
 
+const { startGameJournal } = require('../game/gameJournal');
+
+
 /**
  * Unit tests for Bot completion from partial selection state.
  *
@@ -76,20 +79,13 @@ jest.mock('../db/supabase', () => ({
       select:  () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       update:  () => ({ eq: () => Promise.resolve({ error: null }) }),
       upsert:  () => Promise.resolve({ error: null }),
-      rpc:     () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
-
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
-}));
 
 jest.mock('../game/rematchStore', () => ({
   initRematch:    jest.fn().mockReturnValue({ yesCount: 0, noCount: 0, totalCount: 0 }),
@@ -129,7 +125,7 @@ function buildGame({ handOverrides = {}, currentTurnPlayerId = 'p1' } = {}) {
     hands.set(pid, new Set(handOverrides[pid] ?? defaultHand));
   }
 
-  return {
+  const gs = {
     roomCode:            'BOTCMP',
     roomId:              'room-uuid',
     variant:             'remove_7s',
@@ -153,6 +149,8 @@ function buildGame({ handOverrides = {}, currentTurnPlayerId = 'p1' } = {}) {
     botKnowledge:  new Map(),
     moveHistory:   [],
   };
+  startGameJournal(gs, gs.roomId);
+  return gs;
 }
 
 // ---------------------------------------------------------------------------

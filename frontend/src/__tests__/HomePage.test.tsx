@@ -7,11 +7,15 @@ import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import * as Account from '@/contexts/AccountContext';
 import type { Session } from '@supabase/supabase-js';
 import Home from '@/app/page';
+import { ApiError } from '@/lib/api';
+import guideStyles from '@/components/home/Guide.module.css';
+import * as cardDeck from '@/lib/cardDeck';
 
 const mockPush = jest.fn();
 const mockEnsureGuestName = jest.fn();
 const mockGetReturningRoom = jest.fn();
 const mockCreatePrivateLobby = jest.fn();
+const mockCreateRoom = jest.fn();
 let mockGuest: { displayName: string; sessionId: string } | null = null;
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -28,11 +32,16 @@ jest.mock('@/contexts/GuestContext', () => ({
   useGuest: () => ({ clearGuest: jest.fn() }),
 }));
 
-jest.mock('@/lib/api', () => ({ HTTP_API_URL: 'http://api.test', getReturningRoom: (...args: unknown[]) => mockGetReturningRoom(...args) }));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api'),
+  HTTP_API_URL: 'http://api.test',
+  getReturningRoom: (...args: unknown[]) => mockGetReturningRoom(...args),
+  createRoom: (...args: unknown[]) => mockCreateRoom(...args),
+}));
 
 jest.mock('@/components/CreateRoomModal', () => ({
   __esModule: true,
-  default: () => null,
+  default: jest.requireActual('@/components/CreateRoomModal').default,
   createPrivateLobby: (...args: unknown[]) => mockCreatePrivateLobby(...args),
 }));
 
@@ -110,12 +119,93 @@ describe('Home entry points', () => {
     process.env = originalEnv;
   });
 
-  it('creates the bot game with the signed-in account even when a guest identity exists', async () => {
+  it('opens phone setup from the homepage header and returns focus on Escape', () => {
+    render(<Home />);
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    const phone = within(navigation).getByRole('button', { name: 'Play on phone' });
+    expect(phone.textContent).toBe('');
+    expect(phone).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(phone);
+    const panel = screen.getByRole('region', { name: 'Play on phone' });
+    expect(within(panel).getByText(/Add to Home Screen/)).toBeVisible();
+    expect(within(panel).getByText('Coming soon to Google Play.')).toBeVisible();
+    const close = within(panel).getByRole('button', { name: 'Close' });
+    expect(close).toHaveFocus();
+
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Play on phone' })).toBeNull();
+    expect(phone).toHaveFocus();
+    expect(phone).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('offers guests language and sign-in in the profile menu', () => {
+    render(<Home />);
+    const trigger = screen.getByRole('button', { name: 'Profile' });
+    expect(trigger.querySelector('[data-creature]')).toBeNull();
+    fireEvent.click(trigger);
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mute game sounds' })).toBeVisible();
+    expect(screen.queryByText(/spoken taunts/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Google/ })).toBeVisible();
+  });
+
+  it('opens the profile and announces an unsuccessful sign-in return', () => {
+    window.history.replaceState({}, '', '/?signin=failed');
+    render(<Home />);
+    expect(screen.getByRole('button', { name: 'Profile' })).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent('Sign-in didn’t finish');
+    expect(window.location.search).toBe('');
+  });
+
+  it.each([
+    ['avatar-13', 'sly'],
+    ['avatar-14', 'mango'],
+    ['avatar-15', 'agent-hue'],
+    ['avatar-16', 'sir-stretchalot'],
+  ])('shows equipped %s on the profile button and in the open menu', async (avatarId, creature) => {
+    const account = jest.spyOn(Account, 'useAccount').mockReturnValue({
+      session: { user: { id: 'account-id' }, access_token: 'account-token' } as Session, displayName: 'Ada', loading: false,
+    });
+    const profile = jest.spyOn(Account, 'useAccountProfile').mockReturnValue({
+      profile: { avatar_id: avatarId, display_name: 'Ada', default_language: 'en', nickname_suggestion: null },
+      failed: false, retry: jest.fn(), save: jest.fn(),
+    });
+    try {
+      mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
+      await act(async () => { render(<Home />); });
+      const trigger = screen.getByRole('button', { name: 'Profile' });
+      const portrait = `img[src="/creatures/platform/${creature}.webp"]`;
+      expect(trigger.querySelector(portrait)).toBeVisible();
+      fireEvent.click(trigger);
+      expect(document.querySelector(`#home-profile ${portrait}`)).toBeVisible();
+    } finally {
+      account.mockRestore();
+      profile.mockRestore();
+    }
+  });
+
+  it('offers Google sign-in from the Android profile', () => {
+    process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
+    render(<Home />);
+    fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mute game sounds' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
+  });
+
+  it('starts a Hard bot game with the signed-in account even when a guest identity exists', async () => {
     mockGuest = { displayName: 'Old guest', sessionId: 'old-key' };
     const account = jest.spyOn(Account, 'useAccount').mockReturnValue({
       session: { user: { id: 'account-id' }, access_token: 'account-token' } as Session,
       displayName: 'Ada',
       loading: false,
+    });
+    const profile = jest.spyOn(Account, 'useAccountProfile').mockReturnValue({
+      profile: { avatar_id: 'avatar-3', display_name: 'Ada', default_language: 'en' },
+      failed: false, retry: jest.fn(), save: jest.fn(),
     });
     try {
       mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
@@ -123,18 +213,51 @@ describe('Home entry points', () => {
       await act(async () => { render(<Home />); });
       const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
       expect(nav.queryByRole('button', { name: 'Sign out' })).toBeNull();
-      fireEvent.click(nav.getByRole('button', { name: 'Profile' }));
-      expect(nav.getByText('Signed in as Ada')).toBeVisible();
+      const trigger = nav.getByRole('button', { name: 'Profile' });
+      expect(trigger.querySelector('[data-creature="frog"]')).toBeInTheDocument();
+      fireEvent.click(trigger);
+      expect(nav.getByText('Ada')).toBeVisible();
+      expect(nav.getByText('Signed in')).toBeVisible();
+      expect(nav.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/settings');
       expect(nav.getByRole('link', { name: 'My stats' })).toHaveAttribute('href', '/stats');
       expect(nav.getByRole('button', { name: 'Sign out' })).toBeEnabled();
+      expect(nav.queryByTestId('avatar-picker')).toBeNull();
+      expect(nav.queryByText('Custom taunts')).toBeNull();
+      fireEvent.keyDown(trigger, { key: 'Escape' });
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play with bots' })); });
       expect(mockCreatePrivateLobby).toHaveBeenCalledWith(6, 'Ada', {
-        bearerToken: 'account-token', recoveryKey: null, startWithBots: true,
+        bearerToken: 'account-token', recoveryKey: null, startWithBots: true, botDifficulty: 'hard',
       });
       expect(mockPush).toHaveBeenCalledWith('/room/ABC123');
     } finally {
       mockGuest = null;
       account.mockRestore();
+      profile.mockRestore();
+    }
+  });
+
+  it('uses Impossible Hotel for the home fan and the animated guide', () => {
+    const faces = jest.spyOn(cardDeck, 'cardBackground');
+    try {
+      render(<Home />);
+      expect(faces).toHaveBeenCalledWith(13, 's', 'impossible-hotel');
+      expect(faces).toHaveBeenCalledWith(12, 'h', 'impossible-hotel');
+      for (const rank of [1, 2, 3, 4, 5, 6]) {
+        expect(faces).toHaveBeenCalledWith(rank, 'd', 'impossible-hotel');
+      }
+    } finally {
+      faces.mockRestore();
+    }
+  });
+
+  it('paints the artwork directly on each rounded card front', () => {
+    const { container } = render(<Home />);
+    const fronts = container.querySelectorAll<HTMLElement>(`.${guideStyles.front}`);
+    expect(fronts).toHaveLength(9);
+    for (const front of fronts) {
+      expect(front.style.backgroundImage).toContain(cardDeck.deckUrl);
     }
   });
 
@@ -145,9 +268,9 @@ describe('Home entry points', () => {
     expect(screen.queryByText(/Spectate Live Games/)).toBeNull();
     expect(screen.queryByText('Spectators')).toBeNull();
     expect(screen.queryByText('Smart Bots')).toBeNull();
-    expect(screen.getByText('Play with friends or bots in a private room.')).toBeVisible();
+    expect(screen.getByText('Remember Literature, also called Fish or Canadian Fish? Play a hand with bots, or start a private room and send the link to friends. They can join as guests.')).toBeVisible();
     expect(screen.getByText('Learn to ask and declare in under 5 minutes.')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Literature', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Play Literature online', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /short tutorial/i })).toBeNull();
     expect(screen.getAllByRole('article')).toHaveLength(10);
     expect(screen.queryByRole('link', { name: 'How to play' })).toBeNull();
@@ -160,6 +283,7 @@ describe('Home entry points', () => {
     ['  abc123  ', '/room/ABC123'],
     [' https://literationline.com/room/def456 ', '/room/DEF456'],
     ['http://localhost/room/ghi789', '/room/GHI789'],
+    ['http://localhost/room/ghi789?invite=1', '/room/GHI789?invite=1'],
   ])('opens the player lobby for %s', (input, path) => {
     render(<Home />);
 
@@ -213,6 +337,7 @@ describe('Home entry points', () => {
     'https://literationline.com/room/ABC12',
     'https://literationline.com/spectate/ABC123',
     'https://literationline.com/room/ABC123?spectate=1',
+    'https://literationline.com/room/ABC123?role=spectator&invite=1',
     'https://literationline.com/live/../room/ABC123',
   ])('shows an inline error without navigating for %s', (input) => {
     render(<Home />);
@@ -235,6 +360,7 @@ describe('Home room recovery', () => {
     global.fetch = jest.fn(() => Promise.resolve({ ok: true })) as unknown as typeof fetch;
     mockGuest = { displayName: 'Ada', sessionId: 'current' };
     mockGetReturningRoom.mockReset();
+    mockCreateRoom.mockReset();
     mockPush.mockClear();
   });
 
@@ -243,15 +369,76 @@ describe('Home room recovery', () => {
     global.fetch = originalFetch;
   });
 
-  it('waits for the owner lookup before allowing creation and opens the validated game', async () => {
+  it('keeps the chosen player count when a late check offers the host their game', async () => {
     let resolve!: (value: unknown) => void;
     mockGetReturningRoom.mockReturnValue(new Promise(done => { resolve = done; }));
     render(<Home />);
-    expect(screen.getByRole('button', { name: /Checking your room/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+    const picker = within(screen.getByRole('dialog', { name: 'Create Private Room' }));
+    fireEvent.click(picker.getByLabelText('8 players'));
+    expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
     await act(async () => resolve({ room: { code: 'ABC123', destination: 'game' }, hosting: true }));
-    expect(screen.queryByRole('button', { name: /Play now!/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Return to game/ }));
+    expect(picker.getByLabelText('8 players')).toBeChecked();
+    expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.click(picker.getByRole('button', { name: /Resume game · ABC123/ }));
     expect(mockPush).toHaveBeenCalledWith('/game/ABC123');
+  });
+
+  it('keeps a dismissed picker closed when the lookup finishes', async () => {
+    let resolve!: (value: unknown) => void;
+    mockGetReturningRoom.mockReturnValue(new Promise(done => { resolve = done; }));
+    render(<Home />);
+    fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => resolve({ room: null, hosting: false }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('retries from the picker and asks before creating from a non-host seat', async () => {
+    mockGetReturningRoom.mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ room: { code: 'JOIN02', destination: 'game' }, hosting: false });
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      render(<Home />);
+      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+      const picker = within(screen.getByRole('dialog'));
+      fireEvent.click(picker.getByLabelText('8 players'));
+      const retry = await picker.findByRole('button', { name: /Retry/ });
+      expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+      fireEvent.click(retry);
+      expect(await picker.findByRole('button', { name: /Resume game/ })).toBeVisible();
+      fireEvent.click(picker.getByRole('button', { name: 'Create Room' }));
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(mockCreateRoom).not.toHaveBeenCalled();
+      expect(picker.getByLabelText('8 players')).toBeChecked();
+      expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
+  it('offers a Create conflict even if an older background refresh finishes later', async () => {
+    let resolve!: (value: unknown) => void;
+    mockGetReturningRoom.mockResolvedValueOnce({ room: null, hosting: false })
+      .mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    mockCreateRoom.mockRejectedValueOnce(new ApiError(409, 'Conflict', {
+      existingRoom: { code: 'HOST01', status: 'waiting' },
+    }));
+    await act(async () => { render(<Home />); });
+    fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+    const picker = within(screen.getByRole('dialog'));
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    fireEvent.click(picker.getByLabelText('8 players'));
+    fireEvent.click(picker.getByRole('button', { name: 'Create Room' }));
+    expect(await picker.findByRole('button', { name: /Return to lobby · HOST01/ })).toBeVisible();
+    await act(async () => resolve({ room: null, hosting: false }));
+    expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+    expect(picker.getByLabelText('8 players')).toBeChecked();
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent.click(picker.getByRole('button', { name: /Return to lobby/ }));
+    expect(mockPush).toHaveBeenCalledWith('/room/HOST01');
   });
 
   it('offers both the recent game and the distinct owned lobby', async () => {
@@ -265,6 +452,66 @@ describe('Home room recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: /Return to hosted lobby · HOST01/ }));
     expect(mockPush).toHaveBeenCalledWith('/room/HOST01');
     confirm.mockRestore();
+  });
+
+  it('retains the current game when Create discovers a different hosted lobby', async () => {
+    mockGetReturningRoom.mockResolvedValue({ room: { code: 'JOIN02', destination: 'game' }, hosting: false });
+    mockCreateRoom.mockRejectedValueOnce(new ApiError(409, 'Conflict', {
+      existingRoom: { code: 'HOST01', status: 'waiting' },
+    }));
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      render(<Home />);
+      await screen.findByRole('button', { name: /Return to game · JOIN02/ });
+      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+      const picker = within(screen.getByRole('dialog'));
+      fireEvent.click(picker.getByLabelText('8 players'));
+      fireEvent.click(picker.getByRole('button', { name: 'Create Room' }));
+      expect(await picker.findByRole('button', { name: /Return to hosted lobby · HOST01/ })).toBeEnabled();
+      expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+      expect(picker.getByLabelText('8 players')).toBeChecked();
+      expect(mockPush).not.toHaveBeenCalled();
+      fireEvent.click(picker.getByRole('button', { name: /Resume game · JOIN02/ }));
+      expect(mockPush).toHaveBeenCalledWith('/game/JOIN02');
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
+  it('immediately rechecks a conflict without a room and can retry without losing the known seat', async () => {
+    const room = { code: 'JOIN02', destination: 'game' };
+    let finishOldCheck!: (value: unknown) => void;
+    let failConflictCheck!: (error: Error) => void;
+    mockGetReturningRoom.mockResolvedValueOnce({ room, hosting: false })
+      .mockReturnValueOnce(new Promise(resolve => { finishOldCheck = resolve; }))
+      .mockReturnValueOnce(new Promise((_, reject) => { failConflictCheck = reject; }))
+      .mockResolvedValueOnce({ room, hosting: true, hostedLobby: 'HOST01' });
+    mockCreateRoom.mockRejectedValueOnce(new ApiError(409, 'Conflict'));
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      render(<Home />);
+      await screen.findByRole('button', { name: /Return to game · JOIN02/ });
+      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+      const picker = within(screen.getByRole('dialog'));
+      fireEvent.click(picker.getByLabelText('8 players'));
+      act(() => { window.dispatchEvent(new Event('focus')); });
+      await act(async () => { fireEvent.click(picker.getByRole('button', { name: 'Create Room' })); });
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(3);
+      await act(async () => finishOldCheck({ room: null, hosting: false }));
+      expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+      expect(picker.getByRole('button', { name: /Resume game · JOIN02/ })).toBeEnabled();
+
+      await act(async () => failConflictCheck(new Error('Offline')));
+      expect(picker.getByRole('button', { name: /Resume game · JOIN02/ })).toBeEnabled();
+      fireEvent.click(picker.getByRole('button', { name: /Retry/ }));
+      expect(await picker.findByRole('button', { name: /Return to hosted lobby · HOST01/ })).toBeEnabled();
+      expect(picker.getByRole('button', { name: /Resume game · JOIN02/ })).toBeEnabled();
+      expect(picker.getByLabelText('8 players')).toBeChecked();
+      expect(picker.getByRole('button', { name: 'Create Room' })).toBeDisabled();
+      expect(mockPush).not.toHaveBeenCalled();
+    } finally {
+      confirm.mockRestore();
+    }
   });
 
   it('keeps the room usable during refresh and ignores a superseded response', async () => {

@@ -19,13 +19,13 @@
  * Timer content — my timer (isMyTimer=true):
  * • Fill element uses emerald colour class when plenty of time remains
  * • Label renders the provided label prop text
- * Timer content — other player / spectator (isMyTimer=false):
+ * Timer content — other player (isMyTimer=false):
  * • Fill element uses slate colour class when time > warning threshold
  * • Seconds text is rendered with base slate colour above warning threshold
  * Warning state (≤ WARNING_THRESHOLD_S seconds remaining):
  * • Fill switches to red colour class in warning zone
- * • Seconds label gains animate-pulse class in warning zone
- * • Label gains animate-pulse class in warning zone
+ * • Seconds label stays steady in the warning zone
+ * • Label stays steady in the warning zone
  * • Fill uses red even when isMyTimer=false in warning zone
  * Already-expired timer:
  * • Renders without crashing when expiresAt is already in the past
@@ -187,7 +187,7 @@ describe('CountdownTimer — my timer (isMyTimer=true)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Timer content — other player / spectator (isMyTimer=false)
+// Timer content — other player (isMyTimer=false)
 // ---------------------------------------------------------------------------
 
 describe('CountdownTimer — other player timer (isMyTimer=false)', () => {
@@ -216,16 +216,18 @@ describe('CountdownTimer — warning state', () => {
     expect(fill.className).toContain('bg-red-500');
   });
 
-  it('seconds label gains animate-pulse class in warning zone', () => {
+  it('seconds label stays steady in the warning zone', () => {
     renderTimer(5_000);
     const secsEl = screen.getByTestId('countdown-timer-seconds');
-    expect(secsEl.className).toContain('animate-pulse');
+    expect(secsEl).toHaveClass('text-red-400', 'w-[4ch]', 'tabular-nums');
+    expect(secsEl).not.toHaveClass('animate-pulse');
   });
 
-  it('label element gains animate-pulse class in warning zone', () => {
+  it('label element stays steady in the warning zone', () => {
     renderTimer(5_000);
     const labelEl = screen.getByTestId('countdown-timer-label');
-    expect(labelEl.className).toContain('animate-pulse');
+    expect(labelEl).toHaveClass('text-red-400');
+    expect(labelEl).not.toHaveClass('animate-pulse');
   });
 
   it('fill uses red even when isMyTimer=false in warning zone', () => {
@@ -372,7 +374,7 @@ describe('CountdownTimer — exports', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Integration — both timer flavours (my-timer + spectator)
+// Integration — both timer flavours (my-timer + other-player)
 // ---------------------------------------------------------------------------
 
 describe('CountdownTimer — integration scenarios', () => {
@@ -383,14 +385,14 @@ describe('CountdownTimer — integration scenarios', () => {
     expect(screen.getByTestId('countdown-timer-seconds').textContent).toBe('20s');
   });
 
-  it('renders correctly as a spectator timer (isMyTimer=false, 25 s remaining)', () => {
+  it('renders correctly as a other-player timer (isMyTimer=false, 25 s remaining)', () => {
     renderTimer(25_000, { isMyTimer: false, label: 'Turn timer' });
     expect(screen.getByTestId('countdown-timer-label').textContent).toBe('Turn timer');
     expect(screen.getByTestId('countdown-timer-fill').className).toContain('bg-slate-500');
     expect(screen.getByTestId('countdown-timer-seconds').textContent).toBe('25s');
   });
 
-  it('both my-timer and spectator-timer show red in warning zone', () => {
+  it('both my-timer and other-player-timer show red in warning zone', () => {
     const { unmount } = renderTimer(8_000, { isMyTimer: true });
     expect(screen.getByTestId('countdown-timer-fill').className).toContain('bg-red-500');
     unmount();

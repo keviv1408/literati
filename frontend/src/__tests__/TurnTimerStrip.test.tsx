@@ -162,8 +162,10 @@ describe('TurnTimerStrip — other player timer (isMyTimer=false)', () => {
 
 describe('TurnTimerStrip — danger zone', () => {
   it('fill uses red-500 colour when remaining < 25% of duration', () => {
-    // 5 s of 30 s ≈ 16.7% → danger
     renderStrip({ remainingMs: 5_000 });
+    const seconds = screen.getByTestId('turn-timer-seconds');
+    expect(seconds).toHaveClass('text-red-400', 'w-[4ch]', 'tabular-nums');
+    expect(seconds).not.toHaveClass('animate-pulse');
     const fill = screen.getByTestId('turn-timer-strip-fill');
     expect(fill.className).toContain('bg-red-500');
   });

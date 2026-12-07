@@ -1,14 +1,13 @@
 # Literati
 
-Literati is an online, real-time version of the classic Literature card game. It supports private rooms, public matchmaking, spectators, bots for empty seats, guest play, registered accounts, live game recovery, and optional voice chat.
+Literati is an online, real-time version of the classic Literature card game. It supports private rooms, bots for empty seats, guest play, registered accounts, live game recovery, and optional voice chat.
 
 ## What It Includes
 
-- Real-time private rooms and matchmaking
+- Private rooms with shareable player invites
 - 6-player and 8-player games
 - Guest sessions and registered-user auth
 - Bot filling for incomplete lobbies and rematches
-- Spectator links and live-games feed
 - Persistent profiles and game stats via Supabase
 - Optional Daily-powered voice rooms
 
@@ -71,7 +70,13 @@ PORT=3012
 # Optional: voice chat
 DAILY_API_KEY=...
 DAILY_DOMAIN=...
+# Optional for immediate usage updates
+DAILY_WEBHOOK_HMAC=...
 ```
+
+During the closed trial, each player gets 180 voice minutes per UTC month to use across games. Only time connected to a call counts. Players share a pool of 9,000 minutes per month. The player profile shows the time left after each call.
+
+Apply the backend migrations to enable connected-time accounting. The backend uses Daily presence and meeting history to recover usage, including calls made before the migration. For immediate updates and exact durations for short calls, register `POST /api/voice/events` on the public backend with `participant.joined` and `participant.left`, set `retryType` to `exponential`, and use the same base64 secret for the webhook's `hmac` and `DAILY_WEBHOOK_HMAC`. [Daily webhook setup](https://docs.daily.co/reference/rest-api/webhooks)
 
 Frontend variables:
 
@@ -89,6 +94,7 @@ Notes:
 - The frontend runs on `http://localhost:3011`
 - The backend runs on `http://localhost:3012`
 - For Google sign-in, set the Supabase Site URL to the production web origin. Add the exact `/auth/callback` URL for production, the stable Vercel branch preview you test, and `http://localhost:3011/auth/callback` for local development. Start each sign-in from that same origin so the browser can finish it.
+- For passwordless email, use [the Literati email template](backend/supabase/templates/email-sign-in.html) for both **Confirm signup** and **Magic Link** in Supabase Auth. Players can open the link or enter its one-time code in the original tab. The form also accepts a copied Supabase sign-in link from a link-only email.
 - Voice routes are unavailable unless `DAILY_API_KEY` and `DAILY_DOMAIN` are set
 - For Android Google sign-in, create a Web application OAuth client in the Literati Google Cloud project. Set its public client ID as `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `frontend/.env.local` for local APK builds and as the GitHub repository variable `ANDROID_GOOGLE_WEB_CLIENT_ID` for Play builds. In Supabase's Google provider, append this ID to the existing Client IDs list. Keep the web app's client ID first and nonce checks enabled.
 - In the same Google Cloud project, register an Android OAuth client for `com.literationline.app` for each signing certificate. Local builds use the local signing key's SHA-1. Play installs use the app signing key's SHA-1 from Play Console. Test the Play build by signing in from Profile, reopening the app, then signing out and switching accounts.
@@ -156,14 +162,16 @@ Main backend entrypoint: `backend/src/index.js`
 
 Highlights:
 
-- REST routes under `/api/auth`, `/api/rooms`, `/api/matchmaking`, and `/api/live-games`
-- WebSocket endpoints for room, game, and live-games updates
+- Host and join private rooms under `/api/rooms`
+- Lobby and game WebSockets for private rooms
 - Health endpoint at `/health`
 - Startup recovery for stale in-progress games
 
 ## Database
 
-Supabase migrations live in `backend/supabase/migrations`.
+Supabase migrations live in `backend/supabase/migrations`. Apply `20261203045620_approve_game_rematch.sql` before deploying host-started rematches. It saves the approved ballot so the host can start after a reconnect or server restart.
+
+When upgrading to private games only, drain the old backend, apply `20261202040000_private_games_only.sql`, then start the new backend before accepting traffic. The migration clears spectator tokens and keeps saved games and ordinary waiting-room invites. It closes waiting matchmaking rooms and waiting lobbies with a previous game generation. Players in a game whose room code appeared in the old directory can still return and vote for a rematch. To invite new players after such a game, the host creates a fresh room.
 
 The backend uses:
 
@@ -197,6 +205,10 @@ npx playwright test
 ```
 
 The run takes about a minute, because one test waits out 30 seconds of silence on purpose. Each test creates one real room in the Supabase project that `backend/.env` points at.
+
+## Reward sound credits
+
+ElevenLabs provided the sparkling chimes for the reward popup and the short fanfare for unwrapping it. [Popup chimes](https://elevenlabs.io/sound-effects/achievement) · [Unwrap fanfare](https://elevenlabs.io/sound-effects/fanfare)
 
 ## Notes
 

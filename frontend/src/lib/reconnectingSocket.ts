@@ -1,5 +1,6 @@
-import { backoffDelayMs } from '@/lib/backoff';
+import { createRetryTimer, socketBackoffDelayMs, type SocketKind } from '@/lib/backoff';
 
+export const ADMISSION_TIMEOUT_MS = 15_000;
 export const HEARTBEAT_DEAD_MS = 35_000;
 export const RESUME_STALE_MS = 20_000;
 
@@ -7,7 +8,9 @@ export type SocketStatus = 'connecting' | 'connected' | 'reconnecting' | 'error'
 export type DropCause = 'close' | 'heartbeat';
 export interface SocketDrop { closeCode: number | null; detectedBy: DropCause }
 export interface ReconnectingSocketOptions {
+  kind: SocketKind;
   getUrl: () => string;
+  getInitialMessage?: () => object | null;
   onMessage: (msg: Record<string, unknown>) => void;
   onStatus: (status: SocketStatus, stop?: { code: number; reason: string }) => void;
   onDrop?: (drop: SocketDrop) => void;
@@ -36,17 +39,19 @@ function _parse(data: unknown): Record<string, unknown> | null {
 }
 
 export function createReconnectingSocket(options: ReconnectingSocketOptions): ReconnectingSocket {
-  const { getUrl, onMessage, onStatus, onDrop } = options;
+  const { kind, getUrl, onMessage, onStatus, onDrop } = options;
   let current: WebSocket | null = null;
   let confirmed = false;
   let armed = false;
   let lastMessageAt = 0;
   let failures = 0;
+  let expedited = false;
   let status: SocketStatus | null = null;
   let stopped = false;
   let unauthorized = false;
   let handshakeUrl = '';
-  let wait: ReturnType<typeof setTimeout> | undefined;
+  const retry = createRetryTimer(connect);
+  let admission: ReturnType<typeof setTimeout> | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
 
   function setStatus(next: SocketStatus, stop?: { code: number; reason: string }) {
@@ -56,7 +61,6 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
   }
 
   function connect() {
-    wait = undefined;
     let ws: WebSocket;
     try {
       unauthorized = false;
@@ -68,6 +72,17 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
       return;
     }
     current = ws;
+    const firstMessage = options.getInitialMessage?.();
+    if (firstMessage) {
+      ws.onopen = () => {
+        if (current === ws) ws.send(JSON.stringify(firstMessage));
+      };
+    }
+    // The server can send heartbeats before it finishes looking up the player's seat.
+    admission = setTimeout(() => {
+      detach()?.close(1000);
+      _reconnect();
+    }, ADMISSION_TIMEOUT_MS);
     ws.onmessage = (event: MessageEvent) => {
       if (ws === current) receive(event.data);
     };
@@ -106,6 +121,7 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
     const ws = current;
     current = null;
     armed = false;
+    clearTimeout(admission);
     clearTimeout(silence);
     return ws;
   }
@@ -123,42 +139,40 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
       setStatus('error', { code, reason });
       return;
     }
+    _reconnect({ closeCode: code, detectedBy });
+  }
+
+  function _reconnect(drop?: SocketDrop) {
     const wasConfirmed = confirmed;
     confirmed = false;
-    if (wasConfirmed) onDrop?.({ closeCode: code, detectedBy });
+    if (wasConfirmed && drop) onDrop?.(drop);
     setStatus('reconnecting');
     // A callback above may have called close().
     if (stopped) return;
-    if (detectedBy === 'heartbeat') connect();
-    else wait = setTimeout(connect, backoffDelayMs(failures++));
-  }
-
-  function retryNow() {
-    if (wait === undefined) return;
-    clearTimeout(wait);
-    connect();
+    retry.schedule(socketBackoffDelayMs(failures++, kind));
   }
 
   function retryWithNewCredentials() {
     if (stopped || !unauthorized || getUrl() === handshakeUrl) return;
+    unauthorized = false;
     setStatus('connecting');
-    connect();
+    if (!stopped) retry.schedule(socketBackoffDelayMs(failures++, kind));
   }
 
-  function wake() {
+  function wake(event: Event) {
     if (current && armed && Date.now() - lastMessageAt > RESUME_STALE_MS) onSilence();
-    else retryNow();
+    else if (kind === 'lobby' && event.type === 'online' && !expedited) expedited = retry.wake();
+    if (kind === 'game') retry.retryNow();
   }
 
-  function onVisibilityChange() {
-    if (document.visibilityState === 'visible') wake();
+  function onVisibilityChange(event: Event) {
+    if (document.visibilityState === 'visible') wake(event);
   }
 
   function teardown() {
     stopped = true;
-    clearTimeout(wait);
+    retry.clear();
     clearTimeout(silence);
-    wait = undefined;
     document.removeEventListener('visibilitychange', onVisibilityChange);
     window.removeEventListener('online', wake);
   }
@@ -176,11 +190,13 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
     },
     confirm() {
       if (!current) return;
+      clearTimeout(admission);
       confirmed = true;
       failures = 0;
+      expedited = false;
       setStatus('connected');
     },
-    retryNow,
+    retryNow: retry.retryNow,
     retryWithNewCredentials,
     close() {
       teardown();

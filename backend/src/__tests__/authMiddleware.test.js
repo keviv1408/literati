@@ -144,7 +144,7 @@ describe('requireAuth (guest session)', () => {
   });
 
   it('returns 401 for an unknown / invalid token', async () => {
-    const mock = buildMockSupabase({ data: { user: null }, error: { message: 'bad' } });
+    const mock = buildMockSupabase({ data: { user: null }, error: { status: 401, message: 'bad' } });
     const { auth } = freshModules(mock);
     const app = buildTestApp(auth.requireAuth);
 
@@ -184,11 +184,11 @@ describe('requireAuth (Supabase JWT)', () => {
     expect(res.body.user._noDbWrites).toBe(false);
     expect(res.body.user.id).toBe('user-uuid-1');
     expect(res.body.user.email).toBe('test@example.com');
-    expect(res.body.user.displayName).toBe('TestUser');
+    expect(res.body.user.displayName).toBe('Player');
   });
 
   it('returns 401 when Supabase reports an error', async () => {
-    const mock = buildMockSupabase({ data: { user: null }, error: { message: 'bad jwt' } });
+    const mock = buildMockSupabase({ data: { user: null }, error: { status: 401, message: 'bad jwt' } });
     const { auth } = freshModules(mock);
     const app = buildTestApp(auth.requireAuth);
 
@@ -199,7 +199,7 @@ describe('requireAuth (Supabase JWT)', () => {
     expect(res.status).toBe(401);
   });
 
-  it('returns 401 (not 500) when Supabase throws an exception', async () => {
+  it('keeps an unavailable auth service retryable', async () => {
     jest.resetModules();
     const { _setSupabaseClient } = require('../db/supabase');
     _setSupabaseClient({
@@ -216,7 +216,7 @@ describe('requireAuth (Supabase JWT)', () => {
       .get('/test')
       .set('Authorization', 'Bearer anything');
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(500);
   });
 });
 
@@ -274,7 +274,7 @@ describe('optionalAuth middleware', () => {
   });
 
   it('sets req.user to null for an unknown token and returns 200', async () => {
-    const mock = buildMockSupabase({ data: { user: null }, error: { message: 'bad' } });
+    const mock = buildMockSupabase({ data: { user: null }, error: { status: 401, message: 'bad' } });
     const { auth } = freshModules(mock);
     const app = buildTestApp(auth.optionalAuth);
 
@@ -290,14 +290,9 @@ describe('optionalAuth middleware', () => {
 // =============================================================================
 // resolveUser — registered user display name resolution
 // =============================================================================
-//
-// The auth middleware uses user_metadata for the initial display name because
-// it is a lightweight path (no extra DB round-trip per request).
-// The authoritative profile (including OAuth display names) is fetched by the
-// GET /api/auth/me endpoint, not the middleware.
 
-describe('resolveUser: display name resolution from metadata', () => {
-  it('uses display_name from user_metadata when present', async () => {
+describe('resolveUser: registered account nickname', () => {
+  it('keeps provider metadata out of the fallback nickname', async () => {
     const mock = buildMockSupabase({
       data: {
         user: {
@@ -316,13 +311,13 @@ describe('resolveUser: display name resolution from metadata', () => {
       .set('Authorization', 'Bearer jwt');
 
     expect(res.status).toBe(200);
-    expect(res.body.user.displayName).toBe('MetaName');
+    expect(res.body.user.displayName).toBe('Player');
     expect(res.body.user.avatarId).toBe('avatar-7');
     // user_profiles is NOT queried in the middleware — verify from() not called
     expect(mock.from).not.toHaveBeenCalled();
   });
 
-  it('falls back to the email prefix when user_metadata has no display_name', async () => {
+  it('keeps the email prefix out of the fallback nickname', async () => {
     const mock = buildMockSupabase({
       data: {
         user: {
@@ -341,7 +336,7 @@ describe('resolveUser: display name resolution from metadata', () => {
       .set('Authorization', 'Bearer jwt');
 
     expect(res.status).toBe(200);
-    expect(res.body.user.displayName).toBe('noname');
+    expect(res.body.user.displayName).toBe('Player');
     expect(res.body.user.avatarId).toBeNull();
   });
 

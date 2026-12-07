@@ -130,16 +130,19 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
   await button('Confirm').tap();
   await expect(tutorial.getByText(/Check who holds 2♦/)).toBeVisible();
   await expect(reveal).toHaveCount(0);
-  await button('Unassign 2♦ from Raj, or drag to another teammate').tap();
-  await assign('2♦', 'Ana');
+  const tray = tutorial.getByTestId('inline-declare-tray');
+  await tray.getByRole('button', { name: /2♦, assigned to Raj/ }).tap();
+  await button('Assign selected card to Ana').tap();
+  await expect(tray.getByRole('button', { name: /2♦, assigned to Ana/ })).toBeVisible();
   await button('Confirm').tap();
-  await expect(banner).toContainText('correct! Team 1 scores');
+  await expect(reveal).toContainText('6 of 6 correct');
+  await expect(reveal).toContainText('Team 1 scores 1 point');
   await expect(tutorial.getByTestId('game-score')).toHaveText(/Us\s*4\s*·\s*2\s*Them/);
-  await expect(reveal.getByRole('figure')).toHaveCount(6);
+  await expect(reveal.getByRole('img')).toHaveCount(6);
   for (const [rank, holder] of [['A', 'You'], ['2', 'Ana'], ['3', 'You'], ['4', 'Raj'], ['5', 'You'], ['6', 'You']]) {
-    const card = reveal.getByRole('figure').filter({ has: page.getByRole('img', { name: rank + ' of Diamonds', exact: true }) });
+    const card = reveal.getByRole('listitem').filter({ has: page.getByRole('img', { name: rank + ' of Diamonds', exact: true }) });
     await expect(card).toBeVisible();
-    await expect(card).toContainText('Held by ' + holder);
+    await expect(card).toContainText(holder);
   }
   await page.clock.fastForward(6_000);
   await expect(reveal).toBeVisible();
@@ -150,4 +153,50 @@ test('learns the base-card rule, then asks and declares in face-up practice', as
   await expect(button('Return to home')).toBeFocused();
   await button('Return to home').tap();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test('plays the asking and answering avatars in face-up practice', async ({ page }) => {
+  const finished: string[] = [];
+  page.on('console', message => {
+    if (!message.text().startsWith('[table-voice] ')) return;
+    const event = JSON.parse(message.text().slice('[table-voice] '.length));
+    if (event.event === 'ended' && !event.interrupted) finished.push(event.clip);
+  });
+
+  await page.goto('/tutorial');
+  const tutorial = page.getByRole('dialog');
+  const button = (name: string) => tutorial.getByRole('button', { name, exact: true });
+  await button('Lets Go!').tap();
+  await button('Ana').tap();
+  await button('Got it').tap();
+  await button('Understood!').tap();
+  await button('Try asking in a game').tap();
+
+  const playback = await page.evaluateHandle(() => {
+    const counter = { starts: 0 };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      counter.starts++;
+      start.apply(this, args);
+    };
+    return counter;
+  });
+
+  async function ask(card: string, target: string) {
+    await button('Low Diamonds').tap();
+    await button(`Select ${card}`).tap();
+    await tutorial.getByRole('button', { name: new RegExp(target + ', ask target') }).tap();
+  }
+
+  await ask('6♦', 'Maya');
+  await expect.poll(() => finished, { timeout: 10_000 }).toEqual([
+    'frog/ask/6_d', expect.stringMatching(/^butterfly\/given\//),
+  ]);
+  await ask('2♦', 'Lin');
+  await expect.poll(() => finished.slice(2), { timeout: 30_000 }).toEqual([
+    'frog/ask/2_d', expect.stringMatching(/^octopus\/deny\//),
+    'octopus/ask/9_c', expect.stringMatching(/^beetle\/given\//),
+    'octopus/ask/8_c', expect.stringMatching(/^frog\/deny\//),
+  ]);
+  expect(await playback.evaluate(counter => counter.starts)).toBe(8);
 });

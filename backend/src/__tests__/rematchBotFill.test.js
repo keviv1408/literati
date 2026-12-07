@@ -5,8 +5,7 @@
  *
  * After a rematch is agreed (host sends rematch_initiate), a 30-second window
  * opens for original human players to navigate back to the room lobby. On
- * expiry, any still-absent human slots are filled with bots and the new game
- * starts automatically.
+ * expiry, the new game starts with the original human seats.
  *
  * Coverage:
  * startRematchBotFillTimer:
@@ -23,13 +22,13 @@
  * 7. No pending rematch → skips and returns
  * 8. DB room not found → skips and clears pending rematch
  * 9. Room already in_progress → skips and clears pending rematch
- * 10. All humans absent → all seats filled with bots; lobby-starting broadcast
- * 11. Some humans present → present humans keep original seats; absent → bots
+ * 10. Absent humans keep their seats
+ * 11. Returning players and absent guests keep their identities
  * 12. All humans present → no bots added; botsAdded = []
  * 13. lobby-starting payload includes isRematch: true
  * 14. Supabase room status updated to 'in_progress'
- * 15. createGame called with correct roomCode, variant, playerCount, seats
- * 16. createGame failure → broadcast error and skip; pending rematch cleared
+ * 15. startGame called with correct roomCode, variant, playerCount, seats
+ * 16. startGame failure → broadcast error and skip; pending rematch cleared
  * 17. _startingRooms idempotency guard prevents double-start
  * 18. pendingRematch is cleared after a successful start
  *
@@ -50,7 +49,6 @@ const {
   _rematchBotFillTimers,
   REMATCH_BOT_FILL_TIMEOUT_MS,
   roomClients,
-  roomSpectators,
   _resetRoomState,
   _startingRooms,
 } = require('../ws/roomSocketServer');
@@ -173,7 +171,7 @@ function setupGameServerMock(gameStatePlayers = []) {
   });
 
   _setGameServer({
-    createGame:              mockCreateGame,
+    startGame:              mockCreateGame,
     scheduleBotTurnIfNeeded: jest.fn(),
   });
 }
@@ -292,7 +290,7 @@ describe('_executeRematchBotFill', () => {
     logSpy.mockRestore();
   });
 
-  test('10. all humans absent → all 6 seats filled with bots; createGame called', async () => {
+  test('10. absent humans keep their original seats while awaiting the normal seat hold', async () => {
     setPendingRematch('ROOM01', makePending6());
     setupSupabaseMock();
     // roomClients is empty — no humans have reconnected
@@ -301,11 +299,12 @@ describe('_executeRematchBotFill', () => {
     expect(mockCreateGame).toHaveBeenCalledTimes(1);
     const { seats } = mockCreateGame.mock.calls[0][0];
     expect(seats).toHaveLength(6);
-    expect(seats.every((s) => s.isBot)).toBe(true);
+    expect(seats).toEqual(makePending6().players);
   });
 
-  test('11. some humans present → present keep original seats; absent become bots', async () => {
+  test('11. returning players and absent guests keep their rematch seats', async () => {
     const pending = makePending6();
+    Object.assign(pending.players[1], { isGuest: true, guestRecoveryKey: 'saved-guest-key' });
     setPendingRematch('ROOM01', pending);
     setupSupabaseMock();
 
@@ -332,9 +331,8 @@ describe('_executeRematchBotFill', () => {
     expect(seat2.playerId).toBe('h3');
     expect(seat2.isBot).toBe(false);
 
-    // remaining 4 seats should be bots
-    const botSeats = seats.filter((s) => s.isBot);
-    expect(botSeats).toHaveLength(4);
+    expect(seats[1]).toEqual(pending.players[1]);
+    expect(seats.filter(seat => seat.isBot)).toHaveLength(0);
   });
 
   test('12. all humans present → no bots; botsAdded is empty', async () => {
@@ -354,7 +352,7 @@ describe('_executeRematchBotFill', () => {
 
     // Capture broadcast calls by patching roomClients to include a ws entry
     // (broadcast requires at least one connected client to fire).
-    // Since the test uses a clientsOverride, we just verify createGame args.
+    // Since the test uses a clientsOverride, we just verify startGame args.
     await _executeRematchBotFill('ROOM01', clients);
     expect(mockCreateGame).toHaveBeenCalledTimes(1);
     const { seats } = mockCreateGame.mock.calls[0][0];
@@ -389,8 +387,6 @@ describe('_executeRematchBotFill', () => {
     const key = 'k'.repeat(32);
     registerFakeClient('ROOM01', 'h1', 1);
     Object.assign(roomClients.get('ROOM01').get('h1'), { isGuest: true, guestRecoveryKey: key });
-    const spectWs = { send: jest.fn(), readyState: 1 };
-    roomSpectators.set('ROOM01', new Map([['spect-1', { ws: spectWs, userId: 'spect-1', role: 'spectator' }]]));
     const pending = makePending6();
     Object.assign(pending.players[0], { isGuest: true, guestRecoveryKey: key });
     setPendingRematch('ROOM01', pending);
@@ -398,8 +394,7 @@ describe('_executeRematchBotFill', () => {
     await _executeRematchBotFill('ROOM01', roomClients.get('ROOM01'));
 
     const hostWs = roomClients.get('ROOM01').get('h1').ws;
-    expect(spectWs.send.mock.calls.some(([raw]) => JSON.parse(raw).type === 'lobby-starting')).toBe(true);
-    for (const ws of [hostWs, spectWs]) {
+    for (const ws of [hostWs]) {
       const raw = JSON.stringify(ws.send.mock.calls);
       expect(raw).not.toContain('guestRecoveryKey');
       expect(raw).not.toContain(key);
@@ -415,18 +410,19 @@ describe('_executeRematchBotFill', () => {
     expect(mockCreateGame).not.toHaveBeenCalled();
   });
 
-  test('14. Supabase room status updated to in_progress', async () => {
+  test('14. uses the matching claim when saving the deal', async () => {
     const pending = makePending6();
     setPendingRematch('ROOM01', pending);
     const supabaseMock = setupSupabaseMock();
     const clients = new Map();
     await _executeRematchBotFill('ROOM01', clients);
-    // verify update('in_progress') was called
-    expect(supabaseMock.update).toHaveBeenCalledWith({ status: 'in_progress' });
+    const claim = supabaseMock.update.mock.calls[0][0];
+    expect(claim.status).toBe('starting');
+    expect(mockCreateGame.mock.calls[0][0].generation).toBe(claim.game_start_id);
   });
 
-  test('15. createGame called with correct roomCode, variant, playerCount', async () => {
-    const pending = makePending6();
+  test('15. starts the rematch with the saved room settings', async () => {
+    const pending = { ...makePending6(), botDifficulty: 'hard' };
     setPendingRematch('ROOM01', pending);
     setupSupabaseMock();
     const clients = new Map();
@@ -437,7 +433,9 @@ describe('_executeRematchBotFill', () => {
         variant:     'remove_7s',
         playerCount: 6,
         roomId:      DEFAULT_DB_ROOM.id,
-      })
+        botDifficulty: 'hard',
+      }),
+      expect.anything(),
     );
   });
 
@@ -460,12 +458,12 @@ describe('_executeRematchBotFill', () => {
     expect(_startingRooms.has('ROOM01')).toBe(false);
   });
 
-  test('16. createGame failure → broadcasts error; pendingRematch cleared', async () => {
+  test('16. startGame failure → broadcasts error; pendingRematch cleared', async () => {
     registerFakeClient('ROOM01', 'h1', 1);
     const pending = makePending6();
     setPendingRematch('ROOM01', pending);
     setupSupabaseMock();
-    _setGameServer({ createGame: jest.fn().mockImplementation(() => { throw new Error('boom'); }) });
+    _setGameServer({ startGame: jest.fn().mockImplementation(() => { throw new Error('boom'); }) });
 
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const sentMessages = [];
@@ -564,7 +562,7 @@ describe('timer fires after REMATCH_BOT_FILL_TIMEOUT_MS', () => {
     // Timer handle is removed once it fires.
     expect(_rematchBotFillTimers.has('ROOM01')).toBe(false);
 
-    // createGame should have been called (all humans absent → bot fill).
+    // startGame should have been called (all humans absent → bot fill).
     expect(mockCreateGame).toHaveBeenCalledTimes(1);
   });
 });

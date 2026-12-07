@@ -20,7 +20,8 @@
  *   requireRegisteredUser — 401 if unauthenticated, 403 if guest
  */
 
-const { accountDisplayName } = require('../sessions/accountDisplayName');
+const { getAccountProfile } = require('../sessions/accountProfile');
+const { verifyAccountToken } = require('../sessions/verifyAccountToken');
 const { getSupabaseClient } = require('../db/supabase');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 
@@ -76,35 +77,16 @@ async function resolveUser(req) {
   }
 
   // ---- 2. Supabase JWT verification ----------------------------------------
-  try {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase.auth.getUser(token);
-
-    if (error || !data?.user) return null;
-
-    const { user } = data;
-
-    // Use Supabase user metadata for basic identity.
-    // The user_profiles table holds the authoritative display name, but
-    // it is only fetched by endpoints that need the full profile (e.g.
-    // GET /api/auth/me) to avoid coupling the lightweight JWT-verification
-    // path to an additional database round-trip on every request.
-    const displayName = accountDisplayName(user);
-    const avatarId = user.user_metadata?.avatar_id || null;
-
-    return {
-      id: user.id,
-      email: user.email,
-      displayName,
-      avatarId,
-      isGuest: false,
-      _noDbWrites: false,
-    };
-  } catch (_err) {
-    // Supabase client not configured (e.g. during unit tests without env vars)
-    // — treat as unauthenticated rather than crashing.
-    return null;
-  }
+  const user = await verifyAccountToken(getSupabaseClient(), token);
+  if (!user) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: 'Player',
+    avatarId: user.user_metadata?.avatar_id || null,
+    isGuest: false,
+    _noDbWrites: false,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -140,9 +122,6 @@ async function requireAuth(req, res, next) {
 /**
  * Resolves the session if one is present but does NOT reject unauthenticated
  * requests. Sets `req.user` to `null` when no valid session exists.
- *
- * Useful for endpoints that behave differently for authenticated vs. anonymous
- * visitors (e.g. spectator views, public game listings).
  *
  * @type {import('express').RequestHandler}
  */
@@ -191,6 +170,14 @@ async function requireRegisteredUser(req, res, next) {
   }
 }
 
+async function loadPlayerProfile(req, res, next) {
+  if (!req.user.isGuest) {
+    const { id, displayName, avatarId } = req.user;
+    Object.assign(req.user, await getAccountProfile(getSupabaseClient(), id, { displayName, avatarId }));
+  }
+  next();
+}
+
 // ---------------------------------------------------------------------------
 // Exports
 // ---------------------------------------------------------------------------
@@ -198,6 +185,7 @@ async function requireRegisteredUser(req, res, next) {
 module.exports = {
   requireAuth,
   optionalAuth,
+  loadPlayerProfile,
   requireRegisteredUser,
   // Exported for testing:
   resolveUser,

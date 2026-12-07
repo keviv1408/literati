@@ -8,6 +8,7 @@ let cancels: Array<() => void> = [];
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.spyOn(Math, 'random').mockReturnValue(0.999999);
   cancels = [];
 });
 
@@ -78,9 +79,13 @@ function _expectListenersRemoved(spies: ReturnType<typeof _listenerSpies>) {
 }
 
 describe('backoffDelayMs', () => {
-  it('doubles from 1 s and caps at 10 s', () => {
+  it('spreads attempts between half the exponential delay and its cap, even at the cap', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map(backoffDelayMs)).toEqual([
       1000, 2000, 4000, 8000, 10000, 10000, 10000,
+    ]);
+    jest.mocked(Math.random).mockReturnValue(0);
+    expect([0, 1, 2, 3, 4, 5, 6].map(backoffDelayMs)).toEqual([
+      500, 1000, 2000, 4000, 5000, 5000, 5000,
     ]);
   });
 });
@@ -100,7 +105,7 @@ describe('retryWithBackoff', () => {
     expect(times).toEqual([0, 1000, 3000]);
   });
 
-  it('runs the next attempt at once when the page becomes visible during a wait', async () => {
+  it('keeps a shorter scheduled wait when the page becomes visible', async () => {
     const { run, times } = _recordingRun([false, true]);
     _start(run);
     await jest.advanceTimersByTimeAsync(400);
@@ -111,17 +116,17 @@ describe('retryWithBackoff', () => {
 
     _fireVisibility('visible');
     await jest.advanceTimersByTimeAsync(60_000);
-    expect(times).toEqual([0, 400]);
+    expect(times).toEqual([0, 1000]);
   });
 
-  it('runs the next attempt at once on online during a wait, and the schedule moves on', async () => {
+  it('shortens a long wait on network recovery while keeping retries spread', async () => {
     const { run, times } = _recordingRun([false, false, true]);
     _start(run);
-    await jest.advanceTimersByTimeAsync(500);
+    await jest.advanceTimersByTimeAsync(1500);
 
     _fireOnline();
     await jest.advanceTimersByTimeAsync(60_000);
-    expect(times).toEqual([0, 500, 2500]);
+    expect(times).toEqual([0, 1000, 2500]);
   });
 
   it('ignores visible and online while an attempt is in flight', async () => {
@@ -143,6 +148,7 @@ describe('retryWithBackoff', () => {
 
     await jest.advanceTimersByTimeAsync(1);
     expect(signals[0].aborted).toBe(true);
+    expect(signals[0].reason.name).toBe('TimeoutError');
 
     await jest.advanceTimersByTimeAsync(60_000);
     expect(times).toEqual([0, ATTEMPT_TIMEOUT_MS + 1000]);

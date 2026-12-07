@@ -1,28 +1,16 @@
 'use strict';
 
-const mockRemoveGame = jest.fn();
-const mockUpdateIn = jest.fn().mockResolvedValue({ error: null });
-const mockUpdateEq = jest.fn();
-const mockUpdate = jest.fn();
+const mockRpc = jest.fn();
 
 jest.mock('../db/supabase', () => ({
   getSupabaseClient: () => ({
-    from: () => ({
-      update: mockUpdate,
-    }),
+    rpc: mockRpc,
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
 
 jest.mock('../sessions/guestSessionStore', () => ({
   getGuestSession: () => null,
-}));
-
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame: jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: mockRemoveGame,
-  get: jest.fn().mockReturnValue(null),
 }));
 
 jest.mock('../game/botLogic', () => ({
@@ -49,8 +37,8 @@ const {
   cancelTurnTimer,
   RECONNECT_WINDOW_MS,
 } = require('../game/gameSocketServer');
-const { setGame, getGame, registerConnection, removeConnection, _clearAll } = require('../game/gameStore');
-const { createGameState } = require('../game/gameState');
+const { setGame, getGame, _clearAll } = require('../game/gameStore');
+const { createGameState, persistGameState } = require('../game/gameState');
 
 const ROOM = 'BOTEND';
 
@@ -78,30 +66,11 @@ function makeGame() {
   return gs;
 }
 
-function makeMockWs() {
-  const msgs = [];
-  return {
-    readyState: 1,
-    send: (data) => msgs.push(JSON.parse(data)),
-    _messages: msgs,
-  };
-}
-
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
 
-  let lastUpdatePayload = null;
-  mockUpdate.mockImplementation((payload) => {
-    lastUpdatePayload = payload;
-    mockUpdateEq.mockImplementation(() => (
-      lastUpdatePayload?.status === 'abandoned'
-        ? { in: mockUpdateIn }
-        : Promise.resolve({ error: null })
-    ));
-    return { eq: mockUpdateEq };
-  });
-
+  mockRpc.mockResolvedValue({ error: null });
   _clearAll();
   _clearAllReconnectWindows();
 });
@@ -110,54 +79,47 @@ afterEach(() => {
   _clearAllReconnectWindows();
   cancelBotTimer(ROOM);
   cancelTurnTimer(ROOM);
-  removeConnection(ROOM, 'spectator-1');
   jest.useRealTimers();
 });
 
 describe('automatic all-bot abandonment', () => {
   it('abandons the game after the last reconnect window closes with no humans left', async () => {
     const gs = makeGame();
-    const spectatorWs = makeMockWs();
 
+    await persistGameState(gs, { rpc: mockRpc });
     setGame(ROOM, gs);
-    registerConnection(ROOM, 'spectator-1', spectatorWs);
 
     for (const player of gs.players) {
       _startReconnectWindow(gs, player);
     }
 
-    jest.advanceTimersByTime(RECONNECT_WINDOW_MS);
-    await Promise.resolve();
-    await Promise.resolve();
+    await jest.advanceTimersByTimeAsync(RECONNECT_WINDOW_MS);
 
     expect(getGame(ROOM)).toBeUndefined();
-    expect(mockRemoveGame).toHaveBeenCalledWith(ROOM);
-    expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'abandoned',
-        game_state: expect.objectContaining({ status: 'abandoned' }),
-      })
-    );
-    expect(mockUpdateIn).toHaveBeenCalledWith(
-      'status',
-      ['in_progress', 'starting', 'waiting']
-    );
+    expect(mockRpc).toHaveBeenCalledWith('save_game_update', expect.objectContaining({
+      p_status: 'abandoned', p_checkpoint: expect.objectContaining({ status: 'abandoned' }),
+    }));
+  });
 
-    const stateMessages = spectatorWs._messages.filter((msg) => msg.type === 'game_state');
-    expect(stateMessages.at(-1)?.state?.status).toBe('abandoned');
-    expect(
-      spectatorWs._messages.some(
-        (msg) => msg.type === 'room_dissolved' && msg.reason === 'all_bots'
-      )
-    ).toBe(true);
+  it('evicts the game without marking it abandoned if the terminal write fails', async () => {
+    const gs = makeGame();
+    await persistGameState(gs, { rpc: mockRpc });
+    mockRpc.mockImplementation(async (_name, write) => ({
+      error: write.p_status === 'abandoned' ? new Error('save failed') : null,
+    }));
+    setGame(ROOM, gs);
+    for (const player of gs.players) _startReconnectWindow(gs, player);
+
+    await jest.advanceTimersByTimeAsync(RECONNECT_WINDOW_MS);
+    expect(gs.status).toBe('active');
+    expect(getGame(ROOM)).toBeUndefined();
   });
 
   it('waits for the final reconnect window instead of abandoning on the first expiry', async () => {
     const gs = makeGame();
-    const spectatorWs = makeMockWs();
 
+    await persistGameState(gs, { rpc: mockRpc });
     setGame(ROOM, gs);
-    registerConnection(ROOM, 'spectator-1', spectatorWs);
 
     _startReconnectWindow(gs, gs.players[0]);
     jest.advanceTimersByTime(10_000);
@@ -170,11 +132,5 @@ describe('automatic all-bot abandonment', () => {
     await Promise.resolve();
 
     expect(getGame(ROOM)).toBeDefined();
-    expect(mockRemoveGame).not.toHaveBeenCalled();
-    expect(
-      spectatorWs._messages.some(
-        (msg) => msg.type === 'room_dissolved' && msg.reason === 'all_bots'
-      )
-    ).toBe(false);
   });
 });

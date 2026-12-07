@@ -14,6 +14,7 @@
  * display instantly without an additional API round-trip.
  */
 
+import type { BotDifficulty } from '@/types/game';
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { playerError } from '@/lib/playerError';
 import { t } from '@/lib/i18n';
@@ -22,14 +23,14 @@ import React, {
   FormEvent,
   KeyboardEvent,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { createRoom, ApiError } from '@/lib/api';
-import { gamePath, roomPath } from '@/lib/appPaths';
+import { createRoom, ApiError, type ReturningRoom } from '@/lib/api';
+import { roomPath } from '@/lib/appPaths';
 import { trackEvent } from '@/lib/analytics';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
@@ -47,17 +48,17 @@ export function getCreatedRoomCacheKey(code: string): string {
 }
 
 /** Persist a freshly created room to sessionStorage (tab-scoped). */
-export function cacheCreatedRoom(room: Room, startWithBots = false): void {
+export function cacheCreatedRoom(room: Room, startWithBots = false, botDifficulty?: BotDifficulty): void {
   if (typeof window === 'undefined') return;
   try {
-    sessionStorage.setItem(getCreatedRoomCacheKey(room.code), JSON.stringify(startWithBots ? { ...room, startWithBots } : room));
+    sessionStorage.setItem(getCreatedRoomCacheKey(room.code), JSON.stringify(startWithBots ? { ...room, startWithBots, botDifficulty } : room));
   } catch {
     // sessionStorage unavailable — non-fatal; lobby will fetch via API
   }
 }
 
 /** Read and clear the cached room (one-shot consumption). */
-export function consumeCreatedRoom(code: string): (Room & { startWithBots?: boolean }) | null {
+export function consumeCreatedRoom(code: string): (Room & { startWithBots?: boolean; botDifficulty?: BotDifficulty }) | null {
   if (typeof window === 'undefined') return null;
   const key = getCreatedRoomCacheKey(code);
   try {
@@ -70,17 +71,18 @@ export function consumeCreatedRoom(code: string): (Room & { startWithBots?: bool
   }
 }
 
-export async function createPrivateLobby(playerCount: 6 | 8, displayName: string, { bearerToken, recoveryKey, startWithBots = false }: {
+export async function createPrivateLobby(playerCount: 6 | 8, displayName: string, { bearerToken, recoveryKey, startWithBots = false, botDifficulty }: {
   bearerToken?: string;
   recoveryKey: string | null;
   startWithBots?: boolean;
+  botDifficulty?: BotDifficulty;
 }) {
   const { room } = await createRoom({ playerCount, cardRemovalVariant: 'remove_7s' }, displayName, bearerToken, recoveryKey);
   trackEvent('private_room_created', {
     player_count: room.player_count,
     card_removal_variant: room.card_removal_variant,
   });
-  cacheCreatedRoom(room, startWithBots);
+  cacheCreatedRoom(room, startWithBots, botDifficulty);
   return room;
 }
 
@@ -93,26 +95,25 @@ interface CreateRoomModalProps {
   displayName: string;
   /** Called when the modal should be hidden (cancel or post-success). */
   onClose: () => void;
-}
-
-function getExistingRoomPath(existingRoom: {
-  code: string;
-  status?: RoomStatus;
-}): string {
-  return existingRoom.status === 'in_progress'
-    ? gamePath(existingRoom.code)
-    : roomPath(existingRoom.code);
+  canCreate: boolean;
+  confirmLeaveSeat: boolean;
+  onHostConflict: (room: ReturningRoom | null) => void;
+  children?: React.ReactNode;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function CreateRoomModal({ open, displayName, onClose }: CreateRoomModalProps) {
-  return open ? <CreateRoomForm displayName={displayName} onClose={onClose} /> : null;
+export default function CreateRoomModal({ open, ...props }: CreateRoomModalProps) {
+  return open ? <CreateRoomForm {...props} /> : null;
 }
 
 function CreateRoomForm({
   displayName,
   onClose,
+  canCreate,
+  confirmLeaveSeat,
+  onHostConflict,
+  children,
 }: Omit<CreateRoomModalProps, 'open'>) {
   const router = useRouter();
   const { session: account } = useAccount();
@@ -124,13 +125,12 @@ function CreateRoomForm({
   const [error, setError] = useLocalizedMessage();
 
   // ── Focus management ───────────────────────────────────────────────────────
-  const firstRadioRef = useRef<HTMLInputElement>(null);
+  const selectedRadioRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    // Let animation settle before moving focus
-    const t = setTimeout(() => firstRadioRef.current?.focus(), 60);
-    return () => clearTimeout(t);
-  }, []);
+  useLayoutEffect(() => {
+    // Removing a focused room action sends keyboard focus back to the document.
+    if (document.activeElement === document.body) selectedRadioRef.current?.focus();
+  }, [children]);
 
   // ── Keyboard handling ──────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
@@ -146,7 +146,8 @@ function CreateRoomForm({
   const handleSubmit = useCallback(
     async (e: FormEvent) => {
       e.preventDefault();
-      if (isSubmitting) return;
+      if (isSubmitting || !canCreate) return;
+      if (confirmLeaveSeat && !window.confirm(t('home.createAnotherRoomAndLeaveYourCurrent'))) return;
 
       setError(null);
       setIsSubmitting(true);
@@ -161,18 +162,11 @@ function CreateRoomForm({
       } catch (err) {
         if (err instanceof ApiError) {
           if (err.status === 409) {
-            // Host already has an active room — route to lobby or game based
-            // on the current room status.
-            const existing = (err.body as {
-              existingRoom?: { code: string; status?: RoomStatus };
-            })
-              ?.existingRoom;
-            if (existing?.code) {
-              onClose();
-              router.push(getExistingRoomPath(existing));
-              return;
-            }
-            setError(() => t('rooms.youAlreadyHaveAnActiveRoomRejoin'));
+            const existing = (err.body as { existingRoom?: { code: string; status?: RoomStatus } })?.existingRoom;
+            onHostConflict(existing?.code ? {
+              code: existing.code,
+              destination: existing.status === 'in_progress' ? 'game' : 'lobby',
+            } : null);
           } else {
             setError(() => playerError(err));
           }
@@ -182,7 +176,7 @@ function CreateRoomForm({
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, playerCount, displayName, guestSession, account, onClose, router, setError]
+    [isSubmitting, canCreate, confirmLeaveSeat, onHostConflict, playerCount, displayName, guestSession, account, onClose, router, setError]
   );
 
   return createPortal(
@@ -250,7 +244,7 @@ function CreateRoomForm({
             </legend>
 
             <div className="grid grid-cols-2 gap-3" role="radiogroup">
-              {PLAYER_COUNT_OPTIONS.map((count, idx) => {
+              {PLAYER_COUNT_OPTIONS.map((count) => {
                 const isSelected = playerCount === count;
                 return (
                   <label
@@ -268,7 +262,8 @@ function CreateRoomForm({
                     `}
                   >
                     <input
-                      ref={idx === 0 ? firstRadioRef : undefined}
+                      autoFocus={isSelected}
+                      ref={isSelected ? selectedRadioRef : undefined}
                       type="radio"
                       name="playerCount"
                       value={count}
@@ -318,6 +313,10 @@ function CreateRoomForm({
             </div>
           </fieldset>
 
+          <fieldset disabled={isSubmitting} aria-live="polite" className="grid gap-2 empty:hidden mb-4 text-sm text-paper">
+            {children}
+          </fieldset>
+
           {/* ── Error message ─────────────────────────────────────────────── */}
           {error && (
             <p
@@ -348,7 +347,7 @@ function CreateRoomForm({
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !canCreate}
               className="
                 flex-1 py-3 px-4 rounded-xl font-semibold text-sm
                 enabled:cursor-pointer bg-copper enabled:hover:bg-copper-hover

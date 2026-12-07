@@ -93,6 +93,30 @@ function buildBotTestGame(handOverrides) {
 // decideBotMove — basic validity
 // ---------------------------------------------------------------------------
 
+describe('Easy decisions', () => {
+  test('tries a fresh opponent after two denials and keeps a strong opponent off turn', () => {
+    const gs = buildBotTestGame();
+    gs.botDifficulty = 'easy';
+    gs.botHalfSuitPresence = new Map([['p5', new Map([['low_h', 3]])]]);
+    gs.moveHistory = [
+      { type: 'ask', askerId: 'p1', targetId: 'p4', cardId: '4_s', success: false },
+      { type: 'ask', askerId: 'p4', targetId: 'p1', cardId: '12_s', success: false },
+    ];
+    expect(decideBotMove(gs, 'p1')).toMatchObject({ action: 'ask', targetId: 'p6' });
+  });
+
+  test('takes a publicly shown card even if its holder is dangerous', () => {
+    const gs = buildBotTestGame();
+    gs.botDifficulty = 'easy';
+    gs.hands.get('p2').delete('4_s');
+    gs.hands.get('p5').add('4_s');
+    gs.botHalfSuitPresence = new Map([['p5', new Map([['low_h', 3]])]]);
+    gs.moveHistory = [{ type: 'ask', askerId: 'p5', targetId: 'p2', cardId: '4_s', success: true }];
+    updateKnowledgeAfterAsk(gs, 'p5', 'p2', '4_s', true);
+    expect(decideBotMove(gs, 'p1')).toMatchObject({ action: 'ask', cardId: '4_s', targetId: 'p5' });
+  });
+});
+
 describe('decideBotMove — basic validity', () => {
   it('returns an object with action "ask" or "declare" (never undefined)', () => {
     const gs = buildBotTestGame();
@@ -823,7 +847,7 @@ describe('team signaling intent memory', () => {
     expect(move.botAskNarration).toEqual({ reason: 'known_holder' });
   });
 
-  it('mirrors a teammate\'s failed card ask before switching to a different card in the same suit', () => {
+  it('takes a known card from the chosen opponent before acting on a teammate’s uncertain signal', () => {
     const hands = new Map([
       ['p1', new Set(['8_h', '9_h'])],
       ['p2', new Set(['10_h'])],
@@ -839,12 +863,10 @@ describe('team signaling intent memory', () => {
 
     const move = decideBotMove(gs, 'p1');
     expect(move.action).toBe('ask');
-    expect(move.cardId).toBe('12_h');
-    expect(move.botAskNarration).toEqual({
-      reason: 'teammate_signal_followup',
-      sourcePlayerId: 'p2',
-      focusCardId: '12_h',
-    });
+    expect(move.targetId).toBe('p5');
+    expect(move.cardId).toBe('13_h');
+    expect(move.knownAskCardIds).toEqual(['13_h']);
+    expect(move.botAskNarration).toEqual({ reason: 'known_holder' });
   });
 
   it('only switches away from the teammate\'s signaled card once it already holds that card', () => {

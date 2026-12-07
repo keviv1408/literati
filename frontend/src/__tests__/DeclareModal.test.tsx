@@ -22,7 +22,6 @@
  * • Fires onConfirm with halfSuitId and assignment when confirmed
  * • Works with 6-player and 8-player rosters
  * • Loading state: "Declaring…" button, disabled controls
- * • Progress broadcasting: onDeclareProgress fires on changes
  */
 
 import React from 'react';
@@ -117,7 +116,6 @@ function renderModal(
     onConfirm: jest.Mock;
     onCancel: jest.Mock;
     isLoading: boolean;
-    onDeclareProgress: jest.Mock;
     onSuitSelect: jest.Mock;
   }> = {}
 ) {
@@ -494,29 +492,10 @@ describe('DeclareModal — 8-player game', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Progress broadcasting
+// Suit selection
 // ---------------------------------------------------------------------------
 
-describe('DeclareModal — progress broadcasting', () => {
-  it('fires onDeclareProgress when suit is selected', () => {
-    const onDeclareProgress = jest.fn();
-    renderModal({ myHand: ['1_s'], players: build6Players(), onDeclareProgress });
-    openLowSpades();
-    expect(onDeclareProgress).toHaveBeenCalled();
-    const [suitId, assignmentArg] = onDeclareProgress.mock.calls[0];
-    expect(suitId).toBe('low_s');
-    expect(assignmentArg['1_s']).toBe('p1');
-  });
-
-  it('fires onDeclareProgress with null on Back (cancellation)', () => {
-    const onDeclareProgress = jest.fn();
-    renderModal({ myHand: ['1_s'], players: build6Players(), onDeclareProgress });
-    openLowSpades();
-    onDeclareProgress.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: /Back/i }));
-    expect(onDeclareProgress).toHaveBeenCalledWith(null, {});
-  });
-
+describe('DeclareModal suit selection', () => {
   it('fires onSuitSelect with halfSuitId when suit is selected', () => {
     const onSuitSelect = jest.fn();
     renderModal({ myHand: ['1_s'], players: build6Players(), onSuitSelect });
@@ -532,24 +511,6 @@ describe('DeclareModal — progress broadcasting', () => {
     expect(onSuitSelect).toHaveBeenCalledWith(null);
   });
 
-  it('fires onDeclareProgress when tap-to-assign changes the assignment', () => {
-    const onDeclareProgress = jest.fn();
-    renderModal({ myHand: ['1_s'], players: build6Players(), onDeclareProgress });
-    openLowSpades();
-    onDeclareProgress.mockClear();
-
-    // Select a card and assign it
-    const pool = screen.getByTestId('unassigned-pool');
-    const cards = within(pool).getAllByTestId('draggable-card');
-    fireEvent.click(cards[0]);
-    const aliceZone = screen.getAllByTestId('teammate-drop-zone')
-      .find((z) => z.getAttribute('data-player-id') === 'p2');
-    fireEvent.click(aliceZone!);
-
-    expect(onDeclareProgress).toHaveBeenCalled();
-    const lastCall = onDeclareProgress.mock.calls[onDeclareProgress.mock.calls.length - 1];
-    expect(lastCall[0]).toBe('low_s');
-  });
 });
 
 // ---------------------------------------------------------------------------

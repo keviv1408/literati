@@ -1,0 +1,61 @@
+Tu as l’as de pique ?
+Tu as le deux de pique ?
+Tu as le trois de pique ?
+Tu as le quatre de pique ?
+Tu as le cinq de pique ?
+Tu as le six de pique ?
+Tu as le sept de pique ?
+Tu as le huit de pique ?
+Tu as le neuf de pique ?
+Tu as le dix de pique ?
+Tu as le valet de pique ?
+Tu as la dame de pique ?
+Tu as le roi de pique ?
+Tu as l’as de cœur ?
+Tu as le deux de cœur ?
+Tu as le trois de cœur ?
+Tu as le quatre de cœur ?
+Tu as le cinq de cœur ?
+Tu as le six de cœur ?
+Tu as le sept de cœur ?
+Tu as le huit de cœur ?
+Tu as le neuf de cœur ?
+Tu as le dix de cœur ?
+Tu as le valet de cœur ?
+Tu as la dame de cœur ?
+Tu as le roi de cœur ?
+Tu as l’as de carreau ?
+Tu as le deux de carreau ?
+Tu as le trois de carreau ?
+Tu as le quatre de carreau ?
+Tu as le cinq de carreau ?
+Tu as le six de carreau ?
+Tu as le sept de carreau ?
+Tu as le huit de carreau ?
+Tu as le neuf de carreau ?
+Tu as le dix de carreau ?
+Tu as le valet de carreau ?
+Tu as la dame de carreau ?
+Tu as le roi de carreau ?
+Tu as l’as de trèfle ?
+Tu as le deux de trèfle ?
+Tu as le trois de trèfle ?
+Tu as le quatre de trèfle ?
+Tu as le cinq de trèfle ?
+Tu as le six de trèfle ?
+Tu as le sept de trèfle ?
+Tu as le huit de trèfle ?
+Tu as le neuf de trèfle ?
+Tu as le dix de trèfle ?
+Tu as le valet de trèfle ?
+Tu as la dame de trèfle ?
+Tu as le roi de trèfle ?
+[happy] Mauvaise adresse !
+[happy] Pioche ! Ah non, pas ce jeu.
+[happy] Pas chez moi. Même pas dans la manche !
+[happy] Non. Mais belle assurance !
+[happy] Mon avocat confirme : je l’ai pas.
+[happy] Plus ça en stock !
+[happy] De l’ambiance, mais pas cette carte !
+[happy] Tout ce suspense pour un non.
+[happy] Je l’ai pas. Une autre théorie ?

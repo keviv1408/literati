@@ -18,12 +18,12 @@
  * • Label shows "Declaration timer" text
  * • Seconds label shows correct ceiling seconds
  * Warning state (≤ 10 seconds remaining):
- * • Fill uses amber colour class at 10 seconds
+ * • Fill uses red at 10 seconds
  * • Label text changes to "⚠ Declare now!" at 10 seconds
- * • Label shows animate-pulse class at 10 seconds
+ * • Label stays steady at 10 seconds
  * Danger state (≤ 5 seconds remaining):
  * • Fill uses red colour class at 5 seconds
- * • Seconds label gains animate-pulse class at 5 seconds
+ * • Seconds label stays steady at 5 seconds
  * Already-expired timer:
  * • Renders without crashing when expiresAt is in the past
  * • Shows "0s" countdown
@@ -172,10 +172,11 @@ describe('DeclarationTimerBar — warning state (≤ 10s remaining)', () => {
     expect(screen.getByTestId('declaration-timer-label').textContent).toContain('Declare now!');
   });
 
-  it('label element has animate-pulse class at 10 seconds', () => {
+  it('label element stays steady at 10 seconds', () => {
     render(<DeclarationTimerBar {...buildProps(10_000)} />);
     const label = screen.getByTestId('declaration-timer-label');
-    expect(label.className).toContain('animate-pulse');
+    expect(label).toHaveClass('text-red-400');
+    expect(label).not.toHaveClass('animate-pulse');
   });
 
   it('label does NOT show animate-pulse with 11 seconds remaining', () => {
@@ -202,10 +203,11 @@ describe('DeclarationTimerBar — danger state (≤ 5s remaining)', () => {
     expect(fill.className).toContain('bg-red-500');
   });
 
-  it('seconds label gains animate-pulse at 5 seconds', () => {
+  it('seconds label stays steady at 5 seconds', () => {
     render(<DeclarationTimerBar {...buildProps(5_000)} />);
     const secs = screen.getByTestId('declaration-timer-seconds');
-    expect(secs.className).toContain('animate-pulse');
+    expect(secs).toHaveClass('text-red-400', 'w-[4ch]', 'tabular-nums');
+    expect(secs).not.toHaveClass('animate-pulse');
   });
 
   it('seconds label does NOT have animate-pulse with 6 seconds remaining', () => {

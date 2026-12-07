@@ -34,6 +34,7 @@ export default function MoveSummaryContent({ message, players = [] }: {
   if (!message) return null;
   if (typeof message === 'string') {
     if (message === 'All human players disconnected, so the game was abandoned.') return t('moves.abandoned');
+    if (message === 'The last player left the game.') return t('moves.lastPlayerLeft');
     if (message === 'Unknown move') return t('moves.unknown');
     return <LegacyMoveSummary message={message} players={players} />;
   }

@@ -6,11 +6,13 @@ import { playerError } from '@/lib/playerError';
 import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGuestSession } from '@/hooks/useGuestSession';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useAccount } from '@/contexts/AccountContext';
+import HomeRewards from '@/components/home/HomeRewards';
+import PlayOnPhone from '@/components/home/PlayOnPhone';
 import ProfilePanel from '@/components/home/ProfilePanel';
 import { useGuest } from '@/contexts/GuestContext';
 import { recentPlayerRoomCodes } from '@/lib/roomMembership';
@@ -18,7 +20,7 @@ import { isKickedFromRoom } from '@/lib/kickedRooms';
 import { HTTP_API_URL, getReturningRoom, type ReturningRoom } from '@/lib/api';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
 import { loadGuestSession } from '@/lib/guestSession';
-import { parseRoomJoinInput } from '@/lib/roomJoinInput';
+import { markSharedInvite, parseRoomJoinInput } from '@/lib/roomJoinInput';
 import TableGuide from '@/components/home/TableGuide';
 import GuideCard from '@/components/home/GuideCard';
 import styles from '@/components/home/Guide.module.css';
@@ -29,12 +31,13 @@ const WAKE_NOTICE_DELAY_MS = 2000;
 
 export default function Home() {
   useLanguage();
+  const isPublicHome = !isAndroidBuild();
   const router = useRouter();
   const { guestSession, hasName, ensureGuestName } = useGuestSession();
   const { session: account, loading: accountLoading, displayName: accountName } = useAccount();
   const { clearGuest, setGuestName } = useGuest();
 
-  const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false);
+  const [pickerIdentity, setPickerIdentity] = useState<string | null>(null);
   const [isWakingServer, setIsWakingServer] = useState(false);
   const [startingBots, setStartingBots] = useState(false);
   const [botError, setBotError] = useLocalizedMessage();
@@ -42,14 +45,16 @@ export default function Home() {
   const [invalidRoomInput, setInvalidRoomInput] = useState(false);
   const mounted = useHydrated();
 
-  const [check, setCheck] = useState<{ identity: string; room: ReturningRoom | null; hosting: boolean; hostedLobby?: string; failed?: boolean } | null>(null);
+  const [check, setCheck] = useState<{ identity: string; room: ReturningRoom | null; hosting: boolean; hostedLobby?: string; status?: 'checking' | 'failed' } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [createAfterCheck, setCreateAfterCheck] = useState(false);
+  const recordHostConflict = useRef<((identity: string, room: ReturningRoom | null) => void) | null>(null);
   const identity = accountLoading ? undefined : account?.user.id ?? guestSession?.sessionId;
   const displayName = account ? accountName : guestSession?.displayName;
+  const isCreateRoomOpen = Boolean(identity && pickerIdentity === identity);
   const current = check?.identity === identity ? check : null;
   const returning = current?.room;
-  const checking = Boolean(identity && !current);
+  const checking = Boolean(identity && (!current || current.status === 'checking'));
+  const checkFailed = current?.status === 'failed';
   const hostedLobby = current?.hostedLobby;
 
   useEffect(() => {
@@ -60,20 +65,47 @@ export default function Home() {
 
     const session = { identity, displayName };
 
+    function _recordRoomCheck(result: Awaited<ReturnType<typeof getReturningRoom>>) {
+      hasResult = true;
+      setCheck({ identity: session.identity, ...result });
+      clearTimeout(timer);
+      if (result.room || result.hosting) timer = setTimeout(refreshWhenVisible, 15000);
+    }
+
+    recordHostConflict.current = (hostIdentity, room) => {
+      if (hostIdentity !== session.identity) return;
+      latest++;
+      hasResult = true;
+      clearTimeout(timer);
+      setCheck(previous => {
+        const known = previous?.identity === hostIdentity ? previous : null;
+        if (!room) {
+          return { ...known, identity: hostIdentity, room: known?.room ?? null, hosting: true, status: 'checking' };
+        }
+        if (room.destination === 'lobby' && known?.room && known.room.code !== room.code) {
+          return { identity: hostIdentity, hosting: true, room: known.room, hostedLobby: room.code };
+        }
+        return { identity: hostIdentity, hosting: true, room };
+      });
+      if (room) timer = setTimeout(refreshWhenVisible, 15000);
+      else setAttempt(value => value + 1);
+    };
+
     async function refresh() {
       const request = ++latest;
       clearTimeout(timer);
       try {
         const codes = recentPlayerRoomCodes().filter(code => !isKickedFromRoom(code));
-        const { room, hosting, hostedLobby } = await getReturningRoom(session.displayName, session.identity, codes, account?.access_token);
+        const result = await getReturningRoom(session.displayName, session.identity, codes, account?.access_token);
         if (request !== latest) return;
-        hasResult = true;
-        setCheck({ identity: session.identity, room, hosting, hostedLobby });
-        if (room || hosting) timer = setTimeout(refreshWhenVisible, 15000);
+        _recordRoomCheck(result);
       } catch {
         if (request !== latest) return;
         if (hasResult) timer = setTimeout(refreshWhenVisible, 15000);
-        else setCheck({ identity: session.identity, room: null, hosting: false, failed: true });
+        else setCheck(previous => ({
+          ...(previous?.identity === session.identity ? previous : { identity: session.identity, room: null, hosting: false }),
+          status: 'failed',
+        }));
       }
     }
 
@@ -86,17 +118,12 @@ export default function Home() {
     document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       latest++;
+      recordHostConflict.current = null;
       clearTimeout(timer);
       window.removeEventListener('focus', refreshWhenVisible);
       document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, [identity, displayName, attempt, account?.access_token]);
-
-  useEffect(() => {
-    if (!createAfterCheck || !current) return;
-    setCreateAfterCheck(false);
-    if (!current.failed && !current.hosting && !current.room) setIsCreateRoomOpen(true);
-  }, [createAfterCheck, current]);
 
   // Ping the backend on landing so a spun-down Render instance starts waking
   // before the first real request, and tell the player if it is slow.
@@ -120,13 +147,8 @@ export default function Home() {
   }, []);
 
   async function _createPrivateRoom() {
-    const session = account ? { sessionId: account.user.id } : await ensureGuestName();
-    if (!session) return; // user dismissed the guest name modal
-    if (!current || current.identity !== session.sessionId) {
-      setCreateAfterCheck(true);
-      return;
-    }
-    if (!returning || window.confirm(t('home.createAnotherRoomAndLeaveYourCurrent'))) setIsCreateRoomOpen(true);
+    const hostIdentity = identity ?? (await ensureGuestName())?.sessionId;
+    if (hostIdentity) setPickerIdentity(hostIdentity);
   }
 
   async function _playWithBots() {
@@ -146,6 +168,7 @@ export default function Home() {
         bearerToken: account?.access_token,
         recoveryKey: guest?.sessionId ?? null,
         startWithBots: true,
+        botDifficulty: 'hard',
       });
       router.push(roomPath(room.code));
     } catch (error) {
@@ -158,14 +181,54 @@ export default function Home() {
   function _joinPrivateRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const origin = isAndroidBuild() ? undefined : window.location.origin;
-    const code = parseRoomJoinInput(roomInput, origin);
-    if (!code) {
+    const join = parseRoomJoinInput(roomInput, origin);
+    if (!join) {
       setInvalidRoomInput(true);
       return;
     }
+    const { code, shared } = join;
     if (returning && returning.code !== code && !window.confirm(t('home.joinAnotherRoomAndLeaveYourCurrent'))) return;
-    router.push(returning?.code === code && returning.destination === 'game' ? gamePath(code) : roomPath(code));
+    const lobby = roomPath(code);
+    router.push(returning?.code === code && returning.destination === 'game' ? gamePath(code) : shared ? markSharedInvite(lobby) : lobby);
   }
+
+  function _retryRoomCheck() {
+    setCheck(previous => previous && { ...previous, status: 'checking' });
+    setAttempt(value => value + 1);
+  }
+
+  const roomActions = (
+    <>
+      {returning && (
+        <button
+          type="button"
+          onClick={() => router.push(returning.destination === 'game' ? gamePath(returning.code) : roomPath(returning.code))}
+          className="rounded-xl bg-copper px-6 py-4 text-lg font-bold text-felt hover:bg-copper-hover"
+        >
+          {returning.destination === 'game'
+            ? t(isCreateRoomOpen ? 'home.resumeGame' : 'home.returnGame', { code: returning.code })
+            : t('home.returnRoom', { code: returning.code })}
+        </button>
+      )}
+      {hostedLobby && (
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm(t('home.returnToYourHostedLobbyAndLeave'))) router.push(roomPath(hostedLobby));
+          }}
+          className="rounded-xl border border-sage px-6 py-3 font-semibold text-paper hover:bg-felt-hover"
+        >
+          {t('home.returnHostedLobby', { code: hostedLobby })}
+        </button>
+      )}
+      {checkFailed && (
+        <button type="button" onClick={_retryRoomCheck} className="rounded-xl border border-amber-600 p-3 text-amber-200">
+          {t('home.couldnTCheckYourRoomRetry')}
+        </button>
+      )}
+      {current?.hosting && !returning && <p role="status" className="text-amber-200">{t('home.youAlreadyHostAnActiveRoom')}</p>}
+    </>
+  );
 
   return (
     <main className={styles.home} id="play">
@@ -174,54 +237,39 @@ export default function Home() {
           <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><use href="/icons/high-diamond.svg#diamond" /></svg>
           {t('home.literati')}
         </a>
-        <ProfilePanel
-          guestName={mounted && !accountLoading && !account && hasName ? guestSession?.displayName : undefined}
-          changeDisabled={checking || Boolean(current?.failed)}
-          onChangeName={() => {
-            if (!returning || window.confirm(t('home.changingYourNameStartsANewGuest'))) clearGuest();
-          }}
-        />
+        <div className={styles.mastActions}>
+          {isPublicHome && <PlayOnPhone />}
+          <HomeRewards />
+          <ProfilePanel
+            guestName={mounted && !accountLoading && !account && hasName ? guestSession?.displayName : undefined}
+            changeDisabled={checking || checkFailed}
+            onChangeName={() => {
+              if (!returning || window.confirm(t('home.changingYourNameStartsANewGuest'))) clearGuest();
+            }}
+          />
+        </div>
       </nav>
-      <section className={styles.hero}>
+      <section className={isPublicHome ? `${styles.hero} ${styles.webHero}` : styles.hero}>
         <div className={styles.intro}>
-          <h1>{t('home.literature')}</h1>
-          <p className={styles.tagline}><Translate i18nKey="home.tagline" components={{ break: <br />, emphasis: <em /> }} /></p>
+          <h1>{isPublicHome ? t('home.heading') : t('home.literature')}</h1>
+          {isPublicHome ? (
+            <p className={styles.description}>{t('home.description')}</p>
+          ) : (
+            <p className={styles.tagline}><Translate i18nKey="home.tagline" components={{ break: <br />, emphasis: <em /> }} /></p>
+          )}
           {/* Action buttons */}
           <div className={styles.actions}>
-            {returning && (
-              <button
-                onClick={() => router.push(returning.destination === 'game' ? gamePath(returning.code) : roomPath(returning.code))}
-                className="rounded-xl bg-copper px-6 py-4 text-lg font-bold text-felt hover:bg-copper-hover"
-              >
-                {returning.destination === 'game' ? t('home.returnGame', { code: returning.code }) : t('home.returnRoom', { code: returning.code })}
-              </button>
-            )}
-            {hostedLobby && (
-              <button
-                onClick={() => {
-                  if (window.confirm(t('home.returnToYourHostedLobbyAndLeave'))) router.push(roomPath(hostedLobby));
-                }}
-                className="rounded-xl border border-sage px-6 py-3 font-semibold text-paper hover:bg-felt-hover"
-              >
-                {t('home.returnHostedLobby', { code: hostedLobby })}
-              </button>
-            )}
-            {current?.failed && (
-              <button onClick={() => { setCheck(null); setAttempt(value => value + 1); }} className="rounded-xl border border-amber-600 p-3 text-amber-200">
-                {t('home.couldnTCheckYourRoomRetry')}
-              </button>
-            )}
-            {current?.hosting && !returning && <p role="status" className="text-amber-200">{t('home.youAlreadyHostAnActiveRoom')}</p>}
+            {!isCreateRoomOpen && roomActions}
             {!current?.hosting && <button
-              disabled={accountLoading || checking || current?.failed}
+              disabled={accountLoading}
               onClick={_createPrivateRoom}
               className={styles.play}
             >
               <span className="flex flex-col items-start leading-tight">
-                <span className="inline-flex items-center gap-2">{checking && <CardFan compact />}{checking ? t('home.checkingYourRoom') : t('home.playNow')}</span>
-                <span className="text-xs font-medium mt-1">
+                <span>{t('home.playNow')}</span>
+                {!isPublicHome && <span className="text-xs font-medium mt-1">
                   {t('home.playWithFriendsOrBotsInA')}
-                </span>
+                </span>}
               </span>
             </button>}
             <form
@@ -248,7 +296,7 @@ export default function Home() {
                   className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-emerald-300"
                 />
                 <button
-                  disabled={accountLoading || checking || current?.failed}
+                  disabled={accountLoading || checking || checkFailed}
                   type="submit"
                   className="shrink-0 rounded-lg border border-sage bg-transparent px-3 py-2.5 text-sm font-semibold text-paper hover:bg-felt-hover"
                 >
@@ -294,8 +342,14 @@ export default function Home() {
         <CreateRoomModal
           open={isCreateRoomOpen}
           displayName={displayName}
-          onClose={() => setIsCreateRoomOpen(false)}
-        />
+          canCreate={Boolean(current && !current.status && !current.hosting)}
+          confirmLeaveSeat={Boolean(returning)}
+          onHostConflict={(room) => identity && recordHostConflict.current?.(identity, room)}
+          onClose={() => setPickerIdentity(null)}
+        >
+          {checking && <p role="status">{t('home.checkingYourRoom')}</p>}
+          {roomActions}
+        </CreateRoomModal>
       )}
     </main>
   );

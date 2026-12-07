@@ -31,6 +31,7 @@
  */
 
 /** localStorage key used to persist the mute preference. */
+export const AUDIO_SETTINGS_CHANGED = 'audio-settings-changed';
 export const MUTE_STORAGE_KEY = 'literati:muted';
 
 /** Whether a real user gesture has unlocked Web Audio for this page session. */
@@ -62,6 +63,7 @@ export function setMuted(muted: boolean): void {
     return;
   }
   localStorage.setItem(MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+  window.dispatchEvent(new Event(AUDIO_SETTINGS_CHANGED));
 }
 
 /**
@@ -75,16 +77,36 @@ export function toggleMuted(): boolean {
   return next;
 }
 
-/**
- * Mark the current page session as user-activated for Web Audio.
- *
- * Call this from a trusted user gesture (click, pointerdown, keydown) before
- * attempting to play synthesized game sounds. This prevents Chrome autoplay
- * warnings caused by creating AudioContexts before the page is activated.
- */
 export function unlockGameAudio(): void {
+  const ctx = _getSharedCtx();
+  if (!ctx) return;
   _audioUnlocked = true;
-  _warmUpSharedAudio();
+  _ensureContextRunning(ctx);
+  if (!_sharedAudioPrimed) {
+    _primeSharedAudio(ctx);
+    _preloadBuffers();
+  }
+}
+
+export function watchGameAudio(onBlocked: (blocked: boolean) => void) {
+  const ctx = _getSharedCtx();
+  if (!ctx) return;
+
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const update = () => onBlocked(_isContextBlocked(ctx));
+  const recover = () => {
+    if (!document.hidden) _ensureContextRunning(ctx);
+  };
+  ctx.addEventListener('statechange', update, { signal });
+  document.addEventListener('visibilitychange', recover, { signal });
+  window.addEventListener('focus', recover, { signal });
+  window.addEventListener('pageshow', recover, { signal });
+  window.addEventListener('pointerup', unlockGameAudio, { capture: true, passive: true, signal });
+  window.addEventListener('keydown', unlockGameAudio, { capture: true, signal });
+  update();
+  recover();
+  return () => listeners.abort();
 }
 
 function hasUserActivatedAudio(): boolean {
@@ -133,13 +155,10 @@ function getAudioContextConstructor(): (new () => AudioContext) | null {
 function _playTones(
   tones: Array<{ freq: number; delay: number; duration: number; peak?: number }>,
 ): void {
-  if (!hasUserActivatedAudio()) return;
-  const ctx = _getSharedCtx();
+  const ctx = getTableAudioContext();
   if (!ctx) return;
 
   try {
-    _ensureContextRunning(ctx);
-
     const now = ctx.currentTime;
 
     tones.forEach(({ freq, delay, duration, peak = 0.18 }) => {
@@ -170,14 +189,6 @@ function _playTones(
 // ---------------------------------------------------------------------------
 // File-based audio playback (Web Audio API — mobile-safe)
 // ---------------------------------------------------------------------------
-
-/**
- * Uses a single shared AudioContext + pre-decoded AudioBuffers so that sounds
- * triggered from WebSocket callbacks (non-user-gesture) play reliably on
- * iOS Safari and mobile Chrome. The AudioContext is resumed once during the
- * first user gesture (unlockGameAudio → _warmUpSharedAudio), after which
- * BufferSource nodes can fire from any execution context.
- */
 
 const _askSuccessSoundPaths = [
   '/sounds/askSuccess.mp3',
@@ -224,6 +235,13 @@ function _getSharedCtx(): AudioContext | null {
   }
 }
 
+export function getTableAudioContext(): AudioContext | null {
+  const ctx = _getSharedCtx();
+  if (ctx?.state === 'running') return ctx;
+  if (ctx && hasUserActivatedAudio()) _ensureContextRunning(ctx);
+  return null;
+}
+
 function _isContextBlocked(ctx: AudioContext): boolean {
   return ctx.state === 'suspended' || (ctx.state as string) === 'interrupted';
 }
@@ -235,11 +253,7 @@ function _ensureContextRunning(ctx: AudioContext): void {
 }
 
 function _primeSharedAudio(ctx: AudioContext): void {
-  if (_sharedAudioPrimed) return;
-
   try {
-    _ensureContextRunning(ctx);
-
     const source = ctx.createBufferSource();
     source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
     source.connect(ctx.destination);
@@ -299,34 +313,15 @@ function _preloadBuffers(): void {
   }
 }
 
-/**
- * Resume the shared AudioContext (must be called from a user gesture on iOS)
- * and kick off buffer preloading.
- */
-function _warmUpSharedAudio(): void {
-  const ctx = _getSharedCtx();
-  if (!ctx) return;
-
-  _primeSharedAudio(ctx);
-  _preloadBuffers();
-}
-
-/**
- * Plays a pre-decoded AudioBuffer through the shared AudioContext.
- * Because the context was resumed during a user gesture, this works
- * reliably from WebSocket callbacks on mobile browsers.
- */
 function _playFile(path: string): void {
   if (isMuted()) return;
-  if (!hasUserActivatedAudio()) return;
 
   try {
-    const ctx = _getSharedCtx();
+    const ctx = getTableAudioContext();
     if (!ctx) return;
 
-    _ensureContextRunning(ctx);
-
     const playBuffer = (buffer: AudioBuffer) => {
+      if (ctx.state !== 'running' || isMuted()) return;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
@@ -347,6 +342,51 @@ function _playFile(path: string): void {
   } catch {
     // Fail silently — audio is always optional.
   }
+}
+
+export function playRewardSound(cue: 'popup' | 'unwrap', volume: () => number) {
+  if (typeof document === 'undefined' || document.hidden || isMuted() || !volume()) return;
+  const ctx = _getSharedCtx();
+  if (!ctx) return;
+
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const gain = ctx.createGain();
+  let playing: AudioBufferSourceNode | undefined;
+
+  function _stop() {
+    if (signal.aborted) return;
+    listeners.abort();
+    if (playing) {
+      playing.onended = null;
+      playing.stop();
+      playing.disconnect();
+    }
+    gain.disconnect();
+  }
+
+  function _updateVolume() {
+    gain.gain.value = volume();
+    if (isMuted() || !gain.gain.value) _stop();
+  }
+
+  _updateVolume();
+  window.addEventListener(AUDIO_SETTINGS_CHANGED, _updateVolume, { signal });
+  document.addEventListener('visibilitychange', _stop, { signal });
+  const resume = _isContextBlocked(ctx) && (cue === 'unwrap' || hasUserActivatedAudio())
+    ? ctx.resume() : undefined;
+  void Promise.all([_loadBuffer('/sounds/reward-' + cue + '.mp3'), resume]).then(([buffer]) => {
+    // A blocked popup chime must never catch up on the next click.
+    if (signal.aborted || ctx.state !== 'running') return _stop();
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.onended = _stop;
+    source.start();
+    playing = source;
+  }).catch(_stop);
+  return _stop;
 }
 
 function _pickRandomSoundPath(paths: readonly string[]): string {

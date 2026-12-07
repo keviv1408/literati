@@ -29,7 +29,9 @@ type MockOscillator = {
 };
 
 type MockGainNode = {
+  disconnect: jest.Mock;
   gain: {
+    value: number;
     setValueAtTime: jest.Mock;
     linearRampToValueAtTime: jest.Mock;
     exponentialRampToValueAtTime: jest.Mock;
@@ -38,6 +40,7 @@ type MockGainNode = {
 };
 
 type MockBufferSource = {
+  disconnect: jest.Mock;
   buffer: AudioBuffer | null;
   connect: jest.Mock;
   start: jest.Mock;
@@ -49,7 +52,7 @@ type MockAudioBuffer = {
 };
 
 type MockAudioCtx = {
-  state: 'running' | 'suspended' | 'closed';
+  state: 'running' | 'suspended' | 'interrupted' | 'closed';
   currentTime: number;
   sampleRate: number;
   destination: Record<string, never>;
@@ -74,7 +77,9 @@ function buildMockAudioContext(state: MockAudioCtx['state'] = 'running'): MockAu
   });
 
   const makeGain = (): MockGainNode => ({
+    disconnect: jest.fn(),
     gain: {
+      value: 1,
       setValueAtTime: jest.fn(),
       linearRampToValueAtTime: jest.fn(),
       exponentialRampToValueAtTime: jest.fn(),
@@ -83,6 +88,7 @@ function buildMockAudioContext(state: MockAudioCtx['state'] = 'running'): MockAu
   });
 
   const makeBufferSource = (): MockBufferSource => ({
+    disconnect: jest.fn(),
     buffer: null,
     connect: jest.fn(),
     start: jest.fn(),
@@ -181,22 +187,89 @@ describe('audio.ts — mute helpers', () => {
 });
 
 describe('audio.ts — user activation and shared context', () => {
-  it('does not create an AudioContext before the page is user-activated', () => {
+  it('plays the next turn and ask after a refresh when autoplay is allowed', async () => {
     const ctx = buildMockAudioContext();
     installAudioContext(ctx);
-    Object.defineProperty(window, 'navigator', {
-      value: {
-        ...window.navigator,
-        userActivation: { hasBeenActive: false, isActive: false },
-      },
-      writable: true,
-      configurable: true,
-    });
-
+    win().navigator.userActivation = { hasBeenActive: false, isActive: false };
     const audio = loadAudioModule();
-    audio.playTurnChime();
 
-    expect(win().AudioContext).not.toHaveBeenCalled();
+    audio.playTurnChime();
+    audio.playAskSuccess();
+    await flushAsyncWork();
+
+    expect(audio.getTableAudioContext()).toBe(ctx);
+    expect(ctx.createOscillator).toHaveBeenCalledTimes(2);
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops blocked cues and retries a pending unlock on the next gesture', async () => {
+    const ctx = buildMockAudioContext('suspended');
+    installAudioContext(ctx);
+    ctx.resume.mockImplementationOnce(() => new Promise(() => {}));
+    const audio = loadAudioModule();
+
+    audio.unlockGameAudio();
+    await flushAsyncWork();
+    ctx.createBufferSource.mockClear();
+    audio.playTurnChime();
+    audio.playAskFail();
+
+    expect(audio.getTableAudioContext()).toBeNull();
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+    expect(ctx.createBufferSource).not.toHaveBeenCalled();
+    ctx.resume.mockImplementationOnce(async () => { ctx.state = 'running'; });
+    audio.unlockGameAudio();
+    expect(audio.getTableAudioContext()).toBe(ctx);
+    expect(ctx.createBufferSource).not.toHaveBeenCalled();
+    audio.playAskSuccess();
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('recovers an interrupted table on return and keeps listening for a gesture if still blocked', () => {
+    const events = new EventTarget();
+    const ctx = Object.assign(buildMockAudioContext(), { addEventListener: events.addEventListener.bind(events) });
+    installAudioContext(ctx);
+    const audio = loadAudioModule();
+    const blocked = jest.fn();
+    const stop = audio.watchGameAudio(blocked);
+    expect(blocked).toHaveBeenLastCalledWith(false);
+
+    ctx.state = 'interrupted';
+    events.dispatchEvent(new Event('statechange'));
+    expect(blocked).toHaveBeenLastCalledWith(true);
+    const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(ctx.resume).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event('focus'));
+    expect(ctx.resume).toHaveBeenCalledTimes(2);
+    window.dispatchEvent(new Event('pointerup'));
+    window.dispatchEvent(new Event('keydown'));
+    expect(ctx.resume).toHaveBeenCalledTimes(4);
+
+    ctx.state = 'running';
+    events.dispatchEvent(new Event('statechange'));
+    expect(blocked).toHaveBeenLastCalledWith(false);
+    stop?.();
+    ctx.state = 'suspended';
+    events.dispatchEvent(new Event('statechange'));
+    window.dispatchEvent(new Event('pageshow'));
+    window.dispatchEvent(new Event('pointerup'));
+    expect(blocked).toHaveBeenLastCalledWith(false);
+    expect(ctx.resume).toHaveBeenCalledTimes(4);
+  });
+
+  it('resumes interrupted audio for practice hands outside the game page', () => {
+    const ctx = buildMockAudioContext();
+    installAudioContext(ctx);
+    const audio = loadAudioModule();
+    audio.unlockGameAudio();
+    ctx.state = 'interrupted';
+    audio.playAskFail();
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
   });
 
   it('warms the shared context once and preloads the game sound files', async () => {
@@ -373,5 +446,51 @@ describe('audio.ts — file-backed gameplay sounds', () => {
     expect(() => audio.unlockGameAudio()).not.toThrow();
     expect(() => audio.playAskSuccess()).not.toThrow();
     expect(() => audio.playTurnChime()).not.toThrow();
+  });
+});
+
+describe('reward sounds', () => {
+  it('drops a dismissed popup while decoding and plays the unwrap sound at the current volume', async () => {
+    const ctx = buildMockAudioContext();
+    installAudioContext(ctx);
+    const audio = loadAudioModule();
+    let level = 0.7;
+    const volume = () => level;
+    const closePopup = audio.playRewardSound('popup', volume);
+    closePopup?.();
+    audio.playRewardSound('unwrap', volume);
+    await flushAsyncWork();
+
+    expect(global.fetch).toHaveBeenCalledWith('/sounds/reward-popup.mp3');
+    expect(global.fetch).toHaveBeenCalledWith('/sounds/reward-unwrap.mp3');
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(1);
+    const source = ctx.createBufferSource.mock.results[0].value;
+    const gain = ctx.createGain.mock.results[1].value;
+    expect(source.start).toHaveBeenCalledTimes(1);
+    expect(gain.gain.value).toBe(0.7);
+    level = 0.2;
+    window.dispatchEvent(new Event(audio.AUDIO_SETTINGS_CHANGED));
+    expect(gain.gain.value).toBe(0.2);
+    audio.setMuted(true);
+    expect(source.stop).toHaveBeenCalledTimes(1);
+    audio.playRewardSound('popup', volume);
+    await flushAsyncWork();
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a browser-blocked popup silent when unwrap unlocks playback', async () => {
+    const ctx = buildMockAudioContext('suspended');
+    installAudioContext(ctx);
+    win().navigator.userActivation = { hasBeenActive: false, isActive: false };
+    const audio = loadAudioModule();
+    audio.playRewardSound('popup', () => 1);
+    await flushAsyncWork();
+    expect(ctx.createBufferSource).not.toHaveBeenCalled();
+    ctx.resume.mockImplementation(async () => { ctx.state = 'running'; });
+    const closeGift = audio.playRewardSound('unwrap', () => 1);
+    await flushAsyncWork();
+    expect(ctx.createBufferSource).toHaveBeenCalledTimes(1);
+    closeGift?.();
+    expect(ctx.createBufferSource.mock.results[0].value.stop).toHaveBeenCalledTimes(1);
   });
 });

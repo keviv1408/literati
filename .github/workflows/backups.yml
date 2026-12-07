@@ -1,0 +1,50 @@
+name: Back up Literati
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        required: true
+        options: [daily, pre-migration, release-verified]
+        description: Take a backup, or remove a verified release's migration snapshot
+      release_sha:
+        type: string
+        description: Full 40-character release commit for migration operations
+
+permissions:
+  contents: read
+concurrency:
+  group: literati-backup-bucket
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.R2_BUCKET != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: backup
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install backup tools
+        run: scripts/backup/install-runner-tools.sh backup
+      - name: Take or retire snapshot
+        env:
+          OPERATION: ${{ inputs.operation || 'daily' }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          PGDATABASE: ${{ secrets.BACKUP_DATABASE_URL }}
+          SUPABASE_URL: ${{ vars.BACKUP_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.BACKUP_STORAGE_KEY }}
+        run: |
+          case "$OPERATION" in
+            daily|pre-migration|release-verified) python3 scripts/backup/run.py "$OPERATION" "$RELEASE_SHA" ;;
+            *) exit 1 ;;
+          esac

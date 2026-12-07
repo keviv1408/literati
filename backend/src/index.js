@@ -1,39 +1,33 @@
 require('dotenv').config();
 
 const http = require('http');
+const { guardUpgradeSocket } = require('./ws/socketRoute');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const { rateLimitHandler } = require('./middleware/rateLimitHandler');
+const { observeHealthProxy } = require('./lib/healthProxyObservation');
 
 const roomsRouter = require('./routes/rooms');
 const voiceRouter = require('./routes/voice');
+const { receiveDailyEvent, usageRouter } = require('./routes/voiceUsage');
 const authRouter = require('./routes/auth');
-const matchmakingRouter = require('./routes/matchmaking');
-const liveGamesRouter = require('./routes/liveGames');
 const statsRouter = require('./routes/stats');
+const rewardsRouter = require('./routes/rewards');
+const tauntsRouter = require('./routes/taunts');
 const { startCleanupTimer, stopCleanupTimer } = require('./sessions/guestSessionStore');
-const {
-  startQueueCleanupTimer,
-  stopQueueCleanupTimer,
-} = require('./matchmaking/matchmakingQueue');
-const { createWsServer } = require('./ws/wsServer');
-const { attachRoomSocketServer } = require('./ws/roomSocketServer');
-const { attachGameSocketServer } = require('./game/gameSocketServer');
-const { attachLiveGamesSocketServer } = require('./ws/liveGamesSocketServer');
+const { attachRoomSocketServer, ROOM_SOCKET_PATH } = require('./ws/roomSocketServer');
+const { attachGameSocketServer, GAME_SOCKET_PATH } = require('./game/gameSocketServer');
+const { probeGameWriter, probeGameSavePool, closeGameSavePool } = require('./game/gameSaveTransport');
 const { markStaleGamesAbandoned } = require('./game/gameState');
-const { syncInProgressRoomsToLiveGamesStore } = require('./liveGames/syncLiveGamesStore');
 const { getSupabaseClient } = require('./db/supabase');
 const { getGameCount } = require('./game/gameStore');
 const { getBlockedRoomCount } = require('./rooms/roomBlocklist');
-const liveGamesStore = require('./liveGames/liveGamesStore');
 
 const app = express();
 const PORT = process.env.PORT || 3012;
 
-// Render and similar hosts terminate TLS / proxy requests before they reach
-// Express. Trust the first proxy hop in production so request.ip and
-// express-rate-limit behave correctly with X-Forwarded-For.
 if (process.env.TRUST_PROXY_HOPS) {
   const trustedProxyValue = Number(process.env.TRUST_PROXY_HOPS);
   app.set(
@@ -67,56 +61,101 @@ app.use(
   })
 );
 
-// ── General rate limiting ──────────────────────────────────────────────────────
+// ── Health check ──────────────────────────────────────────────────────────────
+app.get('/health', (req, res) => {
+  observeHealthProxy(req);
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+const HEALTH_DB_TIMEOUT_MS = 5_000;
+const healthDbLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later' },
+  handler: rateLimitHandler('health-db', 'GET /health/db'),
+});
+
+function _shareHealthSample(probe) {
+  let sample;
+  let expiresAt = 0;
+  return () => {
+    if (!sample || Date.now() >= expiresAt) {
+      expiresAt = Infinity;
+      sample = probe().finally(() => { expiresAt = Date.now() + 5_000; });
+    }
+    return sample;
+  };
+}
+
+const sampleDb = _shareHealthSample(async () => {
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error(`Supabase query timed out after ${HEALTH_DB_TIMEOUT_MS} ms`);
+      controller.abort(error);
+      reject(error);
+    }, HEALTH_DB_TIMEOUT_MS);
+  });
+  try {
+    const query = getSupabaseClient().from('rooms').select('id').limit(1).abortSignal(controller.signal);
+    const { error } = await Promise.race([query, timeout]);
+    if (error) throw error;
+    return { status: 'ok', timestamp: new Date().toISOString() };
+  } catch (err) {
+    console.error('Health DB check failed:', err);
+    return { status: 'error', timestamp: new Date().toISOString() };
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+app.get('/health/db', healthDbLimiter, async (_req, res) => {
+  const sample = await sampleDb();
+  res.set('Cache-Control', 'no-store').status(sample.status === 'ok' ? 200 : 503).json(sample);
+});
+
+const sampleWriter = _shareHealthSample(async () => {
+  try {
+    return { status: 'ok', transport: await probeGameWriter(getSupabaseClient()) };
+  } catch {
+    return { status: 'error' };
+  }
+});
+
+app.get('/health/game-writer/:transport(pool|https)', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const result = await sampleWriter();
+  if (result.transport !== req.params.transport) return res.status(503).json({ status: 'error' });
+  res.json(result);
+});
+
+// ── API routes ────────────────────────────────────────────────────────────────
+// Daily delivers every player's events from shared addresses.
+app.post('/api/voice/events', express.json({ limit: '10kb' }), receiveDailyEvent);
+
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 200,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests, please try again later' },
+  handler: rateLimitHandler('general', '/*'),
   skip: () => process.env.NODE_ENV === 'development',
 });
 app.use(generalLimiter);
-
-// ── Body parsing ──────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: false }));
 
-// ── Health check ──────────────────────────────────────────────────────────────
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-const HEALTH_DB_TIMEOUT_MS = 5_000;
-
-app.get('/health/db', async (_req, res) => {
-  let timer;
-  const timeout = new Promise((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`Supabase query timed out after ${HEALTH_DB_TIMEOUT_MS} ms`)),
-      HEALTH_DB_TIMEOUT_MS
-    );
-  });
-  try {
-    const query = getSupabaseClient().from('rooms').select('id').limit(1);
-    const { error } = await Promise.race([query, timeout]);
-    if (error) throw error;
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
-  } catch (err) {
-    console.error('Health DB check failed:', err);
-    res.status(503).json({ status: 'error', timestamp: new Date().toISOString() });
-  } finally {
-    clearTimeout(timer);
-  }
-});
-
-// ── API routes ────────────────────────────────────────────────────────────────
 app.use('/api/auth', authRouter);
 app.use('/api/stats', statsRouter);
+app.use('/api/rewards', rewardsRouter);
+app.use('/api/taunts', tauntsRouter);
 app.use('/api/rooms', roomsRouter);
 app.use('/api/rooms', voiceRouter);
-app.use('/api/matchmaking', matchmakingRouter);
-app.use('/api/live-games', liveGamesRouter);
+app.use('/api/voice', usageRouter);
 
 // ── 404 catch-all ─────────────────────────────────────────────────────────────
 app.use((_req, res) => {
@@ -135,47 +174,36 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
+function attachPlayerSockets(server) {
+  server.on('upgrade', guardUpgradeSocket);
+  const game = attachGameSocketServer(server);
+  const lobby = attachRoomSocketServer(server);
+  server.on('upgrade', (req, socket) => {
+    const path = (req.url || '').split('?', 1)[0];
+    if (!GAME_SOCKET_PATH.test(path) && !ROOM_SOCKET_PATH.test(path)) {
+      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    }
+  });
+  return { game, lobby };
+}
+
 // ── Start server ───────────────────────────────────────────────────────────────
 if (require.main === module) {
   // Start the guest-session cleanup timer before accepting connections.
   startCleanupTimer();
 
-  // Start the matchmaking queue cleanup timer.
-  startQueueCleanupTimer();
-
   // Create a plain Node.js HTTP server so the WebSocket server can share
   // the same port via the 'upgrade' event.
   const httpServer = http.createServer(app);
 
-  // Attach the game WebSocket server FIRST (path-based: /ws/game/<CODE>).
-  // Handles all active gameplay messages.
-  attachGameSocketServer(httpServer);
-
-  // Attach the room WebSocket server (path-based: /ws/room/<CODE>).
-  // It handles the upgrade event for matching paths and lets non-matching
-  // paths fall through to the next handler.
-  attachRoomSocketServer(httpServer);
-
-  // Attach the live games WebSocket server (path: /ws/live-games).
-  // Public, read-only feed of all active matchmaking games.
-  attachLiveGamesSocketServer(httpServer);
-
-  // Attach the legacy lobby WebSocket server (catch-all: /ws).
-  // Registered AFTER roomSocketServer so it only sees connections that the
-  // path-based handler did not claim.
-  createWsServer(httpServer);
-
-  // Node leaves an upgrade open when no listener answers it; every server above skips foreign paths.
-  httpServer.on('upgrade', (req, socket) => {
-    setTimeout(() => {
-      if (socket.writable && socket.bytesWritten === 0) socket.destroy();
-    }, 1000);
-  });
+  attachPlayerSockets(httpServer);
 
   httpServer.listen(PORT, () => {
     console.log(`Literati backend listening on port ${PORT}`);
     console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log('Express trust proxy:', app.get('trust proxy'));
     console.log('WebSocket (ws) servers active on the same port');
+    void probeGameSavePool();
 
     // AC 52: On startup, sweep any rooms left in 'in_progress' from a previous
     // server instance (crash / restart) and mark them 'abandoned' in Supabase.
@@ -185,11 +213,6 @@ if (require.main === module) {
     markStaleGamesAbandoned(supabase)
       .catch((err) => {
         console.error('[startup] markStaleGamesAbandoned failed:', err.message);
-      })
-      .finally(() => {
-        syncInProgressRoomsToLiveGamesStore(supabase).catch((err) => {
-          console.error('[startup] syncInProgressRoomsToLiveGamesStore failed:', err.message);
-        });
       });
   });
 
@@ -207,8 +230,7 @@ if (require.main === module) {
     console.log(
       `[sweep] In-memory store sizes — ` +
       `games: ${getGameCount()}, ` +
-      `blocklist rooms: ${getBlockedRoomCount()}, ` +
-      `live games: ${liveGamesStore.size}`
+      `blocklist rooms: ${getBlockedRoomCount()}`
     );
   }, SWEEP_INTERVAL_MS);
   // Prevent the sweep timer from keeping Node alive during shutdown.
@@ -218,9 +240,9 @@ if (require.main === module) {
   const shutdown = () => {
     console.log('Shutting down...');
     stopCleanupTimer();
-    stopQueueCleanupTimer();
     clearInterval(sweepTimer);
-    httpServer.close(() => {
+    httpServer.close(async () => {
+      await closeGameSavePool();
       console.log('Server closed.');
       process.exit(0);
     });
@@ -234,3 +256,4 @@ if (require.main === module) {
 }
 
 module.exports = app;
+module.exports.attachPlayerSockets = attachPlayerSockets;

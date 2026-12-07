@@ -1,19 +1,20 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '@/lib/i18n';
 
 /**
  * CountdownTimer — generic server-clock countdown with a red warning state.
  *
  * This is the canonical countdown primitive shared across all timer contexts
- * (turn timer, declaration timer, spectator view).
+ * (turn timer, declaration timer).
  *
  * ### Visual states
- * | Remaining time | Bar colour           | Label colour  | Pulse |
- * |----------------|----------------------|---------------|-------|
- * | > 10 s         | emerald (my timer)   | emerald       | no    |
- * |                | slate   (other)      | slate         | no    |
- * | ≤ 10 s         | red-500              | red-400       | yes   |
- * | 0 s            | none (width: 0%)     | red-400       | yes   |
+ * | Remaining time | Bar colour           | Label colour |
+ * |----------------|----------------------|---------------|
+ * | > 10 s         | emerald (my timer)   | emerald       |
+ * |                | slate   (other)      | slate         |
+ * | ≤ 10 s         | red-500              | red-400       |
+ * | 0 s            | none (width: 0%)     | red-400       |
  *
  * ### Behaviour
  * - Uses `requestAnimationFrame` for smooth 60 fps progress.
@@ -32,8 +33,6 @@ import { t } from '@/lib/i18n';
  * @param onExpiry   Called once when remaining time reaches 0.
  * @param className  Extra Tailwind classes applied to the outer wrapper.
  */
-
-import { useState, useEffect, useRef } from 'react';
 
 /** Seconds at which the warning (red) state is triggered. */
 export const WARNING_THRESHOLD_S = 10;
@@ -121,25 +120,13 @@ export default function CountdownTimer({
       {/* Label row */}
       <div className="flex items-center justify-between text-xs">
         <span
-          className={[
-            'font-medium',
-            labelColour,
-            isWarning ? 'animate-pulse' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          className={`min-w-0 flex-1 font-medium ${labelColour}`}
           data-testid="countdown-timer-label"
         >
           {label}
         </span>
         <span
-          className={[
-            'font-mono font-bold tabular-nums',
-            secsColour,
-            isWarning ? 'animate-pulse' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          className={`w-[4ch] shrink-0 whitespace-nowrap text-end font-mono font-bold tabular-nums ${secsColour}`}
           aria-label={t('game.timer.remaining', { count: secs })}
           data-testid="countdown-timer-seconds"
         >

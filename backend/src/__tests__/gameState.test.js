@@ -45,13 +45,14 @@ function makeSeats() {
   ];
 }
 
-function makeGame() {
+function makeGame(options = {}) {
   return createGameState({
     roomCode: 'TESTX',
     roomId: 'room-uuid-001',
     variant: 'remove_7s',
     playerCount: 6,
     seats: makeSeats(),
+    ...options,
   });
 }
 
@@ -105,6 +106,10 @@ describe('createGameState', () => {
 
   it('firstTurnPlayerId is the player in seat 0', () => {
     expect(gs.currentTurnPlayerId).toBe('p1');
+  });
+
+  it('starts the room at a six-second bot delay', () => {
+    expect(serializePublicState(gs).botDelayMs).toBe(6_000);
   });
 
   it('scores start at 0-0', () => {
@@ -262,6 +267,84 @@ describe('serializeForPlayer', () => {
 // ---------------------------------------------------------------------------
 
 describe('buildPersistedSnapshot / restoreGameState', () => {
+  it('restores the host and deal time, and leaves the duration unknown for legacy games', () => {
+    const game = makeGame({ hostPlayerId: 'p4' });
+    const snapshot = buildPersistedSnapshot(game);
+    const restored = restoreGameState(snapshot, game.roomCode, game.roomId);
+    expect(restored.hostPlayerId).toBe('p4');
+    expect(restored.startedAt).toBe(game.startedAt);
+    delete snapshot.startedAt;
+    const legacy = restoreGameState(snapshot, game.roomCode, game.roomId);
+    expect(legacy.startedAt).toBeUndefined();
+    expect(serializePublicState(legacy)).not.toHaveProperty('matchDurationMs');
+  });
+
+  it.each(['easy', 'medium', 'hard'])('retains %s difficulty across recovery', (botDifficulty) => {
+    const gs = makeGame({ botDifficulty });
+    const snapshot = buildPersistedSnapshot(gs);
+    const restored = restoreGameState(snapshot, gs.roomCode, gs.roomId);
+    expect(serializePublicState(restored).botDifficulty).toBe(botDifficulty);
+  });
+
+  it('keeps legacy deals on medium', () => {
+    const gs = makeGame();
+    const snapshot = buildPersistedSnapshot(gs);
+    delete snapshot.botDifficulty;
+    expect(restoreGameState(snapshot, gs.roomCode, gs.roomId).botDifficulty).toBe('medium');
+  });
+
+  it.each([
+    [undefined, 2, 0, false],
+    [true, 0, 2, false],
+    [true, 1, 0, false],
+    [true, 1, 2, false],
+    [true, 2, 1, true],
+  ])('applies voice opt-in %s with %i accounts and %i guests and restores it as %s', (voiceEnabled, accounts, guests, expected) => {
+    const seats = makeSeats().map((seat, i) => ({ ...seat, isGuest: i < guests, isBot: i >= accounts + guests }));
+    const gs = makeGame({ voiceEnabled, seats });
+    expect(serializePublicState(gs).voiceEnabled).toBe(expected);
+    const restored = restoreGameState(buildPersistedSnapshot(gs), gs.roomCode, gs.roomId);
+    expect(serializePublicState(restored).voiceEnabled).toBe(expected);
+  });
+
+  it('restores older snapshots with voice off', () => {
+    const gs = makeGame();
+    const snapshot = buildPersistedSnapshot(gs);
+    delete snapshot.voiceEnabled;
+    expect(restoreGameState(snapshot, gs.roomCode, gs.roomId).voiceEnabled).toBe(false);
+  });
+
+  it('binds the call to the room and signed-in roster across seat changes, rejoining and recovery', () => {
+    const seats = makeSeats();
+    seats[4].isBot = true;
+    seats[5].isGuest = true;
+    const options = { roomCode: 'ABC123', voiceEnabled: true, seats };
+    const gs = makeGame(options);
+    expect(gs.voiceRoomKey).toMatch(/^ABC123-[0-9a-f]{32}$/);
+    expect(serializePublicState(gs)).not.toHaveProperty('voiceRoomKey');
+
+    const rematch = [...seats].reverse().map((seat, index) => ({
+      ...seat, seatIndex: index, playerId: seat.isBot || seat.isGuest ? 'fresh-' + seat.playerId : seat.playerId,
+    }));
+    expect(makeGame({ ...options, seats: rematch }).voiceRoomKey).toBe(gs.voiceRoomKey);
+    expect(makeGame({ ...options, roomId: 'another-room' }).voiceRoomKey).not.toBe(gs.voiceRoomKey);
+    rematch.find(seat => seat.playerId === 'p1').playerId = 'another-account';
+    expect(makeGame({ ...options, seats: rematch }).voiceRoomKey).not.toBe(gs.voiceRoomKey);
+
+    gs.players[0].isBot = true;
+    const restored = restoreGameState(buildPersistedSnapshot(gs), gs.roomCode, gs.roomId);
+    expect(restored.voiceRoomKey).toBe(gs.voiceRoomKey);
+  });
+
+  it.each([[3_000, 6_000], [8_000, 8_000], [12_000, 10_000], [undefined, 6_000], ['fast', 6_000]])(
+    'restores a saved bot delay of %s as %i ms',
+    (saved, expected) => {
+      const gs = makeGame();
+      const snapshot = { ...buildPersistedSnapshot(gs), botDelayMs: saved };
+      expect(restoreGameState(snapshot, gs.roomCode, gs.roomId).botDelayMs).toBe(expected);
+    },
+  );
+
   it('preserves teamIntentMemory across persistence', () => {
     const gs = makeGame();
     gs.teamIntentMemory.set(1, new Map([

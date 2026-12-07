@@ -47,7 +47,7 @@ test('no waiting while a choice is open', () => {
 });
 
 test("waiting stops when one kill's worst case passes the margin", () => {
-  // The cut is back by NOW + 5 s; the refuse, started 5 s earlier, by NOW + 27 s. Both need 10 s spare after.
+  // The refusal started 5 s earlier, so its 32 s recovery budget has 27 s left before the 10 s margin.
   const inProgress = [
     { kill: _kill('cut', 0), startedAt: NOW },
     { kill: _kill('refuse', 6_000), startedAt: NOW - 5_000 },

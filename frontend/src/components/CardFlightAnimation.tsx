@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, type CSSProperties, type Ref } from 'react';
+import { backUrl } from '@/lib/cardDeck';
 import type { CardId } from '@/types/game';
 import PlayingCard from './PlayingCard';
 
@@ -44,6 +45,7 @@ export default function CardFlightAnimation({
     top: fromY - height / 2,
     width,
     height,
+    '--flight-back': `url("${backUrl}")`,
     '--flight-dx': `${dx}px`,
     '--flight-dy': `${dy}px`,
     '--flight-lean': `${distance ? 8 * dx / distance : 0}deg`,

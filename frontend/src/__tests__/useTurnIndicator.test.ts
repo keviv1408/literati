@@ -94,7 +94,7 @@ describe('useTurnIndicator — turn start', () => {
     expect(result.current.indicatorActive).toBe(true);
   });
 
-  it('calls playTurnChime exactly once when turn starts', () => {
+  it('plays one chime when the turn starts', () => {
     const { rerender } = renderHook(
       ({ isMyTurn }: { isMyTurn: boolean }) => useTurnIndicator(isMyTurn),
       { initialProps: { isMyTurn: false } },
@@ -307,7 +307,6 @@ describe('useTurnIndicator — turn end (isMyTurn → false)', () => {
     // First turn
     act(() => { rerender({ isMyTurn: true }); });
     expect(result.current.indicatorActive).toBe(true);
-    const firstChimeCount = mockPlayTurnChime.mock.calls.length;
 
     // Turn passes
     act(() => { rerender({ isMyTurn: false }); });
@@ -316,8 +315,7 @@ describe('useTurnIndicator — turn end (isMyTurn → false)', () => {
     // Second turn starts
     act(() => { rerender({ isMyTurn: true }); });
     expect(result.current.indicatorActive).toBe(true);
-    // A new chime should have fired for the second turn start
-    expect(mockPlayTurnChime.mock.calls.length).toBeGreaterThan(firstChimeCount);
+    expect(mockPlayTurnChime).toHaveBeenCalledTimes(2);
   });
 });
 

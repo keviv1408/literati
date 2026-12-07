@@ -43,14 +43,15 @@ describe('reconnect sockets', () => {
   let gameSocketServer;
   let gameStore;
   let guestSessionStore;
-  let gs;
+  let gs, db, persistGameState;
   let p1Token, p1Id, p2Token, p2Id;
   const openSockets = [];
 
   beforeAll((done) => {
     jest.resetModules();
     const { _setSupabaseClient } = require('../db/supabase');
-    _setSupabaseClient(buildSupabaseMock());
+    db = buildSupabaseMock();
+    _setSupabaseClient(db);
 
     guestSessionStore = require('../sessions/guestSessionStore');
     const sess1 = guestSessionStore.createGuestSession('Alice');
@@ -63,6 +64,18 @@ describe('reconnect sockets', () => {
     gameSocketServer = require('../game/gameSocketServer');
     gameStore        = require('../game/gameStore');
 
+    ({ persistGameState } = require('../game/gameState'));
+
+    const app = express();
+    httpServer = http.createServer(app);
+    gameSocketServer.attachGameSocketServer(httpServer);
+    httpServer.listen(0, () => {
+      port = httpServer.address().port;
+      done();
+    });
+  });
+
+  beforeEach(async () => {
     gs = gameSocketServer.createGame({
       roomCode:    ROOM_CODE,
       roomId:      'room-id-reconn',
@@ -78,29 +91,14 @@ describe('reconnect sockets', () => {
       ],
     });
 
-    const app = express();
-    httpServer = http.createServer(app);
-    gameSocketServer.attachGameSocketServer(httpServer);
-    httpServer.listen(0, () => {
-      port = httpServer.address().port;
-      done();
-    });
-  });
-
-  beforeEach(() => {
     gs.hands.set(p1Id,    new Set(['1_s', '2_s', '3_s']));
     gs.hands.set(p2Id,    new Set(['4_s', '5_s', '6_s']));
     gs.hands.set('bot-1', new Set(['1_h', '2_h', '3_h']));
     gs.hands.set('bot-2', new Set(['4_h', '5_h', '6_h']));
     gs.hands.set('bot-3', new Set(['1_d', '2_d', '3_d']));
     gs.hands.set('bot-4', new Set(['4_d', '5_d', '6_d']));
-    gs.currentTurnPlayerId = p1Id;
-    gs.status = 'active';
-    for (const pid of [p1Id, p2Id]) {
-      const p = gs.players.find((x) => x.playerId === pid);
-      p.isBot = false;
-      delete p.botReplacedAt;
-    }
+    await persistGameState(gs, db);
+    db.rpc.mockClear();
     gameSocketServer.cancelTurnTimer(ROOM_CODE);
     gameSocketServer.cancelBotTimer(ROOM_CODE);
     gameSocketServer._clearAllReconnectWindows();
@@ -112,6 +110,8 @@ describe('reconnect sockets', () => {
       try { ws.close(); } catch { /* already closed */ }
     }
     await sleep(50);
+    gameSocketServer._cancelAskHandoff(gs);
+    gameSocketServer.cancelBotTimer(ROOM_CODE);
   });
 
   afterAll((done) => {
@@ -146,6 +146,12 @@ describe('reconnect sockets', () => {
 
   const player = (pid) => gs.players.find((p) => p.playerId === pid);
 
+  async function _disconnect(socket, playerId) {
+    const closed = new Promise(resolve => gameStore.getConnection(ROOM_CODE, playerId).once('close', resolve));
+    socket.ws.close();
+    await Promise.all([socket.closed, closed]);
+  }
+
   test('a second socket for the same player supersedes the first without bot-flagging the seat', async () => {
     const first  = await openPlayer(p1Token);
     const second = await openPlayer(p1Token);
@@ -154,7 +160,7 @@ describe('reconnect sockets', () => {
     await sleep(100); // let the stale socket's server-side close handler run
 
     expect(player(p1Id).isBot).toBe(false);
-    expect(gameSocketServer._reconnectWindows.has(p1Id)).toBe(false);
+    expect(gameSocketServer._reconnectWindows.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
     expect(gameStore.getConnection(ROOM_CODE, p1Id)).toBeDefined();
     expect(second.messages.some((m) => m.type === 'player_disconnected')).toBe(false);
     expect(second.ws.readyState).toBe(WebSocket.OPEN);
@@ -208,4 +214,138 @@ describe('reconnect sockets', () => {
     expect(gameSocketServer._seatHolds.size).toBe(0);
     expect(player(p1Id).isBot).toBe(false);
   });
+  test('abandoning the active host seat keeps its hand, changes host and blocks guest recovery', async () => {
+    const first = await openPlayer(p1Token);
+    const other = await openPlayer(p2Token);
+    const hand = new Set(gs.hands.get(p1Id));
+    gs.botDelayMs = 100;
+    const botMove = new Promise(resolve => {
+      other.ws.on('message', raw => {
+        const frame = JSON.parse(raw);
+        if (frame.type === 'ask_result' || frame.type === 'declaration_result') resolve(frame.askerId ?? frame.declarerId);
+      });
+    });
+    player(p1Id).guestRecoveryKey = 'former-seat-key';
+    const movesBeforeAbandon = gs.moveHistory.length;
+    first.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await first.closed).toBe(4014);
+    expect(gs.hostPlayerId).toBe(p2Id);
+    expect(gs.hands.get(p1Id)).toEqual(hand);
+    expect(player(p1Id)).toMatchObject({ isBot: true, abandoned: true, movesBeforeAbandon });
+    expect(gameSocketServer._seatHolds.size).toBe(0);
+    expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
+    expect(other.messages).toContainEqual(expect.objectContaining({
+      type: 'game_players', players: expect.arrayContaining([expect.objectContaining({ playerId: p1Id, isBot: true })]),
+    }));
+    expect(db.rpc).toHaveBeenCalledWith('save_game_update', expect.objectContaining({
+      p_checkpoint: expect.objectContaining({ hostPlayerId: p2Id, status: 'active' }),
+    }));
+    expect(await botMove).toBe(p1Id);
+    for (const credentials of ['token=' + p1Token, 'guestRecoveryKey=former-seat-key']) {
+      const returning = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?${credentials}`);
+      const frames = [];
+      returning.on('message', raw => frames.push(JSON.parse(raw)));
+      expect(await new Promise(resolve => returning.once('close', resolve))).toBe(4014);
+      expect(frames.some(frame => frame.type === 'game_init')).toBe(false);
+    }
+  });
+
+  test.each(['seat hold', 'reconnect window'])('the remaining player can return as host during a %s', async phase => {
+    const host = await openPlayer(p1Token);
+    const other = await openPlayer(p2Token);
+    await _disconnect(other, p2Id);
+    expect(gameSocketServer._seatHolds.has(`${ROOM_CODE}:${p2Id}`)).toBe(true);
+    if (phase === 'reconnect window') {
+      gameSocketServer._cancelSeatHold(ROOM_CODE, p2Id);
+      gameSocketServer._startReconnectWindow(gs, player(p2Id));
+      expect(player(p2Id).isBot).toBe(true);
+    }
+    host.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await host.closed).toBe(4014);
+    expect(gs.status).toBe('active');
+    expect(gs.hostPlayerId).toBe(p2Id);
+    await openPlayer(p2Token);
+    expect(player(p2Id).isBot).toBe(false);
+    expect(player(p1Id)).toMatchObject({ isBot: true, abandoned: true });
+  });
+
+  test('a connected player gets the host role ahead of a held seat', async () => {
+    const third = guestSessionStore.createGuestSession('Carol');
+    const thirdId = third.session.sessionId;
+    Object.assign(player('bot-1'), { playerId: thirdId, isBot: false, isGuest: true });
+    gs.hands.set(thirdId, gs.hands.get('bot-1'));
+    gs.hands.delete('bot-1');
+    const host = await openPlayer(p1Token);
+    await openPlayer(p2Token);
+    const offline = await openPlayer(third.token);
+    await _disconnect(offline, thirdId);
+    expect(gameSocketServer._seatHolds.has(`${ROOM_CODE}:${thirdId}`)).toBe(true);
+    host.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await host.closed).toBe(4014);
+    expect(gs.hostPlayerId).toBe(p2Id);
+  });
+
+  test('an expired offline seat does not keep the room open', async () => {
+    const host = await openPlayer(p1Token);
+    Object.assign(player(p2Id), { isBot: true, botReplacedAt: Date.now() - 1000 });
+    host.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await host.closed).toBe(4014);
+    expect(gs.status).toBe('abandoned');
+  });
+
+  test('the bot resolves a pending turn choice when the chooser abandons', async () => {
+    const host = await openPlayer(p1Token);
+    const other = await openPlayer(p2Token);
+    gameSocketServer.startPostDeclarationTimer(ROOM_CODE, p1Id, [p1Id, 'bot-1']);
+    const selected = new Promise(resolve => other.ws.on('message', raw => {
+      const frame = JSON.parse(raw);
+      if (frame.type === 'post_declaration_turn_selected') resolve(frame);
+    }));
+    host.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await host.closed).toBe(4014);
+    expect(await selected).toMatchObject({ chooserId: p1Id, selectedPlayerId: p1Id });
+    expect(gameSocketServer._postDeclarationTimers.has(ROOM_CODE)).toBe(false);
+  });
+
+  test('a second tab cannot take back the seat during an abandonment save', async () => {
+    const host = await openPlayer(p1Token);
+    await openPlayer(p2Token);
+    let finishSave;
+    const saving = new Promise(resolve => db.rpc.mockImplementationOnce(() => {
+      resolve();
+      return new Promise(done => { finishSave = () => done({ error: null }); });
+    }));
+    host.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    await saving;
+    const retry = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?token=${p1Token}`);
+    const frames = [];
+    retry.on('message', raw => frames.push(JSON.parse(raw)));
+    try {
+      expect(await new Promise(resolve => retry.once('close', resolve))).toBe(1011);
+      expect(frames.some(frame => frame.type === 'game_init')).toBe(false);
+    } finally {
+      finishSave();
+    }
+    expect(await host.closed).toBe(4014);
+    expect(gs.hostPlayerId).toBe(p2Id);
+  });
+
+  test('a non-host leaves the turn and host intact, and the last human immediately ends the room', async () => {
+    const first = await openPlayer(p1Token);
+    const other = await openPlayer(p2Token);
+    const turn = gameSocketServer._turnTimers.get(ROOM_CODE);
+    other.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await other.closed).toBe(4014);
+    expect(gs.hostPlayerId).toBe(p1Id);
+    expect(gameSocketServer._turnTimers.get(ROOM_CODE)).toBe(turn);
+    first.ws.send(JSON.stringify({ type: 'abandon_game' }));
+    expect(await first.closed).toBe(4014);
+    expect(gs.status).toBe('abandoned');
+    expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
+    expect(db.rpc).toHaveBeenCalledWith('save_game_update', expect.objectContaining({
+      p_status: 'abandoned', p_checkpoint: expect.objectContaining({ lastMove: 'The last player left the game.' }),
+    }));
+    expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
+  });
+
 });

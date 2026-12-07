@@ -17,7 +17,6 @@
  * 8. `bot_takeover` fires when the 60-second turn timer expires.
  * 9. cancelReconnectWindow cancels both the expiry and the tick interval.
  * 10. startReconnectWindow + cancelReconnectWindow are idempotent.
- * 11. handlePlayerDisconnect is a no-op for spectators.
  * 12. handlePlayerDisconnect is a no-op when no game is active.
  * 13. `reconnect_timer` and `turn_timer` expiresAt values are correct.
  * 14. Concurrent timers tracked in _reconnectTimers and _turnTimers maps.
@@ -58,21 +57,14 @@ jest.mock('../db/supabase', () => ({
         eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
       }),
       update: () => ({ eq: () => Promise.resolve({ error: null }) }),
-      rpc:    () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
 
 jest.mock('../sessions/guestSessionStore', () => ({
   getGuestSession: () => null,
-}));
-
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
 }));
 
 const mockDecideBotMove          = jest.fn();
@@ -401,17 +393,6 @@ describe('cancelReconnectWindow', () => {
 // ---------------------------------------------------------------------------
 
 describe('handlePlayerDisconnect', () => {
-  it('11. is a no-op for spectators', () => {
-    const { sockets } = setupRoom();
-    handlePlayerDisconnect(ROOM, 'spectator_abc', true /* isSpectator */);
-
-    // No reconnect_timer should be broadcast
-    for (const ws of Object.values(sockets)) {
-      expect(ws._messages.some((m) => m.type === 'reconnect_timer')).toBe(false);
-    }
-    cleanupRoom();
-  });
-
   it('12. is a no-op when no game exists', () => {
     const ws = makeMockWs();
     registerConnection(ROOM, 'p1', ws);

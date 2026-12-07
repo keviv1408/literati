@@ -56,22 +56,34 @@
  * 4001 — Unauthorized (missing or invalid token)
  * 4004 — Room not found
  * 4005 — Room not accepting connections
+ * 4007 — Game already started
+ * 4009 — Room is full
+ * 4011 — Game completed
+ * 4012 — Game abandoned
+ * 4013 - Guest seat moved to the signed-in tab
+ * 4500 — Temporary admission failure
  * 4010 — Kicked by host
  */
 
-const { accountDisplayName } = require('../sessions/accountDisplayName');
-const { WebSocketServer } = require('ws');
+const { ownsRewardAvatar, isRewardAvatar } = require('../services/rewards');
+const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
+const { once } = require('node:events');
+const { readForSocket } = require('./socketRead');
+const { resolveSocketIdentity } = require('../sessions/socketIdentity');
+const { attachSocketRoute } = require('./socketRoute');
 const url = require('url');
+const ROOM_SOCKET_PATH = /^\/ws\/room\/([A-Za-z0-9]{6})$/;
 const { getGuestSession, updateGuestAvatar, VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
 const { blockPlayer, isBlocked, clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const rateLimiter = require('./rateLimiter');
-const { closeWithNotice } = require('./closeWs');
+const { closeWithNotice, rejectSpectatorConnection } = require('./closeWs');
 const { buildGameSeats, toPublicSeat } = require('../game/gameInitService');
-const { persistGameState } = require('../game/gameState');
+const { hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { getSupabaseClient } = require('../db/supabase');
-const { _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
-const { cancelLobbyTimer } = require('../matchmaking/lobbyTimer');
-const liveGamesStore = require('../liveGames/liveGamesStore');
+const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRoomStart, isRoomHost, hostColumns, storedHostId } = require('../rooms/roomHost');
+const { getGame } = require('../game/gameStore');
+const { BOT_DIFFICULTIES } = require('../game/gameState');
+const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const {
   HOST_RECONNECT_WINDOW_MS,
   startHostDisconnectTimer,
@@ -81,7 +93,6 @@ const {
 const {
   getPendingRematch,
   clearPendingRematch,
-  hasPendingRematch,
 } = require('../game/pendingRematchStore');
 
 // ---------------------------------------------------------------------------
@@ -112,7 +123,6 @@ function _setGameServer(mock) {
 
 // Idempotency guard: tracks rooms currently going through the start sequence
 // to prevent double-starts from concurrent host requests or timer races.
-
 
 // ---------------------------------------------------------------------------
 // Supabase client (injectable for tests)
@@ -148,44 +158,14 @@ function getSupabase() {
  * isHost — live host flag: seeded from host_user_id or host_guest_id, moved by a host transfer
  * teamId — 1 or 2 (auto-assigned on join, changeable by player)
  *
- * NOTE: spectators are NOT stored here — see roomSpectators below.
  */
 const roomClients = new Map();
 
 /**
- * Map<roomCode, Map<userId, SpectatorEntry>>
- *
- * SpectatorEntry:
- * ws — live WebSocket
- * userId — backend identity (same resolution order as player tokens)
- * displayName — spectator display name
- * isGuest — true for guest sessions
- * role — always 'spectator'
- *
- * Spectators are stored separately from players so that:
- * – They are never counted toward team sizes or player-count limits.
- * – They receive all broadcast messages (room_players, lobby-starting, etc.).
- * – Their presence is NOT exposed in room_players snapshots sent to players.
- * – Permission checks (kick, change_team, start_game) operate only on
- * the roomClients map, so spectators automatically cannot perform them.
- */
-const roomSpectators = new Map();
-
-/**
- * Map<roomCode, { playerCount: number, isMatchmaking: boolean }>
+ * Map<roomCode, { playerCount: number }>
  * Stores room metadata fetched from DB on first join.
  */
 const roomMeta = new Map();
-
-/**
- * Map<roomCode, ReturnType<typeof setTimeout>>
- * Auto-start timer handle for matchmaking rooms.
- * Cancelled when the room fills before the timer fires.
- */
-const matchmakingTimers = new Map();
-
-/** How long to wait for matched players before filling with bots (30 s). */
-const MATCHMAKING_LOBBY_TIMEOUT_MS = 30 * 1000;
 
 /**
  * Map<roomCode, { previousHostId: string|null }>
@@ -196,6 +176,7 @@ const MATCHMAKING_LOBBY_TIMEOUT_MS = 30 * 1000;
  * NOTE: The actual timer/tick machinery is managed by hostDisconnectTimer.js.
  */
 const hostTransferTimers = new Map();
+const _hostSignIns = new Map();
 
 /**
  * Map<roomCode, ReturnType<typeof setTimeout>>
@@ -205,7 +186,7 @@ const hostTransferTimers = new Map();
  * Started by startRematchBotFillTimer() immediately after a rematch is agreed
  * (rematch_start broadcast). Fires after REMATCH_BOT_FILL_TIMEOUT_MS (30 s)
  * if not all original human players have rejoined the room lobby. On expiry,
- * _executeRematchBotFill() fills absent slots with bots and starts the game.
+ * _executeRematchBotFill() starts the game with the original human seats.
  *
  * Cancelled by cancelRematchBotFillTimer() if all original humans reconnect
  * before the window expires (in that case _executeRematchBotFill is invoked
@@ -213,13 +194,6 @@ const hostTransferTimers = new Map();
  */
 const _rematchBotFillTimers = new Map();
 
-/**
- * How long to wait for rematch players to reconnect to the lobby before
- * auto-filling absent slots with bots and starting the new game (30 s).
- *
- * "After the 30-second window, automatically fill any still-absent
- * player slots with bots at the inherited difficulty and start the new game."
- */
 const REMATCH_BOT_FILL_TIMEOUT_MS = 30_000;
 
 // A quiet lobby and a dead connection look the same to a browser; regular traffic lets the client tell them apart.
@@ -244,16 +218,27 @@ function getRoomClientMap(roomCode) {
   return roomClients.get(roomCode);
 }
 
-/**
- * Return (or create) the per-room spectator Map.
- * @param {string} roomCode
- * @returns {Map<string, Object>}
- */
-function getRoomSpectatorMap(roomCode) {
-  if (!roomSpectators.has(roomCode)) {
-    roomSpectators.set(roomCode, new Map());
+const departedLobbies = new Map();
+
+function _occupiedLobbySeats(roomCode, clients = roomClients.get(roomCode)) {
+  const seats = new Map(clients);
+  for (const [userId, departure] of departedLobbies.get(roomCode) ?? []) {
+    if (!seats.has(userId) && departure.reservedUntil > Date.now() && !isBlocked(roomCode, userId)) {
+      seats.set(userId, departure);
+    }
   }
-  return roomSpectators.get(roomCode);
+  for (const player of getPendingRematch(roomCode)?.players ?? []) {
+    if (!player.isBot && !seats.has(player.playerId) && !isBlocked(roomCode, player.playerId)) {
+      seats.set(player.playerId, player);
+    }
+  }
+  return seats;
+}
+
+function isLobbyFullFor(roomCode, playerCount, userId, occupied = _occupiedLobbySeats(roomCode)) {
+  const clients = roomClients.get(roomCode);
+  if (clients?.size >= playerCount) return !clients.has(userId);
+  return occupied.size >= playerCount && !occupied.has(userId);
 }
 
 function _hasConnectedHost(clients) {
@@ -288,17 +273,29 @@ function autoAssignTeam(clients, playerCount) {
   return t2 < t1 ? 2 : 1;
 }
 
-const departedLobbies = new Map();
+function _forgetDeparture(roomCode, userId) {
+  const departures = departedLobbies.get(roomCode);
+  if (!departures) return;
+  clearTimeout(departures.get(userId)?.timer);
+  departures.delete(userId);
+  if (!departures.size) departedLobbies.delete(roomCode);
+}
 
-function _rememberDeparture(playerId, roomCode) {
-  clearTimeout(departedLobbies.get(playerId)?.timer);
-  const timer = setTimeout(() => departedLobbies.delete(playerId), 12 * 60 * 60 * 1000);
+function _clearDepartures(roomCode) {
+  for (const { timer } of departedLobbies.get(roomCode)?.values() ?? []) clearTimeout(timer);
+  departedLobbies.delete(roomCode);
+}
+
+function _rememberDeparture(roomCode, { userId, teamId, avatarId }) {
+  if (!departedLobbies.has(roomCode)) departedLobbies.set(roomCode, new Map());
+  // Home can offer a return for twelve hours, but the seat is exclusive only during the reconnect window.
+  const timer = setTimeout(() => _forgetDeparture(roomCode, userId), 12 * 60 * 60 * 1000);
   timer.unref?.();
-  departedLobbies.set(playerId, { roomCode, timer });
+  departedLobbies.get(roomCode).set(userId, { teamId, avatarId, reservedUntil: Date.now() + HOST_RECONNECT_WINDOW_MS, timer });
 }
 
 function recentlyLeftLobby(playerId, roomCode) {
-  return departedLobbies.get(playerId)?.roomCode === roomCode;
+  return departedLobbies.get(roomCode)?.has(playerId) ?? false;
 }
 
 /**
@@ -407,6 +404,15 @@ function _cancelHostTransferTimer(roomCode) {
   console.log(`[RoomWS] Host-disconnect timer cancelled for room "${roomCode}".`);
 }
 
+function _updateWaitingHost(roomCode, previousHostId, previousHostIsGuest, columns) {
+  let query = getSupabase().from('rooms').update(columns)
+    .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false);
+  query = previousHostId
+    ? query.eq(previousHostIsGuest ? 'host_guest_id' : 'host_user_id', previousHostId)
+    : query.is('host_user_id', null).is('host_guest_id', null);
+  return query.select('code').maybeSingle();
+}
+
 async function _executeHostTransfer(roomCode, previousHostId = null, previousHostIsGuest = false) {
   const clients = roomClients.get(roomCode);
   if (!clients?.size) return;
@@ -414,12 +420,7 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
   let newHostId = candidateId;
   let newHostIsGuest = candidate.isGuest;
   try {
-    let query = getSupabase().from('rooms').update(hostColumns(candidateId, candidate.isGuest))
-      .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false);
-    query = previousHostId
-      ? query.eq(previousHostIsGuest ? 'host_guest_id' : 'host_user_id', previousHostId)
-      : query.is('host_user_id', null).is('host_guest_id', null);
-    const { data, error } = await query.select('code').maybeSingle();
+    const { data, error } = await _updateWaitingHost(roomCode, previousHostId, previousHostIsGuest, hostColumns(candidateId, candidate.isGuest));
     if (error) throw error;
     if (!data) {
       // An earlier transfer may have committed even though its response was lost.
@@ -438,11 +439,19 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
     return;
   }
 
-  if (roomClients.get(roomCode) !== clients || !clients.size) return;
+  _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest);
+}
+
+function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
+  const lookup = pendingRoomLookups.get(roomCode);
+  if (lookup) Object.assign(lookup.changes, hostColumns(newHostId, newHostIsGuest));
+  if (roomClients.get(roomCode) !== clients || !clients?.size) return;
   for (const [id, entry] of clients) entry.isHost = id === newHostId;
   const newHostEntry = clients.get(newHostId);
   if (!newHostEntry) {
+    if (hostTransferTimers.get(roomCode)?.previousHostId !== newHostId) _cancelHostTransferTimer(roomCode);
     _startHostTransferTimer(roomCode, newHostId, newHostIsGuest);
+    broadcast(roomCode, { type: 'room_players', players: getRoomPlayers(roomCode) });
     return;
   }
   _cancelHostTransferTimer(roomCode);
@@ -458,15 +467,39 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
   broadcast(roomCode, {
     type:          'room_players',
     players:       getRoomPlayers(roomCode),
-    isMatchmaking: false, // host transfer only applies to private rooms
+
   });
 }
 
+async function _restoreGuestHost(roomCode, signIn) {
+  if (_hostSignIns.get(roomCode) !== signIn) return;
+  const { guestId, userId } = signIn;
+  try {
+    // The account write can commit even if the incoming socket or the database response disappears.
+    const restored = await _updateWaitingHost(roomCode, userId, false, hostColumns(guestId, true));
+    if (restored.error) throw restored.error;
+    let current = { status: 'waiting', ...hostColumns(guestId, true) };
+    if (!restored.data) {
+      const result = await getSupabase().from('rooms').select('status, host_user_id, host_guest_id')
+        .eq('code', roomCode).maybeSingle();
+      if (result.error) throw result.error;
+      current = result.data;
+    }
+    if (_hostSignIns.get(roomCode) !== signIn) return;
+    if (current?.status === 'waiting') {
+      _publishRoomHost(roomCode, roomClients.get(roomCode), storedHostId(current), Boolean(current.host_guest_id));
+    }
+    _hostSignIns.delete(roomCode);
+  } catch (err) {
+    console.error('[RoomWS] Could not restore guest host:', roomCode, err.message);
+    if (_hostSignIns.get(roomCode) !== signIn) return;
+    signIn.timer = setTimeout(() => _restoreGuestHost(roomCode, signIn), HEARTBEAT_INTERVAL_MS);
+    signIn.timer.unref?.();
+  }
+}
+
 /**
- * Send a JSON message to every OPEN client in a room — both players AND
- * spectators. All lobby state transitions (room_players updates, game start)
- * are visible to spectators so they can follow the lobby and navigate to the
- * game page when it starts.
+ * Send a JSON message to every connected lobby player.
  *
  * @param {string} roomCode
  * @param {Object} message
@@ -484,31 +517,6 @@ function broadcast(roomCode, message) {
     }
   }
 
-  // ── Spectators ────────────────────────────────────────────────────────────
-  const spectators = roomSpectators.get(roomCode);
-  if (spectators) {
-    for (const entry of spectators.values()) {
-      if (entry.ws.readyState === 1 /* OPEN */) {
-        entry.ws.send(payload);
-      }
-    }
-  }
-}
-
-/**
- * Send a JSON message to spectators ONLY (not to players).
- * @param {string} roomCode
- * @param {Object} message
- */
-function broadcastToSpectators(roomCode, message) {
-  const spectators = roomSpectators.get(roomCode);
-  if (!spectators) return;
-  const payload = JSON.stringify(message);
-  for (const entry of spectators.values()) {
-    if (entry.ws.readyState === 1 /* OPEN */) {
-      entry.ws.send(payload);
-    }
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -525,69 +533,47 @@ function broadcastToSpectators(roomCode, message) {
  * @param {string|null} token
  * @returns {Promise<{userId: string, displayName: string, isGuest: boolean, guestRecoveryKey?: string|null}|null>}
  */
-async function resolveUserFromToken(token) {
-  if (!token) return null;
-
-  // 1. Guest session
-  const guestSession = getGuestSession(token);
-  if (guestSession) {
-    return {
-      userId: guestSession.sessionId,
-      displayName: guestSession.displayName,
-      avatarId: guestSession.avatarId ?? null,
-      isGuest: true,
-      guestRecoveryKey: guestSession.recoveryKey ?? null,
-    };
-  }
-
-  // 2. Supabase JWT
-  try {
-    const supabase = getSupabase();
-    const { data, error } = await supabase.auth.getUser(token);
-    if (error || !data?.user) return null;
-
-    const { user } = data;
-    const displayName = accountDisplayName(user);
-    return {
-      userId: user.id,
-      displayName,
-      avatarId: user.user_metadata?.avatar_id || null,
-      isGuest: false,
-    };
-  } catch {
-    return null;
-  }
+function resolveUserFromToken(token, ws) {
+  return resolveSocketIdentity(ws, token, getSupabase);
 }
 
 // ---------------------------------------------------------------------------
 // Room DB lookup
 // ---------------------------------------------------------------------------
 
-const JOINABLE_STATUSES = ['waiting', 'starting'];
+const ROOM_LOOKUP_TIMEOUT_MS = 10_000;
 const pendingRoomLookups = new Map();
 const _closureChecks = new Map();
 
-/**
- * Fetch minimal room metadata from Supabase — also retrieves spectator_token
- * so the WS connection handler can validate a private-room spectator request.
- *
- * @param {string} roomCode
- * @returns {Promise<{host_user_id: string, status: string, player_count: number, is_matchmaking: boolean, spectator_token: string}|null>}
- */
-async function fetchRoomMetaWithToken(roomCode) {
-  try {
-    const supabase = getSupabase();
-    const { data: room, error } = await supabase
-      .from('rooms')
-      .select('host_user_id, status, player_count, is_matchmaking, memory_hints_enabled, spectator_token')
-      .eq('code', roomCode)
-      .maybeSingle();
+function closePendingRoomLookup(roomCode, closeCode, reason) {
+  const lookup = pendingRoomLookups.get(roomCode);
+  if (!lookup) return;
+  pendingRoomLookups.delete(roomCode);
+  lookup.controller.abort();
+  for (const ws of lookup.sockets) closeWithNotice(ws, closeCode, reason);
+}
 
-    if (error || !room) return null;
-    return room;
-  } catch {
-    return null;
+function _joinRoomLookup(roomCode, ws) {
+  let lookup = pendingRoomLookups.get(roomCode);
+  if (!lookup) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ROOM_LOOKUP_TIMEOUT_MS);
+    timer.unref?.();
+    // A late upstream response must not hold admission open once the shared deadline expires.
+    const aborted = new Promise((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+    });
+    lookup = {
+      controller,
+      sockets: new Set(),
+      changes: {},
+      result: Promise.race([_fetchRoomMeta(roomCode, controller.signal), aborted])
+        .finally(() => clearTimeout(timer)),
+    };
+    pendingRoomLookups.set(roomCode, lookup);
   }
+  lookup.sockets.add(ws);
+  return lookup;
 }
 
 /**
@@ -595,37 +581,40 @@ async function fetchRoomMetaWithToken(roomCode) {
  * @param {string} roomCode
  * @returns {Promise<{id: string, host_user_id: string|null, host_guest_id: string|null, status: string, player_count: number, is_matchmaking: boolean}|null>}
  */
-async function fetchRoomMeta(roomCode) {
-  try {
-    const supabase = getSupabase();
-    const { data: room, error } = await supabase
-      .from('rooms')
-      .select('id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled')
-      .eq('code', roomCode)
-      .maybeSingle();
-
-    if (error || !room) return null;
-    return room;
-  } catch {
-    return null;
-  }
+async function _fetchRoomMeta(roomCode, signal) {
+  const supabase = getSupabase();
+  const columns = 'id, host_user_id, host_guest_id, status, player_count, is_matchmaking, memory_hints_enabled';
+  const { data: room, error } = await readRoomWithStartRecovery(supabase, () => withRoomVoiceColumn(includeVoice => {
+    signal.throwIfAborted();
+    return supabase.from('rooms').select(columns + (includeVoice ? ', voice_enabled' : ''))
+      .eq('code', roomCode).abortSignal(signal).maybeSingle();
+  }), signal);
+  if (error) throw error;
+  return room;
 }
 
-async function _setMemoryHints(ws, roomCode, userId, isGuest, enabled) {
+const LOBBY_SETTINGS = {
+  set_memory_hints: { column: 'memory_hints_enabled', event: 'memory_hints_changed', label: 'memory hints' },
+  set_voice_enabled: { column: 'voice_enabled', event: 'voice_enabled_changed', label: 'voice chat' },
+};
+
+async function _setLobbySetting(ws, roomCode, userId, isGuest, { column, event, label }, enabled) {
   try {
     const { data, error } = await getSupabase().from('rooms')
-      .update({ memory_hints_enabled: enabled })
+      .update({ [column]: enabled })
       .eq('code', roomCode).eq('status', 'waiting').eq('is_matchmaking', false)
       .eq(isGuest ? 'host_guest_id' : 'host_user_id', userId)
-      .select('memory_hints_enabled').maybeSingle();
+      .select(column).maybeSingle();
     if (!error && data) {
-      broadcast(roomCode, { type: 'memory_hints_changed', enabled: data.memory_hints_enabled });
+      const lookup = pendingRoomLookups.get(roomCode);
+      if (lookup) lookup.changes[column] = data[column];
+      broadcast(roomCode, { type: event, enabled: data[column] });
       return;
     }
   } catch (err) {
-    console.error('[RoomWS] Could not update memory hints:', err.message);
+    console.error(`[RoomWS] Could not update ${label}:`, err.message);
   }
-  if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: 'Could not change memory hints. Check that the lobby is still open.' }));
+  if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: `Could not change ${label}. Check that the lobby is still open.` }));
 }
 
 /**
@@ -637,21 +626,21 @@ async function _setMemoryHints(ws, roomCode, userId, isGuest, enabled) {
  * status: string,
  * player_count: number,
  * card_removal_variant: string,
- * spectator_token: string,
  * }|null>}
  */
-async function fetchRoomMetaFull(roomCode) {
+async function fetchRoomMetaFull(roomCode, rethrow = false) {
   try {
     const supabase = getSupabase();
-    const { data: room, error } = await supabase
+    const { data: room, error } = await readRoomWithStartRecovery(supabase, () => supabase
       .from('rooms')
-      .select('id, host_user_id, host_guest_id, is_matchmaking, status, player_count, card_removal_variant, spectator_token')
+      .select('id, host_user_id, host_guest_id, is_matchmaking, status, player_count, card_removal_variant')
       .eq('code', roomCode)
-      .maybeSingle();
+      .maybeSingle());
 
-    if (error || !room) return null;
+    if (error) throw error;
     return room;
-  } catch {
+  } catch (err) {
+    if (rethrow) throw err;
     return null;
   }
 }
@@ -757,12 +746,16 @@ function handleKickPlayer(ctx, message) {
  * }} ctx
  * @param {{ type: string, teamId?: number, payload?: { teamId?: number } }} message
  */
+// Support both flat { teamId } and wrapped { payload: { teamId } }.
+function _teamIdFrom(message) {
+  const raw = message.teamId ?? message.payload?.teamId;
+  // Number() throws on some objects, so only primitives are coerced.
+  return typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
+}
+
 function handleChangeTeam(ctx, message) {
   const { ws, userId, roomCode, clients } = ctx;
-
-  // Support both flat { teamId } and wrapped { payload: { teamId } }
-  const rawTeamId = message.teamId ?? message.payload?.teamId;
-  const teamId = Number(rawTeamId);
+  const teamId = _teamIdFrom(message);
 
   if (teamId !== 1 && teamId !== 2) {
     ws.send(
@@ -788,8 +781,8 @@ function handleChangeTeam(ctx, message) {
   const maxPerTeam = Math.floor(playerCount / 2);
 
   let targetTeamCount = 0;
-  for (const e of clients.values()) {
-    if (e.teamId === teamId) targetTeamCount++;
+  for (const seat of _occupiedLobbySeats(roomCode, clients).values()) {
+    if (seat.teamId === teamId) targetTeamCount++;
   }
 
   if (targetTeamCount >= maxPerTeam) {
@@ -816,6 +809,8 @@ function handleChangeTeam(ctx, message) {
 // Set-avatar handler
 // ---------------------------------------------------------------------------
 
+const latestAvatarRequest = new WeakMap();
+
 /**
  * Process a set_avatar message from a player.
  * Expected shape: { type: 'set_avatar', avatarId: string }
@@ -823,29 +818,31 @@ function handleChangeTeam(ctx, message) {
  * Updates the in-memory entry (so the game seats inherit it), persists it on
  * the guest session (so a refresh keeps it), and broadcasts room_players.
  */
-function handleSetAvatar(ctx, message) {
+async function handleSetAvatar(ctx, message) {
   const { ws, userId, roomCode, clients } = ctx;
   const { avatarId } = message;
 
-  if (!VALID_AVATAR_IDS.includes(avatarId)) {
-    ws.send(
-      JSON.stringify({
-        type: 'error',
-        message: `avatarId must be one of: ${VALID_AVATAR_IDS.join(', ')}`,
-      }),
-    );
-    return;
-  }
-
   const entry = clients.get(userId);
   if (!entry) {
-    ws.send(
-      JSON.stringify({ type: 'error', message: 'Player not found in room' }),
-    );
+    ws.send(JSON.stringify({ type: 'error', message: 'Player not found in room' }));
+    return;
+  }
+  if (entry.ws !== ws) return;
+  const request = Symbol();
+  latestAvatarRequest.set(entry, request);
+  const entitled = isRewardAvatar(avatarId) && entry.isGuest === false && await ownsRewardAvatar(getSupabase(), userId, avatarId);
+  if (clients.get(userId) !== entry || entry.ws !== ws || latestAvatarRequest.get(entry) !== request) return;
+  if (!entitled && !VALID_AVATAR_IDS.includes(avatarId)) {
+    ws.send(JSON.stringify({ type: 'error', message: `avatarId must be one of: ${VALID_AVATAR_IDS.join(', ')}` }));
     return;
   }
 
   if (entry.avatarId === avatarId) return;
+
+  if (!entitled && Array.from(_occupiedLobbySeats(roomCode, clients).values()).some(player => player.avatarId === avatarId)) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Avatar already taken' }));
+    return;
+  }
 
   entry.avatarId = avatarId;
   if (entry.isGuest) updateGuestAvatar(userId, avatarId);
@@ -888,9 +885,7 @@ function handleReassignTeam(ctx, message) {
   const rawTargetId = message.targetId ?? message.payload?.targetId;
   const targetId =
     typeof rawTargetId === 'string' ? rawTargetId.trim() : null;
-
-  const rawTeamId = message.teamId ?? message.payload?.teamId;
-  const teamId = Number(rawTeamId);
+  const teamId = _teamIdFrom(message);
 
   // Authorization
   if (!isHost) {
@@ -935,7 +930,7 @@ function handleReassignTeam(ctx, message) {
 
   if (swapWithId !== undefined) {
     const opponent = clients.get(swapWithId);
-    if (_startingRooms.has(roomCode) || meta?.isMatchmaking || clients.size !== playerCount ||
+    if (_startingRooms.has(roomCode) || clients.size !== playerCount ||
         !opponent || opponent.teamId !== teamId || targetEntry.teamId === teamId) {
       ws.send(JSON.stringify({ type: 'error', message: 'The lobby changed. Choose two players on opposite teams to swap.' }));
       return;
@@ -949,8 +944,8 @@ function handleReassignTeam(ctx, message) {
   if (targetEntry.teamId === teamId) return;
 
   let targetTeamCount = 0;
-  for (const e of clients.values()) {
-    if (e.teamId === teamId) targetTeamCount++;
+  for (const seat of _occupiedLobbySeats(roomCode, clients).values()) {
+    if (seat.teamId === teamId) targetTeamCount++;
   }
 
   if (targetTeamCount >= maxPerTeam) {
@@ -1138,7 +1133,7 @@ function buildOccupiedSeats(clients, playerCount) {
  * from joining via the room WS and signals the game page to accept WS
  * connections.
  * 7. Broadcasts { type: 'lobby-starting', seats, botsAdded, roomCode } to
- * ALL connected clients (human players AND spectators) so they navigate
+ * ALL connected clients (human players) so they navigate
  * to /game/<roomCode>.
  * 8. Asynchronously persists the game state (transitions status → 'in_progress').
  * 9. Schedules the first bot turn if the opening player is a bot.
@@ -1151,7 +1146,7 @@ function buildOccupiedSeats(clients, playerCount) {
  * clients: Map<string, Object>
  * }} ctx
  */
-async function handleStartGame(ctx) {
+async function handleStartGame(ctx, { botDifficulty } = {}) {
   const { ws, isHost, roomCode, clients } = ctx;
 
   // Before the lock and the room read, so a non-host cannot hold the lock against the host.
@@ -1163,6 +1158,11 @@ async function handleStartGame(ctx) {
         message: 'Only the host can start the game',
       }),
     );
+    return;
+  }
+
+  if (botDifficulty !== undefined && !BOT_DIFFICULTIES.includes(botDifficulty)) {
+    ws.send(JSON.stringify({ type: 'error', message: 'Choose an available bot difficulty.' }));
     return;
   }
 
@@ -1182,8 +1182,14 @@ async function handleStartGame(ctx) {
 
   try {
     // ── Fetch full room metadata from Supabase ────────────────────────────────
-    const dbRoom = await fetchRoomMetaFull(roomCode);
-    if (!dbRoom) {
+    let dbRoom;
+    try {
+      dbRoom = await fetchRoomMetaFull(roomCode, true);
+    } catch {
+      ws.send(JSON.stringify({ type: 'error', message: 'Failed to start game. Please try again.' }));
+      return;
+    }
+    if (!dbRoom || dbRoom.is_matchmaking) {
       ws.send(JSON.stringify({ type: 'error', message: 'Room not found' }));
       return;
     }
@@ -1194,17 +1200,6 @@ async function handleStartGame(ctx) {
           type:    'error',
           code:    'ROOM_NOT_WAITING',
           message: 'Game has already started or room is no longer active',
-        }),
-      );
-      return;
-    }
-
-    if (dbRoom.is_matchmaking) {
-      ws.send(
-        JSON.stringify({
-          type:    'error',
-          code:    'MATCHMAKING_ROOM',
-          message: 'Matchmaking games start automatically',
         }),
       );
       return;
@@ -1247,13 +1242,6 @@ async function handleStartGame(ctx) {
     }
 
     // ── Cancel any active lobby fill timer ────────────────────────────────────
-    // Safe to call even if no timer is active (cancelLobbyTimer is idempotent).
-    try {
-      cancelLobbyTimer(roomCode);
-    } catch (err) {
-      console.error('[RoomWS] handleStartGame: cancelLobbyTimer error (non-fatal):', err);
-    }
-
     let claimed;
     try {
       const column = clients.get(ctx.userId)?.isGuest ? 'host_guest_id' : 'host_user_id';
@@ -1271,27 +1259,28 @@ async function handleStartGame(ctx) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
-      gameState = gameServer.createGame({
+      gameState = await gameServer.startGame({
         roomCode,
         roomId,
+        hostPlayerId: ctx.userId,
         variant,
         playerCount,
+        generation: claimed.game_start_id,
+        botDifficulty: botDifficulty ?? getPendingRematch(roomCode)?.botDifficulty,
         memoryHintsEnabled: claimed.memory_hints_enabled,
-        spectatorUrl: dbRoom?.spectator_token
-          ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
-          : undefined,
+        voiceEnabled: claimed.voice_enabled,
         seats: allSeats,
-      });
+      }, getSupabase());
     } catch (err) {
-      await _releaseFailedStart(getSupabase(), roomCode);
+      await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
       console.error('[RoomWS] handleStartGame: createGame failed for room', roomCode, ':', err);
       ws.send(JSON.stringify({ type: 'error', message: 'Failed to initialise game. Please try again.' }));
       return;
     }
 
-    // ── Broadcast 'lobby-starting' to ALL clients (players AND spectators) ──────
+    // ── Broadcast 'lobby-starting' to all players ──────
     // This event triggers navigation to /game/<roomCode> in all connected
-    // browsers, including any spectators watching the lobby.
+
     broadcast(roomCode, {
       type:      'lobby-starting',
       roomCode,
@@ -1299,24 +1288,10 @@ async function handleStartGame(ctx) {
       botsAdded: bots.map((b) => b.playerId),
     });
 
-    // ── Persist game state asynchronously ──────────────────────────────────────
-    // Runs after the broadcast so clients start navigating immediately.
-    // persistGameState sets the final room status to 'in_progress' in Supabase
-    // and stores the game_state JSON snapshot for crash recovery.
     if (gameState) {
-      process.nextTick(async () => {
-        try {
-          const supabase = getSupabase();
-          await persistGameState(gameState, supabase);
-          console.log(`[RoomWS] Game state persisted for room ${roomCode}`);
-        } catch (err) {
-          console.error('[RoomWS] handleStartGame: persistGameState failed for room', roomCode, ':', err);
-        }
-      });
-
       // ── Schedule first bot turn if opening player is a bot ──────────────────
       // The delay gives clients 3 s to connect to /ws/game/<CODE> before the
-      // bot fires — matching the timing used in wsServer._handleGameStart.
+      // bot fires.
       const firstPlayer = gameState.players.find(
         (p) => p.playerId === gameState.currentTurnPlayerId,
       );
@@ -1338,134 +1313,7 @@ async function handleStartGame(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Matchmaking auto-start
-// ---------------------------------------------------------------------------
-
-/**
- * Auto-start a matchmaking room without requiring a host action.
- *
- * Functionally identical to handleStartGame but skips the host-authorization
- * check. Called automatically either when all matched players join or when
- * the 30-second fill timer fires.
- *
- * @param {string} roomCode
- * @param {Map<string, Object>} clients
- * @param {number} playerCount
- */
-async function handleAutoStartMatchmaking(roomCode, clients, playerCount) {
-  console.log(`[RoomWS] handleAutoStartMatchmaking: starting room ${roomCode} (${clients.size}/${playerCount} players).`);
-
-  // ── Fetch full room metadata from Supabase ──────────────────────────────
-  const dbRoom = await fetchRoomMetaFull(roomCode);
-  if (!dbRoom) {
-    console.error(`[RoomWS] handleAutoStartMatchmaking: room ${roomCode} not found in DB.`);
-    return;
-  }
-
-  if (dbRoom.status !== 'waiting' && dbRoom.status !== 'starting') {
-    // Room already started or cancelled — nothing to do.
-    console.log(`[RoomWS] handleAutoStartMatchmaking: room ${roomCode} is already '${dbRoom.status}' — skipping.`);
-    return;
-  }
-
-  const count   = dbRoom.player_count || playerCount;
-  const variant = dbRoom.card_removal_variant || 'remove_7s';
-  const roomId  = dbRoom.id;
-
-  // ── Build seat snapshot from current live clients ────────────────────────
-  const occupiedSeats = buildOccupiedSeats(clients, count);
-
-  // ── Detect empty seats and auto-fill with bots (gameInitService) ─────────
-  // buildGameSeats() runs detectEmptySeats() + buildBotSeats() and returns
-  // the merged, sorted seat array ready for createGame().
-  const { allSeats, botSeats, emptySlots } = buildGameSeats(count, occupiedSeats);
-  const bots = botSeats; // alias kept for the botsAdded broadcast field
-
-  if (emptySlots.length > 0) {
-    console.log(
-      `[RoomWS] handleAutoStartMatchmaking: ${emptySlots.length} empty seat(s) detected ` +
-      `in matchmaking room ${roomCode} — filling with bots at indices: ${emptySlots.join(', ')}`
-    );
-  }
-
-  // ── Create in-memory game state ──────────────────────────────────────────
-  let gameState = null;
-  try {
-    const gameServer = _getGameServer();
-    gameState = gameServer.createGame({
-      roomCode,
-      roomId,
-      variant,
-      playerCount: count,
-      spectatorUrl: dbRoom?.spectator_token
-        ? `/game/${roomCode}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
-        : undefined,
-      seats: allSeats,
-    });
-  } catch (err) {
-    console.error('[RoomWS] handleAutoStartMatchmaking: createGame failed for room', roomCode, ':', err);
-    // Broadcast an error to all clients so they can retry or navigate home
-    broadcast(roomCode, { type: 'error', message: 'Failed to initialise game. Please try again.' });
-    return;
-  }
-
-  // ── Update Supabase room status to 'starting' ────────────────────────────
-  try {
-    const supabase = getSupabase();
-    await supabase.from('rooms').update({ status: 'starting' }).eq('code', roomCode);
-  } catch (err) {
-    console.error('[RoomWS] handleAutoStartMatchmaking: Supabase status update failed for room', roomCode, ':', err);
-    broadcast(roomCode, { type: 'error', message: 'Failed to start game. Please try again.' });
-    return;
-  }
-
-  // ── Broadcast 'lobby-starting' to all connected clients ─────────────────
-  broadcast(roomCode, {
-    type:          'lobby-starting',
-    roomCode,
-    seats:         allSeats.map(toPublicSeat),
-    botsAdded:     bots.map((b) => b.playerId),
-    isMatchmaking: true,
-  });
-
-  // ── Update live games store: game is now in_progress ────────────────────
-  liveGamesStore.updateGame(roomCode, {
-    status:         'in_progress',
-    startedAt:      Date.now(),
-    currentPlayers: allSeats.length,
-  });
-
-  // ── Persist game state asynchronously ───────────────────────────────────
-  if (gameState) {
-    process.nextTick(async () => {
-      try {
-        const supabase = getSupabase();
-        await persistGameState(gameState, supabase);
-        console.log(`[RoomWS] Matchmaking game state persisted for room ${roomCode}`);
-      } catch (err) {
-        console.error('[RoomWS] handleAutoStartMatchmaking: persistGameState failed for room', roomCode, ':', err);
-      }
-    });
-
-    // Schedule first bot turn if the opening player is a bot.
-    const firstPlayer = gameState.players.find(
-      (p) => p.playerId === gameState.currentTurnPlayerId,
-    );
-    if (firstPlayer && firstPlayer.isBot) {
-      setTimeout(() => {
-        try {
-          const gameServer = _getGameServer();
-          gameServer.scheduleBotTurnIfNeeded(gameState);
-        } catch (err) {
-          console.error('[RoomWS] handleAutoStartMatchmaking: scheduleBotTurn error:', err);
-        }
-      }, 3000);
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Rematch bot-fill timer
+// Rematch lobby
 // ---------------------------------------------------------------------------
 
 /**
@@ -1475,7 +1323,7 @@ async function handleAutoStartMatchmaking(roomCode, clients, playerCount) {
  * `rematch_start`. If all original human players reconnect before the window
  * expires the timer is cancelled and _executeRematchBotFill() runs immediately
  * via process.nextTick. Otherwise it fires after REMATCH_BOT_FILL_TIMEOUT_MS
- * and absent slots are replaced by bots.
+ * and the normal seat hold covers absent players in the new game.
  *
  * The pending rematch settings (players, variant, playerCount)
  * MUST already be stored in pendingRematchStore before calling this function.
@@ -1494,6 +1342,7 @@ function startRematchBotFillTimer(roomCode) {
     return;
   }
 
+  _clearDepartures(code);
   const humanPlayers = pending.players.filter((p) => !p.isBot);
   const clients      = getRoomClientMap(code);
 
@@ -1563,15 +1412,6 @@ function cancelRematchBotFillTimer(roomCode) {
 }
 
 /**
- * Execute the rematch bot-fill: check which original human players have
- * reconnected to the room lobby, fill absent slots with bots, and start the
- * new game.
- *
- * Bot difficulty is "inherited" from the previous game — since all bots
- * currently use the same default behaviour this is a no-op today, but the
- * architecture is designed so that a `difficulty` field on each bot seat can
- * be propagated here once difficulty tiers are introduced.
- *
  * @param {string} roomCode
  * @param {Map<string, Object>} [clientsOverride] - Optional clients Map (defaults to live roomClients).
  * @returns {Promise<void>}
@@ -1616,42 +1456,18 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     const roomId  = dbRoom.id;
     const clients = clientsOverride != null ? clientsOverride : getRoomClientMap(code);
 
-    // ── Build occupied-seats Map from reconnected human players ───────────────
-    // Only include clients that were part of the original game (by playerId).
-    // Bot slots from the previous game are left unoccupied so the bot filler
-    // can regenerate them with fresh IDs (same or different bot names).
-    const originalHumanIds = new Set(
-      originalPlayers.filter((p) => !p.isBot).map((p) => p.playerId)
-    );
-
     const occupiedSeats = new Map();
-    for (const [uid, clientEntry] of clients) {
-      if (!originalHumanIds.has(uid)) continue; // Not part of the original game
-
-      // Look up the player's original seat assignment (seatIndex + teamId).
-      const prev = originalPlayers.find((p) => p.playerId === uid);
-      if (!prev) continue;
-
-      occupiedSeats.set(prev.seatIndex, {
-        seatIndex:   prev.seatIndex,
-        playerId:    uid,
-        displayName: clientEntry.displayName,
-        avatarId:    clientEntry.avatarId ?? null,
-        teamId:      clientEntry.teamId ?? prev.teamId,
-        isBot:       false,
-        isGuest:     clientEntry.isGuest,
+    for (const player of originalPlayers) {
+      if (player.isBot) continue;
+      const client = clients.get(player.playerId);
+      const { customTaunts, ...seat } = player;
+      occupiedSeats.set(player.seatIndex, {
+        ...seat,
+        displayName: client?.displayName ?? player.displayName,
+        avatarId: client?.avatarId ?? player.avatarId,
       });
     }
-
-    // ── Fill absent slots with bots ───────────────────────────────────────────
-    const { allSeats, botSeats, emptySlots } = buildGameSeats(playerCount, occupiedSeats);
-
-    if (emptySlots.length > 0) {
-      console.log(
-        `[RoomWS] Rematch room ${code}: ${emptySlots.length} absent slot(s) ` +
-        `filled with bots at indices: ${emptySlots.join(', ')}`
-      );
-    }
+    const { allSeats, botSeats } = buildGameSeats(playerCount, occupiedSeats);
 
     let claimed;
     try {
@@ -1667,33 +1483,23 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     let gameState = null;
     try {
       const gameServer = _getGameServer();
-      gameState = gameServer.createGame({
+      gameState = await gameServer.startGame({
         roomCode:    code,
         roomId,
+        hostPlayerId: storedHostId(dbRoom),
         variant,
         playerCount,
+        generation: claimed.game_start_id,
+        botDifficulty: pending.botDifficulty,
         memoryHintsEnabled: claimed.memory_hints_enabled,
-        spectatorUrl: dbRoom.spectator_token
-          ? `/game/${code}?spectatorToken=${encodeURIComponent(dbRoom.spectator_token)}`
-          : undefined,
+        voiceEnabled: claimed.voice_enabled,
         seats: allSeats,
-      });
+      }, getSupabase());
     } catch (err) {
-      await _releaseFailedStart(getSupabase(), code);
+      await _releaseFailedStart(getSupabase(), code, claimed.game_start_id);
       console.error('[RoomWS] _executeRematchBotFill: createGame failed for room', code, ':', err);
       broadcast(code, { type: 'error', message: 'Failed to start rematch. Please try again.' });
       return;
-    }
-
-    // ── Update Supabase room status to 'in_progress' ──────────────────────────
-    try {
-      const supabase = getSupabase();
-      await supabase.from('rooms').update({ status: 'in_progress' }).eq('code', code);
-    } catch (err) {
-      console.error(
-        '[RoomWS] _executeRematchBotFill: Supabase status update failed for room', code, ':', err
-      );
-      // Non-fatal — continue so the in-memory game starts even if the DB update fails.
     }
 
     // ── Broadcast lobby-starting to all connected clients ─────────────────────
@@ -1710,18 +1516,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
       `${allSeats.length} seats (${botSeats.length} bot(s)), variant=${variant}`
     );
 
-    // ── Persist game state asynchronously ─────────────────────────────────────
     if (gameState) {
-      process.nextTick(async () => {
-        try {
-          const supabase = getSupabase();
-          await persistGameState(gameState, supabase);
-          console.log(`[RoomWS] Rematch game state persisted for room ${code}`);
-        } catch (err) {
-          console.error('[RoomWS] _executeRematchBotFill: persistGameState failed for room', code, ':', err);
-        }
-      });
-
       // ── Schedule first bot turn if opening player is a bot ────────────────
       const firstPlayer = gameState.players.find(
         (p) => p.playerId === gameState.currentTurnPlayerId
@@ -1758,53 +1553,29 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
  * dynamic room codes can be captured without pre-configuring paths.
  *
  * @param {import('http').Server} httpServer
- * @returns {WebSocketServer}
+ * @returns {import('ws').WebSocketServer}
  */
 function attachRoomSocketServer(httpServer) {
-  const wss = new WebSocketServer({ noServer: true });
+  let nextAdmission = 0;
+  const wss = attachSocketRoute(httpServer, ROOM_SOCKET_PATH, _connect);
 
-  // ── Heartbeat: once on connect, then on the interval ─────────────────────
-  wss.on('connection', (ws) => ws.send(HEARTBEAT_PAYLOAD));
   const heartbeatTimer = setInterval(() => _broadcastHeartbeat(wss), HEARTBEAT_INTERVAL_MS);
   if (heartbeatTimer.unref) heartbeatTimer.unref();
   wss.on('close', () => clearInterval(heartbeatTimer));
 
-  // ── Route HTTP upgrade requests to this WS server ────────────────────────
-  httpServer.on('upgrade', (req, socket, head) => {
-    const parsed = url.parse(req.url || '', true);
-    const match = parsed.pathname.match(/^\/ws\/room\/([A-Za-z0-9]{6})$/);
-
-    if (!match) {
-      // Not our path — let the next registered upgrade handler deal with it
-      // (e.g. the legacy /ws lobby server). Do NOT destroy the socket here.
-      return;
-    }
-
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit('connection', ws, req);
-    });
-  });
-
-  // ── Handle each WebSocket connection ─────────────────────────────────────
-  wss.on('connection', async (ws, req) => {
+  async function _connect(ws, req) {
+    ws.send(HEARTBEAT_PAYLOAD);
     const parsed = url.parse(req.url || '', true);
 
     // Extract room code from URL path
-    const match = parsed.pathname.match(/^\/ws\/room\/([A-Za-z0-9]{6})$/);
+    const match = parsed.pathname.match(ROOM_SOCKET_PATH);
     const roomCode = match ? match[1].toUpperCase() : null;
 
     // Extract bearer token from query string
     const token =
       typeof parsed.query.token === 'string' ? parsed.query.token : null;
 
-    // Extract optional role and spectator_token query params.
-    // role=spectator → the client wants spectator-only access
-    // spectator_token=<hex> → 32-char token proving private-room access
-    const role           = typeof parsed.query.role === 'string' ? parsed.query.role : null;
-    const spectatorToken = typeof parsed.query.spectator_token === 'string'
-      ? parsed.query.spectator_token
-      : null;
-    const isSpectatorRequest = role === 'spectator';
+    if (rejectSpectatorConnection(ws, parsed.query)) return;
 
     // ── Validate room code ──────────────────────────────────────────────────
     if (!roomCode || !/^[A-Z0-9]{6}$/.test(roomCode)) {
@@ -1813,190 +1584,191 @@ function attachRoomSocketServer(httpServer) {
     }
 
     // ── Resolve identity from bearer token ─────────────────────────────────
-    const userInfo = await resolveUserFromToken(token);
+    const admissionOrder = ++nextAdmission;
+    let userInfo;
+    let previousGuestId;
+    try {
+      if (parsed.query.resumeGuest === '1') {
+        // A guest token proves seat ownership without putting another credential in the URL.
+        const [frame] = await readForSocket(ws, signal => once(ws, 'message', { signal }));
+        previousGuestId = getGuestSession(JSON.parse(frame).guestToken)?.sessionId;
+      }
+      userInfo = await resolveUserFromToken(token, ws);
+      if (userInfo?.isGuest) previousGuestId = null;
+    } catch {
+      if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not verify session');
+      return;
+    }
+    if (ws.readyState !== 1) return;
     if (!userInfo) {
       closeWithNotice(ws, 4001, 'Unauthorized');
       return;
     }
 
-    const {
-      userId,
-      displayName,
-      avatarId = null,
-      isGuest,
-      guestRecoveryKey = null,
-    } = userInfo;
-
     // ── Verify room exists and is joinable ──────────────────────────────────
-    // For spectator connections we also need the spectator_token from the DB
-    // to validate private-room access, so use the extended fetch.
-    pendingRoomLookups.set(ws, roomCode);
-    const forgetLookup = () => pendingRoomLookups.delete(ws);
+
+    const lookup = _joinRoomLookup(roomCode, ws);
+    const forgetLookup = () => {
+      lookup.sockets.delete(ws);
+      if (!lookup.sockets.size && pendingRoomLookups.get(roomCode) === lookup) {
+        pendingRoomLookups.delete(roomCode);
+        if (ws.readyState !== 1) lookup.controller.abort();
+      }
+    };
     ws.once('close', forgetLookup);
-    let dbRoom;
+    let signIn;
     try {
-      dbRoom = isSpectatorRequest
-        ? await fetchRoomMetaWithToken(roomCode)
-        : await fetchRoomMeta(roomCode);
+      const stored = await lookup.result;
+      if (ws.readyState !== 1) return;
+      if (previousGuestId && _hostSignIns.has(roomCode)) throw new Error('Host sign-in pending');
+      // Host transfers and setting changes can commit while the shared row is in flight.
+      const dbRoom = stored && { ...stored, ...lookup.changes };
+      const { userId } = userInfo;
+      if (previousGuestId && dbRoom?.host_guest_id === previousGuestId &&
+          dbRoom.status === 'waiting' && !dbRoom.is_matchmaking && !_startingRooms.has(roomCode) &&
+          !isBlocked(roomCode, userId) && !isBlocked(roomCode, previousGuestId)) {
+        // A host who already timed out cannot take the crown back from the next host.
+        signIn = { userId, guestId: previousGuestId };
+        _hostSignIns.set(roomCode, signIn);
+        const columns = hostColumns(userId, false);
+        const { data, error } = await _updateWaitingHost(roomCode, previousGuestId, true, columns);
+        if (_hostSignIns.get(roomCode) !== signIn) return;
+        if (error) throw error;
+        if (!data) {
+          _hostSignIns.delete(roomCode);
+          throw new Error('Retry host lookup');
+        }
+        Object.assign(dbRoom, columns);
+      }
+      if (_admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder) && signIn) {
+        Object.assign(lookup.changes, hostColumns(userId, false));
+        _hostSignIns.delete(roomCode);
+      }
+    } catch {
+      if (ws.readyState === 1) closeWithNotice(ws, 4500, 'Could not look up room');
+      return;
     } finally {
+      if (signIn) await _restoreGuestHost(roomCode, signIn);
       ws.off('close', forgetLookup);
       forgetLookup();
     }
+  }
 
+  function _admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder) {
     if (ws.readyState !== 1 /* OPEN */) return;
-    if (!dbRoom) {
+    const { userId, displayName, avatarId = null, isGuest, guestRecoveryKey = null } = userInfo;
+    if (!dbRoom || dbRoom.is_matchmaking) {
       closeWithNotice(ws, 4004, 'Room not found');
       return;
     }
-    if (!JOINABLE_STATUSES.includes(dbRoom.status)) {
-      closeWithNotice(ws, 4005, dbRoom.status === 'cancelled' ? 'Lobby closed' : 'Room not accepting connections');
+    // The opening roster may have been frozen while this socket awaited the room row.
+    if (_startingRooms.has(roomCode) || dbRoom.status === 'starting') {
+      closeWithNotice(ws, 4500, 'Game start is pending');
+      return;
+    }
+    if (dbRoom.status === 'in_progress' || getGame(roomCode)?.status === 'active') {
+      closeWithNotice(ws, 4007, 'Game already started');
+      return;
+    }
+    if (dbRoom.status !== 'waiting') {
+      if (dbRoom.status === 'completed') closeWithNotice(ws, 4011, 'Game completed');
+      else if (dbRoom.status === 'abandoned') closeWithNotice(ws, 4012, 'Game abandoned');
+      else closeWithNotice(ws, 4005, dbRoom.status === 'cancelled' ? 'Lobby closed' : 'Room not accepting connections');
       return;
     }
 
-    // ── Store room metadata (playerCount + matchmaking flag) ────────────────
-    if (!roomMeta.has(roomCode)) {
-      roomMeta.set(roomCode, {
-        playerCount:   dbRoom.player_count || 6,
-        // Coerce undefined (rooms without column yet) to false.
-        isMatchmaking: !!dbRoom.is_matchmaking,
-      });
-    }
-
-    const meta = roomMeta.get(roomCode);
-    const isMatchmakingRoom = !!(meta?.isMatchmaking);
-
-    // ── ─────────────────────────────────────────────────────────────────────
-    // SPECTATOR BRANCH
-    // Stored in roomSpectators — never counted toward team or player-count
-    // limits, never visible in room_players, cannot send game commands.
-    // ── ─────────────────────────────────────────────────────────────────────
-    if (isSpectatorRequest) {
-      // Private rooms require the spectator_token to prevent uninvited viewers.
-      // Matchmaking rooms are public, so no token is needed.
-      if (!isMatchmakingRoom) {
-        const storedToken = dbRoom.spectator_token || '';
-        const providedToken = (spectatorToken || '').toUpperCase();
-        if (!providedToken || providedToken !== storedToken.toUpperCase()) {
-          closeWithNotice(ws, 4003, 'Invalid spectator token');
-          return;
-        }
-      }
-
-      // Register in the spectator map (separate from player clients).
-      const spectators = getRoomSpectatorMap(roomCode);
-      spectators.set(userId, { ws, userId, displayName, isGuest, role: 'spectator' });
-
-      // Confirm spectator connection.
-      ws.send(JSON.stringify({ type: 'connected', userId, role: 'spectator', memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true }));
-
-      // Send the current player list so spectators see who is already in the lobby.
-      ws.send(JSON.stringify({
-        type:          'room_players',
-        players:       getRoomPlayers(roomCode),
-        isMatchmaking: isMatchmakingRoom,
-      }));
-
-      // Spectator message handler: reject all commands.
-      ws.on('message', () => {
-        ws.send(JSON.stringify({
-          type:    'error',
-          code:    'SPECTATOR',
-          message: 'Spectators cannot send commands to the lobby',
-        }));
-      });
-
-      // Spectator disconnect handler.
-      ws.on('close', () => {
-        const specMap = roomSpectators.get(roomCode);
-        // A second socket from the same spectator replaces the entry; the first one's close must leave it alone.
-        if (specMap?.get(userId)?.ws === ws) {
-          specMap.delete(userId);
-          if (specMap.size === 0) {
-            roomSpectators.delete(roomCode);
-          }
-        }
-      });
-
-      ws.on('error', (err) => {
-        console.error(
-          `[RoomWS] Spectator error for user="${userId}" room="${roomCode}": ${err.message}`,
-        );
-      });
-
-      return; // Early return — spectator path is fully handled above.
-    }
-
-    // ── ─────────────────────────────────────────────────────────────────────
-    // PLAYER BRANCH (normal join)
-    // ── ─────────────────────────────────────────────────────────────────────
-
-    if (isBlocked(roomCode, userId)) {
+    if (isBlocked(roomCode, userId) || (previousGuestId && isBlocked(roomCode, previousGuestId))) {
       closeWithNotice(ws, 4010, 'Kicked by host');
       return;
     }
+    const playerCount = dbRoom.player_count || 6;
+    const occupied = _occupiedLobbySeats(roomCode);
+    const guestSeat = occupied.get(previousGuestId);
+    // Keep this check and clients.set synchronous so two joins cannot take the last seat.
+    const seatId = guestSeat && !occupied.has(userId) ? previousGuestId : userId;
+    if (isLobbyFullFor(roomCode, playerCount, seatId, occupied)) {
+      closeWithNotice(ws, 4009, 'Room is full');
+      return;
+    }
+
     const clients = getRoomClientMap(roomCode);
-    const playerCount = meta ? meta.playerCount : 6;
     const existingEntry = clients.get(userId);
+    // A delayed account lookup can finish after a newer tab already owns this seat.
+    if (existingEntry && existingEntry.admissionOrder > admissionOrder) {
+      closeWithNotice(ws, 4006, 'This room was opened in another tab or window');
+      return;
+    }
+    const lobbyAvatarId = occupied.get(userId)?.avatarId ?? guestSeat?.avatarId ?? chooseLobbyAvatar(avatarId, occupied.values());
+    if (guestSeat) {
+      const previous = clients.get(previousGuestId);
+      clients.delete(previousGuestId);
+      if (previous) closeWithNotice(previous.ws, 4013, 'Continue in the tab where you signed in');
+      _forgetDeparture(roomCode, previousGuestId);
+      const rematch = getPendingRematch(roomCode)?.players;
+      const seat = rematch?.find(player => player.playerId === previousGuestId);
+      if (seat) {
+        if (rematch.some(player => player.playerId === userId)) {
+          rematch.splice(rematch.indexOf(seat), 1);
+        } else {
+          Object.assign(seat, { playerId: userId, isGuest: false, displayName, avatarId: lobbyAvatarId });
+          delete seat.guestRecoveryKey;
+        }
+      }
+    }
+    roomMeta.set(roomCode, { playerCount });
 
     // ── Determine host status ───────────────────────────────────────────────
-    // Matchmaking rooms have no designated host — all players are peers.
     // A reconnecting player keeps the crown the lobby gave them, even after a transfer the row may not reflect yet.
     let isHost;
-    if (isMatchmakingRoom) {
-      isHost = false;
-    } else if (existingEntry) {
-      isHost = existingEntry.isHost;
+    if (existingEntry) {
+      isHost = existingEntry.isHost || (!!previousGuestId && dbRoom.host_user_id === userId && !_hasConnectedHost(clients));
     } else {
       isHost = isRoomHost(dbRoom, userId) && !_hasConnectedHost(clients);
     }
 
-    // ── Auto-assign team ────────────────────────────────────────────────────
-    // Team assignment priority:
-    // 1. Existing in-memory entry (reconnect / tab refresh) — preserves current teamId.
-    // 2. Pending rematch entry — restores the player's team from the previous game.
-    // 3. Auto-assign — for fresh joins with no prior context.
-    let teamId;
-    if (existingEntry) {
-      teamId = existingEntry.teamId;
-    } else {
-      const pendingRematch = hasPendingRematch(roomCode) ? getPendingRematch(roomCode) : null;
-      const rematchPlayer  = pendingRematch?.players?.find((p) => p.playerId === userId);
-      teamId = rematchPlayer ? rematchPlayer.teamId : autoAssignTeam(clients, playerCount);
-    }
+    const teamId = occupied.get(userId)?.teamId ?? guestSeat?.teamId ?? autoAssignTeam(occupied, playerCount);
+    _forgetDeparture(roomCode, userId);
 
     // ── Register client ─────────────────────────────────────────────────────
     // Second tab / fast reconnect: the stale socket must not remove this one on close.
     if (existingEntry && existingEntry.ws !== ws) closeWithNotice(existingEntry.ws, 4006, 'This room was opened in another tab or window');
     clients.set(userId, {
       ws,
+      admissionOrder,
       userId,
       displayName,
-      avatarId,
+      avatarId: lobbyAvatarId,
       isGuest,
       isHost,
       teamId,
       ...(guestRecoveryKey ? { guestRecoveryKey } : {}),
     });
+    ws.once('close', _onClose);
     console.log(`[RoomWS] join room=${roomCode} user=${userId} players=${clients.size}`);
 
     // ── Cancel any pending host-transfer timer for this room ─────────────────
-    if (!isMatchmakingRoom && hostTransferTimers.has(roomCode) && _hasConnectedHost(clients)) {
+    if (hostTransferTimers.has(roomCode) && _hasConnectedHost(clients)) {
       _cancelHostTransferTimer(roomCode);
       broadcast(roomCode, { type: 'host_reconnected', roomCode });
     }
 
     // ── Confirm connection to the joining client ────────────────────────────
-    ws.send(JSON.stringify({ type: 'connected', userId, memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true }));
+    ws.send(JSON.stringify({
+      type: 'connected', userId,
+      botDifficulty: getPendingRematch(roomCode)?.botDifficulty,
+      memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true,
+      voiceEnabled: dbRoom.voice_enabled,
+    }));
 
-    // ── Broadcast updated player list to ALL clients (players + spectators) ──
+    // ── Broadcast updated player list to all players ──
     broadcast(roomCode, {
       type:          'room_players',
       players:       getRoomPlayers(roomCode),
-      isMatchmaking: isMatchmakingRoom,
+
     });
 
     // A restart drops every socket without a close, so a lobby can come back with no host and no timer.
-    if (!isMatchmakingRoom && !_hasConnectedHost(clients)) {
+    if (!_hasConnectedHost(clients)) {
       _startHostTransferTimer(roomCode, storedHostId(dbRoom), Boolean(dbRoom.host_guest_id));
     }
 
@@ -2007,53 +1779,11 @@ function attachRoomSocketServer(httpServer) {
     try {
       const gameServer = _getGameServer();
       if (gameServer && typeof gameServer.notifyRematchPlayerJoined === 'function') {
-        gameServer.notifyRematchPlayerJoined(roomCode, userId);
+        gameServer.notifyRematchPlayerJoined(roomCode, userId, guestSeat ? previousGuestId : undefined);
       }
     } catch (err) {
       // Non-fatal — gathering timer is best-effort
       console.warn(`[RoomWS] notifyRematchPlayerJoined error for room ${roomCode}:`, err.message);
-    }
-
-    // ── Update live games store with current connected player count ──────────
-    if (isMatchmakingRoom && liveGamesStore.get(roomCode)) {
-      liveGamesStore.updateGame(roomCode, { currentPlayers: clients.size });
-    }
-
-    // ── Matchmaking-room auto-start logic ────────────────────────────────────
-    // For matchmaking rooms, the game starts automatically:
-    // (a) Immediately when all matched players have connected.
-    // (b) After MATCHMAKING_LOBBY_TIMEOUT_MS (30 s) for late players —
-    // empty seats are filled with bots.
-    if (isMatchmakingRoom && !matchmakingTimers.has(roomCode + ':started')) {
-      if (clients.size >= playerCount) {
-        // All seats filled — cancel any fill timer and start immediately.
-        console.log(
-          `[RoomWS] Matchmaking room ${roomCode}: all ${playerCount} players joined — auto-starting.`
-        );
-        const timer = matchmakingTimers.get(roomCode);
-        if (timer) { clearTimeout(timer); matchmakingTimers.delete(roomCode); }
-        matchmakingTimers.set(roomCode + ':started', true);
-        process.nextTick(() => {
-          handleAutoStartMatchmaking(roomCode, clients, playerCount).catch((err) => {
-            console.error('[RoomWS] Auto-start error for room', roomCode, ':', err);
-          });
-        });
-      } else if (!matchmakingTimers.has(roomCode)) {
-        // First player joined — start the 30-second fill timer.
-        console.log(
-          `[RoomWS] Matchmaking room ${roomCode}: starting ${MATCHMAKING_LOBBY_TIMEOUT_MS / 1000}s fill timer.`
-        );
-        const handle = setTimeout(() => {
-          matchmakingTimers.delete(roomCode);
-          if (matchmakingTimers.has(roomCode + ':started')) return;
-          matchmakingTimers.set(roomCode + ':started', true);
-          handleAutoStartMatchmaking(roomCode, clients, playerCount).catch((err) => {
-            console.error('[RoomWS] Auto-start timer error for room', roomCode, ':', err);
-          });
-        }, MATCHMAKING_LOBBY_TIMEOUT_MS);
-        if (handle.unref) handle.unref();
-        matchmakingTimers.set(roomCode, handle);
-      }
     }
 
     // ── Rematch early-start check ────────────────────────────────
@@ -2088,7 +1818,16 @@ function attachRoomSocketServer(httpServer) {
     }
 
     // ── Message handler ─────────────────────────────────────────────────────
+    // A throw escaping a synchronous listener would end the process and every game on it.
     ws.on('message', (data) => {
+      try {
+        _onMessage(data);
+      } catch (err) {
+        console.error(`[RoomWS] Message handler failed for user="${userId}" room="${roomCode}"`, err);
+      }
+    });
+
+    function _onMessage(data) {
       // ── Per-connection rate limiting ──────────────────────────────────────
       const rlResult = rateLimiter.check(ws);
       if (rlResult === 'disconnect') {
@@ -2117,44 +1856,44 @@ function attachRoomSocketServer(httpServer) {
       const liveIsHost = clients.get(userId)?.isHost ?? false;
 
       if (message.type === 'kick_player') {
-        // Kick is not allowed in matchmaking rooms (no host).
-        if (isMatchmakingRoom) {
-          ws.send(JSON.stringify({ type: 'error', message: 'Kick is not allowed in matchmaking rooms' }));
-          return;
-        }
         handleKickPlayer(
           { ws, userId, displayName, isHost: liveIsHost, roomCode, clients },
           message,
         );
       } else if (message.type === 'change_team') {
         handleChangeTeam({ ws, userId, roomCode, clients }, message);
-      } else if (message.type === 'set_memory_hints') {
-        if (!liveIsHost || isMatchmakingRoom || typeof message.enabled !== 'boolean') {
-          ws.send(JSON.stringify({ type: 'error', message: 'Only the host can set memory hints in a private lobby.' }));
+      } else if (message.type === 'set_rematch_bot_difficulty') {
+        const pending = getPendingRematch(roomCode);
+        if (!liveIsHost) {
+          ws.send(JSON.stringify({ type: 'error', code: 'HOST_ONLY', message: 'Only the host can change bot difficulty.' }));
+        } else if (!BOT_DIFFICULTIES.includes(message.botDifficulty)) {
+          ws.send(JSON.stringify({ type: 'error', message: 'Choose an available bot difficulty.' }));
+        } else if (pending && !_startingRooms.has(roomCode)) {
+          pending.botDifficulty = message.botDifficulty;
+          broadcast(roomCode, { type: 'rematch_bot_difficulty_changed', botDifficulty: pending.botDifficulty });
+        }
+      } else if (Object.hasOwn(LOBBY_SETTINGS, message.type)) {
+        const setting = LOBBY_SETTINGS[message.type];
+        if (!liveIsHost || typeof message.enabled !== 'boolean') {
+          ws.send(JSON.stringify({ type: 'error', message: `Only the host can set ${setting.label} in a private lobby.` }));
           return;
         }
-        void _setMemoryHints(ws, roomCode, userId, isGuest, message.enabled);
+        if (message.type === 'set_voice_enabled' && message.enabled && !hasEnoughVoicePlayers([...clients.values()])) {
+          ws.send(JSON.stringify({ type: 'error', message: 'Voice chat needs at least two signed-in players.' }));
+          return;
+        }
+        void _setLobbySetting(ws, roomCode, userId, isGuest, setting, message.enabled);
       } else if (message.type === 'set_avatar') {
         handleSetAvatar({ ws, userId, roomCode, clients }, message);
       } else if (message.type === 'reassign_team') {
-        // Host-driven reassignment only allowed in private rooms.
-        if (isMatchmakingRoom) {
-          ws.send(JSON.stringify({ type: 'error', message: 'Team reassignment is not allowed in matchmaking rooms' }));
-          return;
-        }
         handleReassignTeam({ ws, userId, isHost: liveIsHost, roomCode, clients }, message);
       } else if (message.type === 'start_game') {
-        // Manual start_game only allowed for private room hosts.
-        if (isMatchmakingRoom) {
-          ws.send(JSON.stringify({ type: 'error', message: 'Matchmaking rooms start automatically' }));
-          return;
-        }
-        handleStartGame({ ws, userId, isHost: liveIsHost, roomCode, clients });
+        handleStartGame({ ws, userId, isHost: liveIsHost, roomCode, clients }, message);
       }
-    });
+    }
 
     // ── Disconnect handler ──────────────────────────────────────────────────
-    ws.on('close', () => {
+    function _onClose() {
       rateLimiter.cleanup(ws);
 
       // Capture host status from in-memory entry before deleting it so that the
@@ -2164,7 +1903,9 @@ function attachRoomSocketServer(httpServer) {
       const entry = clients.get(userId);
       if (!entry || entry.ws !== ws) return;
       const wasHost = entry.isHost;
-      if (!isMatchmakingRoom) _rememberDeparture(userId, roomCode);
+      if (!isBlocked(roomCode, userId) && getGame(roomCode)?.status !== 'active') {
+        _rememberDeparture(roomCode, entry);
+      }
 
       clients.delete(userId);
       console.log(`[RoomWS] leave room=${roomCode} user=${userId} players=${clients.size}`);
@@ -2173,13 +1914,13 @@ function attachRoomSocketServer(httpServer) {
         broadcast(roomCode, {
           type:          'room_players',
           players:       getRoomPlayers(roomCode),
-          isMatchmaking: isMatchmakingRoom,
+
         });
 
         // If the disconnected player was the host (private room only), start
         // a grace-period timer so that a reconnect within the window cancels
-        // the transfer. Matchmaking rooms have no host concept.
-        if (wasHost && !isMatchmakingRoom) {
+        // the transfer.
+        if (wasHost) {
           _startHostTransferTimer(roomCode, userId, entry.isGuest);
         }
       } else {
@@ -2187,24 +1928,18 @@ function attachRoomSocketServer(httpServer) {
         // Cancel any pending host-transfer timer for this room.
         _cancelHostTransferTimer(roomCode);
 
-        // Only clean up roomMeta if there are also no spectators left, so
-        // spectators can still receive messages if the last player disconnects.
         roomClients.delete(roomCode);
-        if (!roomSpectators.has(roomCode) || roomSpectators.get(roomCode).size === 0) {
-          roomMeta.delete(roomCode);
-        }
-        const timer = matchmakingTimers.get(roomCode);
-        if (timer) { clearTimeout(timer); matchmakingTimers.delete(roomCode); }
-        matchmakingTimers.delete(roomCode + ':started');
+        roomMeta.delete(roomCode);
       }
-    });
+    }
 
     ws.on('error', (err) => {
       console.error(
         `[RoomWS] Error for user="${userId}" room="${roomCode}": ${err.message}`,
       );
     });
-  });
+    return true;
+  }
 
   return wss;
 }
@@ -2214,18 +1949,17 @@ function attachRoomSocketServer(httpServer) {
 // ---------------------------------------------------------------------------
 
 /**
- * Clear all in-memory room state (players AND spectators).
+ * Clear all in-memory room state (players).
  * Used in tests to reset state between cases.
  */
 function _resetRoomState() {
+  for (const signIn of _hostSignIns.values()) clearTimeout(signIn.timer);
+  _hostSignIns.clear();
   for (const timer of _closureChecks.values()) clearTimeout(timer);
   _closureChecks.clear();
-  for (const { timer } of departedLobbies.values()) clearTimeout(timer);
-  departedLobbies.clear();
+  for (const code of departedLobbies.keys()) _clearDepartures(code);
   roomClients.clear();
-  roomSpectators.clear();
   roomMeta.clear();
-  matchmakingTimers.clear();
   // Cancel and clear any pending host-disconnect timers (module-level and local map).
   _clearAllHostDisconnectTimers();
   hostTransferTimers.clear();
@@ -2253,8 +1987,8 @@ async function reconcileLobbyClosure(code) {
     }
   } catch {
     // Guests may still be displaying the lobby after the host dismisses the failed request.
-    const observed = roomClients.get(code)?.size || roomSpectators.get(code)?.size
-      || Array.from(pendingRoomLookups.values()).includes(code);
+    const observed = roomClients.get(code)?.size
+      || pendingRoomLookups.has(code);
     if (observed && !_closureChecks.has(code)) {
       const timer = setTimeout(() => {
         _closureChecks.delete(code);
@@ -2268,56 +2002,50 @@ async function reconcileLobbyClosure(code) {
 }
 
 function closeCancelledLobby(code) {
+  clearTimeout(_hostSignIns.get(code)?.timer);
+  _hostSignIns.delete(code);
+  _clearDepartures(code);
   clearTimeout(_closureChecks.get(code));
   _closureChecks.delete(code);
-  for (const [ws, roomCode] of pendingRoomLookups) {
-    if (roomCode === code) closeWithNotice(ws, 4005, 'Lobby closed');
-  }
+  closePendingRoomLookup(code, 4005, 'Lobby closed');
   cancelRematchBotFillTimer(code);
   clearPendingRematch(code);
   _getGameServer()._cancelRematchGathering?.(code);
   clearBlocklistRoom(code);
   _cancelHostTransferTimer(code);
-  for (const connections of [roomClients.get(code), roomSpectators.get(code)]) {
-    for (const entry of connections?.values() ?? []) {
-      closeWithNotice(entry.ws, 4005, 'Lobby closed');
-    }
-    connections?.clear();
-  }
+  const clients = roomClients.get(code);
+  for (const entry of clients?.values() ?? []) closeWithNotice(entry.ws, 4005, 'Lobby closed');
+  clients?.clear();
   roomClients.delete(code);
-  roomSpectators.delete(code);
   roomMeta.delete(code);
 }
 
 module.exports = {
+  ROOM_SOCKET_PATH,
   reconcileLobbyClosure,
   closeCancelledLobby,
+  closePendingRoomLookup,
   attachRoomSocketServer,
   recentlyLeftLobby,
+  isLobbyFullFor,
 
   // Exported for unit testing:
   roomClients,
-  roomSpectators,
   roomMeta,
-  matchmakingTimers,
-  MATCHMAKING_LOBBY_TIMEOUT_MS,
   hostTransferTimers,
   HOST_RECONNECT_WINDOW_MS,
   getRoomPlayers,
   broadcast,
-  broadcastToSpectators,
   handleKickPlayer,
   handleChangeTeam,
   handleSetAvatar,
   handleReassignTeam,
   handleStartGame,
-  handleAutoStartMatchmaking,
   buildOccupiedSeats,
   validateStartGame,
   buildSeatsFromClients,
   autoAssignTeam,
   resolveUserFromToken,
-  fetchRoomMetaWithToken,
   _setSupabaseClientFactory,
   _setGameServer,
   _startingRooms,

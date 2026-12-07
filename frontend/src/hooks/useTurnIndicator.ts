@@ -12,7 +12,7 @@ import { t } from '@/lib/i18n';
  *
  * ### Lifecycle
  * 1. When `isMyTurn` transitions **false → true**: activates the indicator,
- * plays a single turn-start chime and vibrates (where supported).
+ * plays a single chime and vibrates (where supported).
  * 2. When `clearIndicator()` is called (player taps Ask or Declare): the
  * indicator is cleared *immediately*, before the server responds.
  * 3. When `isMyTurn` transitions **true → false** (server confirmed the

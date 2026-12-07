@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Page } from '@playwright/test';
-import { findFrame, type Frame, type GameSocket, type Msg } from '../../tests/helpers/gameWire';
+import { findFrame, publicStateAt, type Frame, type GameSocket, type Msg } from '../../tests/helpers/gameWire';
 import type { GameResult, KillRecord } from './driver';
 import { failure } from './fail';
 import { AFTER_MOVE_POLL_MS, BACKEND_URL, FINAL_SAVE_MS, FINAL_SCREEN_POLL_MS } from './limits';
@@ -145,10 +145,10 @@ export async function atEnd(table: Table, stack: Stack, result: GameResult, plan
   if (team1 + team2 !== _HALF_SUITS || team1 !== model.scores.team1 || team2 !== model.scores.team2) {
     throw failure(`end: result scores ${team1}-${team2}, model ${_score(model.scores)}`, where);
   }
+  await _savedSummary(table, where);
   await Promise.all(table.seats.map((seat) =>
     _poll({ seat, move: result.moves }, () => _endProblems(table, seat), FINAL_SCREEN_POLL_MS),
   ));
-  await _savedSummary(table, where);
 
   const ran = new Set(result.kills.map((record) => record.kill.id));
   const missing = plan.filter((kill) => !ran.has(kill.id));
@@ -205,7 +205,7 @@ async function _afterMoveProblems(table: Table, seat: Seat): Promise<string[]> {
 
   const handFrame = _lastHand(socket);
   if (!_same(handFrame, hand)) problems.push(`hand frame ${_list(handFrame)}, model ${_list(hand)}`);
-  const state = _lastState(socket);
+  const state = publicStateAt(socket);
   if (state.currentTurnPlayerId !== model.turn) {
     problems.push(`game_state turn on ${name(state.currentTurnPlayerId)}, model ${name(model.turn)}`);
   }
@@ -268,24 +268,20 @@ async function _endProblems(table: Table, seat: Seat): Promise<string[]> {
 }
 
 async function _savedSummary(table: Table, where: { move: number }): Promise<void> {
-  const want = _score(table.model.scores);
-  const deadline = Date.now() + FINAL_SAVE_MS;
-  let last = 'no answer';
-  for (;;) {
-    try {
-      // A hung backend then fails here with the summary message, not at the test's timeout.
-      const signal = AbortSignal.timeout(Math.max(1, deadline - Date.now()));
-      const res = await fetch(`${BACKEND_URL}/api/stats/game-summary/${table.roomCode}`, { signal });
-      const body = await res.json();
-      if (res.ok && _score(body.scores) === want && Date.now() <= deadline) return;
-      last = res.ok ? `score ${_score(body.scores)}` : `status ${res.status}`;
-    } catch (err) {
-      last = String(err instanceof Error ? err.message : err);
-    }
-    if (Date.now() >= deadline) {
-      throw failure(`end: the game summary did not show ${want} within ${FINAL_SAVE_MS / 1000} s (last: ${last})`, where);
-    }
-    await sleep(_POLL_MS);
+  const { model } = table;
+  const res = await fetch(`${BACKEND_URL}/api/stats/game-summary/${table.roomCode}`, {
+    signal: AbortSignal.timeout(FINAL_SAVE_MS),
+  });
+  if (!res.ok) throw failure(`end: saved summary returned HTTP ${res.status} after game_over`, where);
+  const body = await res.json();
+  const asks = body.playerSummaries.reduce((sum: number, p: Msg) => sum + p.askAttempts, 0);
+  const declarations = body.playerSummaries.reduce((sum: number, p: Msg) => sum + p.declarationAttempts, 0);
+  const books = _declaredByTeam(new Map(body.declaredSuits.map((d: Msg) => [d.halfSuitId, d.teamId])));
+  const expectedBooks = _declaredByTeam(model.declared);
+  if (_score(body.scores) !== _score(model.scores) || asks !== model.asks ||
+      declarations !== model.declarations || !_sameBooks(books, expectedBooks)) {
+    throw failure(`end: saved score ${_score(body.scores)}, ${asks} asks, ${declarations} declarations, ${_books(books)}. ` +
+      `model ${_score(model.scores)}, ${model.asks} asks, ${model.declarations} declarations, ${_books(expectedBooks)}`, where);
   }
 }
 
@@ -335,11 +331,6 @@ function _pageLines(seat: Seat, gameUrl: string, seen: _PageRead): string[] {
 function _lastHand(socket: GameSocket): string[] {
   const frame = socket.frames.findLast(({ msg }) => msg.type === 'hand_update' || msg.type === 'game_init')!;
   return [...(frame.msg.type === 'hand_update' ? frame.msg.hand : frame.msg.myHand)].sort();
-}
-
-function _lastState(socket: GameSocket): Msg {
-  const frame = socket.frames.findLast(({ msg }) => msg.type === 'game_state' || msg.type === 'game_init')!;
-  return frame.msg.type === 'game_state' ? frame.msg.state : frame.msg.gameState;
 }
 
 function _declaredByTeam(declared: Map<string, Team>): { team1: string[]; team2: string[] } {

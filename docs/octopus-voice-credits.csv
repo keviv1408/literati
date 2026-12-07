@@ -1,0 +1,11 @@
+clip,voice,voice_id,model,direction,text,credits
+given_lines0,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,warmly,Here you go. Mind the wet corner.,17
+given_lines1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,surprised,Yours? I've been wearing it as a badge.,20
+given_lines2,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,briskly,One card. Keep the little hanger.,17
+given_lines3,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,relieved,Take it. I need a free hand.,16
+given_lines4,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,sheepishly,Here. Sorry about the suction marks.,20
+denied_lines0,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,deadpan,Eight pockets. Just lint.,14
+denied_lines1,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,helpfully,No card. I do have a left boot.,17
+denied_lines2,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,indignant,Nope. That's a coat with buttons.,18
+denied_lines3,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,hesitant,"No ticket, no... oh. No card.",16
+denied_lines4,Alice,Xb7hH8MSUJpSbSDYk0k2,eleven_v4,confidentially,"Just between us, that's a napkin.",20

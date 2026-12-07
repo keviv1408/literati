@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { LobbyStartControl, showStartPanel } from '@/components/LobbyStartControl';
+import { LobbyStartControl } from '@/components/LobbyStartControl';
 
 describe('LobbyStartControl', () => {
   it('shows the host the start button and no waiting line', () => {
@@ -41,23 +41,4 @@ describe('LobbyStartControl', () => {
     expect(screen.getByTestId('waiting-for-host')).toHaveTextContent(/^Waiting for a host…$/);
     expect(screen.queryByRole('button', { name: 'Start Game' })).not.toBeInTheDocument();
   });
-});
-
-describe('showStartPanel', () => {
-  it.each`
-    isSpectator | amIHost  | isCancelled | isMatchmaking | expected
-    ${false}    | ${false} | ${false}    | ${false}      | ${true}
-    ${false}    | ${true}  | ${false}    | ${false}      | ${true}
-    ${true}     | ${false} | ${false}    | ${false}      | ${false}
-    ${true}     | ${true}  | ${false}    | ${false}      | ${true}
-    ${false}    | ${true}  | ${true}     | ${false}      | ${false}
-    ${true}     | ${true}  | ${true}     | ${false}      | ${false}
-    ${false}    | ${true}  | ${false}    | ${true}       | ${false}
-    ${true}     | ${true}  | ${false}    | ${true}       | ${false}
-  `(
-    'spectator=$isSpectator host=$amIHost cancelled=$isCancelled matchmaking=$isMatchmaking -> $expected',
-    ({ isSpectator, amIHost, isCancelled, isMatchmaking, expected }) => {
-      expect(showStartPanel({ isSpectator, amIHost, isCancelled, isMatchmaking })).toBe(expected);
-    },
-  );
 });

@@ -1,15 +1,16 @@
 'use client';
 
-import { restoreLanguage, t } from '@/lib/i18n';
+import { restoreErrorLanguage } from '@/lib/errorLanguage';
+import { t } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
 import NextError from 'next/error';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { trackException } from '@/lib/analytics';
 import { claimChunkReload } from '@/lib/chunkReload';
 
 export default function GlobalError({ error }: Readonly<{ error: Error & { digest?: string } }>) {
   const language = useLanguage();
-  useEffect(restoreLanguage, []);
+  useLayoutEffect(restoreErrorLanguage, []);
   // The root boundary swallows render errors, so exception autocapture never sees them.
   useEffect(() => {
     trackException(error);

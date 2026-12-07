@@ -14,6 +14,8 @@
 const http      = require('http');
 const express   = require('express');
 const WebSocket = require('ws');
+const { applyAsk } = require('../game/gameEngine');
+const { buildPersistedSnapshot } = require('../game/gameState');
 
 const ROOM_CODE = 'GUARDS';
 const ROOM_ID   = 'room-id-guards';
@@ -29,6 +31,7 @@ function buildSupabaseMock() {
       chain[name] = jest.fn().mockReturnValue(chain);
     }
     chain.maybeSingle = jest.fn().mockResolvedValue({ data: null, error: null });
+    chain.in = jest.fn();
     auth.getUser = jest.fn().mockResolvedValue({ data: { user: null }, error: 'no-user' });
     mock.from.mockReset().mockReturnValue(chain);
     mock.rpc.mockReset().mockResolvedValue({ data: null, error: null });
@@ -56,6 +59,7 @@ async function waitFor(check) {
 
 describe('connection-handler guards', () => {
   let httpServer;
+  let gameWebSockets;
   let port;
   let supabaseMock;
   let gameSocketServer;
@@ -87,9 +91,21 @@ describe('connection-handler guards', () => {
     gameSocketServer = require('../game/gameSocketServer');
     ({ persistGameState } = require('../game/gameState'));
 
+    const app = express();
+    httpServer = http.createServer(app);
+    gameWebSockets = gameSocketServer.attachGameSocketServer(httpServer);
+    httpServer.listen(0, () => {
+      port = httpServer.address().port;
+      done();
+    });
+  });
+
+  beforeEach(() => {
+    supabaseMock.reset();
     gs = gameSocketServer.createGame({
       roomCode:    ROOM_CODE,
       roomId:      ROOM_ID,
+      generation:  'bf64b965-de27-4b58-a55d-7419e477b240',
       variant:     'remove_7s',
       playerCount: 6,
       seats: [
@@ -102,17 +118,6 @@ describe('connection-handler guards', () => {
       ],
     });
 
-    const app = express();
-    httpServer = http.createServer(app);
-    gameSocketServer.attachGameSocketServer(httpServer);
-    httpServer.listen(0, () => {
-      port = httpServer.address().port;
-      done();
-    });
-  });
-
-  beforeEach(() => {
-    supabaseMock.reset();
     gs.hands.set(p1Id,    new Set(['1_s', '2_s', '3_s']));
     gs.hands.set(p2Id,    new Set(['4_s', '5_s', '6_s']));
     gs.hands.set('bot-1', new Set(['1_h', '2_h', '3_h']));
@@ -155,9 +160,9 @@ describe('connection-handler guards', () => {
   });
 
   /** Open a socket and resolve once it is open, recording every frame except heartbeats. */
-  function connect(query) {
+  function connect(query, roomCode = ROOM_CODE) {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?${query}`);
+      const ws = new WebSocket(`ws://localhost:${port}/ws/game/${roomCode}?${query}`);
       const messages = [];
       const closed = new Promise((r) => ws.on('close', (code) => r(code)));
       openSockets.push(ws);
@@ -171,6 +176,59 @@ describe('connection-handler guards', () => {
   }
 
   const player = (pid) => gs.players.find((p) => p.playerId === pid);
+
+  test('broadcasts bot delays from 6 to 10 seconds and rejects values outside the range', async () => {
+    const { ws, messages } = await connect(`token=${p1Token}`);
+    const other = await connect(`token=${p2Token}`);
+    await waitFor(() => [messages, other.messages].every(frames => frames.some(m => m.type === 'game_init')));
+
+    for (const delayMs of [10_000, 6_000]) {
+      const start = other.messages.length;
+      ws.send(JSON.stringify({ type: 'set_bot_speed', delayMs }));
+      await waitFor(() => other.messages.slice(start).some(m => m.type === 'game_state' && m.state.botDelayMs === delayMs));
+    }
+
+    for (const delayMs of [5_999, 10_001]) {
+      const start = messages.length;
+      ws.send(JSON.stringify({ type: 'set_bot_speed', delayMs }));
+      await waitFor(() => messages.slice(start).some(m => m.code === 'INVALID_BOT_SPEED'));
+      expect(gs.botDelayMs).toBe(6_000);
+    }
+  });
+
+  test('a connection error during auth leaves the other room able to play a turn', async () => {
+    gs.currentTurnPlayerId = p1Id;
+    const firstRoom = 'OTHER1';
+    const other = gameSocketServer.createGame({
+      roomCode: firstRoom, roomId: 'room-id-other', variant: 'remove_7s',
+      playerCount: 6, seats: gs.players.map(p => ({ ...p })),
+    });
+
+    const auth = deferred();
+    try {
+      const active = await connect(`token=${p1Token}`);
+      await waitFor(() => active.messages.some(m => m.type === 'game_init'));
+      const seated = await connect(`token=${p2Token}`, firstRoom);
+      await waitFor(() => seated.messages.some(m => m.type === 'game_init'));
+
+      supabaseMock.auth.getUser.mockImplementationOnce(() => auth.promise);
+      const accepted = new Promise(resolve => gameWebSockets.once('connection', resolve));
+      const joining = await connect('token=pending-auth', firstRoom);
+      await waitFor(() => supabaseMock.auth.getUser.mock.calls.length > 0);
+      (await accepted).emit('error', new Error('synthetic connection failure'));
+      await joining.closed;
+
+      active.ws.send(JSON.stringify({ type: 'ask_card', targetPlayerId: p2Id, cardId: '4_s' }));
+      await waitFor(() => active.messages.some(m => m.type === 'ask_result' && m.success));
+      expect(gs.hands.get(p1Id).has('4_s')).toBe(true);
+      expect(gameStore.getGame(firstRoom)).toBe(other);
+    } finally {
+      auth.resolve({ data: { user: null }, error: 'no-user' });
+      gameSocketServer.cancelTurnTimer(firstRoom);
+      gameSocketServer.cancelBotTimer(firstRoom);
+      gameStore.deleteGame(firstRoom);
+    }
+  });
 
   test('a socket that closes during auth never evicts the live socket', async () => {
     const b = await connect(`token=${p1Token}`);
@@ -213,7 +271,7 @@ describe('connection-handler guards', () => {
 
   test('a returning player takes the seat back from a temporary bot with no reconnect window', async () => {
     player(p1Id).isBot = true;
-    expect(gameSocketServer._reconnectWindows.has(p1Id)).toBe(false);
+    expect(gameSocketServer._reconnectWindows.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
 
     const conn = await connect(`token=${p1Token}`);
     await waitFor(() => conn.messages.some((m) => m.type === 'game_init'));
@@ -235,6 +293,10 @@ describe('connection-handler guards', () => {
       expect(player(p1Id).isBot).toBe(true);
       expect(disconnectStore.isInReclaimQueue(ROOM_CODE, p1Id)).toBe(true);
       expect(conn.messages.some((m) => m.type === 'game_init')).toBe(true);
+      conn.ws.close();
+      await conn.closed;
+      await waitFor(() => !disconnectStore.isInReclaimQueue(ROOM_CODE, p1Id));
+      expect(player(p1Id).isBot).toBe(true);
     } finally {
       disconnectStore.removeFromReclaimQueue(ROOM_CODE, p1Id);
     }
@@ -242,15 +304,17 @@ describe('connection-handler guards', () => {
 
   test('a socket that closes while a seat reclaim persists is not registered, and the seat is held', async () => {
     gameSocketServer._startReconnectWindow(gs, player(p1Id));
-    expect(gameSocketServer._reconnectWindows.has(p1Id)).toBe(true);
+    expect(gameSocketServer._reconnectWindows.has(`${ROOM_CODE}:${p1Id}`)).toBe(true);
 
+    await persistGameState(gs, supabaseMock);
     const persist = deferred();
-    let eqCalled = false;
-    supabaseMock.chain.update.mockImplementationOnce(() => ({
-      eq: () => { eqCalled = true; return persist.promise; },
-    }));
+    let saving = false;
+    supabaseMock.rpc.mockImplementationOnce(() => {
+      saving = true;
+      return persist.promise;
+    });
     const conn = await connect(`token=${p1Token}`);
-    await waitFor(() => eqCalled);
+    await waitFor(() => saving);
 
     conn.ws.close();
     await conn.closed;
@@ -265,13 +329,15 @@ describe('connection-handler guards', () => {
   /** Put p1 in a reconnect window and connect them; resolves once the reclaim persist is parked. */
   async function parkOnReclaimPersist() {
     gameSocketServer._startReconnectWindow(gs, player(p1Id));
+    await persistGameState(gs, supabaseMock);
     const persist = deferred();
-    let eqCalled = false;
-    supabaseMock.chain.update.mockImplementationOnce(() => ({
-      eq: () => { eqCalled = true; return persist.promise; },
-    }));
+    let saving = false;
+    supabaseMock.rpc.mockImplementationOnce(() => {
+      saving = true;
+      return persist.promise;
+    });
     const conn = await connect(`token=${p1Token}`);
-    await waitFor(() => eqCalled);
+    await waitFor(() => saving);
     return { conn, persist };
   }
 
@@ -286,20 +352,30 @@ describe('connection-handler guards', () => {
     persist.resolve({ data: null, error: null });
   });
 
-  test('a socket that closes during the reclaim persist does not hold a seat another socket took', async () => {
+  test('a superseding connection takes the seat once the reclaim commits', async () => {
     const { conn, persist } = await parkOnReclaimPersist();
     const live = await connect(`token=${p1Token}`);
-    await waitFor(() => live.messages.some((m) => m.type === 'game_init'));
-    const liveServerSocket = gameStore.getConnection(ROOM_CODE, p1Id);
-
     conn.ws.close();
     await conn.closed;
-    await sleep(50);
+    expect(player(p1Id).isBot).toBe(true);
+    expect(live.messages.some(m => m.type === 'game_init')).toBe(false);
     persist.resolve({ data: null, error: null });
-    await sleep(100);
-
+    await waitFor(() => live.messages.some(m => m.type === 'game_init'));
     expect(gameSocketServer._seatHolds.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
-    expect(liveServerSocket !== undefined && gameStore.getConnection(ROOM_CODE, p1Id) === liveServerSocket).toBe(true);
+    expect(gameStore.getConnection(ROOM_CODE, p1Id)).toBeDefined();
+  });
+
+  test('a failed reclaim closes the pending connection without announcing the seat or sending stale game_init', async () => {
+    const observer = await connect(`token=${p2Token}`);
+    await waitFor(() => observer.messages.some(m => m.type === 'game_init'));
+    const { conn, persist } = await parkOnReclaimPersist();
+    expect(player(p1Id).isBot).toBe(true);
+    expect(observer.messages.some(m => m.type === 'player_reconnected')).toBe(false);
+    persist.resolve({ error: new Error('save failed') });
+    expect(await conn.closed).toBe(1011);
+    expect(conn.messages.some(m => m.type === 'game_init')).toBe(false);
+    expect(gameStore.getConnection(ROOM_CODE, p1Id)).toBeUndefined();
+    expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
   });
 
   test('a socket that closes during the reclaim persist on its own turn leaves a turn timer running', async () => {
@@ -318,9 +394,35 @@ describe('connection-handler guards', () => {
     expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(true);
   });
 
+  test('a failed seat-name read leaves the saved game available for the next connection', async () => {
+    Object.assign(player(p2Id), { displayName: 'Old Provider Name', isGuest: false, guestRecoveryKey: null });
+    applyAsk(gs, p2Id, p1Id, '2_s');
+    const row = { id: ROOM_ID, status: 'in_progress', game_state: buildPersistedSnapshot(gs) };
+    gameStore.deleteGame(ROOM_CODE);
+    supabaseMock.chain.maybeSingle.mockResolvedValue({ data: row, error: null });
+    supabaseMock.chain.in
+      .mockResolvedValueOnce({ data: null, error: { message: 'Service unavailable' } })
+      .mockResolvedValueOnce({ data: [{ id: p2Id, display_name: 'Card Shark' }], error: null });
+
+    const first = await connect(`token=${p1Token}`);
+    await waitFor(() => first.messages.some(m => m.type === 'closing' || m.type === 'game_init'));
+    expect(first.messages).toContainEqual(expect.objectContaining({ type: 'closing', code: 4500 }));
+    expect(await first.closed).toBe(4500);
+    expect(first.messages.some(m => m.type === 'game_init')).toBe(false);
+    expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
+    expect(supabaseMock.rpc).not.toHaveBeenCalled();
+
+    const retry = await connect(`token=${p1Token}`);
+    await waitFor(() => retry.messages.some(m => m.type === 'game_init'));
+    const init = retry.messages.find(m => m.type === 'game_init');
+    expect(init.players.find(p => p.playerId === p2Id).displayName).toBe('Card Shark');
+    expect(init.gameState.lastMove).toContain('Card Shark asked Alice');
+    expect(JSON.stringify(init)).not.toContain('Old Provider Name');
+  });
+
   test('two connections recovering the game at once end with one game object', async () => {
     await persistGameState(gs, supabaseMock);
-    const snapshot = supabaseMock.chain.update.mock.calls[0][0].game_state;
+    const { p_checkpoint: snapshot, p_generation: generation } = supabaseMock.rpc.mock.calls[0][1];
     gameStore.deleteGame(ROOM_CODE);
 
     const read = deferred();
@@ -339,7 +441,8 @@ describe('connection-handler guards', () => {
       await waitFor(() => supabaseMock.chain.maybeSingle.mock.calls.length === 2);
 
       read.resolve({
-        data:  { id: ROOM_ID, status: 'in_progress', game_state: snapshot },
+        data: { id: ROOM_ID, status: 'in_progress', game_state: snapshot,
+          game_generation: generation, game_sequence: 0, checkpoint_sequence: 0, game_updates: [] },
         error: null,
       });
       await waitFor(() => (
@@ -350,6 +453,7 @@ describe('connection-handler guards', () => {
       expect(setGameSpy).toHaveBeenCalledTimes(1);
       const recoveredLogs = logSpy.mock.calls.filter(([line]) => String(line).includes('Recovered game state'));
       expect(recoveredLogs).toHaveLength(1);
+      expect(supabaseMock.auth.getUser).not.toHaveBeenCalled();
 
       const aInit = a.messages.find((m) => m.type === 'game_init');
       const bInit = b.messages.find((m) => m.type === 'game_init');
@@ -360,6 +464,46 @@ describe('connection-handler guards', () => {
     } finally {
       logSpy.mockRestore();
       for (const [token, session] of sessions) guestSessionStore._getRawStore().set(token, session);
+    }
+  });
+
+  test('a lost final checkpoint reply restores one rematch window and keeps its deadline and live votes on reconnect', async () => {
+    const rematches = require('../game/rematchStore');
+    gs.currentTurnPlayerId = p1Id;
+    gs.scores = { team1: 4, team2: 3 };
+    for (const suit of ['low_c', 'high_c', 'low_d', 'high_d', 'low_h', 'high_h', 'high_s']) {
+      gs.declaredSuits.set(suit, { teamId: 1, declaredBy: p1Id });
+    }
+    await persistGameState(gs, supabaseMock);
+    let finalWrite;
+    supabaseMock.rpc.mockImplementationOnce(async (procedure, write) => {
+      expect(procedure).toBe('complete_game_update');
+      finalWrite = write;
+      throw new Error('lost completion response');
+    });
+    await gameSocketServer.handleForcedFailedDeclaration(ROOM_CODE, p1Id, 'low_s');
+    expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
+    const row = {
+      id: ROOM_ID, status: 'completed', game_state: finalWrite.p_checkpoint,
+      game_generation: finalWrite.p_generation, game_sequence: finalWrite.p_sequence,
+      checkpoint_sequence: finalWrite.p_sequence, game_updates: [],
+    };
+    supabaseMock.chain.maybeSingle.mockResolvedValue({ data: row, error: null });
+    try {
+      expect(rematches.hasRematch(ROOM_CODE)).toBe(false);
+
+      const first = await connect(`token=${p1Token}`);
+      await waitFor(() => first.messages.some(m => m.type === 'rematch_vote_update'));
+      const window = row.game_state.rematchWindow;
+      expect(first.messages.find(m => m.type === 'rematch_vote_update')).toMatchObject(window);
+      first.ws.send(JSON.stringify({ type: 'rematch_vote', vote: false }));
+      await waitFor(() => rematches.getVoteSummary(ROOM_CODE)?.noCount === 1);
+      const second = await connect(`token=${p2Token}`);
+      await waitFor(() => second.messages.some(m => m.type === 'rematch_vote_update'));
+      expect(second.messages.find(m => m.type === 'rematch_vote_update')).toMatchObject({ ...window, noCount: 1 });
+      expect(supabaseMock.rpc.mock.calls.map(([name]) => name)).toEqual(['save_game_update', 'complete_game_update']);
+    } finally {
+      rematches.clearRematch(ROOM_CODE);
     }
   });
 

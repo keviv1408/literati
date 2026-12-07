@@ -3,8 +3,13 @@
 import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAccount, useAccountProfile } from '@/contexts/AccountContext';
+import Avatar from '@/components/Avatar';
 import AccountControls from '@/components/AccountControls';
 import LanguageControl from '@/components/LanguageControl';
+import MuteToggle from '@/components/MuteToggle';
+import { isAndroidBuild } from '@/lib/appPaths';
+import { AVATAR_IDS, getLegendaryCreature } from '@/utils/avatar';
 import styles from './Guide.module.css';
 
 export default function ProfilePanel({ guestName, changeDisabled, onChangeName }: {
@@ -12,6 +17,14 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
   changeDisabled: boolean;
   onChangeName: () => void;
 }) {
+  const { session, displayName } = useAccount();
+  const avatar = useAccountProfile()?.profile?.avatar_id;
+  const profileIcon = session && avatar && (AVATAR_IDS.includes(avatar) || getLegendaryCreature(avatar))
+    ? <Avatar avatarId={avatar} displayName={displayName ?? ''} variant="platform" />
+    : <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+        <circle cx="12" cy="8" r="3.4" />
+        <path d="M4.8 20a7.2 7.2 0 0 1 14.4 0" />
+      </svg>;
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -43,21 +56,27 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
       <button type="button" ref={trigger} className={styles.profileButton}
         aria-label={t('home.profile')} title={t('home.profile')} aria-expanded={open} aria-controls="home-profile"
         onClick={() => setOpen(value => !value)}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-          <circle cx="12" cy="8" r="3.4" />
-          <path d="M4.8 20a7.2 7.2 0 0 1 14.4 0" />
-        </svg>
+        {profileIcon}
       </button>
       <div id="home-profile" className={styles.profilePanel} hidden={!open}>
-        <LanguageControl />
-        {guestName && (
+        {session && <div className={styles.identity}>
+          <div aria-hidden="true">{profileIcon}</div>
+          <p><strong className="block text-base">{displayName}</strong>
+            <span className="text-xs text-paper-muted">{t('account.signedIn')}</span></p>
+        </div>}
+        {!session && guestName && (
           <div className={styles.guest}>
             <span><Translate i18nKey="account.playingAs" values={{ name: guestName }} components={{ name: <strong /> }} /></span>
             <button type="button" aria-label={t('home.changeDisplayName')} disabled={changeDisabled}
               onClick={onChangeName}>{t('home.change')}</button>
           </div>
         )}
-        <AccountControls onSignInFailure={showSignInError} />
+        {!session && <LanguageControl />}
+        {open && <MuteToggle className={`${styles.profileMute} my-2 flex min-h-11 w-full items-center gap-2 border border-sage px-3`} />}
+        <AccountControls showLegalNote visible={open} onSignInFailure={showSignInError} />
+        {session && isAndroidBuild() && <a className="px-2 text-sm text-paper-muted underline" href="/privacy.html#delete-account">
+          {t('account.requestAccountDeletion')}
+        </a>}
       </div>
     </div>
   );

@@ -309,6 +309,12 @@ describe('validateDeclaration', () => {
     expect(result.errorCode).toBe('CROSS_TEAM_ASSIGN');
   });
 
+  it('rejects assigning a card to a teammate with an empty hand', () => {
+    gs.hands.set('p3', new Set());
+    const assignment = { ...makeLowSAssignment(), '6_s': 'p3' };
+    expect(validateDeclaration(gs, 'p1', 'low_s', assignment)).toMatchObject({ valid: false, errorCode: 'TARGET_EMPTY' });
+  });
+
   it('error: half-suit already declared → ALREADY_DECLARED', () => {
     gs.declaredSuits.set('low_s', { teamId: 1, declaredBy: 'p1' });
     const result = validateDeclaration(gs, 'p1', 'low_s', makeLowSAssignment());

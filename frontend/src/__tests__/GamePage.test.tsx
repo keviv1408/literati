@@ -19,27 +19,39 @@
 import React from 'react';
 import { render, screen, waitFor, act, fireEvent, within, cleanup } from '@testing-library/react';
 import type { useGameSocket, UseGameSocketReturn } from '@/hooks/useGameSocket';
-import { playAskFail, playAskSuccess } from '@/lib/audio';
+import { getTableAudioContext, playAskFail, playAskSuccess, playDealSound } from '@/lib/audio';
+import { i18n } from '@/lib/i18n';
+import { queueOpeningDeal } from '@/lib/openingDeal';
 import type { ReconnectResult } from '@/hooks/useReconnect';
 import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
+import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
+import frenchVoices from '@/locales/fr-avatar-voices.json';
+import spanishReplies from '@/locales/es-avatar-replies.json';
+import japaneseReplies from '@/locales/ja-avatar-replies.json';
+import mangoCaptions from '@/locales/en-mango.json';
+import avatarReplies from '@/locales/en-avatar-replies.json';
 
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
 
+jest.mock('@/lib/en-ask-recordings.json', () => ({ 'gecko/5_h': [1] }));
 jest.mock('@/lib/audio', () => ({
   ...jest.requireActual('@/lib/audio'),
+  getTableAudioContext: jest.fn().mockReturnValue(null),
   playAskFail: jest.fn(),
   playAskSuccess: jest.fn(),
+  playDealSound: jest.fn(),
 }));
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+let mockSpectatorToken: string | null = null;
 // The real router is stable across renders; a new object each render would refetch the room.
 const mockRouter = { push: mockPush, replace: mockReplace };
 jest.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
-  useSearchParams: () => ({ get: () => null }),
+  useSearchParams: () => new URLSearchParams(mockSpectatorToken ? { spectatorToken: mockSpectatorToken } : {}),
 }));
 
 type GameSocketOptions = Parameters<typeof useGameSocket>[0];
@@ -68,8 +80,22 @@ jest.mock('@/hooks/useReconnect', () => {
 // Mock the API module
 const mockGetRoomByCode = jest.fn();
 const mockGetGameSummary = jest.fn();
+const mockJoinRoomVoice = jest.fn();
+const mockSignInWithOAuth = jest.fn();
+jest.mock('@/lib/supabase/client', () => ({
+  getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
+}));
+const mockCreateVoiceCall = jest.fn();
+jest.mock('@daily-co/daily-js', () => ({ __esModule: true, default: { createCallObject: () => mockCreateVoiceCall() } }));
+const mockFetch = jest.fn().mockResolvedValue({
+  ok: true,
+  json: async () => ({}),
+  arrayBuffer: async () => new ArrayBuffer(1),
+});
 jest.mock('@/lib/api', () => ({
   getRoomByCode: (...args: unknown[]) => mockGetRoomByCode(...args),
+  joinRoomVoice: (...args: unknown[]) => mockJoinRoomVoice(...args),
+  getVoiceBalance: jest.fn().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 }),
   getGameSummary: (...args: unknown[]) => mockGetGameSummary(...args),
   getGuestBearerToken: jest.fn().mockResolvedValue('mock-bearer-token'),
   ApiError: class ApiError extends Error {
@@ -83,6 +109,7 @@ jest.mock('@/lib/api', () => ({
     }
   },
   API_URL: 'http://localhost:3001',
+  HTTP_API_URL: 'http://localhost:3001',
 }));
 
 // Mock backendSession
@@ -119,7 +146,7 @@ class MockWebSocket {
   onmessage: ((e: MessageEvent) => void) | null = null;
   readyState = 0; // CONNECTING
   close() { this.readyState = 3; }
-  send() {}
+  send = jest.fn<void, [string]>();
   constructor(public url: string) {
     MockWebSocket.latestInstance = this;
     lastMockWsInstance = MockWebSocket.latestInstance;
@@ -151,11 +178,15 @@ function sendWsMessage(msg: Record<string, unknown>) {
 
 // Dynamic import to allow mock hoisting to work properly
 let GamePage: React.ComponentType<{ params: Promise<{ 'room-id': string }> }>;
+const originalFetch = global.fetch;
 
 beforeAll(async () => {
+  global.fetch = mockFetch;
   const mod = await import('@/app/game/[room-id]/page');
   GamePage = mod.default;
 });
+
+afterAll(() => { global.fetch = originalFetch; });
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -197,6 +228,7 @@ async function _advanceTime(ms: number) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSpectatorToken = null;
   lastMockWsInstance = null;
   mockGameSocket = null;
   mockReconnect = null;
@@ -257,6 +289,69 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 // Loading state
 // ---------------------------------------------------------------------------
+
+describe('GamePage lobby handoff', () => {
+  const room = { code: 'ABC123', player_count: 8, card_removal_variant: 'remove_2s' } as const;
+
+  it.each([false, true])('opens the authenticated socket on confirmation (guest %s), then looks up the room on re-entry', async isGuest => {
+    mockReconnect = {
+      status: 'ready', sessionId: 'p1', bearerToken: 'test-seat-token', isGuest,
+      displayName: 'Ada', errorMessage: null, retry: jest.fn(),
+    };
+    mockGetRoomByCode.mockReturnValue(new Promise(() => {}));
+    queueOpeningDeal(room);
+    const { unmount } = render(<GamePage params={makeParams(room.code)} />, { reactStrictMode: true });
+
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    const url = new URL(lastMockWsInstance!.url);
+    expect(url.pathname).toBe('/ws/game/ABC123');
+    expect(url.searchParams.get('token')).toBe('test-seat-token');
+    expect(url.searchParams.get('guestRecoveryKey')).toBe(isGuest ? mockGuestSession.sessionId : null);
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
+    act(() => sendWsMessage({ type: 'closing', code: 4003, reason: 'Player not in game' }));
+    expect(screen.getByTestId('game-already-started')).toBeVisible();
+
+    unmount();
+    lastMockWsInstance = null;
+    render(<GamePage params={makeParams(room.code)} />);
+    await waitFor(() => expect(mockGetRoomByCode).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('game-loading')).toBeVisible();
+    expect(lastMockWsInstance).toBeNull();
+  });
+
+  it('returns to the lobby if a rematch is waiting when the game socket opens', async () => {
+    queueOpeningDeal(room);
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('waiting') });
+    render(<GamePage params={makeParams(room.code)} />);
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    act(() => sendWsMessage({ type: 'closing', code: 4005, reason: 'Game not started' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/room/ABC123'));
+    expect(mockGetRoomByCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a superseded route while taking the handoff', async () => {
+    let resolveOldRoute!: (params: { 'room-id': string }) => void;
+    const oldRoute = new Promise<{ 'room-id': string }>(resolve => { resolveOldRoute = resolve; });
+    const { rerender } = render(<GamePage params={oldRoute} />);
+    queueOpeningDeal(room);
+    rerender(<GamePage params={makeParams(room.code)} />);
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    await act(async () => resolveOldRoute({ 'room-id': 'OLD123' }));
+    expect(new URL(lastMockWsInstance!.url).pathname).toBe('/ws/game/ABC123');
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
+  });
+
+  it('reads the room if the game disappears during the handoff', async () => {
+    queueOpeningDeal(room);
+    const { ApiError } = await import('@/lib/api');
+    mockGetRoomByCode.mockRejectedValue(new ApiError(404, 'Room not found'));
+    render(<GamePage params={makeParams(room.code)} />);
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
+    act(() => sendWsMessage({ type: 'closing', code: 4004, reason: 'Room not found' }));
+    expect(await screen.findByTestId('not-found-view')).toBeVisible();
+  });
+});
 
 describe('GamePage — loading state', () => {
   it('renders the loading spinner before the API resolves', async () => {
@@ -360,6 +455,47 @@ describe('GamePage — while the backend is down', () => {
     jest.useRealTimers();
   });
 
+  it.each(['session', 'socket'])('keeps retrying a confirmed handoff stalled on the %s after the 60 s notice', async stalled => {
+    const retry = jest.fn();
+    const ready: ReconnectResult = {
+      status: 'ready', sessionId: 'p1', bearerToken: 'seat-token', isGuest: false,
+      displayName: 'Ada', errorMessage: null, retry,
+    };
+    mockReconnect = stalled === 'session' ? { ...ready, status: 'reconnecting', bearerToken: null } : ready;
+    queueOpeningDeal({ code: 'ABC123', player_count: 6, card_removal_variant: 'remove_7s' });
+    const params = makeParams('ABC123');
+    const { rerender } = render(<GamePage params={params} />);
+    await _advanceTime(0);
+    await _advanceTime(59_999);
+    expect(screen.queryByTestId('server-unreachable-view')).toBeNull();
+    await _advanceTime(1);
+    expect(screen.getByTestId('server-unreachable-view')).toBeVisible();
+
+    if (stalled === 'session') {
+      expect(lastMockWsInstance).toBeNull();
+      mockReconnect = { ...ready, status: 'error', bearerToken: null };
+      rerender(<GamePage params={params} />);
+      await _advanceTime(1_000);
+      expect(retry).toHaveBeenCalledTimes(1);
+      mockReconnect = ready;
+      rerender(<GamePage params={params} />);
+    } else {
+      const previous = lastMockWsInstance;
+      expect(previous).not.toBeNull();
+      await _advanceTime(22_000);
+      expect(lastMockWsInstance).not.toBe(previous);
+    }
+
+    expect(screen.getByTestId('server-unreachable-view')).toBeVisible();
+    act(() => {
+      openWs();
+      sendWsMessage(makeGameInit('p1', [makePlayer('p1', 'Ada', 1, 0)]));
+    });
+    expect(screen.queryByTestId('server-unreachable-view')).toBeNull();
+    expect(screen.getByTestId('game-view')).toBeVisible();
+    expect(mockGetRoomByCode).not.toHaveBeenCalled();
+  });
+
   it('loads the game once the room fetch succeeds, never showing "Something Went Wrong"', async () => {
     mockGetRoomByCode
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
@@ -416,6 +552,27 @@ describe('GamePage — while the backend is down', () => {
     expect(mockGetRoomByCode.mock.calls.length).toBeGreaterThan(callsAt60s);
   });
 
+  it('gives a fresh invitee a way home from a game in progress', async () => {
+    mockReconnect = { status: 'no_session', sessionId: null, bearerToken: null, isGuest: false, displayName: null, errorMessage: null, retry: jest.fn() };
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await _advanceTime(0);
+    expect(screen.getByRole('heading', { name: 'Game already started' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+    expect(mockPush).toHaveBeenCalledWith('/');
+  });
+
+  it('shows the late-arrival screen only after the game socket confirms the visitor has no seat', async () => {
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await _advanceTime(0);
+    expect(lastMockWsInstance).not.toBeNull();
+    expect(screen.queryByTestId('game-already-started')).toBeNull();
+    act(() => sendWsMessage({ type: 'closing', code: 4003, reason: 'Player not in game' }));
+    expect(screen.getByTestId('game-already-started')).toBeVisible();
+    expect(screen.queryByTestId('game-view')).toBeNull();
+  });
+
   it.each<ReconnectResult['status']>(['reconnecting', 'no_session'])(
     'never retries the session check while it reports %s',
     async (status) => {
@@ -440,6 +597,7 @@ describe('GamePage — while the backend is down', () => {
   );
 
   it('retries the session check from error on the backoff schedule, and restarts the schedule after ready', async () => {
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.999999);
     const retry = jest.fn();
     mockReconnect = {
       status: 'error',
@@ -461,6 +619,7 @@ describe('GamePage — while the backend is down', () => {
       }
     };
 
+    await _advanceTime(0);
     await _advanceTime(999);
     expect(retry).not.toHaveBeenCalled();
     await _advanceTime(1);
@@ -481,6 +640,7 @@ describe('GamePage — while the backend is down', () => {
     expect(retry).toHaveBeenCalledTimes(2);
     await _advanceTime(1);
     expect(retry).toHaveBeenCalledTimes(3);
+    random.mockRestore();
   });
 });
 
@@ -499,14 +659,21 @@ describe('GamePage — lobby redirect for waiting/starting rooms', () => {
     });
   });
 
-  it('redirects to /room/<CODE> when room.status is "starting"', async () => {
-    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('starting') });
-
-    render(<GamePage params={makeParams('ABC123')} />);
-
-    await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/room/ABC123');
-    });
+  it.each(['waiting', 'in_progress'] as const)('follows the saved %s status after an interrupted opening', async status => {
+    jest.useFakeTimers();
+    try {
+      mockGetRoomByCode.mockResolvedValueOnce({ room: buildRoom('starting') })
+        .mockResolvedValueOnce({ room: buildRoom(status) });
+      render(<GamePage params={makeParams('ABC123')} />);
+      await _advanceTime(0);
+      expect(mockReplace).not.toHaveBeenCalled();
+      await _advanceTime(1000);
+      if (status === 'waiting') expect(mockReplace).toHaveBeenCalledWith('/room/ABC123');
+      else expect(screen.getByTestId('game-view')).toBeTruthy();
+    } finally {
+      cleanup();
+      jest.useRealTimers();
+    }
   });
 });
 
@@ -593,7 +760,7 @@ describe('GamePage — completed room', () => {
     });
     expect(await screen.findByRole('heading', {name: /team 1 wins/i})).toBeTruthy();
     await waitFor(() => {
-      expect(mockGetGameSummary).toHaveBeenCalledWith('ABC123');
+      expect(mockGetGameSummary).toHaveBeenCalledWith('ABC123', expect.any(Function));
     });
   });
 
@@ -653,6 +820,115 @@ describe('GamePage — in_progress game view', () => {
     });
   });
 
+  it.each(['hangup', 'bot takeover'])('joins from the opted-in score header and releases voice on %s', async end => {
+    mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'account', isGuest: false, displayName: 'Me', errorMessage: null, retry: jest.fn() };
+    const microphone = Object.assign(new EventTarget(), { stop: jest.fn() });
+    const getUserMedia = jest.fn().mockResolvedValue({ getAudioTracks: () => [microphone], getTracks: () => [microphone] });
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    const me = { ...makePlayer('me', 'Me', 1, 0), isGuest: false };
+    const other = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
+    const init = makeGameInit('me', [me, other]);
+    const local = { user_id: 'me', session_id: 'call-me', local: true, tracks: { audio: { state: 'playable' } } };
+    const listeners = new Map<string, () => void>();
+    const call = {
+      participants: () => ({ local }),
+      on: (event: string, callback: () => void) => listeners.set(event, callback),
+      setLocalAudio: (on: boolean) => {
+        local.tracks.audio.state = on ? 'playable' : 'off';
+        listeners.get('participant-updated')?.();
+      },
+      join: jest.fn().mockResolvedValue(undefined),
+      destroy: jest.fn().mockResolvedValue(undefined),
+    };
+    mockJoinRoomVoice.mockResolvedValue({ roomUrl: 'test', meetingToken: 'test' });
+    mockCreateVoiceCall.mockReturnValue(call);
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => { openWs(); sendWsMessage(init); });
+    const header = within(screen.getByRole('banner'));
+    expect(header.queryByRole('button', { name: /join voice/i })).toBeNull();
+    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }));
+    const join = header.getByRole('button', { name: 'Join voice with microphone on' });
+    expect(await header.findByRole('meter')).toHaveClass('text-emerald-400');
+    expect(join).toHaveAccessibleDescription('56 min of 60 min left this month');
+    expect(header.getByTestId('game-menu-toggle')).toHaveAttribute('aria-expanded', 'false');
+    expect(mockJoinRoomVoice).not.toHaveBeenCalled();
+    expect(getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(join);
+    const mute = await header.findByRole('button', { name: 'Mute microphone' });
+    expect(header.getByRole('button', { name: 'Leave voice' })).toHaveAccessibleDescription('56 min of 60 min left this month');
+    expect(mute).not.toHaveAttribute('aria-describedby');
+    expect(screen.getByTestId('voice-audio-layer')).toBeInTheDocument();
+    expect(screen.getByTestId('voice-seat-indicators')).toBeVisible();
+    fireEvent.click(mute);
+    fireEvent.click(header.getByRole('button', { name: 'Unmute microphone' }));
+    expect(header.getByRole('button', { name: 'Mute microphone' })).toBeVisible();
+    if (end === 'hangup') {
+      fireEvent.click(header.getByRole('button', { name: 'Leave voice' }));
+      await header.findByRole('button', { name: 'Join voice with microphone on' });
+    } else {
+      await act(async () => sendWsMessage({ type: 'game_players', players: [me, { ...other, isBot: true }] }));
+      expect(header.queryByRole('button', { name: /join voice|leave voice|mute microphone/i })).toBeNull();
+    }
+    expect(call.destroy).toHaveBeenCalledTimes(1);
+    expect(microphone.stop).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('voice-audio-layer')).toBeNull();
+  });
+
+  it('lets an eligible guest keep playing or start Google sign-in for voice', async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    mockSignInWithOAuth.mockResolvedValue({ error: null });
+    mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'guest', isGuest: true, displayName: 'Me', errorMessage: null, retry: jest.fn() };
+    const guest = makePlayer('me', 'Me', 1, 0);
+    const member = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
+    const secondMember = { ...makePlayer('another', 'Lin', 1, 2), isGuest: false };
+    const init = makeGameInit('me', [guest, member]);
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => { openWs(); sendWsMessage(init); });
+    expect(screen.queryByRole('button', { name: 'Sign in for voice' })).toBeNull();
+    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }));
+    expect(screen.queryByRole('button', { name: 'Sign in for voice' })).toBeNull();
+    act(() => sendWsMessage({ type: 'game_players', players: [guest, member, secondMember] }));
+    const signIn = screen.getByRole('button', { name: 'Sign in for voice' });
+    fireEvent.click(signIn);
+    const dialog = screen.getByRole('dialog', { name: 'Voice chat' });
+    expect(dialog).toHaveAccessibleDescription(/Signing in leaves this game/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep playing' }));
+    expect(dialog).not.toBeVisible();
+    expect(mockSignInWithOAuth).not.toHaveBeenCalled();
+    fireEvent.click(signIn);
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in with Google' })));
+    expect(mockSignInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: new URL('/auth/callback', window.location.origin).href },
+    });
+    expect(screen.queryByRole('button', { name: /join voice/i })).toBeNull();
+    expect(mockJoinRoomVoice).not.toHaveBeenCalled();
+  });
+
+  it('opens browser sign-in for an Android guest at a voice table', async () => {
+    const env = jest.replaceProperty(process, 'env', { ...process.env, NEXT_PUBLIC_BUILD_TARGET: 'android' });
+    try {
+      mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'guest', isGuest: true, displayName: 'Me', errorMessage: null, retry: jest.fn() };
+      const init = makeGameInit('me', [
+        makePlayer('me', 'Me', 1, 0),
+        { ...makePlayer('other', 'Ada', 2, 1), isGuest: false },
+        { ...makePlayer('another', 'Lin', 1, 2), isGuest: false },
+      ]);
+      render(<GamePage params={makeParams('ABC123')} />);
+      await screen.findByTestId('game-view');
+      act(() => { openWs(); sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }); });
+      const link = screen.getByRole('link', { name: 'Sign in for voice' });
+      expect(new URL(link.getAttribute('href')!).pathname).toBe('/settings');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull();
+    } finally {
+      env.restore();
+    }
+  });
+
   it.each([1, 2] as const)('shows team %i first for a player on that team', async (teamId) => {
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
@@ -665,6 +941,47 @@ describe('GamePage — in_progress game view', () => {
     expect([...score.querySelectorAll('strong')].map((el) => el.textContent)).toEqual(
       teamId === 1 ? ['2', '1'] : ['1', '2'],
     );
+  });
+
+  it('keeps the in-game error when a seated player misses the rematch', async () => {
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => {
+      openWs();
+      sendWsMessage(makeGameInit('me', [makePlayer('me', 'Me', 1, 0)]));
+      sendWsMessage({ type: 'rematch_starting', roomCode: 'ABC123' });
+      sendWsMessage({ type: 'closing', code: 4003, reason: 'Player not in game' });
+    });
+    expect(screen.queryByTestId('game-already-started')).toBeNull();
+    expect(screen.getByTestId('ws-error-banner')).toBeVisible();
+  });
+
+  it('lets a player cancel, then abandon from the menu and go home after confirmation', async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    render(<GamePage params={makeParams('ABC123')} />);
+    const menu = await screen.findByTestId('game-menu-toggle');
+    act(() => {
+      openWs();
+      sendWsMessage(makeGameInit('me', [makePlayer('me', 'Me', 1, 0)]));
+    });
+    const send = jest.spyOn(lastMockWsInstance!, 'send');
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon game' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Abandon this game?' });
+    expect(dialog).toHaveAccessibleDescription('You can’t return to this game.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep playing' }));
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(menu);
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon game' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Abandon game' });
+    fireEvent.click(confirm);
+    expect(send).toHaveBeenCalledWith(JSON.stringify({ type: 'abandon_game' }));
+    expect(confirm).toBeDisabled();
+    expect(mockReplace).not.toHaveBeenCalled();
+    act(() => sendWsMessage({ type: 'closing', code: 4014, reason: 'You abandoned this game' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
+    expect(localStorage.getItem('literati_room_ABC123')).toBeNull();
   });
 
   it('opens game controls from the header and closes them with Escape', async () => {
@@ -680,7 +997,11 @@ describe('GamePage — in_progress game view', () => {
     });
     expect(screen.queryByText('Connected')).toBeNull();
     expect(screen.queryByTestId('ws-status-indicator')).toBeNull();
-    expect(screen.getByTestId('bot-speed-slider')).toBeVisible();
+    const slider = screen.getByTestId('bot-speed-slider');
+    expect(slider).toBeVisible();
+    expect(slider).toHaveAttribute('min', '6000');
+    expect(slider).toHaveAttribute('max', '10000');
+    expect(slider).toHaveValue('6000');
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByTestId('bot-speed-slider')).toBeNull();
     expect(button).toHaveFocus();
@@ -816,7 +1137,7 @@ describe('GamePage — in_progress game view', () => {
     });
   });
 
-  it.each([3000, 5000, 12000])('keeps the last ask in the ribbon after the denial clears at bot speed %i ms', async delay => {
+  it.each([6000, 8000, 10000])('keeps the last ask in the ribbon after the denial clears at bot speed %i ms', async delay => {
     render(<GamePage params={makeParams('ABC123')} />);
     await waitFor(() => {
       expect(screen.getByTestId('game-view')).toBeTruthy();
@@ -856,7 +1177,7 @@ describe('GamePage — in_progress game view', () => {
 
       expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeTruthy();
       expect(screen.getByTestId('ask-speech-bubble-text').textContent).toBe(
-        'Carol, can I have the 5♥?',
+        'Carol, cue the 5♥, darling.',
       );
       const banner = screen.getByTestId('last-move-display');
       expect(banner.textContent).toBe('Me asked Carol for 5♥ - ?');
@@ -870,13 +1191,14 @@ describe('GamePage — in_progress game view', () => {
       expect(recipient).toContainElement(screen.getByTestId('asked-ring'));
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
 
-      await _advanceTime(delay === 3000 ? 1000 : 1400);
+      const checkMs = Math.round(delay / 3);
+      await _advanceTime(checkMs);
       await _advanceTime(1);
       expect(screen.getByTestId('denied-speech-bubble-text')).toHaveTextContent(/\S/);
       expect(fan).toHaveTextContent('No');
       expect(banner).toHaveTextContent('Me asked Carol for 5♥ — denied');
       expect(banner.querySelector('[data-ask-result="denied"]')).toBeInTheDocument();
-      expect(playAskFail).toHaveBeenCalledTimes(1);
+      expect(playAskFail).not.toHaveBeenCalled();
       expect(screen.queryByTestId('ask-speech-bubble-overlay')).toBeNull();
 
       await _advanceTime(410);
@@ -890,8 +1212,7 @@ describe('GamePage — in_progress game view', () => {
         ...init.gameState, currentTurnPlayerId: 'p4', lastMove: 'Me asked Carol for 5♥ — denied',
       } }));
       const denialMs = Number.parseFloat(centerCard.style.getPropertyValue('--denial-ms'));
-      const checkMs = delay === 3000 ? 1000 : 1400;
-      const replyMs = delay === 3000 ? 150 : 400;
+      const replyMs = 400;
       expect(checkMs + replyMs + denialMs - 440).toBe(delay - 1000);
       await _advanceTime(denialMs);
       expect(screen.queryByLabelText('Requested cards')).toBeNull();
@@ -946,7 +1267,7 @@ describe('GamePage — room code normalisation (deep-link)', () => {
     render(<GamePage params={makeParams('def456')} />);
 
     await waitFor(() => {
-      expect(mockGetRoomByCode).toHaveBeenCalledWith('DEF456', expect.any(AbortSignal));
+      expect(mockGetRoomByCode).toHaveBeenCalledWith('DEF456', expect.any(AbortSignal), expect.any(Function));
     });
   });
 });
@@ -990,12 +1311,12 @@ function makePlayer(
   displayName: string,
   teamId: 1 | 2,
   seatIndex: number,
-  opts: { isBot?: boolean; cardCount?: number } = {}
+  opts: { isBot?: boolean; cardCount?: number; avatarId?: string } = {}
 ) {
   return {
     playerId,
     displayName,
-    avatarId: null,
+    avatarId: opts.avatarId ?? null,
     teamId,
     seatIndex,
     cardCount: opts.cardCount ?? 5,
@@ -1031,6 +1352,115 @@ function makeGameInit(
 }
 
 describe('queued ask animations', () => {
+  it('plays the queued opening deal once, even if the seat reconnects', async () => {
+    queueOpeningDeal({ code: 'ABC123', player_count: 6, card_removal_variant: 'remove_7s' });
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await waitFor(() => expect(lastMockWsInstance).not.toBeNull());
+    const init = makeGameInit('me', [makePlayer('me', 'Me', 1, 0), makePlayer('p2', 'Alice', 2, 1)]);
+    act(() => { openWs(); sendWsMessage(init); });
+    expect(playDealSound).toHaveBeenCalledTimes(1);
+    act(() => { sendWsMessage(init); });
+    expect(playDealSound).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['pt-BR', false], ['pt-BR', true, true],
+    ['fr', false], ['fr', true, true],
+    ['ja', true], ['ja', false],
+    ['es', true, true], ['es', false, true],
+    ['en', true], ['en', false],
+    ['en', true, true], ['en', false, true],
+    ['en', true, false, 'mango'],
+    ['en', false, true, 'mango'],
+  ] as const)('routes a single-card reply for a player in %s (success=%s, custom=%s, target=%s)', async (language, success, custom = false, target = 'elephant') => {
+    await i18n.changeLanguage(language);
+    mockReconnect = {
+      status: 'ready', sessionId: 'me', bearerToken: 'voice-player-' + success, isGuest: true,
+      displayName: 'Me', errorMessage: null, retry: jest.fn(),
+    };
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    const { unmount } = render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    const targetAvatar = target === 'mango' ? 'avatar-14' : 'avatar-6';
+    const init = makeGameInit('me', [
+      makePlayer('me', 'Me', 1, 0, { avatarId: 'avatar-10' }),
+      { ...makePlayer('p2', 'Alice', 2, 1, { avatarId: targetAvatar, isBot: !custom }),
+        ...(custom && { isGuest: false, customTaunts: {
+          given: [{ text: 'Enjoy the gift!', avatarId: targetAvatar, audioUrl: 'https://media.test/given.wav' }],
+          denied: [{ text: 'Ask the elephant later!', avatarId: targetAvatar, audioUrl: 'https://media.test/denied.wav' }],
+        } }),
+      },
+    ]);
+    act(() => {
+      openWs();
+      sendWsMessage(init);
+    });
+    await screen.findByTestId('game-view');
+    const start = jest.fn();
+    jest.mocked(getTableAudioContext).mockReturnValue({
+      currentTime: 0,
+      decodeAudioData: async () => ({ duration: 0.1 }),
+      createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
+      createBufferSource: () => ({
+        onended: null as (() => void) | null,
+        start() { start(); this.onended?.(); },
+        connect() {}, disconnect() {}, stop() {},
+      }),
+    } as unknown as AudioContext);
+    jest.useFakeTimers();
+    try {
+      act(() => sendWsMessage({
+        type: 'ask_result', voiceEventId: custom && language === 'en' ? 'turn-j' : (success ? 'test-move' : 'test-move1'), serverTime: Date.now(),
+        askerId: 'me', targetId: 'p2', cardId: '5_h', success,
+        newTurnPlayerId: success ? 'me' : 'p2', lastMove: '5',
+      }));
+      await _advanceTime(20);
+      expect(screen.getByTestId('ask-speech-bubble-overlay')).toBeInTheDocument();
+      const askFolder = language === 'en' && (success || custom) ? 'ask-1' : 'ask';
+      expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/gecko/${askFolder}/5_h.mp3`);
+      if (language === 'en' && success) expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('Alice, pass the 5♥ up here?');
+      if (language === 'pt-BR') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent(/será que você tem o cinco de copas\?/i);
+      if (language === 'fr') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('Alice, tu peux me passer le cinq de cœur ?');
+      if (language === 'es') expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('¿tienes el cinco de corazones en la mano?');
+      expect(start).toHaveBeenCalledTimes(1);
+      await _advanceTime(2000);
+      await _advanceTime(1);
+      expect(screen.getByTestId((success ? 'given' : 'denied') + '-speech-bubble-overlay')).toBeInTheDocument();
+      const kind = success ? 'given' : 'denied';
+      const text = screen.getByTestId(kind + '-speech-bubble-text').textContent!;
+      if (custom && language === 'en') {
+        expect(text).toBe(success ? 'Enjoy the gift!' : 'Ask the elephant later!');
+        expect(mockFetch).toHaveBeenCalledWith(`https://media.test/${kind}.wav`);
+        act(() => sendWsMessage({ type: 'game_players', players: init.players.map(player => ({ ...player })) }));
+        await _advanceTime(1);
+        expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
+        expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
+      } else if (target === 'mango' && language === 'en') {
+        const folder = success ? 'given' : 'deny';
+        const entry = Object.entries(mangoCaptions).find(([key, caption]) => key.startsWith(`mango/${folder}/`) && caption === text);
+        expect(entry).toBeDefined();
+        expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/en/${entry![0]}.mp3`);
+      } else if (target === 'mango') {
+        expect(Array.from({ length: 9 }, (_, index) => i18n.t(`asks.reactions.${kind}_lines${index}`))).toContain(text);
+      } else {
+        const lines = { en: avatarReplies, ja: japaneseReplies, es: spanishReplies, fr: frenchVoices.cast, 'pt-BR': portugueseVoices }[language];
+        const index = lines.elephant[kind].indexOf(text);
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(mockFetch).toHaveBeenCalledWith(`/sounds/table/${language}/elephant/${success ? 'given' : 'deny'}/${kind}_lines${index}.mp3`);
+      }
+      expect(start).toHaveBeenCalledTimes(target === 'mango' && language !== 'en' ? 1 : 2);
+      expect(mockFetch.mock.calls.some(([url]) => String(url).includes('/table-voice'))).toBe(false);
+      expect(playAskSuccess).not.toHaveBeenCalled();
+      expect(playAskFail).not.toHaveBeenCalled();
+    } finally {
+      jest.mocked(getTableAudioContext).mockReturnValue(null);
+      unmount();
+      jest.useRealTimers();
+      await act(async () => { await i18n.changeLanguage('en'); });
+    }
+  });
+
   it.each([false, true])('unlocks Maya’s hand with her badge after a denial (rejoined: %s)', async rejoined => {
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);
@@ -1065,7 +1495,7 @@ describe('queued ask animations', () => {
     expect(screen.getByTestId('inline-ask-tray')).toBeVisible();
   });
 
-  it.each(['player', 'spectator'])('clears a denial as soon as the next human ask reaches the %s', async viewer => {
+  it('clears a denial as soon as the next human ask reaches the player', async () => {
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
@@ -1074,10 +1504,10 @@ describe('queued ask animations', () => {
     const init = makeGameInit(me, roster);
     act(() => {
       openWs();
-      sendWsMessage({ ...init, type: viewer === 'player' ? 'game_init' : 'spectator_init', hands: {},
-        gameState: { ...init.gameState, botDelayMs: 3000 } });
+      sendWsMessage({ ...init, type: 'game_init', hands: {},
+        gameState: { ...init.gameState, botDelayMs: 6000 } });
     });
-    await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
+    await screen.findByTestId('game-view');
     const ask = (askerId: string, targetId: string, cardId: string, success: boolean) => act(() =>
       sendWsMessage({ type: 'ask_result', askerId, targetId, cardId, success,
         newTurnPlayerId: success ? askerId : targetId, lastMove: cardId }));
@@ -1086,26 +1516,31 @@ describe('queued ask animations', () => {
       ask(me, 'p2', '5_h', false);
       await _advanceTime(20);
       expect(screen.getByLabelText('Requested cards')).toHaveTextContent('5');
-      await _advanceTime(1200);
+      await _advanceTime(2400);
       expect(screen.getByTestId('ask-denied-card')).toHaveTextContent('5');
       ask('p2', me, '9_s', false);
       expect(screen.queryByTestId('ask-denied-card')).toBeNull();
       await _advanceTime(20);
       expect(screen.getByLabelText('Requested cards')).toHaveTextContent('9');
-      await _advanceTime(1000);
+      await _advanceTime(2000);
       await _advanceTime(1);
       expect(screen.getByTestId('denied-speech-bubble-overlay')).toBeInTheDocument();
       ask(me, 'p2', '8_s', true);
       expect(screen.queryByTestId('denied-speech-bubble-overlay')).toBeNull();
-      await _advanceTime(2020);
+      await _advanceTime(5020);
       expect(screen.getByTestId('card-flight-card')).toBeInTheDocument();
     } finally {
       jest.useRealTimers();
     }
   });
 
-  it.each([['player', true], ['player', false], ['spectator', true], ['spectator', false]] as const)(
-    'plays a five-card ask for a %s with final success %s', async (viewer, allGiven) => {
+  it.each([
+    ['en', true], ['en', false],
+    ['ja', false],
+    ['fr', false],
+    ['pt-BR', false],
+  ] as const)('plays a five-card ask for a player in %s with final success %s', async (language, allGiven) => {
+    await i18n.changeLanguage(language);
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
@@ -1122,10 +1557,10 @@ describe('queued ask animations', () => {
     const finalTurn = allGiven ? bot : me;
     act(() => {
       openWs();
-      sendWsMessage({ ...init, type: viewer === 'player' ? 'game_init' : 'spectator_init',
+      sendWsMessage({ ...init, type: 'game_init',
         myHand: [...batchCardIds.slice(0, allGiven ? 5 : 4), '9_s'], hands: {}, gameState: state });
     });
-    await screen.findByTestId(viewer === 'player' ? 'game-view' : 'spectator-view');
+    await screen.findByTestId('game-view');
     jest.useFakeTimers();
     try {
       act(() => {
@@ -1137,33 +1572,32 @@ describe('queued ask animations', () => {
         sendWsMessage({ type: 'hand_update', hand: ['9_s'] });
         sendWsMessage({ type: 'game_state', state: { ...state, currentTurnPlayerId: finalTurn, askHandoffFrom: bot } });
       });
-      if (viewer === 'player') {
-        expect(screen.getByTestId('card-wrapper-9_s')).toBeInTheDocument();
-        expect(screen.queryByTestId('card-wrapper-3_h')).toBeNull();
-      }
+      expect(screen.getByTestId('card-wrapper-9_s')).toBeInTheDocument();
+      expect(screen.queryByTestId('card-wrapper-3_h')).toBeNull();
       const expectRank = (overlay: string, rank: string) =>
         expect(screen.getByTestId(overlay).querySelector('[data-rank]')).toHaveAttribute('data-rank', rank);
       await _advanceTime(20);
-      const leaves = () => screen.getByLabelText('Requested cards').querySelectorAll('.asked-card-leaf');
+      const requestedCards = i18n.t('asks.AskedCardFan.requestedCards');
+      const leaves = () => screen.getByLabelText(requestedCards).querySelectorAll('.asked-card-leaf');
       expect(leaves()).toHaveLength(5);
-      const askedSeat = screen.getByLabelText(/being asked/);
+      const askedSeat = screen.getByLabelText(i18n.t('game.seat.status.beingAsked'), { exact: false });
       expect(askedSeat).toHaveAttribute('data-player-id', me);
       expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', bot);
       for (const [index, rank] of ['A', '2', '3', '4', '5'].entries()) {
         expect(askedSeat).toHaveClass('asked-seat');
-        await _advanceTime(index === 0 ? 4000 : 450);
+        await _advanceTime(index === 0 ? 5000 : 450);
         if (allGiven || index < 4) {
           expectRank('card-flight-card', rank);
           expect(leaves()).toHaveLength(4 - index);
           await _advanceTime(2000);
         } else {
           expectRank('ask-denied-card', rank);
-          expect(screen.getByLabelText('Requested cards')).toHaveTextContent('No');
+          expect(screen.getByLabelText(requestedCards)).toHaveTextContent(i18n.t('asks.AskedCardFan.no'));
           await _advanceTime(1800);
         }
         await _advanceTime(20);
       }
-      expect(screen.queryByLabelText('Requested cards')).toBeNull();
+      expect(screen.queryByLabelText(requestedCards)).toBeNull();
       expect(screen.queryByTestId('card-flight-card')).toBeNull();
       expect(screen.queryByTestId('ask-denied-animation')).toBeNull();
       expect(document.querySelector('.asked-seat')).toBe(allGiven ? null : askedSeat);
@@ -1171,8 +1605,11 @@ describe('queued ask animations', () => {
       act(() => sendWsMessage({ type: 'game_state', state: { ...state, currentTurnPlayerId: finalTurn } }));
       expect(document.querySelector('.asked-seat')).toBeNull();
       expect(document.querySelector('[data-active-turn]')).toHaveAttribute('data-player-id', finalTurn);
+      expect(playAskSuccess).toHaveBeenCalledTimes(allGiven ? 5 : 4);
+      expect(playAskFail).toHaveBeenCalledTimes(allGiven ? 0 : 1);
     } finally {
       jest.useRealTimers();
+      await act(async () => { await i18n.changeLanguage('en'); });
     }
   });
 });
@@ -1270,15 +1707,15 @@ describe('GamePage — game controls always available', () => {
         .find((seat) => seat.getAttribute('data-player-id') === MY_PLAYER_ID);
       expect(mySeat).toBeTruthy();
       expect(mySeat).toHaveAttribute('aria-disabled', 'true');
-      expect(within(mySeat!).getByRole('img', { name: 'A of Spades' })).toBeInTheDocument();
+      expect(within(mySeat!).getByRole('img', { name: 'A♠ is fixed in your hand' })).toBeInTheDocument();
       expect(within(mySeat!).queryByTestId('declare-draggable-card')).toBeNull();
-      expect(within(tray).queryByRole('img', { name: 'A of Spades' })).toBeNull();
+      expect(within(tray).getByRole('img', { name: 'A♠ is fixed in your hand' })).toBeInTheDocument();
 
       const cards = within(tray).getAllByTestId('declare-draggable-card');
       fireEvent.click(cards[0]);
-      fireEvent.click(mySeat!);
-
       expect(within(tray).getByText(/1\/6 assigned/)).toBeTruthy();
+      fireEvent.click(mySeat!);
+      expect(tray).not.toBeInTheDocument();
     });
 
     it('keeps the declare tray open when assigning a card to a teammate seat', async () => {
@@ -1291,6 +1728,7 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
+      const send = jest.spyOn(lastMockWsInstance!, 'send');
       fireEvent.click(screen.getByTestId('toggle-declare'));
 
       fireEvent.click(screen.getByRole('button', { name: 'Low Spades' }));
@@ -1307,13 +1745,33 @@ describe('GamePage — game controls always available', () => {
       expect(screen.getByTestId('inline-declare-tray')).toBeTruthy();
       expect(screen.getByText(/2\/6 assigned/)).toBeTruthy();
       const assigned = within(teammateSeat!).getByRole('button', { name: /Unassign 2♠/ });
-      expect(within(tray).queryByRole('img', { name: '2 of Spades' })).toBeNull();
-      fireEvent.click(assigned);
+      const slot = cards[0].parentElement;
+      expect(slot).toHaveAttribute('data-owner', 'p2');
+      fireEvent.click(cards[0]);
+      const secondSeat = screen.getAllByTestId('declare-drop-seat').find(seat => seat.getAttribute('data-player-id') === 'p3')!;
+      fireEvent.click(secondSeat);
+      expect(slot).toHaveAttribute('data-owner', 'p3');
+      expect(assigned).not.toBeInTheDocument();
+      fireEvent.click(within(secondSeat).getByRole('button', { name: /Unassign 2♠/ }));
       expect(within(tray).getByRole('img', { name: '2 of Spades' })).toBeInTheDocument();
       expect(within(tray).getByText(/1\/6 assigned/)).toBeInTheDocument();
+      expect(send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual([
+        { type: 'declare_selecting', halfSuitId: 'low_s' },
+      ]);
+      for (const card of cards) {
+        fireEvent.click(card);
+        fireEvent.click(teammateSeat!);
+      }
+      fireEvent.click(within(tray).getByTestId('inline-declare-confirm'));
+      expect(send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual([
+        { type: 'declare_selecting', halfSuitId: 'low_s' },
+        { type: 'declare_suit', halfSuitId: 'low_s', assignment: {
+          '1_s': MY_PLAYER_ID, '2_s': 'p2', '3_s': 'p2', '4_s': 'p2', '5_s': 'p2', '6_s': 'p2',
+        } },
+      ]);
     });
 
-    it('dismisses the declare tray when the player clicks outside it', async () => {
+    it('keeps hints usable and cancels the declaration on an outside tap', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
@@ -1323,6 +1781,7 @@ describe('GamePage — game controls always available', () => {
         expect(screen.getByTestId('ask-declare-toggle')).toBeTruthy();
       });
 
+      const send = jest.spyOn(lastMockWsInstance!, 'send');
       fireEvent.click(screen.getByTestId('toggle-declare'));
 
       expect(screen.queryByRole('button', { name: 'Hints' })).toBeNull();
@@ -1332,14 +1791,18 @@ describe('GamePage — game controls always available', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Hints' }));
       expect(screen.getByRole('region', { name: 'Memory hints' })).toHaveTextContent('Low Spades');
+      fireEvent.pointerDown(document.body);
       fireEvent.click(document.body);
-      expect(screen.queryByRole('button', { name: 'Hints' })).toBeNull();
       expect(screen.queryByRole('region', { name: 'Memory hints' })).toBeNull();
 
       await waitFor(() => {
         expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
       });
 
+      expect(send.mock.calls.map(([frame]) => JSON.parse(frame))).toEqual([
+        { type: 'declare_selecting', halfSuitId: 'low_s' },
+        { type: 'declare_selecting' },
+      ]);
       const askBtn = screen.getByTestId('toggle-ask') as HTMLButtonElement;
       expect(askBtn.getAttribute('aria-checked')).toBe('true');
     });
@@ -1472,7 +1935,7 @@ describe('GamePage — game controls always available', () => {
           lastMove: '',
         }));
 
-        await _advanceTime(4020);
+        await _advanceTime(5020);
         await _advanceTime(2000);
         await _advanceTime(1450);
         await waitFor(() => {
@@ -1542,7 +2005,7 @@ describe('GamePage — game controls always available', () => {
       }
     });
 
-    it('shows narrated reasoning copy for bot asks while keeping the actual ask at the end', async () => {
+    it('shows only the card question when a bot ask includes its reasoning', async () => {
       const playersWithBot = [
         makePlayer(MY_PLAYER_ID, 'Me', 1, 0),
         makePlayer('p2', 'Alice', 1, 2),
@@ -1577,19 +2040,18 @@ describe('GamePage — game controls always available', () => {
         });
 
         const bubbleText = screen.getByTestId('ask-speech-bubble-text').textContent ?? '';
-        expect(bubbleText).toMatch(
-          /^(Locking in|Pretty sure)\. Me, can I have the A♥\?$/,
-        );
+        expect(bubbleText).toBe('Me, may I take your A♥?');
       } finally {
         jest.useRealTimers();
       }
     });
 
-    it('aggregates consecutive ask results into one top-banner message for all clients', async () => {
+    it.each([false, true])('aggregates consecutive asks in the banner (progressive bot batch: %s)', async (botBatch) => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
-      act(() => sendWsMessage(makeGameInit(MY_PLAYER_ID, players6)));
+      const roster = players6.map(player => player.playerId === 'p4' ? { ...player, isBot: botBatch } : player);
+      act(() => sendWsMessage(makeGameInit(MY_PLAYER_ID, roster)));
 
       jest.useFakeTimers();
       try {
@@ -1598,12 +2060,16 @@ describe('GamePage — game controls always available', () => {
           askerId: 'p4',
           targetId: 'player-me',
           cardId: '10_c',
+          ...(botBatch && { animation: { checkMs: 2000, replyMs: 3000, motionMs: 2000 } }),
           success: true,
           newTurnPlayerId: 'p4',
           lastMove: 'Carol asked Me for 10♣ — got it',
         }));
 
-        await _advanceTime(1460);
+        await _advanceTime(20);
+        expect(screen.getByTestId('ask-speech-bubble-text')).toHaveTextContent('10♣');
+        expect(screen.getByTestId('ask-speech-bubble-text')).not.toHaveTextContent('J♣');
+        await _advanceTime(2000);
         await waitFor(() => {
           expect(screen.getByTestId('last-move-display').textContent).toContain(
             'Carol asked Me for 10♣ — got it',
@@ -1615,12 +2081,13 @@ describe('GamePage — game controls always available', () => {
           askerId: 'p4',
           targetId: 'player-me',
           cardId: '11_c',
+          ...(botBatch && { batchCardIds: ['10_c', '11_c'], animation: { checkMs: 0, replyMs: 400, motionMs: 1750 } }),
           success: false,
           newTurnPlayerId: 'player-me',
           lastMove: 'Carol asked Me for J♣ — denied',
         }));
 
-        await _advanceTime(4020);
+        await _advanceTime(5020);
         await _advanceTime(2000);
         await _advanceTime(1450);
         await waitFor(() => {
@@ -1655,7 +2122,7 @@ describe('GamePage — game controls always available', () => {
         await _advanceTime(20);
         expect(screen.getByTestId('last-move-display').textContent).toBe('Carol asked Me for 10♣, J♣, and Q♣ - ?');
         expect(playAskSuccess).not.toHaveBeenCalled();
-        await _advanceTime(1460);
+        await _advanceTime(2020);
         expect(playAskSuccess).toHaveBeenCalledTimes(1);
         await waitFor(() => {
           expect(screen.getByTestId('last-move-display').textContent).toContain(
@@ -1693,10 +2160,7 @@ describe('GamePage — game controls always available', () => {
       expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
     });
 
-    it('game controls are never disabled due to matchmaking state', async () => {
-      // This verifies that no matchmaking-related import/state is gating the
-      // controls. The game page should not import useMatchmakingSocket or
-      // reference any matchmaking status.
+    it('enables declarations for a seated player on their turn', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
       act(() => openWs());
@@ -1780,12 +2244,12 @@ describe('GamePage — game controls always available', () => {
       });
     });
 
-    it('shows game controls immediately after game_init (no matchmaking delay)', async () => {
+    it('shows game controls immediately after game_init', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
 
       // Before WS open: player-hand-area shows connecting status
-      expect(screen.getByTestId('spectator-status')).toBeTruthy();
+      expect(screen.getByTestId('seat-status')).toBeTruthy();
 
       // After WS open but before game_init: still connecting
       act(() => openWs());
@@ -1801,9 +2265,16 @@ describe('GamePage — game controls always available', () => {
     });
   });
 
-  describe('connecting/spectator state distinction', () => {
+  describe('connecting before seat initialization', () => {
     beforeEach(() => {
       mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    });
+
+    it('rejects a retired spectator link without opening the room', async () => {
+      mockSpectatorToken = 'old-token';
+      render(<GamePage params={makeParams('ABC123')} />);
+      expect(await screen.findByText('404')).toBeInTheDocument();
+      expect(mockGetRoomByCode).not.toHaveBeenCalled();
     });
 
     it('shows "Connecting to game…" when WS is open but game_init not yet received', async () => {
@@ -1815,48 +2286,11 @@ describe('GamePage — game controls always available', () => {
 
       await waitFor(() => {
         // Should show "Connecting to game…" not "Watching as spectator"
-        expect(screen.getByTestId('spectator-status').textContent).toContain('Connecting to game');
+        expect(screen.getByTestId('seat-status').textContent).toContain('Connecting to game');
       });
       expect(screen.queryByText('Watching as spectator')).toBeNull();
     });
 
-    it('shows SpectatorView with spectator banner once spectator_init is received', async () => {
-      render(<GamePage params={makeParams('ABC123')} />);
-      await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
-      act(() => openWs());
-
-      // Send spectator_init (no myPlayerId set)
-      act(() => sendWsMessage({
-        type: 'spectator_init',
-        players: [
-          makePlayer('p1', 'Player1', 1, 0),
-          makePlayer('p2', 'Player2', 1, 2),
-          makePlayer('p3', 'Player3', 1, 4),
-          makePlayer('p4', 'Player4', 2, 1),
-          makePlayer('p5', 'Player5', 2, 3),
-          makePlayer('p6', 'Player6', 2, 5),
-        ],
-        gameState: {
-          status: 'active',
-          currentTurnPlayerId: 'p1',
-          scores: { team1: 0, team2: 0 },
-          lastMove: null,
-          winner: null,
-          tiebreakerWinner: null,
-          declaredSuits: [],
-        },
-        variant: 'remove_7s',
-        playerCount: 6,
-      }));
-
-      // After spectator_init, the page switches from game-view to spectator-view
-      await waitFor(() => {
-        expect(screen.getByTestId('spectator-view')).toBeTruthy();
-        expect(screen.getByTestId('spectator-banner')).toBeTruthy();
-      });
-      // The regular game view should no longer be shown
-      expect(screen.queryByTestId('game-view')).toBeNull();
-    });
   });
 });
 
@@ -1898,6 +2332,19 @@ describe('GamePage — declaration outcome broadcast', () => {
 
   beforeEach(() => {
     mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+  });
+
+  it('shows only the declarer until the declaration is submitted or cancelled', async () => {
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => {
+      openWs();
+      sendWsMessage({ ...makeGameInit(MY_PLAYER_ID, players6), gameState: makeGameState({ currentTurnPlayerId: 'p2' }) });
+      sendWsMessage({ type: 'declaration_activity', declarerId: 'p2', active: true });
+    });
+    expect(screen.getByTestId('declaration-progress-banner')).toHaveTextContent(/^Alice is declaring$/);
+    act(() => sendWsMessage({ type: 'declaration_activity', declarerId: 'p2', active: false }));
+    expect(screen.queryByTestId('declaration-progress-banner')).toBeNull();
   });
 
   it('1. declaration_result triggers lastMove display (correct declaration)', async () => {
@@ -1975,14 +2422,14 @@ describe('GamePage — declaration outcome broadcast', () => {
   });
 
   it.each([
-    ['player', true], ['player', false], ['spectator', true], ['spectator', false],
-  ] as const)('shows the final declaration to a %s for seven seconds (correct=%s)', async (viewer, correct) => {
+    [true], [false],
+  ] as const)('shows the final declaration to a player for seven seconds (correct=%s)', async (correct) => {
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
     act(() => {
       openWs();
       const init = makeGameInit(MY_PLAYER_ID, players6);
-      sendWsMessage(viewer === 'player' ? init : { ...init, type: 'spectator_init', hands: {} });
+      sendWsMessage(init);
     });
 
     const holders = { '1_c': MY_PLAYER_ID, '2_c': MY_PLAYER_ID, '3_c': 'p2', '4_c': 'p2', '5_c': 'p3', '6_c': 'p3' };
@@ -2007,9 +2454,16 @@ describe('GamePage — declaration outcome broadcast', () => {
         } });
       });
       const reveal = screen.getByRole('region', { name: 'Declared cards by actual holder' });
-      expect(within(reveal).getAllByRole('figure')).toHaveLength(6);
-      expect(screen.getByText(correct ? 'correct!' : 'incorrect!')).toBeInTheDocument();
-      if (!correct) expect(reveal.querySelector('s')).toHaveTextContent('Alice');
+      expect(reveal).toHaveTextContent(correct ? '6 of 6 correct' : '5 of 6 correct');
+      expect(within(reveal).getByRole('list')).toBeVisible();
+      if (correct) {
+        expect(within(reveal).queryByRole('table')).toBeNull();
+      } else {
+        const table = within(reveal).getByRole('table', { name: 'Missed cards' });
+        expect(within(table).getByRole('columnheader', { name: 'Alice declared' })).toBeVisible();
+        const cells = within(table).getAllByRole('cell');
+        expect(cells.map(cell => cell.textContent)).toEqual(['Alice', 'You']);
+      }
       expect(screen.queryByTestId('game-completed-view')).toBeNull();
       expect(screen.queryByTestId('ask-declare-toggle')).toBeNull();
 
@@ -2230,6 +2684,24 @@ describe('GamePage — rematch vote UI and room_dissolved', () => {
     });
   });
 
+  it('shows the duration and lets only the host start an approved rematch', async () => {
+    await setupCompletedGame();
+    const init = makeCompletedGameInit();
+    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, matchDurationMs: 612000 } }));
+    expect(screen.getByText('Match duration')).toBeVisible();
+    expect(screen.getByText('10m 12s')).toHaveAttribute('datetime', 'PT612S');
+    const start = () => screen.queryByRole('button', { name: 'Start Rematch' });
+    expect(start()).toBeNull();
+    const approved = { roundId: 'round', yesCount: 4, majorityReached: true };
+    act(() => sendWsMessage(makeVoteUpdate({ ...approved, hostPlayerId: 'p2' })));
+    expect(screen.getByText('Waiting for the host to start.')).toBeVisible();
+    expect(start()).toBeNull();
+    act(() => sendWsMessage(makeVoteUpdate({ ...approved, hostPlayerId: MY_PLAYER_ID })));
+    fireEvent.click(start()!);
+    expect(lastMockWsInstance!.send).toHaveBeenCalledWith(JSON.stringify({ type: 'rematch_initiate', roundId: 'round' }));
+    expect(screen.getByTestId('game-completed-view')).toBeVisible();
+  });
+
   it('2. Yes button sends rematch_vote with vote: true', async () => {
     const sentMessages: unknown[] = [];
     await setupCompletedGame();
@@ -2374,10 +2846,9 @@ describe('GamePage — while the game socket reconnects', () => {
       options: null,
       state: {
         wsStatus: 'connected',
+        stopCode: null,
         myPlayerId: MY_PLAYER_ID,
         myHand: HAND,
-        spectatorHands: {},
-        spectatorMoveHistory: [],
         askHistory: [],
         players: players6,
         gameState: activeState(MY_PLAYER_ID),
@@ -2405,7 +2876,6 @@ describe('GamePage — while the game socket reconnects', () => {
         error: null,
         sendAsk: jest.fn(),
         sendDeclare: jest.fn(),
-        sendDeclareProgress: jest.fn(),
         sendRematchVote: jest.fn(),
         sendRematchInitiate: jest.fn(),
         sendPartialSelection: jest.fn(),
@@ -2488,8 +2958,8 @@ describe('GamePage — while the game socket reconnects', () => {
     const fake = fakeGameSocket();
     const update = await renderWithFake(fake, 'game-view');
     const tray = openDeclareTray();
-    for (let i = 0; i < 5; i++) {
-      fireEvent.click(within(tray).getAllByTestId('declare-draggable-card')[0]);
+    for (const card of within(tray).getAllByTestId('declare-draggable-card')) {
+      fireEvent.click(card);
       fireEvent.click(
         screen.getAllByTestId('declare-drop-seat').find((s) => s.getAttribute('data-player-id') === 'p2')!,
       );
@@ -2669,6 +3139,27 @@ describe('GamePage — while the game socket reconnects', () => {
       jest.useRealTimers();
     });
 
+    it('keeps assignments past the replaced turn clock and skips empty teammates at the declaration deadline', async () => {
+      const fake = fakeGameSocket({
+        players: players6.map(player => player.playerId === 'p2' ? { ...player, cardCount: 0 } : player),
+      });
+      const update = await renderWithFake(fake, 'game-view');
+      const tray = openDeclareTray();
+      jest.useFakeTimers();
+      update({ turnTimer: turnTimerIn(1000) });
+      update({ declarationTimer: { type: 'declaration_timer', playerId: MY_PLAYER_ID, durationMs: 60_000, expiresAt: Date.now() + 2000 } });
+      fireEvent.click(within(tray).getByRole('button', { name: /2♠/ }));
+      fireEvent.click(teammateDropSeat('p3'));
+      act(() => jest.advanceTimersByTime(1100));
+      expect(tray).toBeInTheDocument();
+      expect(fake.state.sendDeclare).not.toHaveBeenCalled();
+      act(() => jest.advanceTimersByTime(1000));
+      expect(fake.state.sendDeclare).toHaveBeenCalledTimes(1);
+      expect(fake.state.sendDeclare).toHaveBeenCalledWith('low_s', {
+        '1_s': MY_PLAYER_ID, '2_s': 'p3', '3_s': 'p3', '4_s': 'p3', '5_s': 'p3', '6_s': 'p3',
+      });
+    });
+
     it('keeps the ask tray open when the old deadline passes during the drop', async () => {
       await dropPastTheDeadlineWithAskTrayOpen();
 
@@ -2695,13 +3186,13 @@ describe('GamePage — while the game socket reconnects', () => {
       openDeclareTray();
       update({ wsStatus: 'reconnecting' });
       jest.mocked(fake.state.sendDeclareSelecting).mockClear();
-      jest.mocked(fake.state.sendDeclareProgress).mockClear();
+      jest.mocked(fake.state.sendPartialSelection).mockClear();
 
       fireEvent.click(document.body);
 
       expect(screen.getByTestId('inline-declare-tray')).toBeTruthy();
       expect(fake.state.sendDeclareSelecting).not.toHaveBeenCalled();
-      expect(fake.state.sendDeclareProgress).not.toHaveBeenCalled();
+      expect(fake.state.sendPartialSelection).not.toHaveBeenCalled();
     });
 
     it('ignores a card toggle in an open ask tray and sends nothing', async () => {
@@ -2723,13 +3214,13 @@ describe('GamePage — while the game socket reconnects', () => {
       const update = await renderWithFake(fake, 'game-view');
       const tray = openDeclareTray();
       update({ wsStatus: 'reconnecting' });
-      jest.mocked(fake.state.sendDeclareProgress).mockClear();
+      jest.mocked(fake.state.sendPartialSelection).mockClear();
 
       fireEvent.click(within(tray).getAllByTestId('declare-draggable-card')[0]);
       fireEvent.click(teammateDropSeat('p2'));
 
       expect(within(tray).getByText(/1\/6 assigned/)).toBeTruthy();
-      expect(fake.state.sendDeclareProgress).not.toHaveBeenCalled();
+      expect(fake.state.sendPartialSelection).not.toHaveBeenCalled();
     });
 
     it('sends nothing and leaves the controls free when the declaration countdown runs out during the drop', async () => {
@@ -2747,7 +3238,9 @@ describe('GamePage — while the game socket reconnects', () => {
 
         update({ wsStatus: 'connected', declarationTimer: null, myHand: [...HAND], gameState: activeState(MY_PLAYER_ID) });
 
-        expect(screen.getByTestId('toggle-declare')).toBeEnabled();
+        expect(screen.getByTestId('inline-declare-tray')).toBeInTheDocument();
+        fireEvent.click(document.body);
+        expect(screen.queryByTestId('inline-declare-tray')).not.toBeInTheDocument();
         expect(fake.state.sendDeclare).not.toHaveBeenCalled();
       } finally {
         jest.useRealTimers();
@@ -2771,22 +3264,22 @@ describe('GamePage — while the game socket reconnects', () => {
   });
 
   describe('kept trays after the reconnect', () => {
-    it('resends the declare tray\'s suit and assignment', async () => {
+    it('keeps the assignment local and resends the suit for timeout handling', async () => {
       const fake = fakeGameSocket();
       const update = await renderWithFake(fake, 'game-view');
       const tray = openDeclareTray();
       fireEvent.click(within(tray).getAllByTestId('declare-draggable-card')[0]);
       fireEvent.click(teammateDropSeat('p2'));
-      const [, assignment] = jest.mocked(fake.state.sendDeclareProgress).mock.lastCall!;
       update({ wsStatus: 'reconnecting' });
       jest.mocked(fake.state.sendDeclareSelecting).mockClear();
-      jest.mocked(fake.state.sendDeclareProgress).mockClear();
+      jest.mocked(fake.state.sendPartialSelection).mockClear();
 
       update({ wsStatus: 'connected', myHand: [...HAND], gameState: activeState(MY_PLAYER_ID) });
 
       expect(screen.getByTestId('inline-declare-tray')).toBeTruthy();
       expect(fake.state.sendDeclareSelecting).toHaveBeenCalledWith('low_s');
-      expect(fake.state.sendDeclareProgress).toHaveBeenCalledWith('low_s', assignment);
+      expect(within(tray).getByText(/2\/6 assigned/)).toBeInTheDocument();
+      expect(fake.state.sendPartialSelection).not.toHaveBeenCalled();
     });
 
     it('resends the ask tray\'s partial selection', async () => {
@@ -2802,22 +3295,9 @@ describe('GamePage — while the game socket reconnects', () => {
     });
   });
 
-  it('keeps the spectator view mounted, with its God mode still on, when the socket drops', async () => {
-    const fake = fakeGameSocket({ myPlayerId: null, myHand: [] });
-    const update = await renderWithFake(fake, 'spectator-view');
-    fireEvent.click(screen.getByTestId('spectator-god-mode-toggle'));
-    const view = screen.getByTestId('spectator-view');
-
-    update({ wsStatus: 'reconnecting' });
-
-    expect(screen.getByTestId('ws-reconnecting-banner')).toBeTruthy();
-    expect(screen.getByTestId('spectator-view')).toBe(view);
-    expect(screen.getByTestId('spectator-god-mode-toggle')).toHaveAttribute('aria-pressed', 'true');
-  });
 
   const viewers: Array<[string, string | null, string]> = [
     ['a player', MY_PLAYER_ID, 'game-view'],
-    ['a spectator', null, 'spectator-view'],
   ];
 
   describe.each(viewers)('a rematch that started during the drop, for %s', (_viewer, myPlayerId, liveView) => {
@@ -2852,7 +3332,7 @@ describe('GamePage — while the game socket reconnects', () => {
   });
 
   describe.each(viewers)('the last move after a reconnect, for %s', (_viewer, myPlayerId, liveView) => {
-    const lastMoveTestId = myPlayerId ? 'last-move-display' : 'spectator-last-move';
+    const lastMoveTestId = 'last-move-display';
 
     function carolAsksAlice(cardId: CardId, lastMove: string, batchCardIds?: CardId[]) {
       return {
@@ -2999,7 +3479,7 @@ describe('GamePage — while the game socket reconnects', () => {
     });
     await renderWithFake(fake, 'game-view');
 
-    const footer = screen.getByTestId('spectator-status');
+    const footer = screen.getByTestId('seat-status');
     expect(footer.textContent).toBe('Reconnecting…');
     expect(footer.textContent).not.toMatch(/refresh/i);
   });

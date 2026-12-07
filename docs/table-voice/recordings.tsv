@@ -1,0 +1,315 @@
+language	clip_id	category	delivery	speech	tts_input
+en	ask/1_s	ask	natural	Can I have the ace of spades?	Can I have the ace of spades?
+en	ask/2_s	ask	natural	Can I have the two of spades?	Can I have the two of spades?
+en	ask/3_s	ask	natural	Can I have the three of spades?	Can I have the three of spades?
+en	ask/4_s	ask	natural	Can I have the four of spades?	Can I have the four of spades?
+en	ask/5_s	ask	natural	Can I have the five of spades?	Can I have the five of spades?
+en	ask/6_s	ask	natural	Can I have the six of spades?	Can I have the six of spades?
+en	ask/7_s	ask	natural	Can I have the seven of spades?	Can I have the seven of spades?
+en	ask/8_s	ask	natural	Can I have the eight of spades?	Can I have the eight of spades?
+en	ask/9_s	ask	natural	Can I have the nine of spades?	Can I have the nine of spades?
+en	ask/10_s	ask	natural	Can I have the ten of spades?	Can I have the ten of spades?
+en	ask/11_s	ask	natural	Can I have the jack of spades?	Can I have the jack of spades?
+en	ask/12_s	ask	natural	Can I have the queen of spades?	Can I have the queen of spades?
+en	ask/13_s	ask	natural	Can I have the king of spades?	Can I have the king of spades?
+en	ask/1_h	ask	natural	Can I have the ace of hearts?	Can I have the ace of hearts?
+en	ask/2_h	ask	natural	Can I have the two of hearts?	Can I have the two of hearts?
+en	ask/3_h	ask	natural	Can I have the three of hearts?	Can I have the three of hearts?
+en	ask/4_h	ask	natural	Can I have the four of hearts?	Can I have the four of hearts?
+en	ask/5_h	ask	natural	Can I have the five of hearts?	Can I have the five of hearts?
+en	ask/6_h	ask	natural	Can I have the six of hearts?	Can I have the six of hearts?
+en	ask/7_h	ask	natural	Can I have the seven of hearts?	Can I have the seven of hearts?
+en	ask/8_h	ask	natural	Can I have the eight of hearts?	Can I have the eight of hearts?
+en	ask/9_h	ask	natural	Can I have the nine of hearts?	Can I have the nine of hearts?
+en	ask/10_h	ask	natural	Can I have the ten of hearts?	Can I have the ten of hearts?
+en	ask/11_h	ask	natural	Can I have the jack of hearts?	Can I have the jack of hearts?
+en	ask/12_h	ask	natural	Can I have the queen of hearts?	Can I have the queen of hearts?
+en	ask/13_h	ask	natural	Can I have the king of hearts?	Can I have the king of hearts?
+en	ask/1_d	ask	natural	Can I have the ace of diamonds?	Can I have the ace of diamonds?
+en	ask/2_d	ask	natural	Can I have the two of diamonds?	Can I have the two of diamonds?
+en	ask/3_d	ask	natural	Can I have the three of diamonds?	Can I have the three of diamonds?
+en	ask/4_d	ask	natural	Can I have the four of diamonds?	Can I have the four of diamonds?
+en	ask/5_d	ask	natural	Can I have the five of diamonds?	Can I have the five of diamonds?
+en	ask/6_d	ask	natural	Can I have the six of diamonds?	Can I have the six of diamonds?
+en	ask/7_d	ask	natural	Can I have the seven of diamonds?	Can I have the seven of diamonds?
+en	ask/8_d	ask	natural	Can I have the eight of diamonds?	Can I have the eight of diamonds?
+en	ask/9_d	ask	natural	Can I have the nine of diamonds?	Can I have the nine of diamonds?
+en	ask/10_d	ask	natural	Can I have the ten of diamonds?	Can I have the ten of diamonds?
+en	ask/11_d	ask	natural	Can I have the jack of diamonds?	Can I have the jack of diamonds?
+en	ask/12_d	ask	natural	Can I have the queen of diamonds?	Can I have the queen of diamonds?
+en	ask/13_d	ask	natural	Can I have the king of diamonds?	Can I have the king of diamonds?
+en	ask/1_c	ask	natural	Can I have the ace of clubs?	Can I have the ace of clubs?
+en	ask/2_c	ask	natural	Can I have the two of clubs?	Can I have the two of clubs?
+en	ask/3_c	ask	natural	Can I have the three of clubs?	Can I have the three of clubs?
+en	ask/4_c	ask	natural	Can I have the four of clubs?	Can I have the four of clubs?
+en	ask/5_c	ask	natural	Can I have the five of clubs?	Can I have the five of clubs?
+en	ask/6_c	ask	natural	Can I have the six of clubs?	Can I have the six of clubs?
+en	ask/7_c	ask	natural	Can I have the seven of clubs?	Can I have the seven of clubs?
+en	ask/8_c	ask	natural	Can I have the eight of clubs?	Can I have the eight of clubs?
+en	ask/9_c	ask	natural	Can I have the nine of clubs?	Can I have the nine of clubs?
+en	ask/10_c	ask	natural	Can I have the ten of clubs?	Can I have the ten of clubs?
+en	ask/11_c	ask	natural	Can I have the jack of clubs?	Can I have the jack of clubs?
+en	ask/12_c	ask	natural	Can I have the queen of clubs?	Can I have the queen of clubs?
+en	ask/13_c	ask	natural	Can I have the king of clubs?	Can I have the king of clubs?
+en	deny/denied_lines0	denial	happy	Wrong number, bestie.	[happy] Wrong number, bestie.
+en	deny/denied_lines1	denial	happy	Go fish. Wait, wrong game.	[happy] Go fish. Wait, wrong game.
+en	deny/denied_lines2	denial	happy	Check my sleeves too?	[happy] Check my sleeves too?
+en	deny/denied_lines3	denial	happy	Nope. Love the confidence.	[happy] Nope. Love the confidence.
+en	deny/denied_lines4	denial	happy	My lawyer says no.	[happy] My lawyer says no.
+en	deny/denied_lines5	denial	happy	Fresh out of those.	[happy] Fresh out of those.
+en	deny/denied_lines6	denial	happy	All vibes, no cards.	[happy] All vibes, no cards.
+en	deny/denied_lines7	denial	happy	All that suspense for a nope.	[happy] All that suspense for a nope.
+en	deny/denied_lines8	denial	happy	Got any other theories?	[happy] Got any other theories?
+en	given/given_lines0	success	natural	Good game, well played. All yours.	Good game, well played. All yours.
+en	given/given_lines1	success	natural	How did you know?	How did you know?
+en	given/given_lines2	success	playful	Can I pay in snacks?	[playful] Can I pay in snacks?
+en	given/given_lines3	success	natural	Fine. Take good care of it.	Fine. Take good care of it.
+en	given/given_lines4	success	natural	You got me. Here you go.	You got me. Here you go.
+en	given/given_lines5	success	playful	Is my hand face up?	[playful] Is my hand face up?
+en	given/given_lines6	success	playful	I want visitation rights.	[playful] I want visitation rights.
+en	given/given_lines7	success	natural	There goes my whole plan.	There goes my whole plan.
+en	given/given_lines8	success	playful	Do I get a receipt?	[playful] Do I get a receipt?
+ja	ask/1_s	ask	natural	スペードのエースをくれる？	スペードのエースをくれる？
+ja	ask/2_s	ask	natural	スペードのにをくれる？	スペードのにをくれる？
+ja	ask/3_s	ask	natural	スペードのさんをくれる？	スペードのさんをくれる？
+ja	ask/4_s	ask	natural	スペードのよんをくれる？	スペードのよんをくれる？
+ja	ask/5_s	ask	natural	スペードのごをくれる？	スペードのごをくれる？
+ja	ask/6_s	ask	natural	スペードのろくをくれる？	スペードのろくをくれる？
+ja	ask/7_s	ask	natural	スペードのななをくれる？	スペードのななをくれる？
+ja	ask/8_s	ask	natural	スペードのはちをくれる？	スペードのはちをくれる？
+ja	ask/9_s	ask	natural	スペードのきゅうをくれる？	スペードのきゅうをくれる？
+ja	ask/10_s	ask	natural	スペードのじゅうをくれる？	スペードのじゅうをくれる？
+ja	ask/11_s	ask	natural	スペードのジャックをくれる？	スペードのジャックをくれる？
+ja	ask/12_s	ask	natural	スペードのクイーンをくれる？	スペードのクイーンをくれる？
+ja	ask/13_s	ask	natural	スペードのキングをくれる？	スペードのキングをくれる？
+ja	ask/1_h	ask	natural	ハートのエースをくれる？	ハートのエースをくれる？
+ja	ask/2_h	ask	natural	ハートのにをくれる？	ハートのにをくれる？
+ja	ask/3_h	ask	natural	ハートのさんをくれる？	ハートのさんをくれる？
+ja	ask/4_h	ask	natural	ハートのよんをくれる？	ハートのよんをくれる？
+ja	ask/5_h	ask	natural	ハートのごをくれる？	ハートのごをくれる？
+ja	ask/6_h	ask	natural	ハートのろくをくれる？	ハートのろくをくれる？
+ja	ask/7_h	ask	natural	ハートのななをくれる？	ハートのななをくれる？
+ja	ask/8_h	ask	natural	ハートのはちをくれる？	ハートのはちをくれる？
+ja	ask/9_h	ask	natural	ハートのきゅうをくれる？	ハートのきゅうをくれる？
+ja	ask/10_h	ask	natural	ハートのじゅうをくれる？	ハートのじゅうをくれる？
+ja	ask/11_h	ask	natural	ハートのジャックをくれる？	ハートのジャックをくれる？
+ja	ask/12_h	ask	natural	ハートのクイーンをくれる？	ハートのクイーンをくれる？
+ja	ask/13_h	ask	natural	ハートのキングをくれる？	ハートのキングをくれる？
+ja	ask/1_d	ask	natural	ダイヤのエースをくれる？	ダイヤのエースをくれる？
+ja	ask/2_d	ask	natural	ダイヤのにをくれる？	ダイヤのにをくれる？
+ja	ask/3_d	ask	natural	ダイヤのさんをくれる？	ダイヤのさんをくれる？
+ja	ask/4_d	ask	natural	ダイヤのよんをくれる？	ダイヤのよんをくれる？
+ja	ask/5_d	ask	natural	ダイヤのごをくれる？	ダイヤのごをくれる？
+ja	ask/6_d	ask	natural	ダイヤのろくをくれる？	ダイヤのろくをくれる？
+ja	ask/7_d	ask	natural	ダイヤのななをくれる？	ダイヤのななをくれる？
+ja	ask/8_d	ask	natural	ダイヤのはちをくれる？	ダイヤのはちをくれる？
+ja	ask/9_d	ask	natural	ダイヤのきゅうをくれる？	ダイヤのきゅうをくれる？
+ja	ask/10_d	ask	natural	ダイヤのじゅうをくれる？	ダイヤのじゅうをくれる？
+ja	ask/11_d	ask	natural	ダイヤのジャックをくれる？	ダイヤのジャックをくれる？
+ja	ask/12_d	ask	natural	ダイヤのクイーンをくれる？	ダイヤのクイーンをくれる？
+ja	ask/13_d	ask	natural	ダイヤのキングをくれる？	ダイヤのキングをくれる？
+ja	ask/1_c	ask	natural	クラブのエースをくれる？	クラブのエースをくれる？
+ja	ask/2_c	ask	natural	クラブのにをくれる？	クラブのにをくれる？
+ja	ask/3_c	ask	natural	クラブのさんをくれる？	クラブのさんをくれる？
+ja	ask/4_c	ask	natural	クラブのよんをくれる？	クラブのよんをくれる？
+ja	ask/5_c	ask	natural	クラブのごをくれる？	クラブのごをくれる？
+ja	ask/6_c	ask	natural	クラブのろくをくれる？	クラブのろくをくれる？
+ja	ask/7_c	ask	natural	クラブのななをくれる？	クラブのななをくれる？
+ja	ask/8_c	ask	natural	クラブのはちをくれる？	クラブのはちをくれる？
+ja	ask/9_c	ask	natural	クラブのきゅうをくれる？	クラブのきゅうをくれる？
+ja	ask/10_c	ask	natural	クラブのじゅうをくれる？	クラブのじゅうをくれる？
+ja	ask/11_c	ask	natural	クラブのジャックをくれる？	クラブのジャックをくれる？
+ja	ask/12_c	ask	natural	クラブのクイーンをくれる？	クラブのクイーンをくれる？
+ja	ask/13_c	ask	natural	クラブのキングをくれる？	クラブのキングをくれる？
+ja	deny/denied_lines0	denial	happy	おかけ間違いですよ。	[happy] おかけ間違いですよ。
+ja	deny/denied_lines1	denial	happy	じゃあ山札から引いて。あ、違うゲームだ。	[happy] じゃあ山札から引いて。あ、違うゲームだ。
+ja	deny/denied_lines2	denial	happy	袖の中も調べてみる？	[happy] 袖の中も調べてみる？
+ja	deny/denied_lines3	denial	happy	ないよ。その自信は好きだけど。	[happy] ないよ。その自信は好きだけど。
+ja	deny/denied_lines4	denial	happy	弁護士に止められてるんで。	[happy] 弁護士に止められてるんで。
+ja	deny/denied_lines5	denial	happy	あいにく品切れです。	[happy] あいにく品切れです。
+ja	deny/denied_lines6	denial	happy	ノリはあるけど、それはない。	[happy] ノリはあるけど、それはない。
+ja	deny/denied_lines7	denial	happy	こんなにためておいて、答えはノー。	[happy] こんなにためておいて、答えはノー。
+ja	deny/denied_lines8	denial	happy	ほかに名推理はある？	[happy] ほかに名推理はある？
+es	ask/1_s	ask	natural	¿Tienes el as de picas?	¿Tienes el as de picas?
+es	ask/2_s	ask	natural	¿Tienes el dos de picas?	¿Tienes el dos de picas?
+es	ask/3_s	ask	natural	¿Tienes el tres de picas?	¿Tienes el tres de picas?
+es	ask/4_s	ask	natural	¿Tienes el cuatro de picas?	¿Tienes el cuatro de picas?
+es	ask/5_s	ask	natural	¿Tienes el cinco de picas?	¿Tienes el cinco de picas?
+es	ask/6_s	ask	natural	¿Tienes el seis de picas?	¿Tienes el seis de picas?
+es	ask/7_s	ask	natural	¿Tienes el siete de picas?	¿Tienes el siete de picas?
+es	ask/8_s	ask	natural	¿Tienes el ocho de picas?	¿Tienes el ocho de picas?
+es	ask/9_s	ask	natural	¿Tienes el nueve de picas?	¿Tienes el nueve de picas?
+es	ask/10_s	ask	natural	¿Tienes el diez de picas?	¿Tienes el diez de picas?
+es	ask/11_s	ask	natural	¿Tienes la jota de picas?	¿Tienes la jota de picas?
+es	ask/12_s	ask	natural	¿Tienes la reina de picas?	¿Tienes la reina de picas?
+es	ask/13_s	ask	natural	¿Tienes el rey de picas?	¿Tienes el rey de picas?
+es	ask/1_h	ask	natural	¿Tienes el as de corazones?	¿Tienes el as de corazones?
+es	ask/2_h	ask	natural	¿Tienes el dos de corazones?	¿Tienes el dos de corazones?
+es	ask/3_h	ask	natural	¿Tienes el tres de corazones?	¿Tienes el tres de corazones?
+es	ask/4_h	ask	natural	¿Tienes el cuatro de corazones?	¿Tienes el cuatro de corazones?
+es	ask/5_h	ask	natural	¿Tienes el cinco de corazones?	¿Tienes el cinco de corazones?
+es	ask/6_h	ask	natural	¿Tienes el seis de corazones?	¿Tienes el seis de corazones?
+es	ask/7_h	ask	natural	¿Tienes el siete de corazones?	¿Tienes el siete de corazones?
+es	ask/8_h	ask	natural	¿Tienes el ocho de corazones?	¿Tienes el ocho de corazones?
+es	ask/9_h	ask	natural	¿Tienes el nueve de corazones?	¿Tienes el nueve de corazones?
+es	ask/10_h	ask	natural	¿Tienes el diez de corazones?	¿Tienes el diez de corazones?
+es	ask/11_h	ask	natural	¿Tienes la jota de corazones?	¿Tienes la jota de corazones?
+es	ask/12_h	ask	natural	¿Tienes la reina de corazones?	¿Tienes la reina de corazones?
+es	ask/13_h	ask	natural	¿Tienes el rey de corazones?	¿Tienes el rey de corazones?
+es	ask/1_d	ask	natural	¿Tienes el as de diamantes?	¿Tienes el as de diamantes?
+es	ask/2_d	ask	natural	¿Tienes el dos de diamantes?	¿Tienes el dos de diamantes?
+es	ask/3_d	ask	natural	¿Tienes el tres de diamantes?	¿Tienes el tres de diamantes?
+es	ask/4_d	ask	natural	¿Tienes el cuatro de diamantes?	¿Tienes el cuatro de diamantes?
+es	ask/5_d	ask	natural	¿Tienes el cinco de diamantes?	¿Tienes el cinco de diamantes?
+es	ask/6_d	ask	natural	¿Tienes el seis de diamantes?	¿Tienes el seis de diamantes?
+es	ask/7_d	ask	natural	¿Tienes el siete de diamantes?	¿Tienes el siete de diamantes?
+es	ask/8_d	ask	natural	¿Tienes el ocho de diamantes?	¿Tienes el ocho de diamantes?
+es	ask/9_d	ask	natural	¿Tienes el nueve de diamantes?	¿Tienes el nueve de diamantes?
+es	ask/10_d	ask	natural	¿Tienes el diez de diamantes?	¿Tienes el diez de diamantes?
+es	ask/11_d	ask	natural	¿Tienes la jota de diamantes?	¿Tienes la jota de diamantes?
+es	ask/12_d	ask	natural	¿Tienes la reina de diamantes?	¿Tienes la reina de diamantes?
+es	ask/13_d	ask	natural	¿Tienes el rey de diamantes?	¿Tienes el rey de diamantes?
+es	ask/1_c	ask	natural	¿Tienes el as de tréboles?	¿Tienes el as de tréboles?
+es	ask/2_c	ask	natural	¿Tienes el dos de tréboles?	¿Tienes el dos de tréboles?
+es	ask/3_c	ask	natural	¿Tienes el tres de tréboles?	¿Tienes el tres de tréboles?
+es	ask/4_c	ask	natural	¿Tienes el cuatro de tréboles?	¿Tienes el cuatro de tréboles?
+es	ask/5_c	ask	natural	¿Tienes el cinco de tréboles?	¿Tienes el cinco de tréboles?
+es	ask/6_c	ask	natural	¿Tienes el seis de tréboles?	¿Tienes el seis de tréboles?
+es	ask/7_c	ask	natural	¿Tienes el siete de tréboles?	¿Tienes el siete de tréboles?
+es	ask/8_c	ask	natural	¿Tienes el ocho de tréboles?	¿Tienes el ocho de tréboles?
+es	ask/9_c	ask	natural	¿Tienes el nueve de tréboles?	¿Tienes el nueve de tréboles?
+es	ask/10_c	ask	natural	¿Tienes el diez de tréboles?	¿Tienes el diez de tréboles?
+es	ask/11_c	ask	natural	¿Tienes la jota de tréboles?	¿Tienes la jota de tréboles?
+es	ask/12_c	ask	natural	¿Tienes la reina de tréboles?	¿Tienes la reina de tréboles?
+es	ask/13_c	ask	natural	¿Tienes el rey de tréboles?	¿Tienes el rey de tréboles?
+es	deny/denied_lines0	denial	happy	Te equivocaste de mano.	[happy] Te equivocaste de mano.
+es	deny/denied_lines1	denial	happy	A pescar… ¡otro juego!	[happy] A pescar… ¡otro juego!
+es	deny/denied_lines2	denial	happy	Ni bajo la manga está.	[happy] Ni bajo la manga está.
+es	deny/denied_lines3	denial	happy	No la tengo. ¡Qué fe!	[happy] No la tengo. ¡Qué fe!
+es	deny/denied_lines4	denial	happy	Mi mano dice que no.	[happy] Mi mano dice que no.
+es	deny/denied_lines5	denial	happy	De esas no me quedan.	[happy] De esas no me quedan.
+es	deny/denied_lines6	denial	happy	¡Qué energía! Esa no.	[happy] ¡Qué energía! Esa no.
+es	deny/denied_lines7	denial	happy	Tanto suspenso… y no.	[happy] Tanto suspenso… y no.
+es	deny/denied_lines8	denial	happy	¿Otra teoría? Esa no.	[happy] ¿Otra teoría? Esa no.
+pt-BR	ask/1_s	ask	natural	Você tem o ás de espadas?	Você tem o ás de espadas?
+pt-BR	ask/2_s	ask	natural	Você tem o dois de espadas?	Você tem o dois de espadas?
+pt-BR	ask/3_s	ask	natural	Você tem o três de espadas?	Você tem o três de espadas?
+pt-BR	ask/4_s	ask	natural	Você tem o quatro de espadas?	Você tem o quatro de espadas?
+pt-BR	ask/5_s	ask	natural	Você tem o cinco de espadas?	Você tem o cinco de espadas?
+pt-BR	ask/6_s	ask	natural	Você tem o seis de espadas?	Você tem o seis de espadas?
+pt-BR	ask/7_s	ask	natural	Você tem o sete de espadas?	Você tem o sete de espadas?
+pt-BR	ask/8_s	ask	natural	Você tem o oito de espadas?	Você tem o oito de espadas?
+pt-BR	ask/9_s	ask	natural	Você tem o nove de espadas?	Você tem o nove de espadas?
+pt-BR	ask/10_s	ask	natural	Você tem o dez de espadas?	Você tem o dez de espadas?
+pt-BR	ask/11_s	ask	natural	Você tem o valete de espadas?	Você tem o valete de espadas?
+pt-BR	ask/12_s	ask	natural	Você tem a dama de espadas?	Você tem a dama de espadas?
+pt-BR	ask/13_s	ask	natural	Você tem o rei de espadas?	Você tem o rei de espadas?
+pt-BR	ask/1_h	ask	natural	Você tem o ás de copas?	Você tem o ás de copas?
+pt-BR	ask/2_h	ask	natural	Você tem o dois de copas?	Você tem o dois de copas?
+pt-BR	ask/3_h	ask	natural	Você tem o três de copas?	Você tem o três de copas?
+pt-BR	ask/4_h	ask	natural	Você tem o quatro de copas?	Você tem o quatro de copas?
+pt-BR	ask/5_h	ask	natural	Você tem o cinco de copas?	Você tem o cinco de copas?
+pt-BR	ask/6_h	ask	natural	Você tem o seis de copas?	Você tem o seis de copas?
+pt-BR	ask/7_h	ask	natural	Você tem o sete de copas?	Você tem o sete de copas?
+pt-BR	ask/8_h	ask	natural	Você tem o oito de copas?	Você tem o oito de copas?
+pt-BR	ask/9_h	ask	natural	Você tem o nove de copas?	Você tem o nove de copas?
+pt-BR	ask/10_h	ask	natural	Você tem o dez de copas?	Você tem o dez de copas?
+pt-BR	ask/11_h	ask	natural	Você tem o valete de copas?	Você tem o valete de copas?
+pt-BR	ask/12_h	ask	natural	Você tem a dama de copas?	Você tem a dama de copas?
+pt-BR	ask/13_h	ask	natural	Você tem o rei de copas?	Você tem o rei de copas?
+pt-BR	ask/1_d	ask	natural	Você tem o ás de ouros?	Você tem o ás de ouros?
+pt-BR	ask/2_d	ask	natural	Você tem o dois de ouros?	Você tem o dois de ouros?
+pt-BR	ask/3_d	ask	natural	Você tem o três de ouros?	Você tem o três de ouros?
+pt-BR	ask/4_d	ask	natural	Você tem o quatro de ouros?	Você tem o quatro de ouros?
+pt-BR	ask/5_d	ask	natural	Você tem o cinco de ouros?	Você tem o cinco de ouros?
+pt-BR	ask/6_d	ask	natural	Você tem o seis de ouros?	Você tem o seis de ouros?
+pt-BR	ask/7_d	ask	natural	Você tem o sete de ouros?	Você tem o sete de ouros?
+pt-BR	ask/8_d	ask	natural	Você tem o oito de ouros?	Você tem o oito de ouros?
+pt-BR	ask/9_d	ask	natural	Você tem o nove de ouros?	Você tem o nove de ouros?
+pt-BR	ask/10_d	ask	natural	Você tem o dez de ouros?	Você tem o dez de ouros?
+pt-BR	ask/11_d	ask	natural	Você tem o valete de ouros?	Você tem o valete de ouros?
+pt-BR	ask/12_d	ask	natural	Você tem a dama de ouros?	Você tem a dama de ouros?
+pt-BR	ask/13_d	ask	natural	Você tem o rei de ouros?	Você tem o rei de ouros?
+pt-BR	ask/1_c	ask	natural	Você tem o ás de paus?	Você tem o ás de paus?
+pt-BR	ask/2_c	ask	natural	Você tem o dois de paus?	Você tem o dois de paus?
+pt-BR	ask/3_c	ask	natural	Você tem o três de paus?	Você tem o três de paus?
+pt-BR	ask/4_c	ask	natural	Você tem o quatro de paus?	Você tem o quatro de paus?
+pt-BR	ask/5_c	ask	natural	Você tem o cinco de paus?	Você tem o cinco de paus?
+pt-BR	ask/6_c	ask	natural	Você tem o seis de paus?	Você tem o seis de paus?
+pt-BR	ask/7_c	ask	natural	Você tem o sete de paus?	Você tem o sete de paus?
+pt-BR	ask/8_c	ask	natural	Você tem o oito de paus?	Você tem o oito de paus?
+pt-BR	ask/9_c	ask	natural	Você tem o nove de paus?	Você tem o nove de paus?
+pt-BR	ask/10_c	ask	natural	Você tem o dez de paus?	Você tem o dez de paus?
+pt-BR	ask/11_c	ask	natural	Você tem o valete de paus?	Você tem o valete de paus?
+pt-BR	ask/12_c	ask	natural	Você tem a dama de paus?	Você tem a dama de paus?
+pt-BR	ask/13_c	ask	natural	Você tem o rei de paus?	Você tem o rei de paus?
+pt-BR	deny/denied_lines0	denial	happy	Bateu na porta errada.	[happy] Bateu na porta errada.
+pt-BR	deny/denied_lines1	denial	happy	Vai pescar. Opa, jogo errado.	[happy] Vai pescar. Opa, jogo errado.
+pt-BR	deny/denied_lines2	denial	happy	Quer olhar minhas mangas também?	[happy] Quer olhar minhas mangas também?
+pt-BR	deny/denied_lines3	denial	happy	Não tenho. Mas que confiança!	[happy] Não tenho. Mas que confiança!
+pt-BR	deny/denied_lines4	denial	happy	Não tenho. Meu advogado confirma.	[happy] Não tenho. Meu advogado confirma.
+pt-BR	deny/denied_lines5	denial	happy	Essa eu não tenho!	[happy] Essa eu não tenho!
+pt-BR	deny/denied_lines6	denial	happy	Só tenho pose, essa carta não.	[happy] Só tenho pose, essa carta não.
+pt-BR	deny/denied_lines7	denial	happy	Tanto suspense pra um não.	[happy] Tanto suspense pra um não.
+pt-BR	deny/denied_lines8	denial	happy	Tem outra teoria?	[happy] Tem outra teoria?
+fr	ask/1_s	ask	natural	Tu as l’as de pique ?	Tu as l’as de pique ?
+fr	ask/2_s	ask	natural	Tu as le deux de pique ?	Tu as le deux de pique ?
+fr	ask/3_s	ask	natural	Tu as le trois de pique ?	Tu as le trois de pique ?
+fr	ask/4_s	ask	natural	Tu as le quatre de pique ?	Tu as le quatre de pique ?
+fr	ask/5_s	ask	natural	Tu as le cinq de pique ?	Tu as le cinq de pique ?
+fr	ask/6_s	ask	natural	Tu as le six de pique ?	Tu as le six de pique ?
+fr	ask/7_s	ask	natural	Tu as le sept de pique ?	Tu as le sept de pique ?
+fr	ask/8_s	ask	natural	Tu as le huit de pique ?	Tu as le huit de pique ?
+fr	ask/9_s	ask	natural	Tu as le neuf de pique ?	Tu as le neuf de pique ?
+fr	ask/10_s	ask	natural	Tu as le dix de pique ?	Tu as le dix de pique ?
+fr	ask/11_s	ask	natural	Tu as le valet de pique ?	Tu as le valet de pique ?
+fr	ask/12_s	ask	natural	Tu as la dame de pique ?	Tu as la dame de pique ?
+fr	ask/13_s	ask	natural	Tu as le roi de pique ?	Tu as le roi de pique ?
+fr	ask/1_h	ask	natural	Tu as l’as de cœur ?	Tu as l’as de cœur ?
+fr	ask/2_h	ask	natural	Tu as le deux de cœur ?	Tu as le deux de cœur ?
+fr	ask/3_h	ask	natural	Tu as le trois de cœur ?	Tu as le trois de cœur ?
+fr	ask/4_h	ask	natural	Tu as le quatre de cœur ?	Tu as le quatre de cœur ?
+fr	ask/5_h	ask	natural	Tu as le cinq de cœur ?	Tu as le cinq de cœur ?
+fr	ask/6_h	ask	natural	Tu as le six de cœur ?	Tu as le six de cœur ?
+fr	ask/7_h	ask	natural	Tu as le sept de cœur ?	Tu as le sept de cœur ?
+fr	ask/8_h	ask	natural	Tu as le huit de cœur ?	Tu as le huit de cœur ?
+fr	ask/9_h	ask	natural	Tu as le neuf de cœur ?	Tu as le neuf de cœur ?
+fr	ask/10_h	ask	natural	Tu as le dix de cœur ?	Tu as le dix de cœur ?
+fr	ask/11_h	ask	natural	Tu as le valet de cœur ?	Tu as le valet de cœur ?
+fr	ask/12_h	ask	natural	Tu as la dame de cœur ?	Tu as la dame de cœur ?
+fr	ask/13_h	ask	natural	Tu as le roi de cœur ?	Tu as le roi de cœur ?
+fr	ask/1_d	ask	natural	Tu as l’as de carreau ?	Tu as l’as de carreau ?
+fr	ask/2_d	ask	natural	Tu as le deux de carreau ?	Tu as le deux de carreau ?
+fr	ask/3_d	ask	natural	Tu as le trois de carreau ?	Tu as le trois de carreau ?
+fr	ask/4_d	ask	natural	Tu as le quatre de carreau ?	Tu as le quatre de carreau ?
+fr	ask/5_d	ask	natural	Tu as le cinq de carreau ?	Tu as le cinq de carreau ?
+fr	ask/6_d	ask	natural	Tu as le six de carreau ?	Tu as le six de carreau ?
+fr	ask/7_d	ask	natural	Tu as le sept de carreau ?	Tu as le sept de carreau ?
+fr	ask/8_d	ask	natural	Tu as le huit de carreau ?	Tu as le huit de carreau ?
+fr	ask/9_d	ask	natural	Tu as le neuf de carreau ?	Tu as le neuf de carreau ?
+fr	ask/10_d	ask	natural	Tu as le dix de carreau ?	Tu as le dix de carreau ?
+fr	ask/11_d	ask	natural	Tu as le valet de carreau ?	Tu as le valet de carreau ?
+fr	ask/12_d	ask	natural	Tu as la dame de carreau ?	Tu as la dame de carreau ?
+fr	ask/13_d	ask	natural	Tu as le roi de carreau ?	Tu as le roi de carreau ?
+fr	ask/1_c	ask	natural	Tu as l’as de trèfle ?	Tu as l’as de trèfle ?
+fr	ask/2_c	ask	natural	Tu as le deux de trèfle ?	Tu as le deux de trèfle ?
+fr	ask/3_c	ask	natural	Tu as le trois de trèfle ?	Tu as le trois de trèfle ?
+fr	ask/4_c	ask	natural	Tu as le quatre de trèfle ?	Tu as le quatre de trèfle ?
+fr	ask/5_c	ask	natural	Tu as le cinq de trèfle ?	Tu as le cinq de trèfle ?
+fr	ask/6_c	ask	natural	Tu as le six de trèfle ?	Tu as le six de trèfle ?
+fr	ask/7_c	ask	natural	Tu as le sept de trèfle ?	Tu as le sept de trèfle ?
+fr	ask/8_c	ask	natural	Tu as le huit de trèfle ?	Tu as le huit de trèfle ?
+fr	ask/9_c	ask	natural	Tu as le neuf de trèfle ?	Tu as le neuf de trèfle ?
+fr	ask/10_c	ask	natural	Tu as le dix de trèfle ?	Tu as le dix de trèfle ?
+fr	ask/11_c	ask	natural	Tu as le valet de trèfle ?	Tu as le valet de trèfle ?
+fr	ask/12_c	ask	natural	Tu as la dame de trèfle ?	Tu as la dame de trèfle ?
+fr	ask/13_c	ask	natural	Tu as le roi de trèfle ?	Tu as le roi de trèfle ?
+fr	deny/denied_lines0	denial	happy	Mauvaise adresse !	[happy] Mauvaise adresse !
+fr	deny/denied_lines1	denial	happy	Pioche ! Ah non, pas ce jeu.	[happy] Pioche ! Ah non, pas ce jeu.
+fr	deny/denied_lines2	denial	happy	Pas chez moi. Même pas dans la manche !	[happy] Pas chez moi. Même pas dans la manche !
+fr	deny/denied_lines3	denial	happy	Non. Mais belle assurance !	[happy] Non. Mais belle assurance !
+fr	deny/denied_lines4	denial	happy	Mon avocat confirme : je l’ai pas.	[happy] Mon avocat confirme : je l’ai pas.
+fr	deny/denied_lines5	denial	happy	Plus ça en stock !	[happy] Plus ça en stock !
+fr	deny/denied_lines6	denial	happy	De l’ambiance, mais pas cette carte !	[happy] De l’ambiance, mais pas cette carte !
+fr	deny/denied_lines7	denial	happy	Tout ce suspense pour un non.	[happy] Tout ce suspense pour un non.
+fr	deny/denied_lines8	denial	happy	Je l’ai pas. Une autre théorie ?	[happy] Je l’ai pas. Une autre théorie ?

@@ -1,0 +1,178 @@
+{
+  "octopus": {
+    "given": [
+      "Here you go. Mind the wet corner.",
+      "Yours? I've been wearing it as a badge.",
+      "One card. Keep the little hanger.",
+      "Take it. I need a free hand.",
+      "Here. Sorry about the suction marks."
+    ],
+    "denied": [
+      "Eight pockets. Just lint.",
+      "No card. I do have a left boot.",
+      "Nope. That's a coat with buttons.",
+      "No ticket, no... oh. No card.",
+      "Just between us, that's a napkin."
+    ]
+  },
+  "kangaroo": {
+    "given": [
+      "Special delivery. Sign with a paw.",
+      "One card, fresh out of the pouch.",
+      "Here. The stamp tastes awful.",
+      "Yours. Beat the van again.",
+      "Catch! That's express shipping."
+    ],
+    "denied": [
+      "Wrong pouch. Happens every Tuesday.",
+      "That card? Who gave you this address?",
+      "No card. Just packing peanuts.",
+      "Nope. I delivered myself by mistake.",
+      "I've checked twice. No card."
+    ]
+  },
+  "frog": {
+    "given": [
+      "It's yours. Wake me next spring.",
+      "Take it. Saved me a hop.",
+      "Fine. There goes my little sunshade.",
+      "Here, friend. Missed a fly for that.",
+      "Yours. The lily pad costs extra."
+    ],
+    "denied": [
+      "Nope. That's a leaf. Classic mistake.",
+      "Had it once. In a dream.",
+      "Nothing here but me and lunch.",
+      "No luck, friend. Try another pond.",
+      "Nope. Lovely day to guess wrong."
+    ]
+  },
+  "gecko": {
+    "given": [
+      "Catch! Ceiling delivery!",
+      "You found it upside down! Here!",
+      "Yours. That's my toe print.",
+      "Here! Which edge hits the floor first?",
+      "Take it! My toes can shuffle!"
+    ],
+    "denied": [
+      "Nope. Great view from up here, though.",
+      "No card. How'd this spoon stick?",
+      "I tested every toe. Nope!",
+      "Wrong wall! Wanna try the ceiling?",
+      "Sorry! I only caught the shadow."
+    ]
+  },
+  "spider": {
+    "given": [
+      "Here. I took the pins out.",
+      "Yours. Fits like a glove.",
+      "Take it. Mind the loose thread.",
+      "One card, cut to order.",
+      "Fine. I liked that pattern."
+    ],
+    "denied": [
+      "I'm out. I can do curtains.",
+      "No card. That's my tape measure.",
+      "That one? Fresh out of silk.",
+      "Eight sleeves. No card.",
+      "No, but your hem needs work."
+    ]
+  },
+  "toucan": {
+    "given": [
+      "Breaking news! You got my card.",
+      "From my beak to your hand.",
+      "It's yours. Was my microphone on?",
+      "One lucky listener wins this card!",
+      "Take it. We're still on air."
+    ],
+    "denied": [
+      "This just in. No such card.",
+      "Sorry, caller. Try the weather desk.",
+      "Clear skies. Zero chance of that card.",
+      "We interrupt this program to say nope.",
+      "Right station. Wrong card."
+    ]
+  },
+  "elephant": {
+    "given": [
+      "Here, kiddo. I saved you one.",
+      "Yours. Ignore the peanut butter thumbprint.",
+      "Here. I remember when that was new.",
+      "Take it. I had it alphabetized.",
+      "Here you go. The peanut stays."
+    ],
+    "denied": [
+      "Checked my trunk. Just trunk.",
+      "No card. Have a butterscotch.",
+      "I'd remember that one. Nope.",
+      "No, but here's my library card.",
+      "Between us, these pockets are painted on."
+    ]
+  },
+  "beetle": {
+    "given": [
+      "All yours. Lift with your knees.",
+      "Take it. That was my bench.",
+      "One card, clean lift. Catch!",
+      "Fine. There goes my training weight.",
+      "Here. It weighs a whole crumb."
+    ],
+    "denied": [
+      "Nope. Just me and my dumbbell.",
+      "Zero cards like that. Counted twice.",
+      "That one? Nope. Nice reach, though.",
+      "No card. Spot me a second?",
+      "Nope. Been lifting the wrong deck."
+    ]
+  },
+  "butterfly": {
+    "given": [
+      "Take it. Remember me in the credits.",
+      "Yours. It had a lovely solo.",
+      "Here. Sneak it past the understudy.",
+      "Your cue! Catch the card!",
+      "Farewell, dear card. We had chemistry."
+    ],
+    "denied": [
+      "No, darling. Read the playbill.",
+      "That card? It missed auditions.",
+      "My wings are full. No card.",
+      "Wrong cast, darling. Wonderful entrance.",
+      "Nope. That part went to a moth."
+    ]
+  },
+  "crab": {
+    "given": [
+      "Fine. Take the card. Leave the bucket.",
+      "Yours. Pinched it fresh this morning.",
+      "Here! Wrong claw. Here!",
+      "Take it sideways. Looks less suspicious.",
+      "Sold. For free, apparently."
+    ],
+    "denied": [
+      "Sold out. Got buckets, though.",
+      "No card. That's my lunch menu.",
+      "Empty claw. Emptier claw.",
+      "Nope. Tide took the whole shipment.",
+      "No deal. You're bidding on seaweed."
+    ]
+  },
+  "penguin": {
+    "given": [
+      "Your card, on our finest ice.",
+      "Here. I warmed it under my tail.",
+      "One card, sliding right over!",
+      "For you. Compliments of the iceberg.",
+      "Here you are. Pardon the flipper print."
+    ],
+    "denied": [
+      "No card. The tuxedo is misleading.",
+      "Sorry. Even the icebox is empty.",
+      "That card? No reservation under that name.",
+      "No luck. I checked the fancy ice.",
+      "No card today. More ice water?"
+    ]
+  }
+}

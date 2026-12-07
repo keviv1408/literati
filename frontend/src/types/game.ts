@@ -1,4 +1,5 @@
 import { t } from '@/lib/i18n';
+import type { CustomTaunt } from '@/types/taunts';
 
 /**
  * Game type definitions for the Literati Literature card game.
@@ -28,6 +29,7 @@ export interface ParsedCard {
 
 /** Player info as broadcast by the game WebSocket. */
 export interface GamePlayer {
+  customTaunts?: { given: CustomTaunt[]; denied: CustomTaunt[] };
   playerId: string;
   displayName: string;
   avatarId: string | null;
@@ -42,6 +44,10 @@ export interface GamePlayer {
    * and they can no longer ask, be asked, or declare.
    */
   isEliminated?: boolean;
+}
+
+export function hasEnoughVoicePlayers(players: ReadonlyArray<{ isGuest: boolean; isBot?: boolean }>): boolean {
+  return players.filter(player => player.isGuest === false && !player.isBot).length >= 2;
 }
 
 /** A declared half-suit with which team won it. */
@@ -75,11 +81,20 @@ export interface AskMoveSummary {
 
 export type MovePresentation = PublicMove | AskMoveSummary | string;
 
-export const DEFAULT_BOT_DELAY_MS = 5000;
+export const BOT_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number];
+
+export const MIN_BOT_DELAY_MS = 6_000;
+export const MAX_BOT_DELAY_MS = 10_000;
+export const DEFAULT_BOT_DELAY_MS = MIN_BOT_DELAY_MS;
 
 /** Public game state broadcast to all players. */
 export interface PublicGameState {
+  hostPlayerId?: string | null;
+  matchDurationMs?: number;
+  botDifficulty?: BotDifficulty;
   memoryHintsEnabled?: boolean;
+  voiceEnabled?: boolean;
   status: 'active' | 'completed' | 'abandoned';
   currentTurnPlayerId: string | null;
   askHandoffFrom?: string;
@@ -114,29 +129,6 @@ export interface GameInitPayload {
   askHistory?: AskRecord[];
 }
 
-/** Full hand map sent only to God-mode spectators. */
-export type SpectatorHands = Record<string, CardId[]>;
-
-/** Formatted move-log entry sent only to God-mode spectators. */
-export interface SpectatorMoveEntry {
-  type: string;
-  ts: number;
-  message: string;
-  move?: PublicMove | null;
-}
-
-/** Read-only init payload sent to spectator connections on connect/rematch. */
-export interface SpectatorInitPayload {
-  type: 'spectator_init';
-  roomCode: string;
-  variant: 'remove_2s' | 'remove_7s' | 'remove_8s';
-  playerCount: 6 | 8;
-  players: GamePlayer[];
-  hands: SpectatorHands;
-  moveHistory: SpectatorMoveEntry[];
-  gameState: PublicGameState;
-}
-
 export type BotAskNarrationReason =
   | 'known_holder'
   | 'teammate_signal_followup'
@@ -154,6 +146,8 @@ export interface BotAskNarration {
 /** Result of an ask-card action. */
 export interface AskResultPayload {
   type: 'ask_result';
+  voiceEventId?: string;
+  serverTime?: number;
   askerId: string;
   targetId: string;
   cardId: CardId;
@@ -276,6 +270,7 @@ export interface GameSummaryPlayer {
 
 /** Completed-game summary payload returned by the stats API. */
 export interface GameSummaryResponse {
+  matchDurationMs?: number | null;
   roomCode: string;
   winner: 1 | 2 | null;
   tiebreakerWinner: 1 | 2 | null;
@@ -297,6 +292,7 @@ export interface PlayerVoteRecord {
 /** Rematch vote tally broadcast after every vote cast (including bot auto-votes). */
 export interface RematchVoteUpdatePayload {
   type: 'rematch_vote_update';
+  hostPlayerId?: string | null;
   roundId?: string;
   expiresAt?: number;
   yesCount: number;
@@ -322,7 +318,7 @@ export interface RematchPreviousTeamEntry {
 }
 
 /**
- * Broadcast when a majority of players (including bots) voted yes.
+ * Legacy broadcast for a rematch that reopened the lobby.
  *
  * Includes cloned settings from the finished game so the
  * lobby page can immediately show the correct teams, variant, and settings
@@ -340,7 +336,7 @@ export interface RematchStartPayload {
 }
 
 /**
- * Broadcast when majority yes is reached and a new game has been created
+ * Broadcast after the host starts the approved rematch and the game is created
  * server-side with the same team assignments and seat order.
  *
  * After receiving this event clients should clear any post-game UI state.
@@ -373,38 +369,10 @@ export interface RoomDissolvedPayload {
   reason: 'timeout' | 'majority_no' | 'all_bots';
 }
 
-/**
- * Broadcast to all clients (except the declarant) while the declarant is
- * filling out the card-assignment form (Step 2 of the DeclareModal).
- *
- * Sent for every change in the in-progress assignment so all observers
- * see live updates. halfSuitId === null signals that the declaration
- * was cancelled (declarant went back or closed the modal) — clients
- * should clear the progress banner when they receive this.
- *
- * The server broadcasts this message as fire-and-forget: no state is
- * persisted. Clients that connect mid-declaration will not see earlier
- * progress, but will receive the next progress event when the declarant
- * makes the next assignment change.
- */
 export interface DeclareProgressPayload {
-  type: 'declare_progress';
-  /** The player who is making the declaration. */
+  type: 'declaration_activity';
   declarerId: string;
-  /**
-   * Which half-suit is being declared.
-   * null → declarant cancelled (went back to Step 1 or closed the modal).
-   */
-  halfSuitId: HalfSuitId | null;
-  /** Number of cards that have been assigned so far (0–6). */
-  assignedCount: number;
-  /** Always 6. */
-  totalCards: number;
-  /**
-   * Partial card → playerId assignment as submitted so far.
-   * Empty when declaration is cancelled (halfSuitId === null).
-   */
-  assignment: Record<CardId, string>;
+  active: boolean;
 }
 
 /**

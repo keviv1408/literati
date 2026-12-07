@@ -30,7 +30,6 @@ function _room(code: string, extra: Record<string, unknown> = {}) {
   return {
     code,
     invite_code: `INV${code}`,
-    spectator_token: `SPEC${code}`,
     host_user_id: null,
     host_guest_id: randomUUID(),
     player_count: 6,
@@ -70,6 +69,18 @@ test('maybeSingle returns null for no row, the row for one', async () => {
   const one = await lookup();
   expect(one.error).toBeNull();
   expect(one.data).toEqual({ code: 'ZZZZZZ' });
+});
+
+test('voice defaults off and can be enabled in a waiting room', async () => {
+  await _insert(_room('VOICE1'));
+  const lookup = await db.from('rooms').select('voice_enabled, spectator_token').eq('code', 'VOICE1').single();
+  expect(lookup.error).toBeNull();
+  expect(lookup.data).toEqual({ voice_enabled: false, spectator_token: null });
+  const enabled = await db.from('rooms').update({ voice_enabled: true })
+    .eq('code', 'VOICE1').eq('status', 'waiting').select('voice_enabled').single();
+  expect(enabled.error).toBeNull();
+  expect(enabled.data).toEqual({ voice_enabled: true });
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
 });
 
 test('single errors on no row', async () => {
@@ -177,7 +188,7 @@ test('duplicate code is refused', async () => {
   await _insert(_room('TWICEE'));
   const { error } = await db
     .from('rooms')
-    .insert(_room('TWICEE', { invite_code: 'OTHERINVITE', spectator_token: 'OTHERSPECTATOR' }));
+    .insert(_room('TWICEE', { invite_code: 'OTHERINVITE' }));
   expect(error?.code).toBe('23505');
   const { data } = await db.from('rooms').select('code');
   expect(data).toEqual([{ code: 'TWICEE' }]);
@@ -231,4 +242,77 @@ test('an unknown route is remembered', async () => {
   const { unknown } = await _report();
   expect(unknown).toHaveLength(1);
   expect(unknown[0]).toContain('user_stats');
+});
+
+test('each game generation keeps the first captured recordings for its room', async () => {
+  const first = randomUUID(), rematch = randomUUID();
+  const { data: room, error } = await db.from('rooms').insert(_room('TAUNTS', {
+    status: 'in_progress', game_generation: first,
+  })).select('id').single();
+  expect(error).toBeNull();
+  const capture = (generation: string, recordings: object[]) => db.rpc('capture_game_taunts', {
+    p_room_id: room!.id, p_generation: generation, p_recordings: recordings,
+  });
+  const read = (generation: string) => db.from('game_taunt_snapshots').select('recordings')
+    .eq('room_id', room!.id).eq('generation', generation).maybeSingle();
+  const original = [{ playerId: randomUUID(), avatarId: 'avatar-3', customTaunts: { given: [], denied: [] } }];
+  expect((await capture(first, original)).data).toEqual(original);
+  expect((await capture(first, [])).data).toEqual(original);
+  expect((await read(first)).data).toEqual({ recordings: original });
+  expect((await db.from('rooms').update({ game_generation: rematch }).eq('id', room!.id)).error).toBeNull();
+  expect((await capture(rematch, [])).data).toEqual([]);
+  expect((await capture(first, original)).data).toBeNull();
+  expect((await read(first)).data).toBeNull();
+  expect((await read(rematch)).data).toEqual({ recordings: [] });
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
+});
+
+test('a journal can retry a move and compact the same history at completion', async () => {
+  const generation = randomUUID();
+  const room = await db.from('rooms').insert(_room('REPLAY', {
+    status: 'starting', game_start_id: generation,
+  })).select('id').single();
+  expect(room.error).toBeNull();
+  const start = {
+    p_room_id: room.data!.id, p_generation: generation, p_write_id: randomUUID(), p_sequence: 0,
+    p_status: 'in_progress', p_checkpoint: { status: 'active' }, p_event: null,
+  };
+  const event = { changes: [], moves: [{ type: 'ask', success: true }] };
+  const move = { ...start, p_sequence: 1, p_write_id: randomUUID(), p_checkpoint: null, p_event: event };
+  const read = () => db.from('rooms')
+    .select('status,game_sequence,game_state,checkpoint_sequence,game_updates(sequence,event)').eq('code', 'REPLAY').single();
+
+  expect((await db.rpc('save_game_update', start)).error).toBeNull();
+  expect((await db.rpc('save_game_update', move)).error).toBeNull();
+  expect((await db.rpc('save_game_update', move)).error).toBeNull();
+  expect((await read()).data).toEqual({
+    status: 'in_progress', game_sequence: 1, checkpoint_sequence: 0,
+    game_state: start.p_checkpoint, game_updates: [{ sequence: 1, event }],
+  });
+  const guest = randomUUID();
+  const final = {
+    ...start, p_sequence: 2, p_write_id: randomUUID(), p_status: 'completed',
+    p_checkpoint: { status: 'completed', players: [{ playerId: guest, isGuest: true }], moveHistory: event.moves, rematchWindow: { roundId: randomUUID() } },
+  };
+  expect((await db.rpc('complete_game_update', final)).error).toBeNull();
+  expect((await db.rpc('complete_game_update', final)).error).toBeNull();
+  const recovered = await db.from('reward_finishes').select('receipt,match_generation').eq('seat_player_id', guest)
+    .is('redeemed_by', null).not('receipt', 'is', null);
+  expect(recovered.data).toEqual([{ match_generation: generation, receipt: expect.stringMatching(UUID) }]);
+  const delivered = await db.from('reward_finishes').select('seat_player_id,receipt').eq('match_generation', generation)
+    .not('receipt', 'is', null).is('redeemed_by', null);
+  expect(delivered.data).toEqual([{ seat_player_id: guest, receipt: recovered.data![0].receipt }]);
+  const catalog = await db.from('reward_catalog').select('id,kind,games').order('games');
+  expect(catalog.data?.map(row => row.games)).toEqual([1, 3, 5, 10, 15, 25, 30, 40, 50, 60]);
+  expect((await db.rpc('save_game_update', { ...move, p_sequence: 3 })).error?.code).toBe('P0001');
+  expect((await read()).data).toEqual({
+    status: 'completed', game_sequence: 2, checkpoint_sequence: 2, game_state: final.p_checkpoint, game_updates: [],
+  });
+  const close = { p_room_id: room.data!.id, p_round_id: final.p_checkpoint.rematchWindow.roundId };
+  const votes = { [guest]: true };
+  expect((await db.rpc('approve_game_rematch', { ...close, p_votes: votes })).data).toBe(true);
+  expect((await read()).data!.game_state.rematchWindow.approvedVotes).toEqual(votes);
+  expect((await db.rpc('close_game_rematch', close)).data).toBe(true);
+  expect((await db.rpc('close_game_rematch', close)).data).toBe(false);
+  expect((await read()).data!.game_state).not.toHaveProperty('rematchWindow');
 });

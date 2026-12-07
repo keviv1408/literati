@@ -54,8 +54,8 @@ jest.mock('../db/supabase', () => ({
       update: () => ({
         eq: () => Promise.resolve({ error: null }),
       }),
-      rpc: () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: {
       getUser: async () => ({ data: null, error: new Error('mock') }),
     },
@@ -64,13 +64,6 @@ jest.mock('../db/supabase', () => ({
 
 jest.mock('../sessions/guestSessionStore', () => ({
   getGuestSession: () => null,
-}));
-
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
 }));
 
 const mockDecideBotMove = jest.fn();
@@ -332,7 +325,7 @@ describe('_startReconnectWindow → botReplacedAt stamp', () => {
 // ===========================================================================
 
 describe('_executeReclaim', () => {
-  it('9. flips isBot to false and removes botReplacedAt', () => {
+  it('9. flips isBot to false and removes botReplacedAt', async () => {
     const gs = makeGame();
     const player = gs.players.find((p) => p.playerId === 'p1');
 
@@ -341,13 +334,13 @@ describe('_executeReclaim', () => {
     player.botReplacedAt = Date.now();
     addToReclaimQueue(ROOM, 'p1');
 
-    _executeReclaim(gs, 'p1');
+    await _executeReclaim(gs, 'p1');
 
     expect(player.isBot).toBe(false);
     expect(player.botReplacedAt).toBeUndefined();
   });
 
-  it('10. broadcasts seat_reclaimed to all connections', () => {
+  it('10. broadcasts seat_reclaimed to all connections', async () => {
     const gs = makeGame();
     const player = gs.players.find((p) => p.playerId === 'p1');
     player.isBot = true;
@@ -359,7 +352,7 @@ describe('_executeReclaim', () => {
     registerConnection(ROOM, 'p1', ws1);
     registerConnection(ROOM, 'p2', ws2);
 
-    _executeReclaim(gs, 'p1');
+    await _executeReclaim(gs, 'p1');
 
     const seatReclaimedP1 = ws1._messages.find((m) => m.type === 'seat_reclaimed');
     const seatReclaimedP2 = ws2._messages.find((m) => m.type === 'seat_reclaimed');
@@ -373,7 +366,7 @@ describe('_executeReclaim', () => {
     removeConnection(ROOM, 'p2');
   });
 
-  it('11. broadcasts updated game_players after reclaim', () => {
+  it('11. broadcasts updated game_players after reclaim', async () => {
     const gs = makeGame();
     const player = gs.players.find((p) => p.playerId === 'p1');
     player.isBot = true;
@@ -383,7 +376,7 @@ describe('_executeReclaim', () => {
     const ws = makeMockWs();
     registerConnection(ROOM, 'p1', ws);
 
-    _executeReclaim(gs, 'p1');
+    await _executeReclaim(gs, 'p1');
 
     const gamePlayersMsg = ws._messages.find((m) => m.type === 'game_players');
     expect(gamePlayersMsg).toBeDefined();
@@ -395,7 +388,7 @@ describe('_executeReclaim', () => {
     removeConnection(ROOM, 'p1');
   });
 
-  it('13. removes player from reclaim queue after reclaim', () => {
+  it('13. removes player from reclaim queue after reclaim', async () => {
     const gs = makeGame();
     const player = gs.players.find((p) => p.playerId === 'p1');
     player.isBot = true;
@@ -404,12 +397,12 @@ describe('_executeReclaim', () => {
 
     expect(isInReclaimQueue(ROOM, 'p1')).toBe(true);
 
-    _executeReclaim(gs, 'p1');
+    await _executeReclaim(gs, 'p1');
 
     expect(isInReclaimQueue(ROOM, 'p1')).toBe(false);
   });
 
-  it('17. _executeReclaim is idempotent — calling it twice is safe', () => {
+  it('17. _executeReclaim is idempotent — calling it twice is safe', async () => {
     const gs = makeGame();
     const player = gs.players.find((p) => p.playerId === 'p1');
     player.isBot = true;
@@ -419,8 +412,8 @@ describe('_executeReclaim', () => {
     const ws = makeMockWs();
     registerConnection(ROOM, 'p1', ws);
 
-    _executeReclaim(gs, 'p1');
-    _executeReclaim(gs, 'p1'); // Second call should be a no-op
+    await _executeReclaim(gs, 'p1');
+    await _executeReclaim(gs, 'p1'); // Second call should be a no-op
 
     // isBot stays false, no extra seat_reclaimed broadcasts
     expect(player.isBot).toBe(false);
@@ -431,7 +424,7 @@ describe('_executeReclaim', () => {
     removeConnection(ROOM, 'p1');
   });
 
-  it('18. _executeReclaim does nothing when player not found', () => {
+  it('18. _executeReclaim does nothing when player not found', async () => {
     const gs = makeGame();
     // Should not throw
     expect(() => _executeReclaim(gs, 'non_existent_player')).not.toThrow();
@@ -443,7 +436,7 @@ describe('_executeReclaim', () => {
 // ===========================================================================
 
 describe('scheduleBotTurnIfNeeded — reclaim queue integration', () => {
-  it('14. triggers _executeReclaim when current player is in reclaim queue', () => {
+  it('14. triggers _executeReclaim when current player is in reclaim queue', async () => {
     const gs = makeGame();
     gs.currentTurnPlayerId = 'p1';
     const player = gs.players.find((p) => p.playerId === 'p1');
@@ -454,7 +447,7 @@ describe('scheduleBotTurnIfNeeded — reclaim queue integration', () => {
     const ws = makeMockWs();
     registerConnection(ROOM, 'p1', ws);
 
-    scheduleBotTurnIfNeeded(gs);
+    await scheduleBotTurnIfNeeded(gs);
 
     // Reclaim should have executed
     expect(player.isBot).toBe(false);
@@ -463,7 +456,7 @@ describe('scheduleBotTurnIfNeeded — reclaim queue integration', () => {
     removeConnection(ROOM, 'p1');
   });
 
-  it('15. after reclaim, scheduleBotTurnIfNeeded does NOT schedule a bot turn timer', () => {
+  it('15. after reclaim, scheduleBotTurnIfNeeded does NOT schedule a bot turn timer', async () => {
     const gs = makeGame();
     gs.currentTurnPlayerId = 'p1';
     const player = gs.players.find((p) => p.playerId === 'p1');
@@ -474,7 +467,7 @@ describe('scheduleBotTurnIfNeeded — reclaim queue integration', () => {
     const ws = makeMockWs();
     registerConnection(ROOM, 'p1', ws);
 
-    scheduleBotTurnIfNeeded(gs);
+    await scheduleBotTurnIfNeeded(gs);
 
     // Advance past the bot turn delay — bot should NOT have executed
     mockDecideBotMove.mockReturnValue({ action: 'ask', targetId: 'p2', cardId: '3_s' });
@@ -506,7 +499,7 @@ describe('scheduleBotTurnIfNeeded — reclaim queue integration', () => {
     removeConnection(ROOM, 'p1');
   });
 
-  it('after reclaim, scheduleTurnTimerIfNeeded starts human turn timer', () => {
+  it('starts the human timer when the reclaim commits', async () => {
     const gs = makeGame();
     gs.currentTurnPlayerId = 'p1';
     const player = gs.players.find((p) => p.playerId === 'p1');
@@ -517,9 +510,9 @@ describe('scheduleBotTurnIfNeeded — reclaim queue integration', () => {
     const ws = makeMockWs();
     registerConnection(ROOM, 'p1', ws);
 
-    // This is the pattern used by action handlers after each move:
-    scheduleBotTurnIfNeeded(gs); // Executes reclaim (sets isBot=false)
-    scheduleTurnTimerIfNeeded(gs); // Should now see isBot=false and start human timer
+    const reclaim = scheduleBotTurnIfNeeded(gs);
+    scheduleTurnTimerIfNeeded(gs);
+    await reclaim;
 
     // turn_timer broadcast should have been sent
     const timerMsg = ws._messages.find((m) => m.type === 'turn_timer');

@@ -7,7 +7,7 @@ interface VoiceProviderProps {
   roomCode: string | null;
   bearerToken: string | null;
   isGuest: boolean;
-  canJoin?: boolean;
+  canJoin: boolean;
   children: ReactNode;
 }
 
@@ -18,7 +18,7 @@ export function VoiceProvider({
   roomCode,
   bearerToken,
   isGuest,
-  canJoin = true,
+  canJoin,
   children,
 }: VoiceProviderProps) {
   const voice = useDailyVoice({ roomCode, bearerToken, isGuest, canJoin });

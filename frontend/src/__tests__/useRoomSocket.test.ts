@@ -124,12 +124,12 @@ describe('useRoomSocket', () => {
       expect(result.current.wsStatus).toBe('idle');
     });
 
-    it('stays idle and does not open a socket when sessionId is null', () => {
+    it('tries the cached token while the HTTP session id is unavailable', () => {
       const { result } = renderHook(() =>
         useRoomSocket({ roomCode: 'ABC123', sessionId: null })
       );
-      expect(wsInstances).toHaveLength(0);
-      expect(result.current.wsStatus).toBe('idle');
+      expect(wsInstances).toHaveLength(1);
+      expect(result.current.wsStatus).toBe('connecting');
     });
 
     it('stays idle when both roomCode and sessionId are null', () => {
@@ -230,9 +230,60 @@ describe('useRoomSocket', () => {
     });
   });
 
+  it('allows game start when an older server does not advertise voice', () => {
+    const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
+    openSocket(wsInstances[0]);
+    sendMessage(wsInstances[0], { type: 'connected', userId: 'p1' });
+    expect(result.current.voiceEnabled).toBeNull();
+    act(() => result.current.changeVoiceEnabled(true));
+    expect(result.current.voiceSaving).toBe(false);
+    expect(wsInstances[0].send).not.toHaveBeenCalledWith(JSON.stringify({ type: 'set_voice_enabled', enabled: true }));
+    expect(result.current.startGame()).toBe(true);
+  });
+
+  it('sends a rematch difficulty update and reflects settings from other lobby sockets', () => {
+    const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
+    const ws = wsInstances[0];
+    expect(result.current.changeRematchBotDifficulty('easy')).toBe(false);
+    openSocket(ws);
+    sendMessage(ws, { type: 'connected', userId: 'p1', botDifficulty: 'hard' });
+    expect(result.current.rematchBotDifficulty).toBe('hard');
+    act(() => { expect(result.current.changeRematchBotDifficulty('easy')).toBe(true); });
+    expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ type: 'set_rematch_bot_difficulty', botDifficulty: 'easy' }));
+    expect(result.current.rematchBotDifficulty).toBe('easy');
+    sendMessage(ws, { type: 'rematch_bot_difficulty_changed', botDifficulty: 'medium' });
+    expect(result.current.rematchBotDifficulty).toBe('medium');
+  });
+
+  it('keeps voice off until the server confirms a change and recovers from a rejected request', () => {
+    const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
+    openSocket(wsInstances[0]);
+    sendMessage(wsInstances[0], { type: 'connected', userId: 'p1', voiceEnabled: false });
+    expect(result.current.voiceEnabled).toBe(false);
+
+    act(() => result.current.changeVoiceEnabled(true));
+    expect(wsInstances[0].send).toHaveBeenCalledWith(JSON.stringify({ type: 'set_voice_enabled', enabled: true }));
+    expect(result.current.voiceEnabled).toBe(false);
+    expect(result.current.voiceSaving).toBe(true);
+    sendMessage(wsInstances[0], { type: 'error', message: 'Could not change voice chat.' });
+    expect(result.current.voiceSaving).toBe(false);
+
+    act(() => result.current.changeVoiceEnabled(true));
+    sendMessage(wsInstances[0], { type: 'voice_enabled_changed', enabled: true });
+    expect(result.current.voiceSaving).toBe(false);
+    expect(result.current.voiceEnabled).toBe(true);
+    expect(result.current.lastError).toBeNull();
+  });
+
   describe('reconnect', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.spyOn(Math, 'random').mockReturnValue(0.999999);
+    });
+    afterEach(() => {
+      jest.mocked(Math.random).mockRestore();
+      jest.useRealTimers();
+    });
 
     const PLAYER = { playerId: 'p1', displayName: 'A', avatarId: null, isGuest: true, isHost: true };
 
@@ -242,6 +293,48 @@ describe('useRoomSocket', () => {
         instance.onclose?.({ code, reason: '' });
       });
     }
+
+    it('uses the saved voice setting on reconnect and releases an unacknowledged change', () => {
+      const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'p1' }));
+      openSocket(wsInstances[0]);
+      sendMessage(wsInstances[0], { type: 'connected', userId: 'p1', voiceEnabled: true });
+      expect(result.current.voiceEnabled).toBe(true);
+
+      act(() => result.current.changeVoiceEnabled(false));
+      expect(result.current.voiceSaving).toBe(true);
+      dropSocket(wsInstances[0]);
+      act(() => { jest.advanceTimersByTime(1000); });
+      openSocket(wsInstances[1]);
+      sendMessage(wsInstances[1], { type: 'connected', userId: 'p1', voiceEnabled: false });
+
+      expect(result.current.voiceSaving).toBe(false);
+      expect(result.current.voiceEnabled).toBe(false);
+    });
+
+    it('keeps a heartbeat-only lobby pending until a fresh socket receives its own seat', () => {
+      const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: null }));
+      const first = wsInstances[0];
+      openSocket(first);
+      sendMessage(first, { type: 'connected' });
+      sendMessage(first, { type: 'heartbeat' });
+      act(() => { jest.advanceTimersByTime(10_000); });
+      sendMessage(first, { type: 'heartbeat' });
+      expect(result.current.wsStatus).toBe('connecting');
+      expect(result.current.startGame()).toBe(false);
+      act(() => { jest.advanceTimersByTime(5_000); });
+      expect(result.current.wsStatus).toBe('disconnected');
+      act(() => { jest.advanceTimersByTime(1000); });
+
+      const second = wsInstances[1];
+      openSocket(second);
+      sendMessage(first, { type: 'connected', userId: 'other' });
+      expect(result.current.myPlayerId).toBeNull();
+      sendMessage(second, { type: 'connected', userId: 'p1' });
+      sendMessage(second, { type: 'room_players', players: [{ ...PLAYER, isHost: true }] });
+      expect(result.current.wsStatus).toBe('connected');
+      expect(result.current.myPlayerId).toBe('p1');
+      expect(result.current.players).toEqual([expect.objectContaining({ playerId: 'p1', isHost: true })]);
+    });
 
     it('reopens the socket with backoff after an abnormal close and keeps the roster', () => {
       const { result } = renderHook(() =>
@@ -289,13 +382,13 @@ describe('useRoomSocket', () => {
       expect(new URL(wsInstances[1].url).searchParams.get('token')).toBe('refreshed');
     });
 
-    it('keeps retrying with the delay capped at 10 s and never gives up', () => {
+    it('keeps retrying with the delay capped at 30 s and never gives up', () => {
       const { result } = renderHook(() =>
         useRoomSocket({ roomCode: 'ABC123', sessionId: 'sess-1' })
       );
-      for (let i = 0; i < 8; i++) {
-        dropSocket(wsInstances[i]);
-        act(() => { jest.advanceTimersByTime(10_000); });
+      for (const delay of [1000, 2000, 4000, 8000, 16_000, 30_000, 30_000, 30_000]) {
+        dropSocket(wsInstances[wsInstances.length - 1]);
+        act(() => { jest.advanceTimersByTime(delay); });
       }
       expect(wsInstances).toHaveLength(9);
       expect(result.current.wsStatus).toBe('disconnected');
@@ -317,7 +410,7 @@ describe('useRoomSocket', () => {
       expect(wsInstances).toHaveLength(2);
     });
 
-    it('reconnects immediately when the tab becomes visible while a retry is pending', () => {
+    it('keeps a pending jittered retry when the tab becomes visible', () => {
       renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'sess-1' }));
       dropSocket(wsInstances[0]);
       dropSocket(wsInstances[0]); // duplicate close is ignored
@@ -326,6 +419,8 @@ describe('useRoomSocket', () => {
         Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
         document.dispatchEvent(new Event('visibilitychange'));
       });
+      expect(wsInstances).toHaveLength(1);
+      act(() => { jest.advanceTimersByTime(1000); });
       expect(wsInstances).toHaveLength(2);
     });
 
@@ -375,12 +470,14 @@ describe('useRoomSocket', () => {
 
       act(() => { jest.advanceTimersByTime(1); });
       expect(wsInstances[0].close).toHaveBeenCalled();
+      expect(wsInstances).toHaveLength(1);
+      act(() => { jest.advanceTimersByTime(1000); });
       expect(wsInstances).toHaveLength(2);
       expect(result.current.players).toEqual([expect.objectContaining({ playerId: 'p1' })]);
     });
 
     it.each(['visible', 'online'] as const)(
-      'reconnects at once on %s when the last message is over 20 s old',
+      'backs off on %s when the last message is over 20 s old',
       (trigger) => {
         const { result } = joinLobby();
         act(() => { jest.advanceTimersByTime(19_000); });
@@ -390,6 +487,8 @@ describe('useRoomSocket', () => {
         act(() => { jest.advanceTimersByTime(1_001); });
         wake(trigger);
         expect(wsInstances[0].close).toHaveBeenCalled();
+        expect(wsInstances).toHaveLength(1);
+        act(() => { jest.advanceTimersByTime(1000); });
         expect(wsInstances).toHaveLength(2);
         expect(result.current.players).toEqual([expect.objectContaining({ playerId: 'p1' })]);
       },
@@ -803,6 +902,7 @@ describe('useRoomSocket', () => {
     });
 
     it('reports the stop code and clears it on a new connection', () => {
+      jest.useFakeTimers();
       const { result, rerender } = renderHook(
         ({ token }: { token: string }) =>
           useRoomSocket({ roomCode: 'ABC123', sessionId: 'sess-1', bearerToken: token }),
@@ -815,9 +915,12 @@ describe('useRoomSocket', () => {
       expect(result.current.stopCode).toBe(4001);
 
       rerender({ token: 'new-token' });
+      expect(wsInstances).toHaveLength(1);
+      act(() => { jest.advanceTimersByTime(1000); });
       expect(wsInstances).toHaveLength(2);
       openSocket(wsInstances[1]);
       expect(result.current.stopCode).toBeNull();
+      jest.useRealTimers();
     });
   });
 

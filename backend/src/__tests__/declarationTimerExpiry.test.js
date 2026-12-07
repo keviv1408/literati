@@ -1,5 +1,8 @@
 'use strict';
 
+const { startGameJournal } = require('../game/gameJournal');
+
+
 /**
  * Unit tests for AC 24: Declaration timer expiry with incomplete assignments
  * counts as a failed declaration.
@@ -49,20 +52,13 @@ jest.mock('../db/supabase', () => ({
       select:  () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       update:  () => ({ eq: () => Promise.resolve({ error: null }) }),
       upsert:  () => Promise.resolve({ error: null }),
-      rpc:     () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
-
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
-}));
 
 jest.mock('../game/rematchStore', () => ({
   initRematch:    jest.fn().mockReturnValue({ yesCount: 0, noCount: 0, totalCount: 0 }),
@@ -100,7 +96,7 @@ function buildGame({ handOverrides = {}, currentTurnPlayerId = 'p1', declaredSui
     hands.set(pid, new Set(handOverrides[pid] ?? defaultHand));
   }
 
-  return {
+  const gs = {
     roomCode:            'DECLTO',
     roomId:              'room-uuid',
     variant:             'remove_7s',
@@ -124,6 +120,8 @@ function buildGame({ handOverrides = {}, currentTurnPlayerId = 'p1', declaredSui
     botKnowledge:     new Map(),
     moveHistory:      [],
   };
+  startGameJournal(gs, gs.roomId);
+  return gs;
 }
 
 // ---------------------------------------------------------------------------
@@ -444,7 +442,7 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     setGame('DECLTO', gs);
 
     // Simulate player disconnected (in reconnect window)
-    _reconnectWindows.set('p1', {
+    _reconnectWindows.set('DECLTO:p1', {
       roomCode: 'DECLTO',
       originalDisplayName: 'P1',
       originalAvatarId: null,
@@ -479,9 +477,9 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     expect(result.timedOut).toBeFalsy();
 
     // Clean up
-    const fakeEntry = _reconnectWindows.get('p1');
+    const fakeEntry = _reconnectWindows.get('DECLTO:p1');
     if (fakeEntry?.timerId) clearTimeout(fakeEntry.timerId);
-    _reconnectWindows.delete('p1');
+    _reconnectWindows.delete('DECLTO:p1');
     removeConnection('DECLTO', 'p1');
     removeConnection('DECLTO', 'p2');
   });

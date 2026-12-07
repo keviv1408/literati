@@ -1,5 +1,8 @@
 'use strict';
 
+const { startGameJournal } = require('../game/gameJournal');
+
+
 /**
  * A dropped seat is held for SEAT_HOLD_MS before the disconnect flow (bot flag,
  * player_disconnected, bot move) starts, so a client that reconnects in place
@@ -12,20 +15,13 @@ jest.mock('../db/supabase', () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
       update: () => ({ eq: () => Promise.resolve({ error: null }) }),
       upsert: () => Promise.resolve({ error: null }),
-      rpc:    () => Promise.resolve({ error: null }),
     }),
+    rpc: async () => ({ error: null }),
     auth: { getUser: async () => ({ data: null, error: new Error('mock') }) },
   }),
 }));
 
 jest.mock('../sessions/guestSessionStore', () => ({ getGuestSession: () => null }));
-
-jest.mock('../liveGames/liveGamesStore', () => ({
-  addGame:    jest.fn(),
-  updateGame: jest.fn(),
-  removeGame: jest.fn(),
-  get:        jest.fn().mockReturnValue(null),
-}));
 
 jest.mock('../game/rematchStore', () => ({
   initRematch:    jest.fn().mockReturnValue({ yesCount: 0, noCount: 0, totalCount: 0 }),
@@ -106,13 +102,13 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(SEAT_HOLD_MS - 1);
 
     expect(h1(gs).isBot).toBe(false);
-    expect(_reconnectWindows.has('h1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(false);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected')).toBe(false);
 
     jest.advanceTimersByTime(1);
 
     expect(h1(gs).isBot).toBe(true);
-    expect(_reconnectWindows.has('h1')).toBe(true);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(true);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected' && m.playerId === 'h1')).toBe(true);
     expect(_seatHolds.size).toBe(0);
   });
@@ -128,7 +124,7 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(60_000);
 
     expect(h1(gs).isBot).toBe(false);
-    expect(_reconnectWindows.has('h1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(false);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected')).toBe(false);
     expect(_seatHolds.size).toBe(0);
   });
@@ -143,7 +139,7 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(SEAT_HOLD_MS - 20_000);
 
     expect(h1(gs).isBot).toBe(true);
-    expect(_reconnectWindows.has('h1')).toBe(true);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(true);
   });
 
   it('does nothing when the player has a registered connection at fire time', () => {
@@ -156,7 +152,7 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(SEAT_HOLD_MS);
 
     expect(h1(gs).isBot).toBe(false);
-    expect(_reconnectWindows.has('h1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(false);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected')).toBe(false);
   });
 
@@ -170,7 +166,7 @@ describe('seat hold', () => {
     jest.advanceTimersByTime(SEAT_HOLD_MS);
 
     expect(h1(gs).isBot).toBe(false);
-    expect(_reconnectWindows.has('h1')).toBe(false);
+    expect(_reconnectWindows.has(`${ROOM}:h1`)).toBe(false);
     expect(ws2._messages.some((m) => m.type === 'player_disconnected')).toBe(false);
     expect(getGame(ROOM)).toBe(gs);
   });
@@ -184,7 +180,7 @@ describe('seat hold', () => {
       ['p5', new Set(['1_d', '2_d', '3_d', '8_d', '9_d', '10_d'])],
       ['p6', new Set(['4_d', '5_d', '6_d', '11_d', '12_d', '13_d'])],
     ]);
-    setGame('DECLTO', {
+    const gs = {
       roomCode:            'DECLTO',
       roomId:              'room-uuid',
       variant:             'remove_7s',
@@ -207,7 +203,9 @@ describe('seat hold', () => {
       tiebreakerWinner: null,
       botKnowledge:     new Map(),
       moveHistory:      [],
-    });
+    };
+    startGameJournal(gs, gs.roomId);
+    setGame(gs.roomCode, gs);
     setPartialSelection('DECLTO', 'p1', {
       flow:       'declare',
       halfSuitId: 'low_s',
@@ -233,7 +231,7 @@ describe('seat hold', () => {
       ['p5', new Set(['1_d', '2_d', '3_d', '8_d', '9_d', '10_d'])],
       ['p6', new Set(['4_d', '5_d', '6_d', '11_d', '12_d', '13_d'])],
     ]);
-    setGame('DECLTO', {
+    const gs = {
       roomCode:            'DECLTO',
       roomId:              'room-uuid',
       variant:             'remove_7s',
@@ -256,7 +254,9 @@ describe('seat hold', () => {
       tiebreakerWinner: null,
       botKnowledge:     new Map(),
       moveHistory:      [],
-    });
+    };
+    startGameJournal(gs, gs.roomId);
+    setGame(gs.roomCode, gs);
     setPartialSelection('DECLTO', 'p1', {
       flow:       'declare',
       halfSuitId: 'low_s',
@@ -272,7 +272,7 @@ describe('seat hold', () => {
 
     // The hold fires 15 s into the 30 s countdown; then run past the countdown.
     await jest.advanceTimersByTimeAsync(SEAT_HOLD_MS - 30_000);
-    expect(_reconnectWindows.has('p1')).toBe(true);
+    expect(_reconnectWindows.has('DECLTO:p1')).toBe(true);
     await jest.advanceTimersByTimeAsync(20_000);
 
     const resultAt = observer._messages.findIndex((m) => m.type === 'declaration_result' && m.declarerId === 'p1');
