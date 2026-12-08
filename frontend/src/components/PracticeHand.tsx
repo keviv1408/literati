@@ -219,10 +219,7 @@ function PracticeHand({ returnTo, onExit, storyAvatar }: PracticeHandProps) {
         {id !== 'you' && (
           <div className={styles.openCards} data-above={picker === 'declare' && player.teamId === 1 || undefined} role="group" aria-label={t('practice.faceUpCards', { player: player.displayName })}>
             {sortHand(table.hands[id]).map(card => (
-              <div className={styles.mini} key={card}>
-                <PlayingCard cardId={card} size="sm" />
-                <b aria-hidden="true" data-red={card.endsWith('_d')}>{cardLabel(card)}</b>
-              </div>
+              <PlayingCard key={card} cardId={card} size="sm" />
             ))}
           </div>
         )}

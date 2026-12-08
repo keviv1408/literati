@@ -95,12 +95,34 @@ export default function AskSpeechBubbleOverlay({ bubble, players }: { bubble: As
     const position = () => {
       const bounds = space.getBoundingClientRect();
       const face = avatar.getBoundingClientRect();
+      const seatBox = seat.getBoundingClientRect();
+      const side = getComputedStyle(seat).getPropertyValue('--speech-side').trim();
+      if (side === 'left' || side === 'right') {
+        const right = side === 'right';
+        const neighbors = space.querySelectorAll(`.game-table-seat[data-seat-side="${side}"] [data-seat-index]`);
+        const edges = Array.from(neighbors, tile => tile.getBoundingClientRect());
+        const room = right ? Math.min(bounds.right, ...edges.map(edge => edge.left)) - seatBox.right
+          : seatBox.left - Math.max(bounds.left, ...edges.map(edge => edge.right));
+        if (room >= 136) {
+          body.style.maxWidth = `min(22rem, ${room - 16}px)`;
+          const box = body.getBoundingClientRect();
+          const middle = face.top + face.height / 2 - bounds.top;
+          const top = Math.max(0, Math.min(middle - box.height / 2, bounds.height - box.height));
+          body.style.left = `${(right ? seatBox.right + 8 : seatBox.left - 8 - box.width) - bounds.left}px`;
+          body.style.top = `${top}px`;
+          body.dataset.placement = side;
+          tail.style.left = right ? '0' : '100%';
+          tail.style.top = `${middle - top}px`;
+          return;
+        }
+      }
+      body.style.removeProperty('max-width');
+      tail.style.removeProperty('top');
       const box = body.getBoundingClientRect();
       const center = face.left + face.width / 2 - bounds.left;
       const left = Math.max(0, Math.min(center - box.width / 2, bounds.width - box.width));
       // The rotated 12px tail reaches 8px beyond the body to touch the avatar.
       const clearGrab = bubble.variant === 'given' && bubble.clearGrab;
-      const seatBox = seat.getBoundingClientRect();
       const seatCenter = seatBox.top - bounds.top + seatBox.height / 2;
       const gap = 68;
       const above = clearGrab
@@ -137,7 +159,7 @@ export default function AskSpeechBubbleOverlay({ bubble, players }: { bubble: As
         </span>
         <span
           ref={tailRef}
-          className="absolute -top-1.5 h-3 w-3 -translate-x-1/2 rotate-45 border border-inherit border-r-0 border-b-0 bg-slate-950 group-data-[placement=above]:top-auto group-data-[placement=above]:-bottom-1.5 group-data-[placement=above]:rotate-[225deg]"
+          className="absolute -top-1.5 h-3 w-3 -translate-x-1/2 rotate-45 border border-inherit border-r-0 border-b-0 bg-slate-950 group-data-[placement=above]:top-auto group-data-[placement=above]:-bottom-1.5 group-data-[placement=above]:rotate-[225deg] group-data-[placement=right]:-translate-y-1/2 group-data-[placement=right]:-rotate-45 group-data-[placement=left]:-translate-y-1/2 group-data-[placement=left]:rotate-[135deg]"
         />
       </div>
     </div>,

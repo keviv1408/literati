@@ -61,20 +61,7 @@
   pointer-events: none;
 }
 .openCards[data-above] { top: auto; bottom: calc(100% + 4px); }
-.mini { position: relative; }
-.mini [role='img'] { width: 1.6rem; height: auto; aspect-ratio: 2 / 3; }
-.mini b {
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  padding-inline: 1px;
-  border-radius: 2px;
-  background: #fff0cf;
-  color: #20211d;
-  font-size: .69rem;
-  line-height: 1.05;
-}
-.mini b[data-red=true] { color: #a52019; }
+.openCards > [role='img'] { flex: none; width: 1.6rem; height: auto; aspect-ratio: 2 / 3; }
 .popupOverlay {
   position: absolute;
   inset: 0;
@@ -107,6 +94,19 @@
 .entry:focus-visible { outline: 2px solid var(--color-sage); outline-offset: 2px; }
 .cta:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
 @media (min-width: 64rem) {
-  .mini [role='img'] { width: 2rem; }
-  .mini b { font-size: .8rem; }
+  .openCards > [role='img'] { width: 2rem; }
+}
+
+@container seat-layout (max-height: 48rem) {
+  .openCards, .openCards[data-above] {
+    top: 50%;
+    bottom: auto;
+    left: calc(100% + .5rem);
+    transform: translateY(-50%);
+  }
+  :global([data-seat-side='right']) .openCards {
+    left: auto;
+    right: calc(100% + .5rem);
+  }
+  .openCards > [role='img'] { width: clamp(1.45rem, min(8cqh, 3.6cqw), 2.75rem); }
 }

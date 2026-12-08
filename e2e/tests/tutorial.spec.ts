@@ -1,6 +1,26 @@
 import { expect, test } from '@playwright/test';
+import { expectSeatsToFit } from './helpers/table-layout';
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+test('laptop practice keeps every face-up hand clear of the other seats', async ({ page }) => {
+  await page.setViewportSize({ width: 1510, height: 770 });
+  await page.goto('/tutorial');
+  for (const name of ['Lets Go!', 'Ana', 'Got it', 'Understood!', 'Try asking in a game', 'Low Diamonds']) {
+    await page.getByRole('button', { name, exact: true }).click();
+  }
+  await expect(page.getByRole('group', { name: /face-up cards/ })).toHaveCount(5);
+  await expectSeatsToFit(page, 6);
+  await page.setViewportSize({ width: 1131, height: 690 });
+  await expectSeatsToFit(page, 6);
+  await page.getByRole('button', { name: 'Select 6♦', exact: true }).click();
+  await page.getByRole('button', { name: /Maya, ask target/ }).click();
+  const caption = page.getByTestId('ask-speech-bubble');
+  await expect(caption).toBeVisible();
+  const requested = await page.locator('.asked-card-leaf').boundingBox();
+  expect((await caption.boundingBox())!.x).toBeGreaterThan(requested!.x + requested!.width);
+  await expect(page.getByLabel('Last move', { exact: true })).toContainText('got it');
+});
 
 test('each half-suit button shows its six cards', async ({ page }) => {
   await page.goto('/tutorial');

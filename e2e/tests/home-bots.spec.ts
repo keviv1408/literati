@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectSeatsToFit } from './helpers/table-layout';
 
 test('the table guide starts a hand with five Hard bots', async ({ page }) => {
   let difficulty: string | undefined;
@@ -14,6 +15,7 @@ test('the table guide starts a hand with five Hard bots', async ({ page }) => {
     });
   });
 
+  await page.setViewportSize({ width: 1131, height: 690 });
   await page.goto('/#full-tutorial');
   await page.getByRole('button', { name: 'Play with bots' }).click();
   await expect(page).toHaveURL(/\/game\/[A-Z0-9]{6}$/, { timeout: 30_000 });
@@ -21,4 +23,5 @@ test('the table guide starts a hand with five Hard bots', async ({ page }) => {
   await expect.poll(() => difficulty).toBe('hard');
   expect(rosters.at(-1)).toHaveLength(6);
   expect(rosters.at(-1)?.filter(player => player.isBot)).toHaveLength(5);
+  await expectSeatsToFit(page, 6);
 });

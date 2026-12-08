@@ -415,7 +415,7 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .declare-chip[data-dragging] { opacity: .5; }
 
 @media (max-width: 39.999rem) {
-  .seats-6 {
+  .seats-6, .seats-8:where([data-story-seats]) {
     width: min(100cqw, calc(100cqh * 390 / 526));
     aspect-ratio: 390 / 526;
   }
@@ -452,6 +452,57 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   .tutorial-table-space {
     --seat-fit-width: 65rem;
   }
+}
+
+@media (min-width: 40rem) and (height > 31rem) {
+  .game-table[data-story-seats] {
+    container: seat-layout / size;
+    width: min(100cqw, 230cqh, max(72rem, calc(100cqh * 5 / 3)));
+    height: min(100cqh, 100cqw);
+  }
+
+  @container seat-layout (max-height: 46rem) {
+    .game-table-seat > * {
+      zoom: min(1, tan(atan2(100cqh, 21rem)));
+    }
+
+    .game-table-seat [data-seat-index] {
+      max-width: min(26cqh, 21cqw);
+      padding-block: min(1.1cqh, .625rem);
+      gap: min(.7cqh, .375rem);
+    }
+
+    .game-table[data-story-seats] .speech-avatar {
+      max-width: 20cqh;
+      margin-top: max(-4cqh, -2.25rem);
+    }
+
+    .seats-8 .game-table-seat [data-seat-index] { max-width: min(22cqh, 18cqw); }
+    .game-table[data-story-seats].seats-8 .speech-avatar { max-width: 15cqh; }
+    .game-table-felt { height: 50%; }
+    .game-table-seat[data-seat-side='center'] { --speech-side: right; }
+    .game-table-seat[data-seat-side='center'][data-upper-seat] { --speech-side: left; }
+  }
+}
+
+@media (min-width: 40rem) and (max-height: 31rem) {
+  .game-table[data-story-seats] {
+    container: seat-layout / size;
+    width: min(100cqw, 54rem, max(36rem, 315cqh));
+    height: 100cqh;
+    --seat-fit-width: 48rem;
+  }
+  .game-table-seat [data-seat-index] { padding-block: .2rem; gap: .125rem; }
+  .game-table[data-story-seats] .speech-avatar,
+  .game-table[data-story-seats].seats-8 .speech-avatar {
+    width: min(3.4rem, 20cqh);
+    margin-top: -.65rem;
+  }
+  .hand-tray { padding-block: .25rem; }
+  .hand-tray > div { zoom: .75; }
+  .hand-half-suit-stack [role='img'] { width: 3.25rem; height: auto; aspect-ratio: 2 / 3; }
+  .hand-tray [data-testid='card-hand'] > div { padding-block: .125rem; }
+  .tray-card-cell { flex-basis: 3.5rem; }
 }
 
 .name-coral { color: #973e42; }
