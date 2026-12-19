@@ -507,6 +507,21 @@ describe('connection-handler guards', () => {
     }
   });
 
+  test('a guest whose seat a bot finished gets the receipt on the results reconnect', async () => {
+    gs.status = 'completed';
+    Object.assign(player(p2Id), { isBot: true, botReplacedAt: 1 });
+    supabaseMock.chain.not = jest.fn().mockReturnValue(supabaseMock.chain);
+    supabaseMock.chain.is = jest.fn().mockResolvedValue({
+      data: [{ seat_player_id: p2Id, receipt: 'held-seat-receipt' }], error: null,
+    });
+
+    const conn = await connect(`token=${p2Token}`);
+    await waitFor(() => conn.messages.some(m => m.type === 'reward_receipt'));
+
+    expect(conn.messages).toContainEqual({ type: 'reward_receipt', receipt: 'held-seat-receipt' });
+    expect(supabaseMock.from).toHaveBeenCalledWith('reward_finishes');
+  });
+
   test('a failed room read closes with 4500', async () => {
     gameStore.deleteGame(ROOM_CODE);
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});

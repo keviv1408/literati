@@ -135,7 +135,7 @@ rollback;
 
 begin;
 insert into auth.users(id) values ('11111111-1111-4111-8111-111111111111'), ('22222222-2222-4222-8222-222222222222');
-update public.user_stats set games_completed=15 where user_id='11111111-1111-4111-8111-111111111111';
+insert into public.reward_baselines values ('11111111-1111-4111-8111-111111111111', 15);
 set local role service_role;
 do $$
 declare
@@ -219,7 +219,7 @@ declare
   attempt integer;
 begin
   insert into auth.users (id) values (who);
-  update public.user_stats set games_completed=15 where user_id=who;
+  insert into public.reward_baselines values (who, 15);
   for attempt in 1..10 loop
     token := gen_random_uuid();
     result := public.begin_taunt_save(who,'given',-1,'Sly '||attempt,'avatar-13',token);

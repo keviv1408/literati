@@ -337,7 +337,8 @@ function createStandin() {
       if (update.p_status !== 'completed') throw _error(400, 'P0001', 'Expected a completed game');
       const result = _saveGameUpdate(update);
       if (!guestFinishes.has(update.p_generation)) {
-        const guests = (update.p_checkpoint.players ?? []).filter(seat => seat.isGuest && !seat.isBot);
+        const guests = (update.p_checkpoint.players ?? []).filter(seat => seat.isGuest && UUID.test(seat.playerId) &&
+          seat.role !== 'spectator' && seat.isSpectator !== true);
         guestFinishes.set(update.p_generation, guests.map(seat => ({
           match_generation: update.p_generation, seat_player_id: seat.playerId, receipt: randomUUID(),
         })));

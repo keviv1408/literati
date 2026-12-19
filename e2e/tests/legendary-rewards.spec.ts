@@ -230,7 +230,7 @@ test('remembers closed and unwrapped gifts across refreshes and opens the earned
   const account = data.user!.id;
   try {
     await signIn(context, env.SUPABASE_ANON_KEY, email, password);
-    await db.query('update user_stats set games_completed=10 where user_id=$1', [account]);
+    await db.query('insert into reward_baselines(account_id,games) values($1,10) on conflict(account_id) do update set games=excluded.games', [account]);
     await db.query(`insert into reward_reveals(account_id, reward_id)
       select $1, id from reward_catalog where games <= 10 and id not in ('last-train-home', 'monsoon-matchbox')`, [account]);
     await page.goto('/');
@@ -533,7 +533,7 @@ test('combines two account games with three guest games and deals the equipped i
   try {
     const token = await signIn(host, env.SUPABASE_ANON_KEY, email, password);
     const headers = { Authorization: 'Bearer ' + token };
-    await db.query('update user_stats set games_completed=2 where user_id=$1', [owner.data.user.id]);
+    await db.query('insert into reward_baselines(account_id,games) values($1,2) on conflict(account_id) do update set games=excluded.games', [owner.data.user.id]);
     expect((await (await request.get(api + '/rewards/me', { headers })).json()).owned).toEqual(['impossible-hotel']);
     const rows = await db.query(
       'insert into reward_finishes(match_generation,seat_player_id,receipt) select gen_random_uuid(),$1,gen_random_uuid() from generate_series(1,3) returning receipt',
@@ -605,7 +605,7 @@ test('renders Sly grabbing the seven for both players', async () => {
       const owner = await admin.auth.admin.createUser({ email, password, email_confirm: true });
       const id = owner.data.user!.id;
       if (index === 0) {
-        await db.query('update user_stats set games_completed=5 where user_id=$1', [id]);
+        await db.query('insert into reward_baselines(account_id,games) values($1,5) on conflict(account_id) do update set games=excluded.games', [id]);
         await db.query(
           "update user_profiles set avatar_id='avatar-13',deck_id='last-train-home' where id=$1",
           [id],
@@ -661,7 +661,7 @@ test('keeps the room avatar until the owner explicitly equips Sly on results', a
       clients.push({ id: owner.data.user.id, page, wire: await routeGameSocket(page), context });
     }
     const [owner, opponent] = clients;
-    await db.query('update user_stats set games_completed=5 where user_id=$1', [owner.id]);
+    await db.query('insert into reward_baselines(account_id,games) values($1,5) on conflict(account_id) do update set games=excluded.games', [owner.id]);
     for (const equipOnResults of [false, true]) {
       await db.query('update user_profiles set avatar_id=$2 where id=$1', [owner.id, equipOnResults ? 'avatar-1' : 'avatar-13']);
       const hand = await finalHand(db, owner.id, opponent.id, false, 'avatar-8', 'remove_7s', false);
@@ -699,7 +699,7 @@ test('unlocks Monsoon at ten and renders the same seven in each player’s equip
       const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
       if (error) throw error;
       const id = data.user!.id;
-      await db.query('update user_stats set games_completed=$2 where user_id=$1', [id, games]);
+      await db.query('insert into reward_baselines(account_id,games) values($1,$2) on conflict(account_id) do update set games=excluded.games', [id, games]);
       const context = await browser.newContext({ baseURL: origin });
       await signIn(context, env.SUPABASE_ANON_KEY, email, password);
       const page = await context.newPage();
@@ -802,7 +802,7 @@ for (const cast of [
         const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
         await signIn(context, env.SUPABASE_ANON_KEY, email, password);
         if (player.games) {
-          await db.query('update user_stats set games_completed=$2 where user_id=$1', [id, player.games]);
+          await db.query('insert into reward_baselines(account_id,games) values($1,$2) on conflict(account_id) do update set games=excluded.games', [id, player.games]);
           await db.query('update user_profiles set avatar_id=$2,deck_id=$3 where id=$1', [id, player.id, player.deck]);
         }
         const page = await context.newPage();
@@ -945,7 +945,7 @@ for (const [name, rewardId, milestone, introCreature] of [
     }
     try {
       const existing = await account(), claimant = await account();
-      await db.query('update user_stats set games_completed=$2 where user_id=$1', [existing.id, milestone + 1]);
+      await db.query('insert into reward_baselines(account_id,games) values($1,$2) on conflict(account_id) do update set games=excluded.games', [existing.id, milestone + 1]);
       await signIn(member, env.SUPABASE_ANON_KEY, existing.email, password);
       const ownerPage = await member.newPage(), ownerWire = await routeGameSocket(ownerPage);
       await ownerPage.goto('/settings');
