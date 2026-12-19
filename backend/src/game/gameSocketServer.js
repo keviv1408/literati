@@ -318,13 +318,11 @@ const _turnTimers = new Map();
 const _postDeclarationTimers = new Map();
 
 /**
- * Rooms where the declaration-phase timer has already been
- * started for the current turn. Prevents the 60-second extension from
- * firing multiple times when the active player sends several consecutive
- * `partial_selection` messages while filling in the card-assignment form.
+ * Rooms where the declaration-phase timer has already been granted for the
+ * current turn. Edits, cancels and reopens never grant it again.
  *
- * Cleared when the turn ends (cancelTurnTimer / executeTimedOutTurn /
- * handleAskCard / handleDeclare).
+ * Cleared only when the turn ends (_commitDraft) or the room is torn down,
+ * never by cancelling a timer.
  */
 const _declarationPhaseStarted = new Set();
 
@@ -549,8 +547,11 @@ async function _commitDraft(gs, changes) {
   const turn = gs.currentTurnPlayerId;
   const moveCount = gs.moveHistory?.length;
   Object.assign(gs, changes);
-  // A selection draft belongs to one turn, whichever path ends it.
-  if (gs.currentTurnPlayerId !== turn || gs.moveHistory?.length !== moveCount) clearRoomPartialSelections(gs.roomCode);
+  // A selection draft and the declaration clock belong to one turn, whichever path ends it.
+  if (gs.currentTurnPlayerId !== turn || gs.moveHistory?.length !== moveCount) {
+    clearRoomPartialSelections(gs.roomCode);
+    _declarationPhaseStarted.delete(gs.roomCode);
+  }
 }
 
 const _saveSeats = _serializeAction(async (roomCode, gs) => {
@@ -596,16 +597,15 @@ function cancelTurnTimer(roomCode) {
   timerService.cancelCountdownTimer(roomCode);
   // Clear the metadata entry used by concurrent-timer infrastructure.
   _turnTimers.delete(roomCode);
-  // Clear declaration-phase flag so the next turn gets a fresh 60s extension.
-  _declarationPhaseStarted.delete(roomCode);
 }
 
 /**
  * Start (or replace) the turn timer with a 60-second declaration-phase timer.
  *
- * Called the FIRST TIME the active player reports a `partial_selection` with
- * `flow: 'declare'` AND a non-empty `assignment` (i.e. they entered Step 2 of
- * the DeclareModal card-assignment form).
+ * Called when the active player picks a half-suit to declare
+ * (`declare_selecting`), or by older clients via a `partial_selection` with
+ * `flow: 'declare'` and a non-empty `assignment`. Only the first call in a
+ * turn does anything.
  *
  * Behaviour:
  * 1. Cancels the existing 60-second turn timer.
@@ -623,6 +623,9 @@ function cancelTurnTimer(roomCode) {
  * @param {string} playerId — The declaring player who entered Step 2.
  */
 function startDeclarationPhaseTimer(roomCode, playerId) {
+  // One grant per turn, and only in place of this player's running turn clock.
+  if (_declarationPhaseStarted.has(roomCode) || _turnTimers.get(roomCode)?.playerId !== playerId) return;
+  _declarationPhaseStarted.add(roomCode);
   // Cancel the existing 60-second turn timer (via timerService + metadata map).
   cancelTurnTimer(roomCode);
 
@@ -637,7 +640,6 @@ function startDeclarationPhaseTimer(roomCode, playerId) {
     broadcastToGame,
     (rc, pid) => {
       _turnTimers.delete(rc);
-      _declarationPhaseStarted.delete(rc);
       executeTimedOutTurn(rc, pid);
     },
   );
@@ -757,6 +759,7 @@ function _clearRoomRuntimeState(roomCode) {
   clearRoomPartialSelections(roomCode);
   clearDisconnectRoom(roomCode);
   _botControlledDeclarations.delete(roomCode);
+  _declarationPhaseStarted.delete(roomCode);
 }
 
 /**
@@ -1507,6 +1510,7 @@ function handleDeclareSelecting(roomCode, playerId, halfSuitId, moveCount) {
   if (!_acceptsDraft(getGame(roomCode), playerId, moveCount)) return;
   if (typeof halfSuitId === 'string' && halfSuitId.length > 0) {
     _replaceDraft(roomCode, playerId, { flow: 'declare', halfSuitId });
+    startDeclarationPhaseTimer(roomCode, playerId);
   } else if (getPartialSelection(roomCode, playerId)?.flow === 'declare') {
     _replaceDraft(roomCode, playerId, null);
   }
@@ -1544,8 +1548,6 @@ async function executeTimedOutTurn(roomCode, playerId) {
   // Retrieve any partial selection the player had in progress, then clear it.
   const partialState = getPartialSelection(roomCode, playerId);
   clearPartialSelection(roomCode, playerId);
-  // Clear declaration-phase-started flag so the next turn starts fresh.
-  _declarationPhaseStarted.delete(roomCode);
 
   // Broadcast bot_takeover with SANITIZED partial state — never reveals which
   // half-suit the declaring player had selected before confirmation.
@@ -1665,20 +1667,8 @@ function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, as
 
   _replaceDraft(roomCode, playerId, partial);
 
-  // ── Declaration phase timer extension ───────────────────────
-  // The first time the active player reports Step 2 of the declaration flow
-  // (flow: 'declare' with a non-empty assignment), extend the turn timer to
-  // 60 seconds so the player has enough time to assign all 6 cards.
-  //
-  // We guard with `_declarationPhaseStarted` to avoid re-triggering the
-  // extension on every subsequent partial_selection update as the player
-  // changes individual card assignments.
-  if (
-    partial.assignment &&
-    Object.keys(partial.assignment).length > 0 &&
-    !_declarationPhaseStarted.has(roomCode)
-  ) {
-    _declarationPhaseStarted.add(roomCode);
+  // Older clients report assignments here instead of sending declare_selecting.
+  if (partial.assignment && Object.keys(partial.assignment).length > 0) {
     startDeclarationPhaseTimer(roomCode, playerId);
   }
 }

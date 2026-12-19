@@ -35,6 +35,8 @@ const {
   handleChooseNextTurn,
   executeTimedOutTurn,
   createGame,
+  _turnTimers,
+  _declarationPhaseStarted,
 } = require('../game/gameSocketServer');
 const { setGame, getGame, registerConnection, removeConnection, _clearAll: clearGames } = require('../game/gameStore');
 const { createGameState, serializePublicState } = require('../game/gameState');
@@ -72,8 +74,13 @@ function _askedCards(gs) {
   return gs.moveHistory.filter(move => move.type === 'ask').map(move => move.cardId);
 }
 
+function _frames(ws, type) {
+  return ws.send.mock.calls.map(([raw]) => JSON.parse(raw)).filter(frame => frame.type === type);
+}
+
 afterEach(() => {
   cancelTurnTimer(ROOM);
+  _declarationPhaseStarted.clear();
   for (const id of ['p1', 'p2', 'p3']) removeConnection(ROOM, id);
   clearDrafts();
   mockCompleteBotFromPartial.mockReset();
@@ -137,6 +144,78 @@ describe('selection draft with a fake clock', () => {
     await handleChooseNextTurn(ROOM, 'p1', 'p3', null);
     expect(getGame(ROOM).currentTurnPlayerId).toBe('p3');
     expect(getPartialSelection(ROOM, 'p1')).toBeNull();
+  });
+});
+
+describe('declaration clock with a fake clock', () => {
+  let gs;
+  let ws;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    gs = _makeGame();
+    setGame(ROOM, gs);
+    ws = _mockWs();
+    registerConnection(ROOM, 'p1', ws);
+    scheduleTurnTimerIfNeeded(gs);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('picking a suit with 5 s left grants 120 s once; edits, cancel and reopen keep that deadline', async () => {
+    await jest.advanceTimersByTimeAsync(55_000);
+
+    handleDeclareSelecting(ROOM, 'p1', 'low_h');
+    const deadline = _turnTimers.get(ROOM).expiresAt;
+    expect(deadline).toBe(Date.now() + 120_000);
+
+    await jest.advanceTimersByTimeAsync(20_000);
+    handleDeclareSelecting(ROOM, 'p1', 'high_s');
+    handlePartialSelection(ROOM, 'p1', 'declare', 'low_h', undefined, { '3_h': 'p3' });
+    handleDeclareSelecting(ROOM, 'p1', null);
+    handleDeclareSelecting(ROOM, 'p1', 'low_h');
+
+    expect(_turnTimers.get(ROOM).expiresAt).toBe(deadline);
+    expect(_frames(ws, 'declaration_timer')).toEqual([
+      { type: 'declaration_timer', playerId: 'p1', durationMs: 120_000, expiresAt: deadline },
+    ]);
+
+    await jest.advanceTimersByTimeAsync(deadline - Date.now() - 1);
+    expect(gs.moveHistory).toHaveLength(0);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(gs.moveHistory).toHaveLength(1);
+    expect(gs.moveHistory[0]).toMatchObject({ type: 'declaration', declarerId: 'p1', halfSuitId: 'low_h', timedOut: true });
+
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(_frames(ws, 'bot_takeover').filter(frame => frame.playerId === 'p1')).toHaveLength(1);
+    expect(gs.moveHistory.filter(move => move.declarerId === 'p1' || move.askerId === 'p1')).toHaveLength(1);
+  });
+
+  it('an older client editing its assignment 20 s later does not move the deadline', async () => {
+    handlePartialSelection(ROOM, 'p1', 'declare', 'low_h', undefined, { '3_h': 'p3' });
+    const deadline = _turnTimers.get(ROOM).expiresAt;
+    expect(deadline).toBe(Date.now() + 120_000);
+
+    await jest.advanceTimersByTimeAsync(20_000);
+    handlePartialSelection(ROOM, 'p1', 'declare', 'low_h', undefined, { '3_h': 'p3', '4_h': 'p3' });
+
+    expect(_turnTimers.get(ROOM).expiresAt).toBe(deadline);
+    expect(_frames(ws, 'declaration_timer')).toHaveLength(1);
+  });
+
+  it('a new turn gets a fresh grant', async () => {
+    handleDeclareSelecting(ROOM, 'p1', 'low_h');
+    await handleChooseNextTurn(ROOM, 'p1', 'p3', null);
+    expect(gs.currentTurnPlayerId).toBe('p3');
+    expect(_turnTimers.get(ROOM)).toMatchObject({ playerId: 'p3' });
+
+    await jest.advanceTimersByTimeAsync(10_000);
+    handleDeclareSelecting(ROOM, 'p3', 'low_h');
+
+    expect(_turnTimers.get(ROOM)).toEqual({ playerId: 'p3', expiresAt: Date.now() + 120_000, isDeclarationPhase: true });
+    expect(_frames(ws, 'declaration_timer').map(frame => frame.playerId)).toEqual(['p1', 'p3']);
   });
 });
 
@@ -218,6 +297,34 @@ describe('selection draft across a reconnect', () => {
     const second = await _connect();
     await _settle();
     expect(getPartialSelection(ROOM, playerId)).toBeNull();
+    await _close(second);
+  });
+
+  it('a reconnect resends the granted declaration deadline and never grants another', async () => {
+    const first = await _connect();
+    first.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_h', moveCount: 0 }));
+    await _settle();
+    const granted = _turnTimers.get(ROOM);
+    expect(granted).toMatchObject({ playerId, isDeclarationPhase: true });
+    first.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: null, moveCount: 0 }));
+    first.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_h', moveCount: 0 }));
+    await _settle();
+    await _close(first);
+
+    const second = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM}?token=${token}`);
+    sockets.push(second);
+    const frames = [];
+    second.on('message', raw => frames.push(JSON.parse(raw.toString())));
+    await new Promise(resolve => second.once('open', resolve));
+    await _settle();
+    second.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_h', moveCount: 0 }));
+    await _settle();
+
+    const timers = frames.filter(frame => frame.type === 'turn_timer' || frame.type === 'declaration_timer');
+    expect(timers).toEqual([
+      { type: 'declaration_timer', playerId, durationMs: 120_000, expiresAt: granted.expiresAt },
+    ]);
+    expect(_turnTimers.get(ROOM).expiresAt).toBe(granted.expiresAt);
     await _close(second);
   });
 

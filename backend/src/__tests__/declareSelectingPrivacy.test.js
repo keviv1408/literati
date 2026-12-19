@@ -280,9 +280,13 @@ describe('declare_selecting — private suit selection ', () => {
       // Sender should receive NO response (not even an ack or error)
       const responseMessages = received.filter(
         // A live turn timer also ticks every second (timer_start / timer_tick / timer_threshold).
-        (m) => !/^timer_/.test(m.type) && m.type !== 'turn_timer' && m.type !== 'game_state' && m.type !== 'game_players'
+        (m) => !/^timer_/.test(m.type) && !/^(turn|declaration)_timer$/.test(m.type) && m.type !== 'game_state' && m.type !== 'game_players'
       );
       expect(responseMessages).toHaveLength(0);
+      // Picking the suit swaps the turn clock for the declaration clock, which carries no suit.
+      expect(received.find(m => m.type === 'declaration_timer')).toEqual({
+        type: 'declaration_timer', playerId: expect.any(String), durationMs: 120_000, expiresAt: expect.any(Number),
+      });
     } finally {
       ws1.close();
     }

@@ -289,7 +289,7 @@ function PracticeHand({ returnTo, onExit, storyAvatar }: PracticeHandProps) {
               ) : picker === 'declare' ? (
                 <InlineDeclareTray halfSuitId="low_d" cards={diamonds} selectedCard={selected}
                   assignment={assignment} players={players} myPlayerId="you" instruction={prompt()}
-                  isLoading={false} onTimerExpiry={() => {}} onConfirm={confirm} onCancel={closePicker}
+                  isLoading={false} onConfirm={confirm} onCancel={closePicker}
                   onTapCard={card => { setHint(null); setSelected(selected === card ? null : card); }} />
               ) : (
                 <HalfSuitHand hand={table.hands.you} variant={TUTORIAL_VARIANT}

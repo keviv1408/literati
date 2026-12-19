@@ -512,6 +512,7 @@ export function useGameSocket({
           // Reset ephemeral timer state on fresh init to avoid stale countdowns
           // from a previous turn/room before the next timer event arrives.
           setTurnTimer(null);
+          setDeclarationTimer(null);
           trackGameInit(roomCode, payload.gameState?.status, payload.playerCount);
           if (rematchReporter && payload.gameState?.status === 'active') {
             if (payload.myPlayerId === rematchReporter) trackLobbyGameStarted(payload.players, false);
@@ -693,6 +694,8 @@ export function useGameSocket({
         case 'turn_timer': {
           const payload = msg as unknown as TurnTimerPayload;
           setTurnTimer(payload);
+          // The server starts a turn clock only after cancelling any declaration clock.
+          setDeclarationTimer(null);
           break;
         }
 

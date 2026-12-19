@@ -501,13 +501,14 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   //
   // It does NOT send any message to the server — the server is authoritative.
   //
-  // Keyed on `turnTimer?.expiresAt` so the timeout is correctly reset whenever
-  // a new turn begins (i.e. when the server sends a new `turn_timer` event).
+  // Keyed on the live deadline so the timeout is reset whenever the server
+  // sends a new `turn_timer`, or a `declaration_timer` that replaces it.
+  const turnDeadline = declarationTimer ?? turnTimer;
   useEffect(() => {
     // A backend restart gives the turn a fresh deadline, so the old one must not close trays during a drop.
-    if (!turnTimer || !canSend || (declareSelectedSuit && declarationTimer)) return;
+    if (!turnDeadline || !canSend) return;
 
-    const remaining = Math.max(0, turnTimer.expiresAt - Date.now());
+    const remaining = Math.max(0, turnDeadline.expiresAt - Date.now());
 
     const t = setTimeout(() => {
       setSelectedAskCardIds([]);
@@ -523,7 +524,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
 
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnTimer?.expiresAt, canSend, declareSelectedSuit, declarationTimer?.expiresAt]);
+  }, [turnDeadline?.expiresAt, canSend]);
 
   const myPlayer          = players.find((p) => p.playerId === myPlayerId) ?? null;
   const myTeamId          = myPlayer?.teamId ?? null;
@@ -688,22 +689,6 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     clearIndicator();
     sendDeclare(declareSelectedSuit, declareAssignment);
   }, [canSend, declareSelectedSuit, actionLoading, resolvedVariant, declareAssignment, clearIndicator, sendDeclare]);
-
-  // ── Inline declare: timer expiry auto-fill ───────────────────
-  const handleDeclareTimerExpiry = useCallback(() => {
-    if (!canSend || !declareSelectedSuit || actionLoading) return;
-    const suitCards = getHalfSuitCards(declareSelectedSuit, resolvedVariant);
-    const filled = { ...declareAssignment };
-    for (const card of suitCards) {
-      if (!filled[card]) {
-        if (!declareTeammateIds.length) return;
-        filled[card] = declareTeammateIds[0];
-      }
-    }
-    setActionLoading(true);
-    clearIndicator();
-    sendDeclare(declareSelectedSuit, filled);
-  }, [canSend, declareSelectedSuit, actionLoading, resolvedVariant, declareTeammateIds, declareAssignment, clearIndicator, sendDeclare]);
 
   // ── Inline declare: derived data ─────────────────────────────
   const declareSuitCards = declareSelectedSuit ? getHalfSuitCards(declareSelectedSuit, resolvedVariant) : [];
@@ -1189,8 +1174,8 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
             key={hintSuit} selectedSuit={hintSuit}
           />
         );
-        const handTimer = handoffPending ? null : postDeclarationTimer ?? (isSelectingNextTurn ? null : turnTimer);
-        const isMyTimer = postDeclarationTimer ? isMyTurn : turnTimer?.playerId === myPlayerId;
+        const handTimer = handoffPending ? null : postDeclarationTimer ?? (isSelectingNextTurn ? null : turnDeadline);
+        const isMyTimer = postDeclarationTimer ? isMyTurn : turnDeadline?.playerId === myPlayerId;
 
         const footerContent = !gameFinished && (
           <>
@@ -1261,8 +1246,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
                     hints={memoryHints}
                     selectedCard={declareSelectedCard}
                     onTapCard={handleDeclareTapCard}
-                    declarationTimer={declarationTimer}
-                    onTimerExpiry={handleDeclareTimerExpiry}
+                    timer={turnDeadline?.playerId === myPlayerId ? turnDeadline : null}
                     isLoading={actionLoading}
                     disabled={!canSend}
                     onConfirm={handleDeclareConfirm}
