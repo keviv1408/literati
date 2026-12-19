@@ -1,7 +1,7 @@
 jest.useFakeTimers();
 
-const { _openRematchVote, handleRematchVote, handleRematchInitiate } = require('../game/gameSocketServer');
-const { _clearAll, setGame, registerConnection } = require('../game/gameStore');
+const { _openRematchVote, handleRematchVote, handleRematchInitiate, startGame } = require('../game/gameSocketServer');
+const { _clearAll, setGame, getGame, registerConnection } = require('../game/gameStore');
 const { clearRematch, getVoteSummary, REMATCH_VOTE_TIMEOUT_MS } = require('../game/rematchStore');
 const { _setSupabaseClient } = require('../db/supabase');
 
@@ -56,4 +56,83 @@ it('restores an approved ballot after the deadline and accepts no further votes'
   _openRematchVote(gs);
   await handleRematchVote(code, 'other', false, ws);
   expect(getVoteSummary(code)).toEqual(approved);
+});
+
+describe('host connection while the rematch claim is in flight', () => {
+  let row;
+  let releaseClaim;
+
+  beforeEach(async () => {
+    Object.assign(gs, { variant: 'remove_7s', playerCount: 6 });
+    gs.players.forEach(player => Object.assign(player, { teamId: player.seatIndex % 2 + 1, displayName: player.playerId }));
+    row = { code, status: 'completed', game_generation: undefined };
+    let hold = new Promise(resolve => { releaseClaim = resolve; });
+    db.from = jest.fn(table => {
+      if (table === 'user_profiles') {
+        const query = { select: () => query, eq: () => query, in: async () => ({ data: [] }) };
+        return query;
+      }
+      return {
+        update(changes) {
+          const filters = {};
+          const apply = () => {
+            if (!Object.entries(filters).every(([column, value]) => row[column] === value)) return { data: null, error: null };
+            Object.assign(row, changes);
+            return { data: { code, memory_hints_enabled: true }, error: null };
+          };
+          const query = {
+            eq: (column, value) => { filters[column] = value; return query; },
+            select: () => query,
+            maybeSingle: async () => {
+              await hold;
+              hold = null;
+              return apply();
+            },
+            then: (resolve, reject) => Promise.resolve().then(apply).then(resolve, reject),
+          };
+          return query;
+        },
+      };
+    });
+    await handleRematchVote(code, 'other', true, ws);
+  });
+
+  it('keeps the finished game and the vote when the host leaves, then starts once the host is back', async () => {
+    const initiating = handleRematchInitiate(code, host, 'round', ws);
+    ws.readyState = 3;
+    releaseClaim();
+    await initiating;
+
+    expect(getGame(code)).toBe(gs);
+    expect(row).toMatchObject({ status: 'completed', game_start_id: null });
+    expect(getVoteSummary(code)).toMatchObject({ majorityReached: true, roundId: 'round' });
+
+    const returned = { readyState: 1, send: jest.fn() };
+    registerConnection(code, host, returned);
+    await handleRematchInitiate(code, host, 'round', returned);
+    expect(getGame(code)).not.toBe(gs);
+    expect(getGame(code).players).toContainEqual(expect.objectContaining({ playerId: host, isBot: false }));
+    expect(returned.send.mock.calls.map(([json]) => JSON.parse(json).type)).toContain('game_init');
+  });
+
+  it('deals to the new socket when the host reconnects during the claim', async () => {
+    const initiating = handleRematchInitiate(code, host, 'round', ws);
+    ws.readyState = 3;
+    const returned = { readyState: 1, send: jest.fn() };
+    registerConnection(code, host, returned);
+    releaseClaim();
+    await initiating;
+
+    expect(getGame(code)).not.toBe(gs);
+    expect(returned.send.mock.calls.map(([json]) => JSON.parse(json).type)).toContain('game_init');
+  });
+});
+
+it('refuses to deal a roster with people in it but without its host', async () => {
+  const seats = [
+    { playerId: 'other', seatIndex: 0, teamId: 1, isBot: false },
+    ...[1, 2, 3, 4, 5].map(seatIndex => ({ playerId: `bot_${seatIndex}`, seatIndex, teamId: seatIndex % 2 + 1, isBot: true })),
+  ];
+  const options = { roomCode: 'NOHOST', roomId: 'room', variant: 'remove_7s', playerCount: 6, hostPlayerId: host, seats };
+  await expect(startGame(options, {})).rejects.toThrow('The host is not seated in this roster');
 });

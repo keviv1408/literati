@@ -708,3 +708,190 @@ describe('G. Edge cases', () => {
     expect(startMsg.botsAdded).toHaveLength(7); // 8 - 1 host = 7 bots
   });
 });
+
+// ---------------------------------------------------------------------------
+// H. The host must still hold a live seat when the roster is committed
+// ---------------------------------------------------------------------------
+
+describe('H. Host seat after the room read', () => {
+  const GUEST_HOST_ID = 'guest-host-start1';
+
+  function deferred() {
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    return { promise, resolve };
+  }
+
+  // Applies the claim and release filters to one row, like the rooms table would.
+  function statefulRooms(row, { holdRead, holdClaim } = {}) {
+    const updates = [];
+    const db = {
+      from: () => ({
+        select: () => {
+          const query = {
+            eq: () => query,
+            abortSignal: () => query,
+            maybeSingle: async () => {
+              await holdRead?.promise;
+              return { data: { ...row }, error: null };
+            },
+          };
+          return query;
+        },
+        update: (changes) => {
+          const filters = {};
+          const apply = () => {
+            updates.push(changes);
+            if (!Object.entries(filters).every(([column, value]) => row[column] === value)) return { data: null, error: null };
+            Object.assign(row, changes);
+            return { data: { code: row.code, memory_hints_enabled: true }, error: null };
+          };
+          const query = {
+            eq: (column, value) => { filters[column] = value; return query; },
+            select: () => query,
+            maybeSingle: async () => {
+              if (changes.status === 'starting') await holdClaim?.promise;
+              return apply();
+            },
+            then: (resolve, reject) => Promise.resolve().then(apply).then(resolve, reject),
+          };
+          return query;
+        },
+      }),
+    };
+    return { db, updates };
+  }
+
+  function hostRow(isGuest) {
+    return makeWaitingRoom({
+      code: ROOM_CODE,
+      is_matchmaking: false,
+      host_user_id: isGuest ? null : HOST_ID,
+      host_guest_id: isGuest ? GUEST_HOST_ID : null,
+    });
+  }
+
+  function seatLobby(hostId, isGuest) {
+    const hostWs = createMockWs();
+    const friendWs = createMockWs();
+    registerClients(ROOM_CODE, 6, [
+      { userId: hostId, displayName: 'Host', isGuest, isHost: true, teamId: 1, ws: hostWs },
+      { userId: PLAYER1_ID, displayName: 'P1', isGuest: false, isHost: false, teamId: 2, ws: friendWs },
+    ]);
+    return { clients: roomClients.get(ROOM_CODE), hostWs, friendWs };
+  }
+
+  function leave(clients, userId) {
+    clients.get(userId).ws.readyState = 3;
+    clients.delete(userId);
+  }
+
+  const claimed = (updates) => updates.some((changes) => changes.status === 'starting');
+
+  it.each([
+    ['registered', HOST_ID, false],
+    ['guest', GUEST_HOST_ID, true],
+  ])('deals nothing when a %s host leaves during the room read, then starts once the host is back', async (_label, hostId, isGuest) => {
+    const row = hostRow(isGuest);
+    const holdRead = deferred();
+    const { db, updates } = statefulRooms(row, { holdRead });
+    _setSupabaseClientFactory(() => db);
+    const gameServer = buildMockGameServer();
+    _setGameServer(gameServer);
+    const { clients, hostWs, friendWs } = seatLobby(hostId, isGuest);
+
+    const starting = handleStartGame({ ws: hostWs, userId: hostId, isHost: true, roomCode: ROOM_CODE, clients });
+    leave(clients, hostId);
+    holdRead.resolve();
+    await starting;
+
+    expect(gameServer.startGame).not.toHaveBeenCalled();
+    expect(claimed(updates)).toBe(false);
+    expect(row).toMatchObject({ status: 'waiting' });
+    expect(_startingRooms.has(ROOM_CODE)).toBe(false);
+    expect(msgOfType(friendWs, 'lobby-starting')).toBeNull();
+
+    const returnedWs = createMockWs();
+    clients.set(hostId, { userId: hostId, displayName: 'Host', isGuest, isHost: true, teamId: 1, ws: returnedWs });
+    await handleStartGame({ ws: returnedWs, userId: hostId, isHost: true, roomCode: ROOM_CODE, clients });
+
+    expect(gameServer.startGame).toHaveBeenCalledTimes(1);
+    expect(gameServer.startGame.mock.calls[0][0].seats).toContainEqual(expect.objectContaining({ playerId: hostId, isBot: false }));
+    expect(msgOfType(returnedWs, 'lobby-starting')).not.toBeNull();
+    expect(row.status).toBe('starting');
+  });
+
+  it('deals with the host seated and answers the new socket when the host reconnects during the read', async () => {
+    const row = hostRow(false);
+    const holdRead = deferred();
+    const { db } = statefulRooms(row, { holdRead });
+    _setSupabaseClientFactory(() => db);
+    const gameServer = buildMockGameServer();
+    gameServer.startGame.mockRejectedValueOnce(new Error('save failed'));
+    _setGameServer(gameServer);
+    const { clients, hostWs } = seatLobby(HOST_ID, false);
+
+    const first = handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
+    const returnedWs = createMockWs();
+    hostWs.readyState = 3;
+    clients.set(HOST_ID, { ...clients.get(HOST_ID), ws: returnedWs });
+    holdRead.resolve();
+    await first;
+
+    expect(gameServer.startGame.mock.calls[0][0].seats).toContainEqual(expect.objectContaining({ playerId: HOST_ID, isBot: false }));
+    expect(msgOfType(returnedWs, 'error')).toMatchObject({ message: 'Failed to initialise game. Please try again.' });
+    expect(hostWs.send).not.toHaveBeenCalled();
+    expect(row).toMatchObject({ status: 'waiting', game_start_id: null });
+
+    await handleStartGame({ ws: returnedWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
+    expect(msgOfType(returnedWs, 'lobby-starting')).not.toBeNull();
+  });
+
+  it('deals nothing when the host role moves to another player during the read', async () => {
+    const row = hostRow(false);
+    const holdRead = deferred();
+    const { db, updates } = statefulRooms(row, { holdRead });
+    _setSupabaseClientFactory(() => db);
+    const gameServer = buildMockGameServer();
+    _setGameServer(gameServer);
+    const { clients, hostWs, friendWs } = seatLobby(HOST_ID, false);
+
+    const starting = handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
+    Object.assign(row, { host_user_id: PLAYER1_ID });
+    clients.get(HOST_ID).isHost = false;
+    clients.get(PLAYER1_ID).isHost = true;
+    holdRead.resolve();
+    await starting;
+
+    expect(gameServer.startGame).not.toHaveBeenCalled();
+    expect(claimed(updates)).toBe(false);
+    expect(row.status).toBe('waiting');
+    expect(lastSent(hostWs)).toMatchObject({ type: 'error', code: 'HOST_ONLY' });
+    expect(_startingRooms.has(ROOM_CODE)).toBe(false);
+
+    await handleStartGame({ ws: friendWs, userId: PLAYER1_ID, isHost: true, roomCode: ROOM_CODE, clients });
+    expect(gameServer.startGame).toHaveBeenCalledWith(expect.objectContaining({ hostPlayerId: PLAYER1_ID }), db);
+    expect(row.status).toBe('starting');
+  });
+
+  it('releases the claim when the host leaves while the claim is in flight', async () => {
+    const row = hostRow(false);
+    const holdClaim = deferred();
+    const { db } = statefulRooms(row, { holdClaim });
+    _setSupabaseClientFactory(() => db);
+    const gameServer = buildMockGameServer();
+    _setGameServer(gameServer);
+    const { clients, hostWs, friendWs } = seatLobby(HOST_ID, false);
+
+    const starting = handleStartGame({ ws: hostWs, userId: HOST_ID, isHost: true, roomCode: ROOM_CODE, clients });
+    await new Promise((resolve) => setImmediate(resolve));
+    leave(clients, HOST_ID);
+    holdClaim.resolve();
+    await starting;
+
+    expect(gameServer.startGame).not.toHaveBeenCalled();
+    expect(row).toMatchObject({ status: 'waiting', game_start_id: null });
+    expect(_startingRooms.has(ROOM_CODE)).toBe(false);
+    expect(msgOfType(friendWs, 'lobby-starting')).toBeNull();
+  });
+});

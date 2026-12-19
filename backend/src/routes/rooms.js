@@ -661,6 +661,7 @@ router.post('/:code/start', requireAuth, async (req, res) => {
     validateStartGame,
     buildSeatsFromClients,
     broadcast: broadcastToRoomClients,
+    _seatedHost,
   } = require('../ws/roomSocketServer');
 
   const clients = roomClients.get(roomCode) || new Map();
@@ -670,6 +671,8 @@ router.post('/:code/start', requireAuth, async (req, res) => {
   if (!validation.valid) {
     return res.status(400).json({ error: validation.error, code: validation.errorCode });
   }
+  const hostSeated = () => _seatedHost(clients, getPlayerIdentifier(req.user));
+  if (!hostSeated()) return res.status(409).json({ error: 'Join the lobby as its host before starting the game.' });
 
   // ── Build human seat descriptors ──────────────────────────────────────────
   const humanSeats  = buildSeatsFromClients(clients, playerCount);
@@ -696,6 +699,10 @@ router.post('/:code/start', requireAuth, async (req, res) => {
   try {
     claimed = await roomHost._claimRoomStart(supabase, roomCode, 'waiting', 'host_user_id', getPlayerIdentifier(req.user));
     if (!claimed) return res.status(409).json({ error: 'Room or host changed before the game could start.' });
+    if (!hostSeated()) {
+      await roomHost._releaseFailedStart(supabase, roomCode, claimed.game_start_id);
+      return res.status(409).json({ error: 'Room or host changed before the game could start.' });
+    }
     const { startGame, clearPendingRematchSettings } = require('../game/gameSocketServer');
     gameState = await startGame({
       hostPlayerId: getPlayerIdentifier(req.user),

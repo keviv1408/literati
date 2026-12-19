@@ -258,6 +258,7 @@ it('starts a voted rematch with voice off when the database has the older room s
   gs.status = 'completed';
   gs.voiceEnabled = true;
   setGame(gs.roomCode, gs);
+  registerConnection(gs.roomCode, gs.hostPlayerId, { readyState: 1, send: jest.fn() });
   _openRematchVote(gs);
   mockClaim
     .mockResolvedValueOnce({ error: { code: '42703', message: 'column rooms.voice_enabled does not exist' } })

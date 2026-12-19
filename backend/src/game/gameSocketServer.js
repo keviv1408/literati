@@ -2961,6 +2961,15 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
       broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
       return;
     }
+    const rematchSeats = await rematchPreferences(supabase, seats, summary.roundId);
+    // The host may have left or reconnected while the claim and avatar choices were read.
+    const hostWs = getConnection(roomCode, playerId);
+    if (getVoteSummary(roomCode)?.hostPlayerId !== playerId || hostWs?.readyState !== 1) {
+      await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
+      sendJson(hostWs, { type: 'error', code: 'HOST_ONLY', message: 'Only the host can start the game' });
+      return;
+    }
+    ws = hostWs;
     clearRoomPartialSelections(roomCode);
     clearDisconnectRoom(roomCode);
     // Spin up a new game instance with the same team assignments and seat
@@ -2976,7 +2985,7 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
       memoryHintsEnabled: claimed.memory_hints_enabled,
       voiceEnabled: finishedGs?.voiceEnabled === true && claimed.voice_enabled === true,
       playerCount: rematchPlayerCount,
-      seats: await rematchPreferences(supabase, seats, summary.roundId),
+      seats: rematchSeats,
     }, supabase);
 
     console.log(
@@ -3082,7 +3091,11 @@ async function _restoreCapturedTaunts(gs, db) {
 }
 
 async function startGame(options, db) {
-  const { roomCode } = options;
+  const { roomCode, hostPlayerId, seats } = options;
+  // Only the host can start a rematch, so a dealt roster with people in it must seat the host.
+  if (hostPlayerId && seats.some(seat => !seat.isBot) && !seats.some(seat => seat.playerId === hostPlayerId)) {
+    throw new Error('The host is not seated in this roster');
+  }
   if (_openingDeals.has(roomCode)) throw new Error('Another deal is already being saved');
   _openingDeals.add(roomCode);
   try {
