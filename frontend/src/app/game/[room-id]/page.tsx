@@ -1235,7 +1235,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
                   )}
                 </div>}
                 {askTraySuit && (
-                  <div ref={askTrayRef} role="dialog" aria-modal="true" aria-label={t('game.page.askForACard')}>
+                  <div ref={askTrayRef}>
                     <InlineAskTray
                       myHand={myHand}
                       variant={effectiveVariant}

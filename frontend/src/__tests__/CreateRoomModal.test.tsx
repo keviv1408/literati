@@ -89,6 +89,15 @@ function renderModal(props: Partial<React.ComponentProps<typeof CreateRoomModal>
   };
 }
 
+const showModal = jest.fn(function (this: HTMLDialogElement) { this.open = true; });
+
+beforeEach(() => {
+  showModal.mockClear();
+  // jsdom has no showModal, so the browser's inert background and Tab trap are checked by hand.
+  HTMLDialogElement.prototype.showModal = showModal;
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+
 // ---------------------------------------------------------------------------
 // sessionStorage helper tests
 // ---------------------------------------------------------------------------
@@ -225,6 +234,45 @@ describe('CreateRoomModal — form phase', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByLabelText('6 players')).toBeChecked();
     expect(screen.getByRole('button', { name: 'Create Room' })).toBeEnabled();
+  });
+
+  it('opens as a native modal dialog with the selected count focused', () => {
+    renderModal();
+    const dialog = screen.getByRole('dialog', { name: 'Create Private Room' });
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('radio', { name: '6 players' })).toHaveFocus();
+  });
+
+  it('returns focus to the trigger on Escape', async () => {
+    const user = userEvent.setup();
+    function Home() {
+      const [open, setOpen] = React.useState(false);
+      return <>
+        <button type="button" onClick={() => setOpen(true)}>Private Room</button>
+        <CreateRoomModal open={open} displayName="TestPlayer" onClose={() => setOpen(false)} canCreate
+          confirmLeaveSeat={false} onHostConflict={jest.fn()} />
+      </>;
+    }
+    render(<Home />);
+    const trigger = screen.getByRole('button', { name: 'Private Room' });
+    await user.click(trigger);
+    expect(screen.getByRole('radio', { name: '6 players' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('ignores Escape while the room is being created', async () => {
+    const user = userEvent.setup();
+    mockCreateRoom.mockReturnValueOnce(new Promise(() => {}));
+    const { onClose } = renderModal();
+    await user.click(screen.getByRole('button', { name: 'Create Room' }));
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

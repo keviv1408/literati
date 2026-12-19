@@ -925,7 +925,8 @@
     },
     "InlineAskTray": {
       "askForACard": "Ask for a card",
-      "inHand": "In hand"
+      "inHand": "In hand",
+      "pickOpponentHint": "After picking cards, use Tab to reach an opponent’s seat and press Enter to ask them."
     },
     "targetLabel": "Ask {{name}} (Team {{team}}, {{count}} cards)",
     "confirmLabel": "Ask {{name}} for {{card}}",

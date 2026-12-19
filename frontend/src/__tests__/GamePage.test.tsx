@@ -3040,6 +3040,22 @@ describe('GamePage — while the game socket reconnects', () => {
     expect(screen.getByTestId('toggle-ask')).toBeEnabled();
   });
 
+  it('keeps opponent seats reachable while the ask tray is open', async () => {
+    const fake = fakeGameSocket();
+    await renderWithFake(fake, 'game-view');
+    openAskTray(['1_h']);
+
+    expect(document.querySelector('[aria-modal]')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const tray = screen.getByRole('region', { name: 'Ask for a card' });
+    expect(tray).toHaveAccessibleDescription('After picking cards, use Tab to reach an opponent’s seat and press Enter to ask them.');
+
+    const seat = screen.getByRole('button', { name: /Carol/ });
+    seat.focus();
+    fireEvent.keyDown(seat, { key: 'Enter' });
+    expect(fake.state.sendAsk).toHaveBeenCalledWith('p4', '1_h', ['1_h']);
+  });
+
   it('keeps an open ask tray when the reconnect bar is pressed', async () => {
     const fake = fakeGameSocket();
     const update = await renderWithFake(fake, 'game-view');
