@@ -47,11 +47,54 @@ async function run() {
     assert.equal(lastWindow.filter((result) => result === null).length, 1);
   } finally {
     await pool.query('delete from public.voice_windows where account_id = $1', [account]);
+  }
+
+  // Racing grants and empty-history checks free only settled grants and never overbook the shared pool.
+  const filler = 'FILL01';
+  const racers = Array.from({ length: 60 }, () => randomUUID());
+  try {
+    const { rows: held } = await pool.query(`
+      insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds, admit_until)
+      select date_trunc('month', now() at time zone 'UTC')::date, gen_random_uuid(), $1,
+        floor(extract(epoch from now())) - 300, 10800, floor(extract(epoch from now())) - 11080
+      from generate_series(1, 49) returning grant_id`, [filler]);
+    // This grant is still running, so its empty check must not free the pool.
+    const { rows: running } = await pool.query(`
+      insert into public.voice_windows (month_start, account_id, room_code, expires_at, reserved_seconds, admit_until)
+      values (date_trunc('month', now() at time zone 'UTC')::date, gen_random_uuid(), $1,
+        floor(extract(epoch from now())) + 1000, 10800, floor(extract(epoch from now())) - 100)
+      returning grant_id`, [filler]);
+    held.push(...running);
+    assert.equal((await _reserve('RACE04')), null);
+    const results = await Promise.all([
+      ...held.map(({ grant_id: grantId }) => pool.query('select public.reconcile_voice_history($1, $2)', [grantId, '[]'])),
+      ...racers.map((racer) => pool.query('select public.reserve_metered_voice_window($1, $2) as r', [racer, 'RACE05'])),
+    ]);
+    const waiting = racers.filter((_, index) => !results[held.length + index].rows[0].r?.claim_id);
+    const retries = await Promise.all(waiting.map((racer) =>
+      pool.query('select public.reserve_metered_voice_window($1, $2) as r', [racer, 'RACE05'])));
+    const granted = racers.length - waiting.length + retries.filter(({ rows }) => rows[0].r?.claim_id).length;
+    const { rows: [totals] } = await pool.query(`
+      select sum(app_committed) as app, sum(committed) as account
+      from public.voice_window_usage(date_trunc('month', now() at time zone 'UTC')::date, extract(epoch from now()), null)`);
+    assert.ok(Number(totals.app) <= 540000 && Number(totals.account) <= 540000);
+    const { rows: [month] } = await pool.query(
+      `select extract(epoch from date_trunc('month', now() at time zone 'UTC') + interval '1 month' - now()) as left`);
+    // Near month end grants shrink, so only the full-size case has an exact count.
+    if (Number(month.left) > 10800 + 60) {
+      assert.equal(granted, 49);
+      assert.equal(Number(totals.app), 540000);
+    } else {
+      assert.ok(granted >= 49);
+    }
+  } finally {
+    await pool.query('delete from public.voice_windows where room_code = $1 or account_id = any($2::uuid[])', [filler, racers]);
     await pool.end();
   }
 }
 
 run().catch((error) => {
   console.error(error);
-  process.exitCode = 1;
+  // A failure in the first race skips the pool shutdown below it.
+  process.exit(1);
 });

@@ -277,4 +277,124 @@ begin
 end;
 $$;
 
+do $$
+declare
+  today date := date_trunc('month', now() at time zone 'UTC')::date;
+  now_s bigint := floor(extract(epoch from now()));
+  player uuid := gen_random_uuid();
+  quiet uuid := gen_random_uuid();
+  early uuid := gen_random_uuid();
+  delayed uuid := gen_random_uuid();
+  silent uuid := gen_random_uuid();
+  visit uuid := gen_random_uuid();
+  late_visit uuid := gen_random_uuid();
+  quiet_visit uuid := gen_random_uuid();
+  window_row record;
+  totals record;
+begin
+  perform pg_advisory_xact_lock(hashtext('literati.reserve_voice_window'));
+  delete from public.voice_windows;
+
+  -- Expired full grants that were never checked keep the account and the pool reserved.
+  insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds, admit_until)
+    select today, gen_random_uuid(), 'EMPTY1', now_s - 300, 10800, now_s - 11080 from generate_series(1, 50);
+  select sum(used) as used, sum(committed) as committed, sum(app_committed) as app_committed into totals
+    from public.voice_window_usage(today, now_s, null);
+  assert totals.used = 0 and totals.committed = 540000 and totals.app_committed = 540000;
+  assert public.voice_pool_status() = 'reserved';
+  assert public.reserve_metered_voice_window(player, 'NEXT01') is null;
+
+  -- An empty check after the grace period settles each grant; repeating it changes nothing.
+  for window_row in select grant_id, row_number() over () as n from public.voice_windows loop
+    perform public.reconcile_voice_history(window_row.grant_id, '[]');
+    perform public.reconcile_voice_history(window_row.grant_id, '[]');
+    assert (select sum(app_committed) from public.voice_window_usage(today, now_s, null)) = (50 - window_row.n) * 10800;
+  end loop;
+  select sum(used) as used, sum(committed) as committed, sum(app_committed) as app_committed into totals
+    from public.voice_window_usage(today, now_s, null);
+  assert totals.used = 0 and totals.committed = 0 and totals.app_committed = 0;
+  assert not exists (select from public.unsettled_voice_windows(player, true));
+  assert public.voice_pool_status() = 'available';
+  assert public.reserve_metered_voice_window(player, 'NEXT01')->>'claim_id' is not null;
+  delete from public.voice_windows where account_id = player;
+
+  -- An empty check before the grace period frees the account only; the pool and the queue keep the grant.
+  insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds, grant_id, admit_until)
+    values (today, player, 'EARLY1', now_s + 1000, 1120, early, now_s - 100);
+  perform public.reconcile_voice_history(early, '[]');
+  perform public.reconcile_voice_history(early, '[]');
+  select * into totals from public.voice_window_usage(today, now_s, player);
+  assert totals.used = 0 and totals.committed = 0 and totals.app_committed = 1120;
+  update public.voice_windows set history_checked_at = now_s - 60 where grant_id = early;
+  assert exists (select from public.unsettled_voice_windows(player, false) where grant_id = early);
+
+  -- Once the grant ends and a check lands after the grace period, the pool lets go and the queue drops it.
+  update public.voice_windows set expires_at = now_s - 200, admit_until = now_s - 1300 where grant_id = early;
+  perform public.reconcile_voice_history(early, '[]');
+  select * into totals from public.voice_window_usage(today, now_s, player);
+  assert totals.used = 0 and totals.committed = 0 and totals.app_committed = 0;
+  assert not exists (select from public.unsettled_voice_windows(player, false) where grant_id = early);
+
+  -- Usage that appears after settlement counts once, from the provider or from a late join and leave.
+  for i in 1..2 loop
+    perform public.reconcile_voice_history(early, jsonb_build_array(
+      jsonb_build_object('session_id', visit, 'joined_at', now_s - 1310, 'duration', 450)));
+    select * into totals from public.voice_window_usage(today, now_s, player);
+    assert totals.used = 450 and totals.committed = 450 and totals.app_committed = 450;
+  end loop;
+  perform public.record_voice_participation(player, 'EARLY1', late_visit, now_s - 1305, null);
+  select * into totals from public.voice_window_usage(today, now_s, player);
+  assert totals.committed = 1120 and totals.app_committed = 1120;
+  assert exists (select from public.unsettled_voice_windows(player, false) where grant_id = early);
+  for i in 1..2 loop
+    perform public.record_voice_participation(player, 'EARLY1', late_visit, now_s - 1305, 100);
+    select * into totals from public.voice_window_usage(today, now_s, player);
+    assert totals.used = 550 and totals.committed = 550 and totals.app_committed = 550;
+  end loop;
+  delete from public.voice_windows where account_id = player;
+
+  -- A join that arrives between an early check and settlement keeps the pool funded and counts once.
+  insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds, grant_id, admit_until)
+    values (today, player, 'DELAY1', now_s + 1000, 1120, delayed, now_s - 100);
+  perform public.reconcile_voice_history(delayed, '[]');
+  assert (select app_committed from public.voice_window_usage(today, now_s, player)) = 1120;
+  assert public.record_voice_participation(player, 'DELAY1', visit, now_s - 110, null) = delayed;
+  select * into totals from public.voice_window_usage(today, now_s, player);
+  assert totals.used = 0 and totals.committed = 1120 and totals.app_committed = 1120;
+  for i in 1..2 loop
+    perform public.reconcile_voice_history(delayed, jsonb_build_array(
+      jsonb_build_object('session_id', visit, 'joined_at', now_s - 110, 'duration', 300)));
+    perform public.record_voice_participation(player, 'DELAY1', visit, now_s - 110, 300);
+    select * into totals from public.voice_window_usage(today, now_s, player);
+    assert totals.used = 300 and totals.committed = 300 and totals.app_committed = 300;
+  end loop;
+  assert (select count(*) from public.voice_call_sessions where grant_id = delayed) = 1;
+  assert public.voice_balance(player)->>'remainingSeconds' = '10500';
+
+  -- A join with no leave and no provider record keeps the pool reserve; the late leave settles it once.
+  insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds, grant_id, admit_until)
+    values (today, quiet, 'SILENT', now_s - 300, 1220, silent, now_s - 1500);
+  perform public.record_voice_participation(quiet, 'SILENT', quiet_visit, now_s - 1510, null, 40);
+  perform public.reconcile_voice_history(silent, '[]');
+  select * into totals from public.voice_window_usage(today, now_s, quiet);
+  assert totals.used = 40 and totals.committed = 40 and totals.app_committed = 1220;
+  assert not exists (select from public.unsettled_voice_windows(quiet, false) where grant_id = silent);
+  for i in 1..2 loop
+    perform public.record_voice_participation(quiet, 'SILENT', quiet_visit, now_s - 1510, 500);
+    select * into totals from public.voice_window_usage(today, now_s, quiet);
+    assert totals.used = 500 and totals.committed = 500 and totals.app_committed = 500;
+  end loop;
+
+  -- Last month's unsettled grants never count against this month, and reserving drops them for good.
+  update public.voice_windows set month_start = (today - interval '1 month')::date, history_checked_at = null,
+    admit_until = null where room_code = 'EMPTY1';
+  insert into public.voice_windows(month_start, account_id, room_code, expires_at, reserved_seconds)
+    select (today - interval '1 month')::date, gen_random_uuid(), 'OLDMON', now_s - 300, 10800
+    from generate_series(1, 50);
+  assert public.voice_pool_status() = 'available';
+  assert public.reserve_metered_voice_window(gen_random_uuid(), 'NEWMON')->>'claim_id' is not null;
+  assert not exists (select from public.voice_windows where month_start < today);
+end;
+$$;
+
 rollback;
