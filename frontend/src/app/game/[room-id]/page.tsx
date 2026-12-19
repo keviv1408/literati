@@ -1047,7 +1047,8 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
       {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code}
         players={players}
         botDelayMs={gameState?.botDelayMs} move={nextAskAnimation ?? lastVisibleAskResult} latestAskId={lastAskResult?.voiceEventId}
-        declarationActive={!!lastDeclareResult && !lastAskResult} currentTurnId={gameState?.currentTurnPlayerId} getDisplayName={getPlayerDisplayName} />}
+        declarationActive={!!lastDeclareResult && !lastAskResult} currentTurnId={gameState?.currentTurnPlayerId} getDisplayName={getPlayerDisplayName}
+        onReply={playReply} />}
 
       {/*
        * Bot-takeover banner
