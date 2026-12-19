@@ -262,6 +262,7 @@ function serializePublicState(gs) {
     status:              gs.status,
     ...(gs.matchDurationMs != null && { matchDurationMs: gs.matchDurationMs }),
     currentTurnPlayerId: gs.currentTurnPlayerId,
+    moveCount:           (gs.moveHistory ?? []).length,
     ...(gs.askHandoff && { askHandoffFrom: gs.askHandoff.askerId }),
     scores:              { ...gs.scores },
     lastMove:            gs.lastMove,

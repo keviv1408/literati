@@ -2,8 +2,8 @@
 
 const { createGameState } = require('../game/gameState');
 const { setGame, registerConnection, _clearAll } = require('../game/gameStore');
-const { handleDeclareSelecting, _declarationSelections } = require('../game/gameSocketServer');
-const { getPartialSelection, setPartialSelection } = require('../game/partialSelectionStore');
+const { handleDeclareSelecting } = require('../game/gameSocketServer');
+const { getPartialSelection, setPartialSelection, _clearAll: clearDrafts } = require('../game/partialSelectionStore');
 const { enableCompactUpdates } = require('../game/gameBroadcast');
 
 const roomCode = 'DECPG1';
@@ -13,7 +13,7 @@ const seats = Array.from({ length: 6 }, (_, seatIndex) => ({
 }));
 
 afterEach(() => {
-  _declarationSelections.clear();
+  clearDrafts();
   _clearAll();
 });
 
@@ -49,5 +49,4 @@ test('cancel clears a legacy declaration draft before timeout takeover', () => {
   setPartialSelection(roomCode, 'p1', { flow: 'declare', halfSuitId: 'low_s', assignment: { '1_s': 'p1' } });
   handleDeclareSelecting(roomCode, 'p1', null);
   expect(getPartialSelection(roomCode, 'p1')).toBeNull();
-  expect(_declarationSelections.has(`${roomCode}:p1`)).toBe(false);
 });

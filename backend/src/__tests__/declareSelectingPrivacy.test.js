@@ -10,14 +10,14 @@
  * server. The server MUST:
  *
  * 1. Send only the declarer identity and active flag to other seats.
- * 2. Store the selected half-suit ONLY in `_declarationSelections` — a
- * private server-side map that is NEVER forwarded to other players.
+ * 2. Store the selected half-suit ONLY in the player's private draft —
+ * server-side state that is NEVER forwarded to other players.
  * 3. Ignore `declare_selecting` from non-active players.
- * 4. Clear `_declarationSelections` when the turn ends.
+ * 4. Clear the draft when the turn ends.
  * 5. NOT include the declaration suit in the `bot_takeover` broadcast
  * (privacy guarantee: other players don't learn which suit is being
  * declared until the final `declare_suit` is confirmed).
- * 6. Use `_declarationSelections` as fallback in bot-takeover logic so
+ * 6. Use the draft in bot-takeover logic so
  * the bot can continue the same declaration the player started.
  * 7. NOT broadcast `declare_selecting` to other connected players.
  */
@@ -70,6 +70,7 @@ describe('declare_selecting — private suit selection ', () => {
   let port;
   let mockSupabase;
   let gameSocketServer;
+  let partialStore;
   let guestSessionStore;
   let clearGameStore;
 
@@ -98,6 +99,7 @@ describe('declare_selecting — private suit selection ', () => {
     p2Id    = sess2.session.sessionId;
 
     gameSocketServer              = require('../game/gameSocketServer');
+    partialStore                  = require('../game/partialSelectionStore');
     ({ _clearAll: clearGameStore } = require('../game/gameStore'));
 
     // Build 6-player game:
@@ -162,7 +164,7 @@ describe('declare_selecting — private suit selection ', () => {
     gs.declaredSuits       = new Map();
 
     // Clear any stored declaration selections between tests
-    gameSocketServer._declarationSelections.clear();
+    partialStore._clearAll();
     gameSocketServer.cancelTurnTimer(ROOM_CODE);
 
     mockSupabase._chain.maybeSingle.mockResolvedValue({
@@ -311,44 +313,44 @@ describe('declare_selecting — private suit selection ', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 2. SERVER-SIDE STATE — _declarationSelections map
+  // 2. SERVER-SIDE STATE — private draft
   // ═══════════════════════════════════════════════════════════════════════════
 
-  it('handleDeclareSelecting stores halfSuitId in _declarationSelections for active player', () => {
+  it('handleDeclareSelecting stores halfSuitId in the private draft for active player', () => {
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, 'low_s');
 
-    const stored = gameSocketServer._declarationSelections.get(`${ROOM_CODE}:${p1Id}`);
-    expect(stored).toEqual({ halfSuitId: 'low_s' });
+    const stored = partialStore.getPartialSelection(ROOM_CODE, p1Id);
+    expect(stored).toEqual({ flow: 'declare', halfSuitId: 'low_s' });
   });
 
   it('handleDeclareSelecting is a no-op for non-active player', () => {
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p2Id, 'low_s');
 
-    const stored = gameSocketServer._declarationSelections.get(`${ROOM_CODE}:${p2Id}`);
-    expect(stored).toBeUndefined();
+    const stored = partialStore.getPartialSelection(ROOM_CODE, p2Id);
+    expect(stored).toBeNull();
   });
 
   it('handleDeclareSelecting clears stored selection when halfSuitId is null', () => {
     // First store a selection
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, 'low_s');
-    expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p1Id}`)).toBe(true);
+    expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).not.toBeNull();
 
     // Then clear it
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, null);
-    expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
+    expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).toBeNull();
   });
 
   it('handleDeclareSelecting clears stored selection when halfSuitId is undefined', () => {
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, 'low_s');
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, undefined);
 
-    expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
+    expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).toBeNull();
   });
 
-  it('_declarationSelections is cleared when a valid declaration is submitted', async () => {
+  it('the declare draft is cleared when a valid declaration is submitted', async () => {
     // Pre-store a declaration selection
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, 'low_s');
-    expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p1Id}`)).toBe(true);
+    expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).not.toBeNull();
 
     // Submit a valid declaration — ALL cards must be assigned to Team 1 players
     // (p2Id is on Team 2; assigning to opponents fails CROSS_TEAM_ASSIGN validation).
@@ -360,19 +362,19 @@ describe('declare_selecting — private suit selection ', () => {
     await gameSocketServer.handleDeclare(ROOM_CODE, p1Id, 'low_s', assignment, null, false);
 
     // Declaration selection must be cleared
-    expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
+    expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).toBeNull();
   });
 
-  it('_declarationSelections is cleared when a valid ask is submitted', async () => {
+  it('the declare draft is cleared when a valid ask is submitted', async () => {
     // Active player (p1) had stored a declaration selection before switching to ask
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, 'low_s');
-    expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p1Id}`)).toBe(true);
+    expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).not.toBeNull();
 
     // p1 asks p2 for 4_s (valid ask — p1 holds low_s cards)
     await gameSocketServer.handleAskCard(ROOM_CODE, p1Id, p2Id, '4_s', null, false);
 
     // Declaration selection must be cleared
-    expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p1Id}`)).toBe(false);
+    expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).toBeNull();
   });
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -470,7 +472,7 @@ describe('declare_selecting — private suit selection ', () => {
       expect(errors).toHaveLength(0);
 
       // No entry stored for p2
-      expect(gameSocketServer._declarationSelections.has(`${ROOM_CODE}:${p2Id}`)).toBe(false);
+      expect(partialStore.getPartialSelection(ROOM_CODE, p2Id)).toBeNull();
     } finally {
       ws2.close();
     }
@@ -480,7 +482,7 @@ describe('declare_selecting — private suit selection ', () => {
   // 5. WS INTEGRATION — declare_selecting via WebSocket
   // ═══════════════════════════════════════════════════════════════════════════
 
-  it('active player sending declare_selecting via WS stores halfSuitId in _declarationSelections', async () => {
+  it('active player sending declare_selecting via WS stores halfSuitId in the private draft', async () => {
     const { ws: ws1 } = await waitForInit(`token=${p1Token}`, 'game_init');
 
     try {
@@ -489,8 +491,8 @@ describe('declare_selecting — private suit selection ', () => {
       // Give the server a moment to process
       await new Promise((r) => setTimeout(r, 150));
 
-      const stored = gameSocketServer._declarationSelections.get(`${ROOM_CODE}:${p1Id}`);
-      expect(stored).toEqual({ halfSuitId: 'low_s' });
+      const stored = partialStore.getPartialSelection(ROOM_CODE, p1Id);
+      expect(stored).toEqual({ flow: 'declare', halfSuitId: 'low_s' });
     } finally {
       ws1.close();
     }
@@ -504,13 +506,13 @@ describe('declare_selecting — private suit selection ', () => {
       ws1.send(JSON.stringify({ type: 'declare_selecting', halfSuitId: 'low_s' }));
       await new Promise((r) => setTimeout(r, 100));
 
-      expect(gameSocketServer._declarationSelections.get(`${ROOM_CODE}:${p1Id}`)).toBeDefined();
+      expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).not.toBeNull();
 
       // Clear it (Back button pressed)
       ws1.send(JSON.stringify({ type: 'declare_selecting' })); // no halfSuitId = clear
       await new Promise((r) => setTimeout(r, 100));
 
-      expect(gameSocketServer._declarationSelections.get(`${ROOM_CODE}:${p1Id}`)).toBeUndefined();
+      expect(partialStore.getPartialSelection(ROOM_CODE, p1Id)).toBeNull();
     } finally {
       ws1.close();
     }

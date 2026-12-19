@@ -238,7 +238,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     lastAskResult, lastVisibleAskResult, nextAskAnimation, finishAskAnimation, lastDeclareResult, declarationReveal, turnTimer, declarationTimer,
     botTakeover, reclaimQueued, rematchVote, rematchDeclined, roomDissolved,
     sendAsk, sendDeclare, sendRematchVote, sendRematchInitiate, sendAbandonGame, abandonPending,
-    sendPartialSelection, sendDeclareSelecting,
+    sendPartialSelection, sendDeclareSelecting, sendClearSelection,
     declareProgress,
     eligibleNextTurnPlayerIds,
     postDeclarationHighlight, sendChooseNextTurn, sendBotSpeed,
@@ -555,10 +555,13 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     .map(p => p.playerId), [players, myTeamId, myPlayerId]);
 
   const resetAskMode = useCallback(() => {
+    if (selectedAskHalfSuit) {
+      sendClearSelection();
+    }
     setShowAskInline(false);
     setSelectedAskHalfSuit(null);
     setSelectedAskCardIds([]);
-  }, []);
+  }, [selectedAskHalfSuit, sendClearSelection]);
 
   const resetDeclareMode = useCallback(() => {
     if (declareSelectedSuit) {
@@ -573,7 +576,8 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   const handKey = [...myHand].sort().join(',');
   const declaredKey = declaredSuits.map((d) => d.halfSuitId).sort().join(',');
   const lastWsStatusRef = useRef(wsStatus);
-  const beforeDropRef = useRef<{ isMyTurn: boolean; handKey: string; declaredKey: string } | null>(null);
+  const moveCount = gameState?.moveCount;
+  const beforeDropRef = useRef<{ isMyTurn: boolean; handKey: string; declaredKey: string; moveCount?: number } | null>(null);
 
   useEffect(() => {
     const previous = lastWsStatusRef.current;
@@ -581,7 +585,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     if (previous === wsStatus) return;
 
     if (previous === 'connected') {
-      beforeDropRef.current = { isMyTurn, handKey, declaredKey };
+      beforeDropRef.current = { isMyTurn, handKey, declaredKey, moveCount };
       // A send in flight may never get its result; the next game_init shows whether it landed.
       updatePendingAskBatch(null);
       setActionLoading(false);
@@ -592,8 +596,9 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     if (wsStatus !== 'connected' || !beforeDrop) return;
     beforeDropRef.current = null;
     // Nobody else can act on the player's own turn, so the same hand on that turn keeps every selection valid.
-    if (beforeDrop.isMyTurn && isMyTurn && beforeDrop.handKey === handKey && beforeDrop.declaredKey === declaredKey) {
-      // The server's timeout move plays the stored selection, which a backend restart loses.
+    if (beforeDrop.isMyTurn && isMyTurn && beforeDrop.moveCount === moveCount &&
+        beforeDrop.handKey === handKey && beforeDrop.declaredKey === declaredKey) {
+      // The server drops its copy when the seat reconnects, so only what the page still shows can run at timeout.
       if (selectedAskHalfSuit) sendPartialSelection(_askPartial(selectedAskHalfSuit, selectedAskCardIds));
       if (declareSelectedSuit) {
         sendDeclareSelecting(declareSelectedSuit);
@@ -603,7 +608,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     resetAskMode();
     resetDeclareMode();
   }, [
-    wsStatus, isMyTurn, handKey, declaredKey, resetAskMode, resetDeclareMode, updatePendingAskBatch,
+    wsStatus, isMyTurn, handKey, declaredKey, moveCount, resetAskMode, resetDeclareMode, updatePendingAskBatch,
     selectedAskHalfSuit, selectedAskCardIds, declareSelectedSuit,
     sendPartialSelection, sendDeclareSelecting,
   ]);

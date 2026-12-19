@@ -97,6 +97,8 @@ export interface PublicGameState {
   voiceEnabled?: boolean;
   status: 'active' | 'completed' | 'abandoned';
   currentTurnPlayerId: string | null;
+  // Stamps a selection with the turn it was made in.
+  moveCount?: number;
   askHandoffFrom?: string;
   scores: { team1: number; team2: number };
   lastMove: string | null;

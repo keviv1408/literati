@@ -16,14 +16,17 @@
  * { type: 'rematch_vote', vote: boolean } — cast after game_over
  * { type: 'rematch_initiate', roundId: string } — host confirms the approved ballot
  * { type: 'partial_selection', flow: 'ask'|'declare', halfSuitId?: string,
- * cardId?: string, assignment?: { [cardId]: playerId } }
+ * cardId?: string, assignment?: { [cardId]: playerId }, moveCount?: number }
  * — fire-and-forget: active player reports wizard progress so the server
  * can complete the action deterministically on turn timer expiry.
- * { type: 'declare_selecting', halfSuitId: string|null }
+ * Without a flow it clears the selection (the player cancelled).
+ * { type: 'declare_selecting', halfSuitId: string|null, moveCount?: number }
  * — fire-and-forget: active player sends the suit they chose
  * in Step 1 of DeclareModal (suit picker). PRIVATE — stored server-side
  * but NEVER broadcast to other players. halfSuitId === null clears the
  * stored selection when the player presses "Back" or dismisses the modal.
+ * Both replace the player's one private draft for the turn. A message
+ * whose moveCount is not the game's current moveCount is ignored.
  * Legacy declare_progress messages are ignored.
  *
  * ── Card-request privacy guarantee ────────────────────────────────────────
@@ -350,20 +353,6 @@ const _reconnectTimers = new Map();
 // Partial selection state is managed by partialSelectionStore (imported above).
 
 /**
- * Private declaration suit-selection state.
- *
- * Tracks which half-suit the active player has chosen in Step 1 of the
- * DeclareModal BEFORE they click "Declare!". This selection is:
- * - stored server-side so bot-takeover logic can continue the same suit
- * - NEVER broadcast to other players or included in `bot_takeover` payload
- * - cleared when the turn ends (valid action OR timer expiry)
- *
- * Key: `${roomCode}:${playerId}`
- * Value: `{ halfSuitId: string }` — the suit selected in Step 1
- */
-const _declarationSelections = new Map();
-
-/**
  * Tracks declarations taken over by the bot due to mid-declaration disconnect.
  *
  * When the active declarer disconnects while the DeclareModal is open, the
@@ -557,7 +546,11 @@ async function _commitDraft(gs, changes) {
   const draft = Object.assign(Object.create(gs), changes);
   await persistGameState(gs, getSupabaseClient(), draft);
   if (getGame(gs.roomCode) !== gs) throw new Error('Game replaced during save');
+  const turn = gs.currentTurnPlayerId;
+  const moveCount = gs.moveHistory?.length;
   Object.assign(gs, changes);
+  // A selection draft belongs to one turn, whichever path ends it.
+  if (gs.currentTurnPlayerId !== turn || gs.moveHistory?.length !== moveCount) clearRoomPartialSelections(gs.roomCode);
 }
 
 const _saveSeats = _serializeAction(async (roomCode, gs) => {
@@ -764,13 +757,6 @@ function _clearRoomRuntimeState(roomCode) {
   clearRoomPartialSelections(roomCode);
   clearDisconnectRoom(roomCode);
   _botControlledDeclarations.delete(roomCode);
-
-  const prefix = `${roomCode.toUpperCase()}:`;
-  for (const key of _declarationSelections.keys()) {
-    if (key.startsWith(prefix)) {
-      _declarationSelections.delete(key);
-    }
-  }
 }
 
 /**
@@ -1446,22 +1432,16 @@ function handlePlayerDisconnect(roomCode, playerId) {
   // can continue from exactly where the human left off.
   if (gs.currentTurnPlayerId === playerId) {
     const partial    = getPartialSelection(roomCode, playerId);
-    const declKey    = `${roomCode}:${playerId}`;
-    const declSel    = _declarationSelections.get(declKey) ?? null;
 
-    // Three signals that indicate the player is mid-declaration:
-    // 1. partialSelectionStore has a 'declare'-flow entry (player reached Step 2)
-    // 2. _declarationSelections has an entry (player chose a suit in Step 1)
-    // 3. _declarationPhaseStarted has the roomCode (declaration phase timer fired)
+    // Two signals that indicate the player is mid-declaration:
+    // 1. the draft is a 'declare' draft (player chose a suit)
+    // 2. _declarationPhaseStarted has the roomCode (declaration phase timer fired)
     const isMidDeclaration =
       partial?.flow === 'declare' ||
-      declSel !== null ||
       _declarationPhaseStarted.has(roomCode);
 
     if (isMidDeclaration) {
-      // Preserve the best available half-suit and assignment data.
-      // The partial selection (Step 2) is more complete than declSel (Step 1 only).
-      const halfSuitId = partial?.halfSuitId ?? declSel?.halfSuitId ?? null;
+      const halfSuitId = partial?.flow === 'declare' ? partial.halfSuitId : null;
       const assignment = (partial?.flow === 'declare' && partial.assignment)
         ? { ...partial.assignment }
         : {};
@@ -1490,40 +1470,45 @@ function handlePlayerDisconnect(roomCode, playerId) {
   }
 }
 
+// A message stamped with an older moveCount was made for a turn that has already ended.
+function _acceptsDraft(gs, playerId, moveCount) {
+  return Boolean(gs) && gs.status === 'active' && !gs.askHandoff && gs.currentTurnPlayerId === playerId &&
+    (moveCount === undefined || moveCount === gs.moveHistory.length);
+}
+
+// Other seats learn only whether a declaration is in progress, never the draft itself.
+function _replaceDraft(roomCode, playerId, draft) {
+  const wasDeclaring = getPartialSelection(roomCode, playerId)?.flow === 'declare';
+  if (draft) setPartialSelection(roomCode, playerId, draft);
+  else clearPartialSelection(roomCode, playerId);
+  const declaring = draft?.flow === 'declare';
+  if (declaring !== wasDeclaring) {
+    broadcastToGame(roomCode, { type: 'declaration_activity', declarerId: playerId, active: declaring }, playerId);
+  }
+}
+
 /**
  * Store a private suit selection for the declaring player (Step 1 of DeclareModal).
  *
  * Called when the active player sends `declare_selecting` — they have picked
- * a half-suit to declare but have not yet confirmed. This selection is stored
- * server-side so `executeTimedOutTurn` can continue the correct suit if the
+ * a half-suit to declare but have not yet confirmed. The suit replaces the
+ * player's draft so `executeTimedOutTurn` continues the correct suit if the
  * timer fires. It is NEVER broadcast to other players.
  *
- * Pass `halfSuitId = null | undefined` to clear the stored selection (player
+ * Pass `halfSuitId = null | undefined` to clear a declare draft (player
  * pressed "Back" to return to Step 1 or closed the modal).
  *
  * @param {string} roomCode
  * @param {string} playerId
  * @param {string|null} halfSuitId
+ * @param {number} [moveCount]
  */
-function handleDeclareSelecting(roomCode, playerId, halfSuitId) {
-  const gs = getGame(roomCode);
-  if (!gs || gs.status !== 'active') return;
-  if (gs.askHandoff) return;
-  if (gs.currentTurnPlayerId !== playerId) return; // only active player
-
-  const key = `${roomCode}:${playerId}`;
-  const wasSelecting = _declarationSelections.has(key);
-  const active = typeof halfSuitId === 'string' && halfSuitId.length > 0;
-  if (active) {
-    _declarationSelections.set(key, { halfSuitId });
-  } else {
-    _declarationSelections.delete(key);
-    if (getPartialSelection(roomCode, playerId)?.flow === 'declare') {
-      clearPartialSelection(roomCode, playerId);
-    }
-  }
-  if (active !== wasSelecting) {
-    broadcastToGame(roomCode, { type: 'declaration_activity', declarerId: playerId, active }, playerId);
+function handleDeclareSelecting(roomCode, playerId, halfSuitId, moveCount) {
+  if (!_acceptsDraft(getGame(roomCode), playerId, moveCount)) return;
+  if (typeof halfSuitId === 'string' && halfSuitId.length > 0) {
+    _replaceDraft(roomCode, playerId, { flow: 'declare', halfSuitId });
+  } else if (getPartialSelection(roomCode, playerId)?.flow === 'declare') {
+    _replaceDraft(roomCode, playerId, null);
   }
 }
 
@@ -1559,11 +1544,6 @@ async function executeTimedOutTurn(roomCode, playerId) {
   // Retrieve any partial selection the player had in progress, then clear it.
   const partialState = getPartialSelection(roomCode, playerId);
   clearPartialSelection(roomCode, playerId);
-
-  // Retrieve private declaration selection (Step 1 suit choice), then clear it.
-  const declarationKey       = `${roomCode}:${playerId}`;
-  const declarationSelection = _declarationSelections.get(declarationKey) ?? null;
-  _declarationSelections.delete(declarationKey);
   // Clear declaration-phase-started flag so the next turn starts fresh.
   _declarationPhaseStarted.delete(roomCode);
 
@@ -1575,14 +1555,6 @@ async function executeTimedOutTurn(roomCode, playerId) {
     partialState: sanitizePartialStateForBroadcast(partialState),
   });
 
-  // For bot logic, use the full partial state. If only a Step-1 suit was
-  // chosen (declare_selecting but no Step-2 assignment yet), synthesize a
-  // minimal declare partial so the bot continues with the same suit.
-  const effectivePartial = partialState
-    ?? (declarationSelection
-      ? { flow: 'declare', halfSuitId: declarationSelection.halfSuitId }
-      : null);
-
   // ── AC 24: Declaration timer expiry with incomplete assignment → forced failure ──
   //
   // When a CONNECTED human player (not in the reconnect window) times out
@@ -1592,12 +1564,12 @@ async function executeTimedOutTurn(roomCode, playerId) {
   //
   // A DISCONNECTED player (held, or in `_reconnectWindows`) falls through to the bot-
   // completion path so the seat's bot can finish the declaration instead.
-  if (effectivePartial?.flow === 'declare') {
+  if (partialState?.flow === 'declare') {
     const key = `${roomCode}:${playerId}`;
     const isDisconnected = _reconnectWindows.has(key) || _seatHolds.has(key);
     if (!isDisconnected) {
-      const halfSuitId    = effectivePartial.halfSuitId;
-      const assignment    = effectivePartial.assignment ?? {};
+      const halfSuitId    = partialState.halfSuitId;
+      const assignment    = partialState.assignment ?? {};
       const assignedCount = Object.keys(assignment).length;
       // All half-suits have exactly 6 cards; fewer than 6 means incomplete.
       if (halfSuitId && assignedCount < 6) {
@@ -1615,14 +1587,14 @@ async function executeTimedOutTurn(roomCode, playerId) {
   // before the bot auto-submits. This gives all clients time to show a
   // "bot is declaring" progress bar. The assignment is pre-computed now
   // but not revealed until the timer fires and handleDeclare broadcasts the result.
-  if (effectivePartial?.flow === 'declare') {
-    await startBotDeclarationCountdown(roomCode, playerId, effectivePartial);
+  if (partialState?.flow === 'declare') {
+    await startBotDeclarationCountdown(roomCode, playerId, partialState);
     return;
   }
   // ─────────────────────────────────────────────────────────────────────────
 
   // Complete the action: use partial state if available, otherwise full bot logic.
-  const decision = completeBotFromPartial(gs, playerId, effectivePartial);
+  const decision = completeBotFromPartial(gs, playerId, partialState);
   if (decision.action === 'ask') {
     await handleAskCard(
       roomCode,
@@ -1637,6 +1609,10 @@ async function executeTimedOutTurn(roomCode, playerId) {
   } else if (decision.action === 'declare') {
     await handleDeclare(roomCode, playerId, decision.halfSuitId, decision.assignment, null, false);
   }
+}
+
+function _moveCountOf(msg) {
+  return Number.isInteger(msg.moveCount) ? msg.moveCount : undefined;
 }
 
 function _assignmentsToPlayersWithCards(gs, assignment) {
@@ -1663,16 +1639,19 @@ function _assignmentsToPlayersWithCards(gs, assignment) {
  *
  * @param {string} roomCode
  * @param {string} playerId - The player reporting their partial state.
- * @param {string} flow - 'ask' or 'declare'
+ * @param {string|undefined} flow - 'ask' or 'declare'; undefined clears the draft
  * @param {string|undefined} halfSuitId
  * @param {string|undefined} cardId - Only for 'ask' flow (step 3)
  * @param {Object|undefined} assignment - Only for 'declare' flow
+ * @param {number} [moveCount] - The moveCount the client saw when it made the selection
  */
-function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, assignment) {
+function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, assignment, moveCount) {
   const gs = getGame(roomCode);
-  if (!gs || gs.status !== 'active') return;
-  if (gs.askHandoff) return;
-  if (gs.currentTurnPlayerId !== playerId) return; // ignore if not their turn
+  if (!_acceptsDraft(gs, playerId, moveCount)) return;
+  if (flow === undefined) {
+    _replaceDraft(roomCode, playerId, null);
+    return;
+  }
   if (flow !== 'ask' && flow !== 'declare') return; // ignore unknown flows
   if (!halfSuitId) return; // half-suit is the minimum required context
 
@@ -1684,7 +1663,7 @@ function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, as
     partial.assignment = _assignmentsToPlayersWithCards(gs, assignment);
   }
 
-  setPartialSelection(roomCode, playerId, partial);
+  _replaceDraft(roomCode, playerId, partial);
 
   // ── Declaration phase timer extension ───────────────────────
   // The first time the active player reports Step 2 of the declaration flow
@@ -1941,8 +1920,6 @@ async function _handleAskCard(
 
   // Clear any stored partial selection for this player (move is complete)
   clearPartialSelection(roomCode, askerId);
-  // Clear any stored declaration selection (ask move supersedes any pending declare)
-  _declarationSelections.delete(`${roomCode}:${askerId}`);
   // Clear bot-controlled declaration tracking — ask supersedes any mid-declaration state
   _botControlledDeclarations.delete(roomCode);
   // Cancel any active bot-declaration countdown — ask supersedes the pending declaration
@@ -2454,7 +2431,6 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
 
   // Clear any stored partial selection and declaration selection (move is complete)
   clearPartialSelection(roomCode, declarerId);
-  _declarationSelections.delete(`${roomCode}:${declarerId}`);
   // Clear bot-controlled declaration tracking (if any) — declaration is resolved
   _botControlledDeclarations.delete(roomCode);
   // Cancel any active bot-declaration countdown (declaration is now executing)
@@ -3481,6 +3457,8 @@ function attachGameSocketServer(httpServer) {
     admissionOrders.set(ws, admissionOrder);
     registerConnection(roomCode, playerId, ws);
     ws.once('close', _onClose);
+    // The new page shows no selection until it sends one, so an older draft must not run.
+    _replaceDraft(roomCode, playerId, null);
 
     const isReconnect = Boolean(reconnectEntry) || Boolean(playerInGame?.botReplacedAt);
     console.log(
@@ -3515,7 +3493,7 @@ function attachGameSocketServer(httpServer) {
 
     if (gs.status === 'active') {
       const declarerId = gs.currentTurnPlayerId;
-      if (declarerId !== playerId && _declarationSelections.has(`${roomCode}:${declarerId}`)) {
+      if (declarerId !== playerId && getPartialSelection(roomCode, declarerId)?.flow === 'declare') {
         sendJson(ws, { type: 'declaration_activity', declarerId, active: true });
       }
       const live = _turnTimers.get(roomCode);
@@ -3649,6 +3627,7 @@ function attachGameSocketServer(httpServer) {
             typeof psHalfSuit === 'string' ? psHalfSuit : undefined,
             typeof psCard     === 'string' ? psCard     : undefined,
             psAssignment && typeof psAssignment === 'object' ? psAssignment : undefined,
+            _moveCountOf(msg),
           );
           break;
         }
@@ -3675,6 +3654,7 @@ function attachGameSocketServer(httpServer) {
             roomCode,
             playerId,
             typeof dsHalfSuit === 'string' ? dsHalfSuit : null,
+            _moveCountOf(msg),
           );
           break;
         }
@@ -3852,7 +3832,6 @@ module.exports = {
   // Pending rematch settings: clear after new game starts
   clearPendingRematchSettings,
   // Exposed for test inspection only — do NOT mutate from outside this module:
-  _declarationSelections,
   _declarationPhaseStarted,
   _botControlledDeclarations,
   _botDeclarationTimers,

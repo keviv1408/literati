@@ -574,6 +574,23 @@ describe('useGameSocket reconnect', () => {
     expect(result.current.pendingTurnPassAck).toBe(false);
   });
 
+  it('stamps every selection message with the latest move count', () => {
+    const { result } = _renderPlayer();
+    const ws = _latestWs();
+    _confirm(ws, { ...GAME_INIT, gameState: { status: 'active', currentTurnPlayerId: 'p1', moveCount: 4 } });
+    _message(ws, { type: 'game_delta', state: { moveCount: 5 } });
+    act(() => {
+      result.current.sendPartialSelection({ flow: 'ask', halfSuitId: 'high_s', cardId: '8_s' });
+      result.current.sendClearSelection();
+      result.current.sendDeclareSelecting('low_h');
+    });
+    expect(ws.send.mock.calls.slice(-3).map(([frame]) => JSON.parse(frame))).toEqual([
+      { type: 'partial_selection', flow: 'ask', halfSuitId: 'high_s', cardId: '8_s', moveCount: 5 },
+      { type: 'partial_selection', moveCount: 5 },
+      { type: 'declare_selecting', halfSuitId: 'low_h', moveCount: 5 },
+    ]);
+  });
+
   it('calls onGameInit with the game status on each game_init', () => {
     const onGameInit = jest.fn();
     renderHook(() => useGameSocket({ roomCode: 'ABCDEF', bearerToken: 't', onGameInit }));

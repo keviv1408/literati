@@ -38,7 +38,6 @@ const {
   handleAskCard,
   handleDeclare,
   _reconnectWindows,
-  _declarationSelections,
   _botDeclarationTimers,
   BOT_DECLARATION_TAKEOVER_MS,
   TIMER_TICK_INTERVAL_MS,
@@ -149,7 +148,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   clearAllPartial();
   _reconnectWindows.clear();
-  _declarationSelections.clear();
   try { setGame(ROOM, null); } catch { /* ok */ }
 });
 
@@ -158,7 +156,6 @@ afterEach(() => {
   cancelTurnTimer(ROOM);
   cancelBotDeclarationTimer(ROOM);
   _reconnectWindows.clear();
-  _declarationSelections.clear();
   for (const pid of ['p1','p2','p3','p4','p5','p6']) {
     removeConnection(ROOM, pid);
   }

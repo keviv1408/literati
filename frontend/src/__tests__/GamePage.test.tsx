@@ -2880,6 +2880,7 @@ describe('GamePage — while the game socket reconnects', () => {
         sendRematchInitiate: jest.fn(),
         sendPartialSelection: jest.fn(),
         sendDeclareSelecting: jest.fn(),
+        sendClearSelection: jest.fn(),
         sendGameAdvance: jest.fn(),
         sendBotSpeed: jest.fn(),
         sendChooseNextTurn: jest.fn(),
@@ -3279,6 +3280,23 @@ describe('GamePage — while the game socket reconnects', () => {
     });
   });
 
+  describe('cancelled selections', () => {
+    it('clears the server draft when the ask is cancelled, before a declaration starts', async () => {
+      const fake = fakeGameSocket();
+      await renderWithFake(fake, 'game-view');
+      openAskTray(['1_h']);
+
+      fireEvent.click(document.body);
+      expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+      openDeclareTray();
+
+      expect(fake.state.sendClearSelection).toHaveBeenCalledTimes(1);
+      expect(fake.state.sendDeclareSelecting).toHaveBeenCalledWith('low_s');
+      expect(jest.mocked(fake.state.sendClearSelection).mock.invocationCallOrder[0])
+        .toBeLessThan(jest.mocked(fake.state.sendDeclareSelecting).mock.invocationCallOrder[0]);
+    });
+  });
+
   describe('kept trays after the reconnect', () => {
     it('keeps the assignment local and resends the suit for timeout handling', async () => {
       const fake = fakeGameSocket();
@@ -3308,6 +3326,19 @@ describe('GamePage — while the game socket reconnects', () => {
       update({ wsStatus: 'connected', myHand: [...HAND], gameState: activeState(MY_PLAYER_ID) });
 
       expect(fake.state.sendPartialSelection).toHaveBeenCalledWith({ flow: 'ask', halfSuitId: 'low_h', cardId: '2_h' });
+    });
+
+    it('drops the ask tray when moves were played during the drop, even with the same hand', async () => {
+      const fake = fakeGameSocket({ gameState: { ...activeState(MY_PLAYER_ID), moveCount: 3 } });
+      const update = await renderWithFake(fake, 'game-view');
+      openAskTray(['1_h']);
+      update({ wsStatus: 'reconnecting' });
+      jest.mocked(fake.state.sendPartialSelection).mockClear();
+
+      update({ wsStatus: 'connected', myHand: [...HAND], gameState: { ...activeState(MY_PLAYER_ID), moveCount: 5 } });
+
+      expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+      expect(fake.state.sendPartialSelection).not.toHaveBeenCalledWith(expect.objectContaining({ flow: 'ask' }));
     });
   });
 
