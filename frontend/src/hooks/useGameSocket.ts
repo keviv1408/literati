@@ -230,6 +230,7 @@ export interface UseGameSocketReturn {
    * Pass `undefined` to clear (player pressed "Back" or closed the modal).
    */
   sendDeclareSelecting: (halfSuitId?: string) => void;
+  sendClearSelection: () => void;
   /**
    * Notify the server that the local player has dismissed the declaration
    * result overlay and is ready to continue to the next turn.
@@ -407,6 +408,7 @@ export function useGameSocket({
   // Persist the variant across message handlers so hand_update (which only
   // carries the new hand array) can still apply the half-suit sort.
   const variantRef = useRef<CardVariant | null>(null);
+  const moveCountRef = useRef<number | undefined>(undefined);
 
   const _handleGameInit = useEffectEvent((status: PublicGameState['status']) => onGameInit?.(status));
   const _handleGameOver = useEffectEvent((payload: GameOverPayload) => onGameOver?.(payload));
@@ -426,6 +428,7 @@ export function useGameSocket({
     function _applyState(state: PublicGameState) {
       if (currentState?.askHandoffFrom && !state.askHandoffFrom) _discardAskAnimations();
       currentState = state;
+      moveCountRef.current = state.moveCount;
       setGameState(state);
       if (state.status === 'completed' || state.status === 'abandoned') _resetAskPlayback();
       if (state.status === 'abandoned') setLastDeclareResult(null);
@@ -502,12 +505,14 @@ export function useGameSocket({
           setMyHand(initVariant ? sortHandByHalfSuit(initHand, initVariant) : initHand);
           setPlayers(payload.players ?? []);
           currentState = payload.gameState ?? null;
+          moveCountRef.current = currentState?.moveCount;
           setGameState(currentState);
           setVariant(initVariant);
           setPlayerCount(payload.playerCount ?? null);
           // Reset ephemeral timer state on fresh init to avoid stale countdowns
           // from a previous turn/room before the next timer event arrives.
           setTurnTimer(null);
+          setDeclarationTimer(null);
           trackGameInit(roomCode, payload.gameState?.status, payload.playerCount);
           if (rematchReporter && payload.gameState?.status === 'active') {
             if (payload.myPlayerId === rematchReporter) trackLobbyGameStarted(payload.players, false);
@@ -689,6 +694,8 @@ export function useGameSocket({
         case 'turn_timer': {
           const payload = msg as unknown as TurnTimerPayload;
           setTurnTimer(payload);
+          // The server starts a turn clock only after cancelling any declaration clock.
+          setDeclarationTimer(null);
           break;
         }
 
@@ -963,7 +970,7 @@ export function useGameSocket({
    * timer fires before the player clicks Confirm.
    */
   const sendPartialSelection = useCallback((partial: PartialSelectionPayload) => {
-    socketRef.current?.send({ type: 'partial_selection', ...partial });
+    socketRef.current?.send({ type: 'partial_selection', ...partial, moveCount: moveCountRef.current });
   }, []);
 
   /**
@@ -985,7 +992,13 @@ export function useGameSocket({
     socketRef.current?.send({
       type: 'declare_selecting',
       ...(halfSuitId ? { halfSuitId } : {}),
+      moveCount: moveCountRef.current,
     });
+  }, []);
+
+  const sendClearSelection = useCallback(() => {
+    // A partial_selection without a flow clears; servers that predate this ignore it without an error.
+    socketRef.current?.send({ type: 'partial_selection', moveCount: moveCountRef.current });
   }, []);
 
   /**
@@ -1059,6 +1072,7 @@ export function useGameSocket({
     sendRematchInitiate,
     sendPartialSelection,
     sendDeclareSelecting,
+    sendClearSelection,
     sendGameAdvance,
     sendBotSpeed,
     sendAbandonGame,

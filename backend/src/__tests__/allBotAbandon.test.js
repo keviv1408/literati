@@ -37,8 +37,9 @@ const {
   cancelTurnTimer,
   RECONNECT_WINDOW_MS,
 } = require('../game/gameSocketServer');
-const { setGame, getGame, _clearAll } = require('../game/gameStore');
+const { setGame, getGame, registerConnection, _clearAll } = require('../game/gameStore');
 const { createGameState, persistGameState } = require('../game/gameState');
+const { addToReclaimQueue, _clearAll: clearDisconnectStore } = require('../game/disconnectStore');
 
 const ROOM = 'BOTEND';
 
@@ -72,6 +73,7 @@ beforeEach(() => {
 
   mockRpc.mockResolvedValue({ error: null });
   _clearAll();
+  clearDisconnectStore();
   _clearAllReconnectWindows();
 });
 
@@ -99,6 +101,7 @@ describe('automatic all-bot abandonment', () => {
     expect(mockRpc).toHaveBeenCalledWith('save_game_update', expect.objectContaining({
       p_status: 'abandoned', p_checkpoint: expect.objectContaining({ status: 'abandoned' }),
     }));
+    expect(mockRpc.mock.calls.filter(([, write]) => write?.p_status === 'abandoned')).toHaveLength(1);
   });
 
   it('evicts the game without marking it abandoned if the terminal write fails', async () => {
@@ -132,5 +135,86 @@ describe('automatic all-bot abandonment', () => {
     await Promise.resolve();
 
     expect(getGame(ROOM)).toBeDefined();
+  });
+
+  describe('staggered expiry of every seat', () => {
+    const STAGGER_MS = 100;
+
+    function makeMockWs() {
+      const messages = [];
+      return {
+        readyState: 1,
+        messages,
+        send: jest.fn((frame) => messages.push(JSON.parse(frame))),
+        close: jest.fn(function close() { this.readyState = 3; }),
+      };
+    }
+
+    const abandonedSaves = () => mockRpc.mock.calls.filter(([, write]) => write?.p_status === 'abandoned');
+
+    async function staggerDisconnects() {
+      const gs = makeGame();
+      await persistGameState(gs, { rpc: mockRpc });
+      setGame(ROOM, gs);
+      for (const player of gs.players) {
+        _startReconnectWindow(gs, player);
+        jest.advanceTimersByTime(STAGGER_MS);
+      }
+      // Only p1's window has expired; it returns to the reclaim queue like a late reconnect.
+      await jest.advanceTimersByTimeAsync(RECONNECT_WINDOW_MS - STAGGER_MS * gs.players.length);
+      return gs;
+    }
+
+    function lateReturn(playerId) {
+      const ws = makeMockWs();
+      addToReclaimQueue(ROOM, playerId);
+      registerConnection(ROOM, playerId, ws);
+      return ws;
+    }
+
+    it('keeps the room for a player who returned before the final expiry', async () => {
+      const gs = await staggerDisconnects();
+      expect(gs.players[0].botReplacedAt).toBeDefined();
+      const ws = lateReturn('p1');
+
+      await jest.advanceTimersByTimeAsync(STAGGER_MS * gs.players.length);
+
+      expect(getGame(ROOM)).toBe(gs);
+      expect(gs.status).toBe('active');
+      expect(ws.messages.some((m) => m.type === 'room_dissolved')).toBe(false);
+      expect(abandonedSaves()).toHaveLength(0);
+    });
+
+    it('keeps the room when a second socket supersedes the returning player', async () => {
+      const gs = await staggerDisconnects();
+      const first = lateReturn('p1');
+      const second = makeMockWs();
+      registerConnection(ROOM, 'p1', second);
+
+      await jest.advanceTimersByTimeAsync(STAGGER_MS * gs.players.length);
+
+      expect(first.close).toHaveBeenCalledWith(4006, expect.any(String));
+      expect(getGame(ROOM)).toBe(gs);
+      expect(second.messages.some((m) => m.type === 'room_dissolved')).toBe(false);
+    });
+
+    it('still closes when a queued player has no open socket', async () => {
+      await staggerDisconnects();
+      addToReclaimQueue(ROOM, 'p1');
+
+      await jest.advanceTimersByTimeAsync(STAGGER_MS * 6);
+
+      expect(getGame(ROOM)).toBeUndefined();
+      expect(abandonedSaves()).toHaveLength(1);
+    });
+
+    it('closes an empty room exactly once', async () => {
+      await staggerDisconnects();
+
+      await jest.advanceTimersByTimeAsync(STAGGER_MS * 6);
+
+      expect(getGame(ROOM)).toBeUndefined();
+      expect(abandonedSaves()).toHaveLength(1);
+    });
   });
 });

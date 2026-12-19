@@ -41,6 +41,15 @@ export default function GuestNameModal() {
   const error = showError ? validateDisplayName(name) : null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const modal = dialogRef.current;
+    if (!isModalOpen || !modal) return;
+    const trigger = document.activeElement as HTMLElement | null;
+    modal.showModal();
+    return () => { modal.close(); trigger?.focus({ preventScroll: true }); };
+  }, [isModalOpen]);
 
   // Auto-focus input when modal opens
   useEffect(() => {
@@ -53,10 +62,10 @@ export default function GuestNameModal() {
     }
   }, [isModalOpen]);
 
-  // Trap focus inside modal
   const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>) => {
+    (e: KeyboardEvent<HTMLDialogElement>) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         closeModal();
       }
     },
@@ -103,12 +112,14 @@ export default function GuestNameModal() {
 
   return (
     /* Backdrop */
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
+    <dialog
+      ref={dialogRef}
+      className="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-transparent backdrop:bg-transparent open:flex"
+      // The explicit role keeps the body scroll lock in globals.css.
       role="dialog"
-      aria-modal="true"
       aria-labelledby="guest-modal-title"
       onKeyDown={handleKeyDown}
+      onCancel={(e) => { e.preventDefault(); closeModal(); }}
     >
       {/* Semi-transparent overlay */}
       <div
@@ -261,6 +272,6 @@ export default function GuestNameModal() {
           {t('guest.guestStatsAreNotSaved')}
         </p>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -32,10 +32,10 @@ export default function RewardGift({ reward, title, onOpen, onNext, onCollection
 
   function _unwrap() {
     stopSound.current?.();
-    stopSound.current = playRewardSound('unwrap', () => soundManager.volume * (creature ? 0.3 : 1));
+    const voiced = creature && playLegendaryVoice(creature, 'unlock');
+    stopSound.current = playRewardSound('unwrap', () => soundManager.volume * (voiced ? 0.3 : 1));
     onOpen();
     setOpened(true);
-    if (creature) playLegendaryVoice(creature, 'unlock');
   }
 
   return <div className={styles.gift} data-open={opened} data-kind={reward.kind}>

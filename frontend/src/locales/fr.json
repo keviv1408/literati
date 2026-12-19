@@ -947,7 +947,8 @@
     },
     "InlineAskTray": {
       "askForACard": "Demander une carte",
-      "inHand": "En main"
+      "inHand": "En main",
+      "pickOpponentHint": "Après avoir choisi les cartes, utilise Tab pour atteindre la place d’un adversaire et appuie sur Entrée pour les lui demander."
     },
     "targetLabel": "Demander à {{name}} (équipe {{team}}, {{count}} cartes)",
     "confirmLabel": "Demander {{card}} à {{name}}",

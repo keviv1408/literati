@@ -5,7 +5,6 @@ import { useDndContext } from '@dnd-kit/core';
 import { t } from '@/lib/i18n';
 import { cardLabel, halfSuitLabel } from '@/types/game';
 import type { CardId, GamePlayer, HalfSuitId } from '@/types/game';
-import type { DeclarationTimerPayload } from '@/hooks/useGameSocket';
 import { DeclareDraggableCard } from './InlineDeclare';
 import PlayingCard from './PlayingCard';
 import DeclarationTimerBar from './DeclarationTimerBar';
@@ -18,8 +17,8 @@ interface InlineDeclareTrayProps {
   myPlayerId: string;
   selectedCard: CardId | null;
   onTapCard: (cardId: CardId) => void;
-  declarationTimer?: DeclarationTimerPayload | null;
-  onTimerExpiry: () => void;
+  /** The live server deadline for this turn: the declaration clock once granted, else the turn clock. */
+  timer?: { expiresAt: number; durationMs: number } | null;
   isLoading: boolean;
   disabled?: boolean;
   hints?: ReactNode;
@@ -30,7 +29,7 @@ interface InlineDeclareTrayProps {
 
 export default function InlineDeclareTray({
   halfSuitId, cards, assignment, players, myPlayerId, selectedCard, onTapCard,
-  declarationTimer, onTimerExpiry, isLoading, disabled, hints, instruction, onConfirm, onCancel,
+  timer, isLoading, disabled, hints, instruction, onConfirm, onCancel,
 }: InlineDeclareTrayProps) {
   const { active, over } = useDndContext();
   const tray = useRef<HTMLElement>(null);
@@ -81,9 +80,8 @@ export default function InlineDeclareTray({
           <strong>{halfSuitLabel(halfSuitId)}</strong>
           <span>{t('declarations.assignmentCount', { assigned: count, total: cards.length })}</span>
         </div>
-        {declarationTimer && (
-          <DeclarationTimerBar className="declare-countdown" expiresAt={declarationTimer.expiresAt}
-            durationMs={declarationTimer.durationMs} onExpiry={onTimerExpiry} />
+        {timer && (
+          <DeclarationTimerBar className="declare-countdown" expiresAt={timer.expiresAt} durationMs={timer.durationMs} />
         )}
         {hints}
       </div>

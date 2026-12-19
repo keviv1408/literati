@@ -74,8 +74,10 @@ export default function InlineAskTray({
       className="action-tray"
       role="region"
       aria-label={t('asks.InlineAskTray.askForACard')}
+      aria-describedby="inline-ask-tray-hint"
       data-testid="inline-ask-tray"
     >
+      <p id="inline-ask-tray-hint" className="sr-only">{t('asks.InlineAskTray.pickOpponentHint')}</p>
       <div className="tray-card-row ask-card-row">
         {cards.map((cardId) => {
           const inHand = myHandSet.has(cardId);

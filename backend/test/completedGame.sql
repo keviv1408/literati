@@ -55,7 +55,7 @@ begin
   assert (select (games_completed,declarations_attempted) = (1,0) from public.user_stats where user_id = quiet);
   assert (select (games_played,games_completed,wins,losses,declarations_correct,declarations_incorrect,declarations_attempted)
           = (1,1,0,1,0,1,1) from public.user_stats where user_id = leaver);
-  assert not exists (select from public.reward_finishes where match_generation = generation and seat_player_id = leaver);
+  assert (select credited_account = leaver from public.reward_finishes where match_generation = generation and seat_player_id = leaver);
   assert (select sum(games_completed) = 0 from public.user_stats where user_id in (guest,bot));
 
   assert not public.close_game_rematch(room, gen_random_uuid());

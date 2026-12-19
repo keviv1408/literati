@@ -121,7 +121,7 @@ function buildGame({ handOverrides = {}, currentTurnPlayerId = 'p1' } = {}) {
 
 describe('handlePlayerDisconnect — mid-declaration detection', () => {
   let handlePlayerDisconnect;
-  let _botControlledDeclarations, _declarationSelections, _declarationPhaseStarted, _reconnectWindows;
+  let _botControlledDeclarations, _declarationPhaseStarted, _reconnectWindows;
   let setGame, registerConnection, removeConnection;
   let setPartialSelection, clearPartialStore;
 
@@ -129,7 +129,6 @@ describe('handlePlayerDisconnect — mid-declaration detection', () => {
     ({
       handlePlayerDisconnect,
       _botControlledDeclarations,
-      _declarationSelections,
       _declarationPhaseStarted,
       _reconnectWindows,
     } = require('../game/gameSocketServer'));
@@ -149,7 +148,6 @@ describe('handlePlayerDisconnect — mid-declaration detection', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     _botControlledDeclarations.clear();
-    _declarationSelections.clear();
     _declarationPhaseStarted.clear();
     _reconnectWindows.clear();
     clearPartialStore();
@@ -158,7 +156,6 @@ describe('handlePlayerDisconnect — mid-declaration detection', () => {
   afterEach(() => {
     jest.useRealTimers();
     _botControlledDeclarations.clear();
-    _declarationSelections.clear();
     _declarationPhaseStarted.clear();
     _reconnectWindows.clear();
     clearPartialStore();
@@ -193,7 +190,7 @@ describe('handlePlayerDisconnect — mid-declaration detection', () => {
     setGame('MIDDC', gs);
 
     // Simulate p1 chose a suit in Step 1 but has no Step 2 partial yet
-    _declarationSelections.set('MIDDC:p1', { halfSuitId: 'high_s' });
+    setPartialSelection('MIDDC', 'p1', { flow: 'declare', halfSuitId: 'high_s' });
 
     registerConnection('MIDDC', 'p2', makeWs());
     handlePlayerDisconnect('MIDDC', 'p1', false);
@@ -239,26 +236,6 @@ describe('handlePlayerDisconnect — mid-declaration detection', () => {
     expect(entry.assignment).toEqual({
       '1_s': 'p1', '2_s': 'p1', '3_s': 'p1', '4_s': 'p2',
     });
-  });
-
-  it('5. prefers partial halfSuitId over declaration selection halfSuitId (Step 2 wins)', () => {
-    const gs = buildGame({ currentTurnPlayerId: 'p1' });
-    setGame('MIDDC', gs);
-
-    // Both partial and declSel present — partial (Step 2) should take precedence
-    setPartialSelection('MIDDC', 'p1', {
-      flow:       'declare',
-      halfSuitId: 'low_s',
-      assignment: { '1_s': 'p1' },
-    });
-    _declarationSelections.set('MIDDC:p1', { halfSuitId: 'high_s' }); // Step 1 (stale)
-
-    registerConnection('MIDDC', 'p2', makeWs());
-    handlePlayerDisconnect('MIDDC', 'p1', false);
-
-    const entry = _botControlledDeclarations.get('MIDDC');
-    // Partial (Step 2) halfSuitId takes precedence
-    expect(entry.halfSuitId).toBe('low_s');
   });
 
   it('6. does NOT mark bot-controlled if a non-active player disconnects mid-declaration', () => {
@@ -327,7 +304,7 @@ describe('handlePlayerDisconnect — mid-declaration detection', () => {
     setGame('MIDDC', gs);
 
     // Only suit choice — no card assignments
-    _declarationSelections.set('MIDDC:p1', { halfSuitId: 'low_s' });
+    setPartialSelection('MIDDC', 'p1', { flow: 'declare', halfSuitId: 'low_s' });
 
     registerConnection('MIDDC', 'p2', makeWs());
     handlePlayerDisconnect('MIDDC', 'p1', false);
@@ -345,7 +322,7 @@ describe('handlePlayerDisconnect — mid-declaration detection', () => {
 
 describe('_botControlledDeclarations — lifecycle (cleared on resolution)', () => {
   let handlePlayerDisconnect, handleDeclare, handleAskCard, handleForcedFailedDeclaration;
-  let _botControlledDeclarations, _declarationSelections, _declarationPhaseStarted, _reconnectWindows;
+  let _botControlledDeclarations, _declarationPhaseStarted, _reconnectWindows;
   let setGame, registerConnection, removeConnection;
   let setPartialSelection, clearPartialStore;
 
@@ -356,7 +333,6 @@ describe('_botControlledDeclarations — lifecycle (cleared on resolution)', () 
       handleAskCard,
       handleForcedFailedDeclaration,
       _botControlledDeclarations,
-      _declarationSelections,
       _declarationPhaseStarted,
       _reconnectWindows,
     } = require('../game/gameSocketServer'));
@@ -376,7 +352,6 @@ describe('_botControlledDeclarations — lifecycle (cleared on resolution)', () 
     jest.useFakeTimers();
     jest.clearAllMocks();
     _botControlledDeclarations.clear();
-    _declarationSelections.clear();
     _declarationPhaseStarted.clear();
     _reconnectWindows.clear();
     clearPartialStore();
@@ -385,7 +360,6 @@ describe('_botControlledDeclarations — lifecycle (cleared on resolution)', () 
   afterEach(() => {
     jest.useRealTimers();
     _botControlledDeclarations.clear();
-    _declarationSelections.clear();
     _declarationPhaseStarted.clear();
     _reconnectWindows.clear();
     clearPartialStore();

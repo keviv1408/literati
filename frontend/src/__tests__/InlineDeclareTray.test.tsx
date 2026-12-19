@@ -16,7 +16,6 @@ function _renderTray(overrides: Partial<React.ComponentProps<typeof InlineDeclar
     myPlayerId: 'me',
     selectedCard: null,
     onTapCard: jest.fn(),
-    onTimerExpiry: jest.fn(),
     isLoading: false,
     onConfirm: jest.fn(),
     onCancel: jest.fn(),

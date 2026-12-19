@@ -466,7 +466,7 @@ describe('handleStartGame() WS handler', () => {
     const write = { eq: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(), maybeSingle: jest.fn().mockResolvedValue({ data: null }) };
     mockSupabase._chain.update.mockReturnValueOnce(write);
     const ws = createMockWs();
-    const clients = seedRoomInStore('ABCDEF', 6, [{ userId: 'guest', teamId: 1, ws, isGuest: true }]);
+    const clients = seedRoomInStore('ABCDEF', 6, [{ userId: 'guest', teamId: 1, ws, isGuest: true, isHost: true }]);
     await handleStartGame({ ws, userId: 'guest', isHost: true, roomCode: 'ABCDEF', clients });
     expect(write.eq).toHaveBeenCalledWith('host_guest_id', 'guest');
     expect(write.eq).toHaveBeenCalledWith('status', 'waiting');
@@ -822,12 +822,27 @@ describe('POST /api/rooms/:code/start', () => {
     const write = { eq: jest.fn().mockReturnThis(), select: jest.fn().mockReturnThis(), maybeSingle: jest.fn().mockResolvedValue({ data: null }) };
     mockSupabase._chain.update.mockReturnValueOnce(write);
     const { roomClients } = require('../ws/roomSocketServer');
-    roomClients.set('ABCDEF', new Map([['host-id', { userId: 'host-id', teamId: 1, ws: createMockWs() }]]));
+    roomClients.set('ABCDEF', new Map([['host-id', { userId: 'host-id', teamId: 1, isHost: true, ws: createMockWs() }]]));
     const response = await request(app).post('/api/rooms/ABCDEF/start').set('Authorization', 'Bearer token');
     expect(response.status).toBe(409);
     expect(write.eq).toHaveBeenCalledWith('status', 'waiting');
     expect(write.eq).toHaveBeenCalledWith('host_user_id', 'host-id');
     expect(require('../game/gameStore').getGame('ABCDEF')).toBeFalsy();
+  });
+
+  it('deals nothing when the host is not seated in the lobby', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'host-id' } } });
+    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: makeFakeRoom({ host_user_id: 'host-id' }) });
+    const { roomClients } = require('../ws/roomSocketServer');
+    roomClients.set('ABCDEF', new Map([
+      ['host-id', { userId: 'host-id', teamId: 1, isHost: true, ws: createMockWs(3) }],
+      ['u2', { userId: 'u2', teamId: 2, ws: createMockWs() }],
+    ]));
+    const response = await request(app).post('/api/rooms/ABCDEF/start').set('Authorization', 'Bearer token');
+    expect(response.status).toBe(409);
+    expect(mockSupabase._chain.update).not.toHaveBeenCalled();
+    expect(require('../game/gameStore').getGame('ABCDEF')).toBeFalsy();
+    expect(require('../rooms/roomHost')._startingRooms.has('ABCDEF')).toBe(false);
   });
 
   it('returns 200 with started=true and full seat list when all conditions are met', async () => {

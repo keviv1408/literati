@@ -966,7 +966,8 @@
     },
     "InlineAskTray": {
       "askForACard": "Pedir uma carta",
-      "inHand": "Na mão"
+      "inHand": "Na mão",
+      "pickOpponentHint": "Depois de escolher as cartas, use Tab para chegar ao lugar de um adversário e pressione Enter para pedir."
     },
     "targetLabel": "Pedir a {{name}} (equipe {{team}}, {{count}} cartas)",
     "confirmLabel": "Pedir {{card}} a {{name}}",

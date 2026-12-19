@@ -947,7 +947,8 @@
     },
     "InlineAskTray": {
       "askForACard": "Pedir una carta",
-      "inHand": "En tu mano"
+      "inHand": "En tu mano",
+      "pickOpponentHint": "Después de elegir las cartas, usa Tab para llegar al asiento de un oponente y presiona Enter para pedírselas."
     },
     "targetLabel": "Pedir a {{name}} (equipo {{team}}, {{count}} cartas)",
     "confirmLabel": "Pedir {{card}} a {{name}}",

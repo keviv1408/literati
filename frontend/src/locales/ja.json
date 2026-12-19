@@ -925,7 +925,8 @@
     },
     "InlineAskTray": {
       "askForACard": "カードを要求",
-      "inHand": "手札"
+      "inHand": "手札",
+      "pickOpponentHint": "カードを選んだら、Tabキーで相手の席に移動し、Enterキーで要求してください。"
     },
     "targetLabel": "{{name}}に要求（チーム{{team}}、手札{{count}}枚）",
     "confirmLabel": "{{name}}に{{card}}を要求",

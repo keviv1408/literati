@@ -21,13 +21,14 @@ type Props = {
   currentTurnId?: string | null;
   declarationActive: boolean;
   getDisplayName: (playerId: string) => string | undefined;
+  onReply?: (success: boolean) => void;
 };
 
 function _trace(event: string, details: object) {
   console.debug('[table-voice]', JSON.stringify({ at: new Date().toISOString(), event, ...details }));
 }
 
-export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch = false, roomCode, players, move, latestAskId, currentTurnId, declarationActive, getDisplayName }: Props) {
+export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch = false, roomCode, players, move, latestAskId, currentTurnId, declarationActive, getDisplayName, onReply }: Props) {
   const language = useLanguage();
   const buffers = useRef(new Map<string, Promise<AudioBuffer>>());
   const sources = useRef(new Map<AudioBufferSourceNode, GainNode>());
@@ -50,6 +51,7 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
     targetId: move?.targetId, target: move && getDisplayName(move.targetId),
   }));
   const readTable = useEffectEvent(() => ({ latestAskId, currentTurnId, visiblePhase: phase }));
+  const playReplyCue = useEffectEvent((success: boolean) => onReply?.(success));
 
   const load = useCallback((url: string, audio: AudioContext) => {
     const cached = buffers.current.get(url);
@@ -98,22 +100,34 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
       _trace('skipped', { ...origin, phase, reason: 'superseded', ...readTable() });
       return;
     }
+    const { caption, replyReadMs } = readCue();
+    if (!caption) return;
+    const line = { bubble: caption, moveKey };
+    // A reply with nothing to play must not wait behind the question, which can outlast its reading time.
+    const showSilentReply = (withCue: boolean) => {
+      if (signal.aborted || (phase !== 'given' && phase !== 'denied')) return;
+      if (withCue) playReplyCue(phase === 'given');
+      setSpoken(line);
+      clearTimeout(clearCaptionTimer.current);
+      clearCaptionTimer.current = setTimeout(() => setSpoken(current => current === line ? null : current), replyReadMs);
+    };
     if (!url) {
       _trace('silent', { ...origin, phase, reason: isBatch ? 'multi-card' : 'no-recording' });
+      if (!isBatch) showSilentReply(true);
       return;
     }
     const audio = getTableAudioContext();
     if (!audio) {
       _trace('silent', { ...origin, phase, reason: 'audio-locked' });
+      // Sound effects share the locked context, so only the caption can help here.
+      showSilentReply(false);
       return;
     }
-    const { caption, replyReadMs } = readCue();
-    if (!caption) return;
-    const line = { bubble: caption, moveKey };
     const queued = performance.now();
     _trace('queued', { ...origin, phase, clip });
     const onFailure = (cause: Error) => {
       if (!signal.aborted) _trace('playback-failed', { ...origin, phase, reason: cause.message });
+      showSilentReply(true);
     };
     // Decode the reply while the question plays so the handoff needs no extra network wait.
     void load(url, audio).then(buffer => {

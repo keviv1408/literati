@@ -348,4 +348,106 @@ describe('reconnect sockets', () => {
     expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
   });
 
+  test('the room closes once when the last queued returning player leaves', async () => {
+    for (const pid of [p1Id, p2Id]) Object.assign(player(pid), { isBot: true, botReplacedAt: Date.now() - 1000 });
+    gs.currentTurnPlayerId = 'bot-1';
+    gs.botDelayMs = 60_000;
+    const first = await openPlayer(p1Token);
+    const second = await openPlayer(p2Token);
+    expect(first.messages).toContainEqual({ type: 'reclaim_queued', playerId: p1Id });
+    expect(second.messages).toContainEqual({ type: 'reclaim_queued', playerId: p2Id });
+
+    await _disconnect(first, p1Id);
+    await sleep(100);
+    expect(gameStore.getGame(ROOM_CODE)).toBe(gs);
+    expect(gs.status).toBe('active');
+    expect(second.messages.some((m) => m.type === 'room_dissolved')).toBe(false);
+
+    await _disconnect(second, p2Id);
+    await sleep(100);
+    expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
+    expect(db.rpc.mock.calls.filter(([, write]) => write?.p_status === 'abandoned')).toHaveLength(1);
+  });
+
+  describe('a return inside the last open window while an abandon check waits behind a save', () => {
+    const p2Key = () => `${ROOM_CODE}:${p2Id}`;
+    const tick = () => new Promise((resolve) => setImmediate(resolve));
+    async function until(check) {
+      for (let i = 0; i < 500 && !check(); i += 1) await tick();
+      expect(check()).toBe(true);
+    }
+    const abandonedSaves = () => db.rpc.mock.calls.filter(([, write]) => write?.p_status === 'abandoned');
+
+    let release;
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+      gs.currentTurnPlayerId = 'bot-1';
+      gs.botDelayMs = 10 * gameSocketServer.RECONNECT_WINDOW_MS;
+      gameSocketServer._startReconnectWindow(gs, player(p1Id));
+      jest.advanceTimersByTime(100);
+      gameSocketServer._startReconnectWindow(gs, player(p2Id));
+      // p1's expiry save stays in flight, so the abandon check it queues waits behind it.
+      db.rpc.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve({ error: null }); }));
+      jest.advanceTimersByTime(gameSocketServer.RECONNECT_WINDOW_MS - 100);
+      expect(player(p1Id).botReplacedAt).toBeDefined();
+    });
+
+    afterEach(() => {
+      db.rpc.mockResolvedValue({ data: null, error: null });
+      jest.useRealTimers();
+    });
+
+    function returnP2() {
+      const ws = new WebSocket(`ws://localhost:${port}/ws/game/${ROOM_CODE}?token=${p2Token}`);
+      openSockets.push(ws);
+      const messages = [];
+      ws.on('message', (raw) => messages.push(JSON.parse(raw.toString())));
+      const closed = new Promise((resolve) => ws.on('close', resolve));
+      return { ws, messages, closed };
+    }
+
+    test('keeps the room and gives the player the seat', async () => {
+      const p2 = returnP2();
+      await until(() => !gameSocketServer._reconnectWindows.has(p2Key()));
+      release();
+      await until(() => p2.messages.some((m) => m.type === 'game_init') || p2.ws.readyState === WebSocket.CLOSED);
+
+      expect(gameStore.getGame(ROOM_CODE)).toBe(gs);
+      expect(gs.status).toBe('active');
+      expect(player(p2Id).isBot).toBe(false);
+      expect(p2.messages.some((m) => m.type === 'room_dissolved')).toBe(false);
+      expect(abandonedSaves()).toHaveLength(0);
+      expect(gameSocketServer._pendingReclaims.size).toBe(0);
+    });
+
+    test('a socket closed mid-reclaim leaves nothing that keeps an empty room open', async () => {
+      const p2 = returnP2();
+      await until(() => !gameSocketServer._reconnectWindows.has(p2Key()) && p2.ws.readyState === WebSocket.OPEN);
+      p2.ws.close();
+      await p2.closed;
+      await until(() => gameSocketServer._seatHolds.has(p2Key()));
+      release();
+      await until(() => player(p2Id).isBot === false);
+      expect(gameStore.getGame(ROOM_CODE)).toBe(gs);
+
+      await jest.advanceTimersByTimeAsync(gameSocketServer.SEAT_HOLD_MS);
+      await jest.advanceTimersByTimeAsync(gameSocketServer.RECONNECT_WINDOW_MS);
+      await until(() => !gameStore.getGame(ROOM_CODE));
+      expect(abandonedSaves()).toHaveLength(1);
+    });
+
+    test('a failed reclaim save leaves nothing that keeps an empty room open', async () => {
+      const p2 = returnP2();
+      await until(() => !gameSocketServer._reconnectWindows.has(p2Key()));
+      // Only the reclaim saves after the held write; the abandon check must not reach a save.
+      db.rpc.mockResolvedValue({ data: null, error: new Error('save failed') });
+      release();
+      await p2.closed;
+
+      expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
+      expect(abandonedSaves()).toHaveLength(0);
+      expect(gameSocketServer._pendingReclaims.size).toBe(0);
+    });
+  });
+
 });

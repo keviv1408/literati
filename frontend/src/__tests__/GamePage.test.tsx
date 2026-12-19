@@ -2880,6 +2880,7 @@ describe('GamePage — while the game socket reconnects', () => {
         sendRematchInitiate: jest.fn(),
         sendPartialSelection: jest.fn(),
         sendDeclareSelecting: jest.fn(),
+        sendClearSelection: jest.fn(),
         sendGameAdvance: jest.fn(),
         sendBotSpeed: jest.fn(),
         sendChooseNextTurn: jest.fn(),
@@ -3040,6 +3041,22 @@ describe('GamePage — while the game socket reconnects', () => {
     expect(screen.getByTestId('toggle-ask')).toBeEnabled();
   });
 
+  it('keeps opponent seats reachable while the ask tray is open', async () => {
+    const fake = fakeGameSocket();
+    await renderWithFake(fake, 'game-view');
+    openAskTray(['1_h']);
+
+    expect(document.querySelector('[aria-modal]')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const tray = screen.getByRole('region', { name: 'Ask for a card' });
+    expect(tray).toHaveAccessibleDescription('After picking cards, use Tab to reach an opponent’s seat and press Enter to ask them.');
+
+    const seat = screen.getByRole('button', { name: /Carol/ });
+    seat.focus();
+    fireEvent.keyDown(seat, { key: 'Enter' });
+    expect(fake.state.sendAsk).toHaveBeenCalledWith('p4', '1_h', ['1_h']);
+  });
+
   it('keeps an open ask tray when the reconnect bar is pressed', async () => {
     const fake = fakeGameSocket();
     const update = await renderWithFake(fake, 'game-view');
@@ -3139,25 +3156,58 @@ describe('GamePage — while the game socket reconnects', () => {
       jest.useRealTimers();
     });
 
-    it('keeps assignments past the replaced turn clock and skips empty teammates at the declaration deadline', async () => {
-      const fake = fakeGameSocket({
-        players: players6.map(player => player.playerId === 'p2' ? { ...player, cardCount: 0 } : player),
-      });
+    it('keeps assignments past the replaced turn clock and sends nothing at the declaration deadline', async () => {
+      const fake = fakeGameSocket();
       const update = await renderWithFake(fake, 'game-view');
       const tray = openDeclareTray();
       jest.useFakeTimers();
       update({ turnTimer: turnTimerIn(1000) });
-      update({ declarationTimer: { type: 'declaration_timer', playerId: MY_PLAYER_ID, durationMs: 60_000, expiresAt: Date.now() + 2000 } });
+      update({ declarationTimer: { type: 'declaration_timer', playerId: MY_PLAYER_ID, durationMs: 120_000, expiresAt: Date.now() + 2000 } });
       fireEvent.click(within(tray).getByRole('button', { name: /2♠/ }));
       fireEvent.click(teammateDropSeat('p3'));
       act(() => jest.advanceTimersByTime(1100));
       expect(tray).toBeInTheDocument();
-      expect(fake.state.sendDeclare).not.toHaveBeenCalled();
       act(() => jest.advanceTimersByTime(1000));
-      expect(fake.state.sendDeclare).toHaveBeenCalledTimes(1);
-      expect(fake.state.sendDeclare).toHaveBeenCalledWith('low_s', {
-        '1_s': MY_PLAYER_ID, '2_s': 'p3', '3_s': 'p3', '4_s': 'p3', '5_s': 'p3', '6_s': 'p3',
-      });
+      // The server runs the one timeout outcome; the page never declares without Confirm.
+      expect(fake.state.sendDeclare).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
+    });
+
+    it('shows the live server deadline before and after a suit is picked, after cancel and reopen, and after a reconnect', async () => {
+      const fake = fakeGameSocket();
+      const update = await renderWithFake(fake, 'game-view');
+      jest.useFakeTimers();
+      const seconds = (testId: string) => {
+        act(() => jest.advanceTimersByTime(20));
+        return screen.getByTestId(testId).textContent;
+      };
+      update({ turnTimer: turnTimerIn(5000) });
+
+      fireEvent.click(screen.getByTestId('toggle-declare'));
+      expect(seconds('countdown-timer-seconds')).toMatch(/^5\D/);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Low Spades' }));
+      expect(seconds('declaration-timer-seconds')).toMatch(/^5\D/);
+
+      const declarationTimer = {
+        type: 'declaration_timer' as const, playerId: MY_PLAYER_ID, durationMs: 120_000, expiresAt: Date.now() + 120_000,
+      };
+      update({ declarationTimer });
+      expect(seconds('declaration-timer-seconds')).toMatch(/^120\D/);
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
+      expect(seconds('countdown-timer-seconds')).toMatch(/^120\D/);
+
+      act(() => jest.advanceTimersByTime(6000));
+      openDeclareTray();
+      expect(seconds('declaration-timer-seconds')).toMatch(/^114\D/);
+
+      update({ wsStatus: 'reconnecting' });
+      update({ wsStatus: 'connected', turnTimer: null, declarationTimer: null, myHand: [...HAND], gameState: activeState(MY_PLAYER_ID) });
+      update({ declarationTimer });
+      expect(screen.getByTestId('inline-declare-tray')).toBeInTheDocument();
+      expect(seconds('declaration-timer-seconds')).toMatch(/^114\D/);
     });
 
     it('keeps the ask tray open when the old deadline passes during the drop', async () => {
@@ -3263,6 +3313,23 @@ describe('GamePage — while the game socket reconnects', () => {
     });
   });
 
+  describe('cancelled selections', () => {
+    it('clears the server draft when the ask is cancelled, before a declaration starts', async () => {
+      const fake = fakeGameSocket();
+      await renderWithFake(fake, 'game-view');
+      openAskTray(['1_h']);
+
+      fireEvent.click(document.body);
+      expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+      openDeclareTray();
+
+      expect(fake.state.sendClearSelection).toHaveBeenCalledTimes(1);
+      expect(fake.state.sendDeclareSelecting).toHaveBeenCalledWith('low_s');
+      expect(jest.mocked(fake.state.sendClearSelection).mock.invocationCallOrder[0])
+        .toBeLessThan(jest.mocked(fake.state.sendDeclareSelecting).mock.invocationCallOrder[0]);
+    });
+  });
+
   describe('kept trays after the reconnect', () => {
     it('keeps the assignment local and resends the suit for timeout handling', async () => {
       const fake = fakeGameSocket();
@@ -3292,6 +3359,19 @@ describe('GamePage — while the game socket reconnects', () => {
       update({ wsStatus: 'connected', myHand: [...HAND], gameState: activeState(MY_PLAYER_ID) });
 
       expect(fake.state.sendPartialSelection).toHaveBeenCalledWith({ flow: 'ask', halfSuitId: 'low_h', cardId: '2_h' });
+    });
+
+    it('drops the ask tray when moves were played during the drop, even with the same hand', async () => {
+      const fake = fakeGameSocket({ gameState: { ...activeState(MY_PLAYER_ID), moveCount: 3 } });
+      const update = await renderWithFake(fake, 'game-view');
+      openAskTray(['1_h']);
+      update({ wsStatus: 'reconnecting' });
+      jest.mocked(fake.state.sendPartialSelection).mockClear();
+
+      update({ wsStatus: 'connected', myHand: [...HAND], gameState: { ...activeState(MY_PLAYER_ID), moveCount: 5 } });
+
+      expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+      expect(fake.state.sendPartialSelection).not.toHaveBeenCalledWith(expect.objectContaining({ flow: 'ask' }));
     });
   });
 

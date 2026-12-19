@@ -243,8 +243,8 @@ describe('applyForcedFailedDeclaration', () => {
 describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
   let setGame, registerConnection, removeConnection;
   let executeTimedOutTurn, cancelTurnTimer;
-  let setPartialSelection;
-  let _declarationSelections, _reconnectWindows;
+  let setPartialSelection, clearDrafts;
+  let _reconnectWindows;
   let cancelBotDeclarationTimer, BOT_DECLARATION_TAKEOVER_MS;
 
   beforeAll(() => {
@@ -252,13 +252,12 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
       executeTimedOutTurn,
       cancelTurnTimer,
       cancelBotDeclarationTimer,
-      _declarationSelections,
       _reconnectWindows,
       BOT_DECLARATION_TAKEOVER_MS,
     } = require('../game/gameSocketServer'));
 
     ({ setGame, registerConnection, removeConnection } = require('../game/gameStore'));
-    ({ setPartialSelection } = require('../game/partialSelectionStore'));
+    ({ setPartialSelection, _clearAll: clearDrafts } = require('../game/partialSelectionStore'));
   });
 
   beforeEach(() => {
@@ -266,13 +265,13 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     jest.clearAllMocks();
     // Ensure no stale reconnect-window entries affect tests
     _reconnectWindows.clear();
-    _declarationSelections.clear();
+    clearDrafts();
   });
 
   afterEach(() => {
     jest.useRealTimers();
     _reconnectWindows.clear();
-    _declarationSelections.clear();
+    clearDrafts();
     cancelTurnTimer('DECLTO');
     cancelBotDeclarationTimer('DECLTO');
   });
@@ -287,7 +286,7 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     setGame('DECLTO', gs);
 
     // Only a declare_selecting was sent (Step 1 of DeclareModal)
-    _declarationSelections.set('DECLTO:p1', { halfSuitId: 'low_s' });
+    setPartialSelection('DECLTO', 'p1', { flow: 'declare', halfSuitId: 'low_s' });
 
     const messages = [];
     const mockWs = makeWs(messages);
@@ -375,7 +374,7 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     const gs = buildGame({ currentTurnPlayerId: 'p1' });
     setGame('DECLTO', gs);
 
-    _declarationSelections.set('DECLTO:p1', { halfSuitId: 'low_s' });
+    setPartialSelection('DECLTO', 'p1', { flow: 'declare', halfSuitId: 'low_s' });
 
     const messages = [];
     const mockWs = makeWs(messages);
@@ -396,7 +395,7 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     const gs = buildGame({ currentTurnPlayerId: 'p1' });
     setGame('DECLTO', gs);
 
-    _declarationSelections.set('DECLTO:p1', { halfSuitId: 'low_s' });
+    setPartialSelection('DECLTO', 'p1', { flow: 'declare', halfSuitId: 'low_s' });
 
     const messageTypes = [];
     const mockWs = {
@@ -421,7 +420,6 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
     const gs = buildGame({ currentTurnPlayerId: 'p1' });
     setGame('DECLTO', gs);
 
-    _declarationSelections.set('DECLTO:p1', { halfSuitId: 'low_s' });
     setPartialSelection('DECLTO', 'p1', {
       flow: 'declare', halfSuitId: 'low_s', assignment: { '1_s': 'p1' },
     });
@@ -431,7 +429,6 @@ describe('executeTimedOutTurn — declaration timer expiry (AC 24)', () => {
 
     await executeTimedOutTurn('DECLTO', 'p1');
 
-    expect(_declarationSelections.has('DECLTO:p1')).toBe(false);
     expect(getPartialSelection('DECLTO', 'p1')).toBeNull();
 
     removeConnection('DECLTO', 'p1');

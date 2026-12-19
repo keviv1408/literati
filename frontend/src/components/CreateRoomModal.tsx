@@ -126,6 +126,15 @@ function CreateRoomForm({
 
   // ── Focus management ───────────────────────────────────────────────────────
   const selectedRadioRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const modal = dialogRef.current!;
+    const trigger = document.activeElement as HTMLElement | null;
+    modal.showModal();
+    selectedRadioRef.current?.focus();
+    return () => { modal.close(); trigger?.focus({ preventScroll: true }); };
+  }, []);
 
   useLayoutEffect(() => {
     // Removing a focused room action sends keyboard focus back to the document.
@@ -134,9 +143,10 @@ function CreateRoomForm({
 
   // ── Keyboard handling ──────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>) => {
-      if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
+    (e: KeyboardEvent<HTMLDialogElement>) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!isSubmitting) onClose();
       }
     },
     [isSubmitting, onClose]
@@ -181,12 +191,14 @@ function CreateRoomForm({
 
   return createPortal(
     /* Backdrop */
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center px-4 py-4"
+    <dialog
+      ref={dialogRef}
+      className="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-transparent px-4 py-4 backdrop:bg-transparent open:flex"
+      // The explicit role keeps the body scroll lock in globals.css.
       role="dialog"
-      aria-modal="true"
       aria-labelledby="create-room-title"
       onKeyDown={handleKeyDown}
+      onCancel={(e) => { e.preventDefault(); if (!isSubmitting) onClose(); }}
     >
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
@@ -262,7 +274,6 @@ function CreateRoomForm({
                     `}
                   >
                     <input
-                      autoFocus={isSelected}
                       ref={isSelected ? selectedRadioRef : undefined}
                       type="radio"
                       name="playerCount"
@@ -369,7 +380,7 @@ function CreateRoomForm({
           </div>
         </form>
       </div>
-    </div>,
+    </dialog>,
     document.body
   );
 }

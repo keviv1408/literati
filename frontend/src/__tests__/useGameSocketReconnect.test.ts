@@ -468,6 +468,31 @@ describe('useGameSocket reconnect', () => {
     expect(result.current.eligibleNextTurnPlayerIds).toEqual([]);
   });
 
+  it('drops the declaration clock when a new turn clock starts', () => {
+    const { result } = _renderPlayer();
+    const ws = _latestWs();
+    _confirm(ws);
+    _message(ws, { type: 'declaration_timer', playerId: 'p1', durationMs: 120000, expiresAt: 5 });
+    expect(result.current.declarationTimer).not.toBeNull();
+    _message(ws, { type: 'turn_timer', playerId: 'p2', durationMs: 60000, expiresAt: 6 });
+    expect(result.current.declarationTimer).toBeNull();
+    expect(result.current.turnTimer).toMatchObject({ playerId: 'p2', expiresAt: 6 });
+  });
+
+  it('keeps the declaration clock the server resends after game_init on a reconnect', () => {
+    const { result } = _renderPlayer();
+    const first = _latestWs();
+    _confirm(first);
+    _message(first, { type: 'declaration_timer', playerId: 'p1', durationMs: 120000, expiresAt: 5 });
+    _serverClose(first, 1006);
+    _advance(1000);
+    const second = _latestWs();
+    _confirm(second);
+    _message(second, { type: 'declaration_timer', playerId: 'p1', durationMs: 120000, expiresAt: 5 });
+    expect(result.current.declarationTimer).toMatchObject({ playerId: 'p1', expiresAt: 5 });
+    expect(result.current.turnTimer).toBeNull();
+  });
+
   it('counts a drop that heals in 1 second once, then reports the recovery', () => {
     _renderPlayer();
     _confirm(_latestWs());
@@ -572,6 +597,23 @@ describe('useGameSocket reconnect', () => {
     expect(second.send).not.toHaveBeenCalled();
     expect(trackEvent).not.toHaveBeenCalled();
     expect(result.current.pendingTurnPassAck).toBe(false);
+  });
+
+  it('stamps every selection message with the latest move count', () => {
+    const { result } = _renderPlayer();
+    const ws = _latestWs();
+    _confirm(ws, { ...GAME_INIT, gameState: { status: 'active', currentTurnPlayerId: 'p1', moveCount: 4 } });
+    _message(ws, { type: 'game_delta', state: { moveCount: 5 } });
+    act(() => {
+      result.current.sendPartialSelection({ flow: 'ask', halfSuitId: 'high_s', cardId: '8_s' });
+      result.current.sendClearSelection();
+      result.current.sendDeclareSelecting('low_h');
+    });
+    expect(ws.send.mock.calls.slice(-3).map(([frame]) => JSON.parse(frame))).toEqual([
+      { type: 'partial_selection', flow: 'ask', halfSuitId: 'high_s', cardId: '8_s', moveCount: 5 },
+      { type: 'partial_selection', moveCount: 5 },
+      { type: 'declare_selecting', halfSuitId: 'low_h', moveCount: 5 },
+    ]);
   });
 
   it('calls onGameInit with the game status on each game_init', () => {

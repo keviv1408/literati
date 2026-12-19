@@ -248,6 +248,11 @@ function _hasConnectedHost(clients) {
   return false;
 }
 
+function _seatedHost(clients, playerId) {
+  const entry = clients?.get(playerId);
+  return entry?.isHost && entry.ws?.readyState === 1 ? entry : null;
+}
+
 /**
  * Auto-assign a team for a newly-joining player.
  *
@@ -1147,7 +1152,8 @@ function buildOccupiedSeats(clients, playerCount) {
  * }} ctx
  */
 async function handleStartGame(ctx, { botDifficulty } = {}) {
-  const { ws, isHost, roomCode, clients } = ctx;
+  const { isHost, roomCode, clients } = ctx;
+  let { ws } = ctx;
 
   // Before the lock and the room read, so a non-host cannot hold the lock against the host.
   if (!isHost) {
@@ -1224,6 +1230,14 @@ async function handleStartGame(ctx, { botDifficulty } = {}) {
       return;
     }
 
+    // The host may have left, reconnected or handed over the crown while the room row was read.
+    let host = _seatedHost(clients, ctx.userId);
+    if (!host) {
+      (clients.get(ctx.userId)?.ws ?? ws).send(JSON.stringify({ type: 'error', code: 'HOST_ONLY', message: 'Only the host can start the game' }));
+      return;
+    }
+    ws = host.ws;
+
     // ── Build seat snapshot from live roomClients map ──────────────────────────
     const occupiedSeats = buildOccupiedSeats(clients, playerCount);
 
@@ -1244,14 +1258,22 @@ async function handleStartGame(ctx, { botDifficulty } = {}) {
     // ── Cancel any active lobby fill timer ────────────────────────────────────
     let claimed;
     try {
-      const column = clients.get(ctx.userId)?.isGuest ? 'host_guest_id' : 'host_user_id';
+      const column = host.isGuest ? 'host_guest_id' : 'host_user_id';
       claimed = await _claimRoomStart(getSupabase(), roomCode, 'waiting', column, ctx.userId);
+      ws = clients.get(ctx.userId)?.ws ?? ws;
       if (!claimed) {
         ws.send(JSON.stringify({ type: 'error', code: 'ROOM_NOT_WAITING', message: 'Room or host changed before the game could start.' }));
         return;
       }
     } catch (err) {
+      ws = clients.get(ctx.userId)?.ws ?? ws;
       ws.send(JSON.stringify({ type: 'error', message: 'Failed to start game. Please try again.' }));
+      return;
+    }
+    host = _seatedHost(clients, ctx.userId);
+    if (!host) {
+      await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
+      ws.send(JSON.stringify({ type: 'error', code: 'HOST_ONLY', message: 'Only the host can start the game' }));
       return;
     }
 
@@ -2028,6 +2050,7 @@ module.exports = {
   attachRoomSocketServer,
   recentlyLeftLobby,
   isLobbyFullFor,
+  _seatedHost,
 
   // Exported for unit testing:
   roomClients,

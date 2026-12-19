@@ -45,6 +45,11 @@ jest.mock('@/components/CreateRoomModal', () => ({
   createPrivateLobby: (...args: unknown[]) => mockCreatePrivateLobby(...args),
 }));
 
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+
 describe('Home wake-up notice', () => {
   const originalFetch = global.fetch;
   let resolveHealth: () => void;
