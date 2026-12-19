@@ -508,6 +508,8 @@ function scheduleTurnTimerIfNeeded(gs) {
 
 const _roomActions = new WeakMap();
 const _abandoningSeats = new Set();
+/** Seats (`${roomCode}:${playerId}`) whose returning socket is waiting on a queued reclaim. */
+const _pendingReclaims = new Set();
 
 function _serializeAction(handler) {
   return function run(roomCode, ...args) {
@@ -793,7 +795,8 @@ const _abandonGameIfAllBots = _serializeAction(async (roomCode) => {
   if (!_allPlayersAreBots(gs)) return;
   if (_hasReconnectWindowsForRoom(roomCode)) return;
   // A late returner keeps its bot until the turn boundary but is still at the table.
-  if (gs.players.some(player => getConnection(roomCode, player.playerId)?.readyState === 1)) return;
+  if (gs.players.some(player => getConnection(roomCode, player.playerId)?.readyState === 1 ||
+      _pendingReclaims.has(`${roomCode}:${player.playerId}`))) return;
 
   await _commitDraft(gs, {
     status: 'abandoned',
@@ -3404,6 +3407,7 @@ function attachGameSocketServer(httpServer) {
     const reconnectEntry = _reconnectWindows.get(`${roomCode}:${playerId}`);
     if (gs.status === 'active' && playerInGame?.isBot && (reconnectEntry || recoveredIdentity || !playerInGame.botReplacedAt)) {
       let identity;
+      _pendingReclaims.add(`${roomCode}:${playerId}`);
       if (reconnectEntry) {
         cancelReconnectWindow(roomCode, playerId);
         identity = {
@@ -3412,7 +3416,9 @@ function attachGameSocketServer(httpServer) {
           isGuest: reconnectEntry.originalIsGuest,
         };
       }
+      // Serialized actions never reject, so this always clears.
       await _reclaimSeat(roomCode, gs, playerId, 'player_reconnected', identity);
+      _pendingReclaims.delete(`${roomCode}:${playerId}`);
     }
     // ── Late reconnect after permanent bot assignment ──────────────
     // If the reconnect window has already expired (no _reconnectWindows entry)
@@ -3814,6 +3820,7 @@ module.exports = {
   _cancelSeatHold,
   _clearAllSeatHolds,
   _seatHolds,
+  _pendingReclaims,
   SEAT_HOLD_MS,
   // Concurrent timer infrastructure:
   startReconnectWindow,
