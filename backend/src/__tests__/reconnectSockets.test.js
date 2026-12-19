@@ -348,4 +348,25 @@ describe('reconnect sockets', () => {
     expect(gameSocketServer._turnTimers.has(ROOM_CODE)).toBe(false);
   });
 
+  test('the room closes once when the last queued returning player leaves', async () => {
+    for (const pid of [p1Id, p2Id]) Object.assign(player(pid), { isBot: true, botReplacedAt: Date.now() - 1000 });
+    gs.currentTurnPlayerId = 'bot-1';
+    gs.botDelayMs = 60_000;
+    const first = await openPlayer(p1Token);
+    const second = await openPlayer(p2Token);
+    expect(first.messages).toContainEqual({ type: 'reclaim_queued', playerId: p1Id });
+    expect(second.messages).toContainEqual({ type: 'reclaim_queued', playerId: p2Id });
+
+    await _disconnect(first, p1Id);
+    await sleep(100);
+    expect(gameStore.getGame(ROOM_CODE)).toBe(gs);
+    expect(gs.status).toBe('active');
+    expect(second.messages.some((m) => m.type === 'room_dissolved')).toBe(false);
+
+    await _disconnect(second, p2Id);
+    await sleep(100);
+    expect(gameStore.getGame(ROOM_CODE)).toBeUndefined();
+    expect(db.rpc.mock.calls.filter(([, write]) => write?.p_status === 'abandoned')).toHaveLength(1);
+  });
+
 });

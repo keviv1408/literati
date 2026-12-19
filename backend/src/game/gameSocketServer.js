@@ -783,7 +783,7 @@ function _allPlayersAreBots(gs) {
 
 /**
  * End an active room automatically when every seat is bot-controlled and no
- * reconnect window remains for any human player.
+ * reconnect window remains for any human player and no seated player is connected.
  *
  * @param {string} roomCode
  */
@@ -792,6 +792,8 @@ const _abandonGameIfAllBots = _serializeAction(async (roomCode) => {
   if (!gs || gs.status !== 'active') return;
   if (!_allPlayersAreBots(gs)) return;
   if (_hasReconnectWindowsForRoom(roomCode)) return;
+  // A late returner keeps its bot until the turn boundary but is still at the table.
+  if (gs.players.some(player => getConnection(roomCode, player.playerId)?.readyState === 1)) return;
 
   await _commitDraft(gs, {
     status: 'abandoned',
@@ -3745,6 +3747,7 @@ function attachGameSocketServer(httpServer) {
       const registered = getConnection(roomCode, playerId);
       if (registered !== ws) return;
       removeConnection(roomCode, playerId);
+      const wasQueued = isInReclaimQueue(roomCode, playerId);
       removeFromReclaimQueue(roomCode, playerId);
 
       // Only human players in active games get a seat hold.
@@ -3761,6 +3764,7 @@ function attachGameSocketServer(httpServer) {
           );
           return;
         }
+        if (wasQueued) void _abandonGameIfAllBots(roomCode);
       }
 
       console.log(`[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode}`);
