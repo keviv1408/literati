@@ -210,7 +210,9 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
   }
 
   // ── Derived flags ───────────────────────────────────────────────────────────
-  const { playerId, displayName, avatarId, teamId, cardCount, isBot, isCurrentTurn, isEliminated } = player;
+  const { playerId, displayName, avatarId, teamId, cardCount, isBot, isCurrentTurn } = player;
+  // Dimming the seat before its reply plays would give the answer away.
+  const isEliminated = Boolean(player.isEliminated) && !isAsked;
   if (storyPortraits && isAsked) {
     preload(storyDenialSheet(getAvatarCreature(avatarId, displayName)), { as: 'image' });
   }
@@ -368,7 +370,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
       )}
 
       {/* ── Eliminated overlay ───────────────────────── */}
-      {/* Shown when a player's hand was emptied by a declaration. */}
+      {/* Shown when a player has no cards left. */}
       {/* A skull badge overlays the avatar to signal they can no */}
       {/* longer ask, be asked, or declare. */}
       {isEliminated && (

@@ -768,6 +768,23 @@ describe('GamePlayerSeat — eliminated player', () => {
     expect(screen.getByTestId('game-player-seat')).toHaveAttribute('data-eliminated', 'true');
   });
 
+  it('keeps the asked seat lit until its last card has been handed over', () => {
+    const seat = (isAsked: boolean) => (
+      <GamePlayerSeat
+        seatIndex={0}
+        player={makePlayer({ isEliminated: true, cardCount: 0 })}
+        myPlayerId="other"
+        currentTurnPlayerId={null}
+        isAsked={isAsked}
+      />
+    );
+    const { rerender } = render(seat(true));
+    expect(screen.getByTestId('game-player-seat')).not.toHaveAttribute('data-eliminated');
+    expect(screen.getByTestId('asked-ring')).toBeInTheDocument();
+    rerender(seat(false));
+    expect(screen.getByTestId('game-player-seat')).toHaveAttribute('data-eliminated', 'true');
+  });
+
   it('does NOT set data-eliminated when isEliminated is false', () => {
     render(
       <GamePlayerSeat
