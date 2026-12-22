@@ -53,8 +53,8 @@ async function rematchPreferences(db, seats, roundId) {
   const choices = new Map(data.map(row => [row.id, row.avatar_id]));
   const preferences = seats.map(seat => choices.has(seat.playerId)
     ? { ...seat, avatarId: choices.get(seat.playerId) } : seat);
-  const reserved = preferences.filter((preferred, index) => preferred.avatarId === seats[index].avatarId);
-  return preferences.map((preferred, index) => {
+  const reserved = preferences.filter((preferred, index) => !preferred.isBot && preferred.avatarId === seats[index].avatarId);
+  const chosen = preferences.map((preferred, index) => {
     const current = seats[index];
     if (current.avatarId === preferred.avatarId || isRewardAvatar(preferred.avatarId)) return preferred;
     const occupied = reserved.some((seat) => seat.avatarId === preferred.avatarId);
@@ -64,6 +64,12 @@ async function rematchPreferences(db, seats, roundId) {
     reserved.push(seat);
     return seat;
   });
+  // A player's choice wins over a bot's face, so the bot moves to a free one.
+  for (const [index, seat] of chosen.entries()) {
+    if (!seat.isBot || !chosen.some(other => !other.isBot && other.avatarId === seat.avatarId)) continue;
+    chosen[index] = { ...seat, avatarId: chooseLobbyAvatar(null, chosen) };
+  }
+  return chosen;
 }
 
 module.exports = {
