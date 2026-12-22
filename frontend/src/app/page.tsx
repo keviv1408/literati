@@ -319,7 +319,7 @@ export default function Home() {
                   spellCheck={false}
                   aria-invalid={invalidRoomInput}
                   aria-describedby={invalidRoomInput ? 'room-join-error' : undefined}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-emerald-300"
+                  className="w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-emerald-300"
                 />
                 <button
                   disabled={accountLoading || checking || checkFailed}
