@@ -44,7 +44,7 @@ literati/
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 24
 - npm
 - A Supabase project
 - A Daily account if you want voice chat enabled
@@ -52,8 +52,8 @@ literati/
 ### 1. Install dependencies
 
 ```bash
-cd frontend && npm install
-cd ../backend && npm install
+cd frontend && npm ci
+cd ../backend && npm ci
 ```
 
 ### 2. Configure environment variables
@@ -190,7 +190,7 @@ cd backend && npm test
 If you want to run a single test file:
 
 ```bash
-cd frontend && npm test -- --testPathPattern=GamePage
+cd frontend && npm test -- --testPathPatterns=GamePage
 cd backend && npm test -- rooms.test
 ```
 
@@ -200,7 +200,7 @@ cd backend && npm test -- rooms.test
 
 ```bash
 cd e2e
-npm install
+npm ci
 npx playwright test
 ```
 
@@ -213,4 +213,4 @@ ElevenLabs provided the sparkling chimes for the reward popup and the short fanf
 ## Notes
 
 - The root README is intended as the quick-start; framework-specific details can live closer to each app over time
-- Always commit and push to main after implementing any feature/bug fix/ enhancements.
+- Work on a branch and open a pull request.

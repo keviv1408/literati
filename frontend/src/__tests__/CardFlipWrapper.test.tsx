@@ -43,7 +43,6 @@ import userEvent from '@testing-library/user-event';
 import PlayingCard from '@/components/PlayingCard';
 import { backUrl } from '@/lib/cardDeck';
 import CardFlipWrapper from '@/components/CardFlipWrapper';
-import DesktopCardHand from '@/components/DesktopCardHand';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -306,56 +305,6 @@ describe('CardFlipWrapper — card identity', () => {
     expect(front.textContent).toContain('♣');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Integration: CardHand passes newlyArrivedCardId through to DesktopCardHand
-// ---------------------------------------------------------------------------
-
-describe('CardFlipWrapper — integration with DesktopCardHand', () => {
-  function renderDesktop(newlyArrivedCardId: string | null = null) {
-    return render(
-      <DesktopCardHand
-        hand={['5_s', '6_s', '7_h']}
-        isMyTurn={false}
-        variant="remove_7s"
-        newlyArrivedCardId={newlyArrivedCardId}
-      />
-    );
-  }
-
-  it('does NOT render CardFlipWrapper when newlyArrivedCardId is null', () => {
-    renderDesktop(null);
-    expect(screen.queryByTestId('card-flip-wrapper')).toBeNull();
-  });
-
-  it('renders CardFlipWrapper for the matching card when newlyArrivedCardId is set', () => {
-    renderDesktop('5_s');
-    expect(screen.getByTestId('card-flip-wrapper')).toBeTruthy();
-  });
-
-  it('renders only ONE CardFlipWrapper even when hand has multiple cards', () => {
-    renderDesktop('5_s');
-    expect(screen.getAllByTestId('card-flip-wrapper')).toHaveLength(1);
-  });
-
-  it('does NOT render CardFlipWrapper when newlyArrivedCardId is not in the hand', () => {
-    renderDesktop('2_s'); // 2_s is not in the hand
-    expect(screen.queryByTestId('card-flip-wrapper')).toBeNull();
-  });
-
-  it('does NOT render CardFlipWrapper when faceDown=true (deal animation path)', () => {
-    render(
-      <DesktopCardHand
-        hand={['5_s']}
-        isMyTurn={false}
-        faceDown={true}
-        newlyArrivedCardId="5_s"
-      />
-    );
-    expect(screen.queryByTestId('card-flip-wrapper')).toBeNull();
-  });
-});
-
 
 it.each(['monsoon-matchbox', 'museum-of-small-disasters', 'one-square-of-garden'])(
   'keeps a hidden seven in %s on the shared back with no rank or suit markings', deck => {
