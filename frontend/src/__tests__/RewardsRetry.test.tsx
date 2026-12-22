@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { RewardsProvider, useRewards } from '@/contexts/RewardsContext';
 import HomeRewards from '@/components/home/HomeRewards';
 import RewardCollection from '@/components/RewardCollection';
+import RewardGift from '@/components/RewardGift';
 import RewardResults from '@/components/RewardResults';
 import TranslationProvider from '@/components/TranslationProvider';
 import { i18n } from '@/lib/i18n';
@@ -327,6 +328,17 @@ it('keeps gifts unseen during play and plays a translated introduction on reques
   expect(play).toHaveBeenCalledTimes(1);
   expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Collection' }))
     .toHaveAttribute('href', '/settings?reward=avatar-14#collection');
+});
+
+it('opens the collection of a gift inside the Android app', () => {
+  process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
+  try {
+    render(<RewardGift reward={{ id: 'avatar-14', kind: 'avatar', games: 15 }} title="gift" onOpen={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/settings.html?reward=avatar-14#collection');
+  } finally {
+    delete process.env.NEXT_PUBLIC_BUILD_TARGET;
+  }
 });
 
 it.each(['Close', 'Unwrap the deck'])('remembers the first deck on %s while its save is offline', async action => {

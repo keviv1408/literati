@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { RewardProgress } from '@/lib/api';
+import { isAndroidBuild, settingsPath } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
 import { playRewardSound } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
@@ -21,6 +22,7 @@ export default function RewardGift({ reward, title, onOpen, onNext, onCollection
   const creature = getLegendaryCreature(reward.id);
   const deck = reward.kind === 'deck';
   const name = rewardName(reward.id);
+  const PageLink = isAndroidBuild() ? 'a' : Link;
   const stopSound = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     stopSound.current = playRewardSound('popup', () => soundManager.volume);
@@ -55,8 +57,8 @@ export default function RewardGift({ reward, title, onOpen, onNext, onCollection
       {opened && creature && <p className={styles.line} role="status">{t(`rewards.${creature}.unlock`)}</p>}
       {opened ? <>
         {onCollection ? <button type="button" className={styles.action} onClick={onCollection}>
-          {t('rewards.collection')}</button> : <Link className={styles.action} href={`/settings?reward=${encodeURIComponent(reward.id)}#collection`}>
-          {t('rewards.collection')}</Link>}
+          {t('rewards.collection')}</button> : <PageLink className={styles.action} href={`${settingsPath()}?reward=${encodeURIComponent(reward.id)}#collection`}>
+          {t('rewards.collection')}</PageLink>}
         {onNext && <button type="button" className={styles.nextGift} onClick={onNext}>{t('rewards.nextGift')}</button>}
       </> : <button autoFocus type="button" className={styles.action} onClick={_unwrap}>
         {t(deck ? 'rewards.unwrap' : 'rewards.meet')}</button>}

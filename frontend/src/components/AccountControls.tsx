@@ -6,7 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useAccount } from '@/contexts/AccountContext';
 import { trackEvent } from '@/lib/analytics';
-import { isAndroidBuild } from '@/lib/appPaths';
+import { isAndroidBuild, settingsPath } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
 import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -27,7 +27,7 @@ export default function AccountControls({
 }: AccountControlsProps) {
   const { session, loading, keepsGuestSeat } = useAccount();
   const android = isAndroidBuild();
-  const StatsLink = android ? 'a' : Link;
+  const PageLink = android ? 'a' : Link;
   const signedIn = !!session && !signInOnly;
   const [busy, setBusy] = useState(false);
   const [messageKey, setMessageKey] = useState('');
@@ -160,12 +160,12 @@ export default function AccountControls({
     <section aria-label={t('account.playerAccount')} className="space-y-2 text-sm text-paper">
       <div className="grid">
         {signedIn && <>
-          {!android && <Link className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href="/settings">
+          <PageLink className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href={settingsPath()}>
             {t('home.profile')}<span aria-hidden="true">›</span>
-          </Link>}
-          <StatsLink className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href={android ? '/stats.html' : '/stats'}>
+          </PageLink>
+          <PageLink className="flex min-h-11 items-center justify-between rounded-md px-2 hover:bg-felt-hover" href={android ? '/stats.html' : '/stats'}>
             {t('account.myStats')}<span aria-hidden="true">›</span>
-          </StatsLink>
+          </PageLink>
         </>}
         {signedIn ? (
           <button type="button" onClick={_changeAccount} disabled={busy || loading || !hydrated}
