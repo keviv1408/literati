@@ -919,7 +919,7 @@
     "AskCardModal": {
       "askForACard": "Ask for a card",
       "askFrom": "Ask from:",
-      "noOpponentsWithCardsAvailableToAsk": "No opponents with cards available to ask.",
+      "noOpponentsWithCardsAvailableToAsk": "Your opponents have no cards left. Choose Declare.",
       "cancel": "Cancel"
     },
     "AskedCardFan": {

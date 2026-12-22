@@ -943,7 +943,7 @@
     "AskCardModal": {
       "askForACard": "Pedir una carta",
       "askFrom": "Pedir a:",
-      "noOpponentsWithCardsAvailableToAsk": "No hay oponentes con cartas a quienes puedas pedir.",
+      "noOpponentsWithCardsAvailableToAsk": "Oponentes sin cartas. Elige Declarar.",
       "cancel": "Cancelar"
     },
     "AskedCardFan": {

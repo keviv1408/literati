@@ -1153,6 +1153,8 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
           handPrompt = currentPlayer ? t('game.playerTurn', { name: currentPlayer.displayName }) : t('game.labels.waitingForTheNextTurn');
         } else if (declareMode) {
           handPrompt = t('game.labels.pickAHalfSuitToDeclare');
+        } else if (!validAskTargetIds.size) {
+          handPrompt = t('asks.AskCardModal.noOpponentsWithCardsAvailableToAsk');
         } else if (selectedAskCardIds.length) {
           handPrompt = selectedAskCardIds.length === 1
             ? t('asks.tapOpponentForCard', { card: cardLabel(selectedAskCardIds[0]) })

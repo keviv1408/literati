@@ -1664,6 +1664,17 @@ describe('GamePage — game controls always available', () => {
       });
     });
 
+    it('sends the player to Declare when no opponent has a card left to ask for', async () => {
+      render(<GamePage params={makeParams('ABC123')} />);
+      await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());
+      act(() => openWs());
+      const myTeam = players6.find(player => player.playerId === MY_PLAYER_ID)!.teamId;
+      act(() => sendWsMessage(makeGameInit(MY_PLAYER_ID,
+        players6.map(player => (player.teamId === myTeam ? player : { ...player, cardCount: 0 })))));
+
+      await waitFor(() => expect(screen.getByTestId('ask-prompt')).toHaveTextContent('Choose Declare.'));
+    });
+
     it('does not show an elimination chooser when the server sends a turn-recipient prompt', async () => {
       render(<GamePage params={makeParams('ABC123')} />);
       await waitFor(() => expect(screen.getByTestId('game-view')).toBeTruthy());

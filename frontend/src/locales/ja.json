@@ -919,7 +919,7 @@
     "AskCardModal": {
       "askForACard": "カードを要求",
       "askFrom": "要求する相手",
-      "noOpponentsWithCardsAvailableToAsk": "手札のある相手がいません。",
+      "noOpponentsWithCardsAvailableToAsk": "相手の手札がなくなりました。「宣言」を選んでください。",
       "cancel": "キャンセル"
     },
     "AskedCardFan": {
