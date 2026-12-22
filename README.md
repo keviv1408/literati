@@ -178,6 +178,16 @@ The backend uses:
 - service-role access for server-side room/game/admin operations
 - anon-key access for user-facing auth flows
 
+### Deleting an account
+
+When a player asks for deletion, in Supabase:
+
+1. Open **Authentication → Users** and copy the player's user ID.
+2. Open **Storage → custom-taunts** and delete the folder with that ID. Do this first: the rows that name the recordings go with the account.
+3. Delete the user in **Authentication → Users**. The profile, stats and rewards go too. Rooms the player hosted stay, without a host.
+
+Deleting anyone who hosted a room needs `20261222183000_keep_rooms_of_deleted_accounts.sql`.
+
 ## Testing
 
 There are separate test suites for frontend and backend.
