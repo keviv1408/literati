@@ -126,7 +126,7 @@ export default function HalfSuitHand({ hand, variant, available, onSelect, newly
                 </div>
                 <span id={descriptionId} hidden>{new Intl.ListFormat(i18n.resolvedLanguage ?? 'en', { type: 'unit' }).format(cards.map(cardLabel))}</span>
                 <button type="button" className="absolute inset-0 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200" disabled={!enabled}
-                  aria-label={halfSuitLabel(id)} aria-describedby={descriptionId}
+                  aria-label={halfSuitLabel(id)} aria-describedby={descriptionId} data-half-suit={id}
                   data-pressed={pressedSuit === id || undefined}
                   onPointerDown={event => { if (event.pointerType === 'touch') setPressedSuit(id); }}
                   onLostPointerCapture={() => setPressedSuit(null)}

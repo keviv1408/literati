@@ -2,12 +2,16 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useDndContext } from '@dnd-kit/core';
+import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import { cardLabel, halfSuitLabel } from '@/types/game';
 import type { CardId, GamePlayer, HalfSuitId } from '@/types/game';
 import { DeclareDraggableCard } from './InlineDeclare';
 import PlayingCard from './PlayingCard';
 import DeclarationTimerBar from './DeclarationTimerBar';
+
+/** The menu and its dialogs lie over the table: a tap or key that closes them is not meant for the tray. */
+const _OPEN_MENU = '.player-header [aria-expanded="true"], .player-header dialog[open]';
 
 interface InlineDeclareTrayProps {
   halfSuitId: HalfSuitId;
@@ -24,7 +28,7 @@ interface InlineDeclareTrayProps {
   hints?: ReactNode;
   instruction?: string;
   onConfirm: () => void;
-  onCancel: () => void;
+  onCancel: (byKeyboard: boolean) => void;
 }
 
 export default function InlineDeclareTray({
@@ -33,41 +37,45 @@ export default function InlineDeclareTray({
 }: InlineDeclareTrayProps) {
   const { active, over } = useDndContext();
   const tray = useRef<HTMLElement>(null);
-  const pressedDraggable = useRef(false);
+  const pressKeepsTray = useRef(false);
   useEffect(() => {
     if (isLoading || disabled) return;
 
     function _pointerDown(event: PointerEvent) {
-      pressedDraggable.current = event.target instanceof Element && !!event.target.closest('button.declare-card, button.declare-chip');
+      pressKeepsTray.current = !!document.querySelector(_OPEN_MENU)
+        || (event.target instanceof Element && !!event.target.closest('button.declare-card, button.declare-chip'));
     }
     function _outsideClick(event: MouseEvent) {
       const target = event.target;
       if (!(target instanceof Element) || tray.current?.contains(target)) return;
       // Releasing a dragged card over the table can generate a click there.
-      if (event.detail > 0 && pressedDraggable.current) return;
-      if (target.closest('button.declare-chip') || (selectedCard && target.closest('.declare-seat:not([data-self])'))) return;
-      onCancel();
+      if (event.detail > 0 && pressKeepsTray.current) return;
+      // The seats are where the cards go, so a second or mistaken tap there must not throw the draft away.
+      if (target.closest('.game-table-seat, .player-header')) return;
+      onCancel(false);
     }
     function _escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented || active || tray.current?.querySelector('[data-memory-hints] [aria-expanded="true"]')) return;
+      if (event.key !== 'Escape' || active || document.querySelector(_OPEN_MENU)
+        || tray.current?.querySelector('[data-memory-hints] [aria-expanded="true"]')) return;
       event.preventDefault();
-      onCancel();
+      onCancel(true);
     }
     document.addEventListener('pointerdown', _pointerDown, true);
     document.addEventListener('click', _outsideClick, true);
-    document.addEventListener('keydown', _escape);
+    // Capture: the hints and the menu are still marked open here, whichever listener was added first.
+    document.addEventListener('keydown', _escape, true);
     return () => {
       document.removeEventListener('pointerdown', _pointerDown, true);
       document.removeEventListener('click', _outsideClick, true);
-      document.removeEventListener('keydown', _escape);
+      document.removeEventListener('keydown', _escape, true);
     };
-  }, [active, selectedCard, isLoading, disabled, onCancel]);
+  }, [active, isLoading, disabled, onCancel]);
 
   const draggedCard = active?.data.current?.cardId;
   const targetName = over?.data.current?.name;
   const count = cards.filter(card => assignment[card]).length;
   const isComplete = count === cards.length && count > 0;
-  let prompt = instruction ?? t(isComplete ? 'game.labels.reviewAndConfirm' : 'game.labels.dragOrTapACardToAssign');
+  let prompt = instruction ?? t(isComplete ? 'game.labels.oneWrongCard' : 'game.labels.dragOrTapACardToAssign');
   if (selectedCard) prompt = t('game.labels.tapATeammateToAssign');
   if (draggedCard && targetName) prompt = t('declarations.dropOn', { name: targetName });
 
@@ -113,7 +121,9 @@ export default function InlineDeclareTray({
       <div className="declare-actions">
         <div className="declare-instruction">
           <p role="status" data-testid="declare-card-prompt">{prompt}</p>
-          <p className="text-slate-400">{t('declarations.tapOutsideToCancel')}</p>
+          <p className="text-slate-400">
+            <Translate i18nKey="declarations.tapOutsideToCancel" components={{ keyboard: <span className="keyboard-hint" /> }} />
+          </p>
         </div>
         <button type="button" className="declare-action declare-confirm" onClick={onConfirm}
           disabled={!isComplete || isLoading || disabled} data-testid="inline-declare-confirm">

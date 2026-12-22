@@ -137,8 +137,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(tray).toContainText('2/6 assigned');
       await expect(tray).toContainText('Pebble');
       await expect(card(3)).toBeVisible();
-      if (touch) await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
-      else await page.mouse.click(viewport.width / 2, viewport.height / 2);
+      const press = ({ x, y }: { x: number; y: number }) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      await press({ x: viewport.width / 2, y: viewport.height / 2 });
+      await press({ x: rightOfSeat - 12, y: middleOfSeat });
+      await expect(tray).toContainText('2/6 assigned');
+      const table = await _bounds(page.getByTestId('circular-game-table'));
+      await press({ x: table.x + table.width / 2, y: table.y + table.height / 2 });
       await expect(tray).toBeHidden();
       await expect(page.getByTestId('toggle-ask')).toHaveAttribute('aria-checked', 'true');
       await page.getByTestId('toggle-declare').click();
