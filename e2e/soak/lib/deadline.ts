@@ -27,3 +27,19 @@ export function mayWaitForSeats(
   // The holder test, timed from each kill's start: its seat is back by then plus its worst case.
   return inProgress.every(({ kill, startedAt }) => mayTakeHolderDown(kill, deadlineAt, startedAt));
 }
+
+export function needsMove(kill: Kill): boolean {
+  return kill.kind === 'freeze' || kill.kind === 'refuse';
+}
+
+// The end check wants a move while such a seat is down, unless it holds the turn, so the kill waits until one can follow.
+export function noMoveReason(
+  kill: Kill,
+  seat: string,
+  { holder, holderUp, awaited, unseen }: { holder: string; holderUp: boolean; awaited: string[]; unseen: string[] },
+): string | null {
+  if (!needsMove(kill)) return null;
+  if (seat === holder) return unseen.length > 0 ? `${seat} holds the turn and ${unseen.join(' and ')} has seen no move yet` : null;
+  if (!holderUp) return `${holder} holds the turn and is down`;
+  return awaited.length > 0 ? `the next move waits for ${awaited.join(' and ')}` : null;
+}

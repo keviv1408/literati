@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { mayTakeHolderDown, mayWaitForSeats, worstCaseMs } from '../lib/deadline';
+import { mayTakeHolderDown, mayWaitForSeats, noMoveReason, worstCaseMs } from '../lib/deadline';
 import type { Kill, KillKind } from '../lib/plan';
 
 const NOW = 1_000_000;
+// Soak 1 holds the turn, nobody is down.
+const PLAY = { holder: 'Soak 1', holderUp: true, awaited: [], unseen: [] };
 
 function _kill(kind: KillKind, downMs: number): Kill {
   const restart = kind === 'restart';
@@ -59,4 +61,37 @@ test("waiting stops when one kill's worst case passes the margin", () => {
 
 test('a restart in progress never stops the wait', () => {
   expect(mayWaitForSeats([{ kill: _kill('restart', 15_000), startedAt: NOW }], NOW + 1, false, NOW + 20_000)).toBe(true);
+});
+
+test('a freeze or a refuse waits while the turn holder is down', () => {
+  const play = { ...PLAY, holder: 'Soak 4', holderUp: false };
+  for (const kind of ['freeze', 'refuse'] as const) {
+    expect(noMoveReason(_kill(kind, 22_000), 'Soak 3', play)).toBe('Soak 4 holds the turn and is down');
+  }
+});
+
+test('a freeze or a refuse waits while the next move waits for a seat', () => {
+  const play = { ...PLAY, awaited: ['Soak 5'] };
+  for (const kind of ['freeze', 'refuse'] as const) {
+    expect(noMoveReason(_kill(kind, 6_000), 'Soak 3', play)).toBe('the next move waits for Soak 5');
+  }
+});
+
+test('the turn holder stays up until a seat already down has seen a move', () => {
+  const play = { ...PLAY, unseen: ['Soak 5'] };
+  expect(noMoveReason(_kill('freeze', 22_000), 'Soak 1', play)).toBe('Soak 1 holds the turn and Soak 5 has seen no move yet');
+  expect(noMoveReason(_kill('freeze', 22_000), 'Soak 3', play)).toBe(null);
+});
+
+test('a freeze or a refuse starts while a move can follow, or on the turn holder', () => {
+  for (const kind of ['freeze', 'refuse'] as const) {
+    expect(noMoveReason(_kill(kind, 22_000), 'Soak 3', PLAY)).toBe(null);
+    expect(noMoveReason(_kill(kind, 22_000), 'Soak 1', { ...PLAY, awaited: ['Soak 5'] })).toBe(null);
+  }
+});
+
+test('a cut never waits for a move', () => {
+  const cut = _kill('cut', 0);
+  expect(noMoveReason(cut, 'Soak 3', { holder: 'Soak 4', holderUp: false, awaited: ['Soak 5'], unseen: [] })).toBe(null);
+  expect(noMoveReason(cut, 'Soak 1', { ...PLAY, unseen: ['Soak 5'] })).toBe(null);
 });
