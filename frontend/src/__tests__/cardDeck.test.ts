@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { cardBackground, deckUrl } from '@/lib/cardDeck';
 import type { CardRank, CardSuit } from '@/types/game';
@@ -20,19 +20,30 @@ it('selects the matching illustration across suit boundaries and the missing sev
   }
 });
 
-it('resolves every starter card to a distinct bundled SVG for guests and new accounts', () => {
+it('resolves every starter card to a distinct bundled face for guests and new accounts', () => {
   const files = new Set<string>();
   for (const suit of ['h', 'd', 'c', 's'] as const) {
     for (let rank = 1; rank <= 13; rank++) {
       const guest = cardBackground(rank as CardRank, suit);
       expect(guest).toEqual(cardBackground(rank as CardRank, suit, 'classic'));
-      const file = guest?.backgroundImage.match(/^url\("(\/cards\/svg\/[^"]+\.svg)"\)$/)?.[1];
+      const file = guest?.backgroundImage.match(/^url\("(\/cards\/[^"]+)"\)$/)?.[1];
       expect(file).toBeDefined();
       expect(existsSync(path.join(__dirname, '../../public', file!))).toBe(true);
       files.add(file!);
     }
   }
   expect(files.size).toBe(52);
+});
+
+it('keeps any six starter court cards under 500 KB and in their own proportions', () => {
+  const sizes = (['h', 'd', 'c', 's'] as const).flatMap(suit => ([11, 12, 13] as const).map(rank => {
+    const court = cardBackground(rank, suit);
+    // The faces are wider than the card, and a stretched raster would not match the letterboxed SVG next to it.
+    expect(court).toMatchObject({ backgroundSize: 'contain', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' });
+    return statSync(path.join(__dirname, '../../public', court!.backgroundImage.slice(5, -2))).size;
+  }));
+  const heaviest = sizes.sort((a, b) => b - a).slice(0, 6);
+  expect(heaviest.reduce((total, size) => total + size)).toBeLessThan(500_000);
 });
 
 it('renders every train seven and uses the atlas for all other faces', () => {
