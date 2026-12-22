@@ -6,6 +6,8 @@ let mockQuery: string;
 
 jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mockQuery),
+  usePathname: () => '/',
+  useRouter: () => ({ push: jest.fn() }),
 }));
 
 jest.mock('@/app/page', () => ({
@@ -40,10 +42,10 @@ describe('Android entry', () => {
     ['room=ABC123', 'lobby:ABC123'],
     ['game=ABC123', 'game:ABC123'],
     ['room=ABC123&game=XYZ789', 'game:XYZ789'],
-    ['room=ABC123&spectate=1', '404'],
-    ['game=ABC123&spectatorToken=old', '404'],
-    ['room=ABC123&spectator_token=old', '404'],
-    ['game=ABC123&role=player&role=spectator', '404'],
+    ['room=ABC123&spectate=1', 'This page could not be found'],
+    ['game=ABC123&spectatorToken=old', 'This page could not be found'],
+    ['room=ABC123&spectator_token=old', 'This page could not be found'],
+    ['game=ABC123&role=player&role=spectator', 'This page could not be found'],
     ['room=ABC123&ref=invite', 'lobby:ABC123'],
     ['room=', 'home'],
     ['', 'home'],

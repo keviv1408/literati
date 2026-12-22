@@ -120,7 +120,6 @@
     "playNow": "Jouer maintenant",
     "play": "Jouer",
     "shortcutDescription": "Lancer une partie tout de suite",
-    "applicationError": "Erreur de l’application : une erreur est survenue dans le navigateur (plus de détails dans la console du navigateur)",
     "notFoundTitle": "404 : cette page est introuvable.",
     "notFound": "Cette page est introuvable"
   },

@@ -8,7 +8,7 @@
  */
 
 // Bump this whenever we need clients to drop a stale UI bundle immediately.
-const CACHE_NAME = 'literati-v8';
+const CACHE_NAME = 'literati-v9';
 // Sounds, cards and creature art keep their URLs forever, so changed files need new names.
 const MEDIA_CACHE_NAME = 'literati-media-v1';
 
