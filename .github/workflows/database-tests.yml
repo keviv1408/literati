@@ -1,0 +1,76 @@
+name: Database tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - backend/supabase/**
+      - backend/test/**
+      - .github/workflows/database-tests.yml
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: database-tests-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  # A pull_request path filter would leave a required check waiting forever, so a job decides instead.
+  database-changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - id: filter
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          run=true
+          if [ "$EVENT" = "pull_request" ]; then
+            if files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
+              count=$(printf '%s\n' "$files" | grep -c . || true)
+              hits=$(printf '%s\n' "$files" \
+                | grep -E '^(backend/supabase/|backend/test/|\.github/workflows/database-tests\.yml$)' || true)
+              # The files API stops at 3000, so a full list may hide a database file.
+              if [ -z "$hits" ] && [ "$count" -lt 3000 ]; then run=false; fi
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+  database-tests:
+    needs: database-changes
+    # The filter's step timeout fails the job instead of cancelling it, so the output is empty and the tests run.
+    if: ${{ !cancelled() && needs.database-changes.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        # The image's setup server listens only on its socket, so a check over TCP waits for the real one.
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: backend/test/run-database-tests.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
