@@ -2,10 +2,12 @@
 
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
-const { Pool } = require('pg');
+const { DatabaseError, Pool } = require('pg');
 const { performance } = require('node:perf_hooks');
 
 const GAME_SAVE_TIMEOUT_MS = 10_000;
+// The slowest save on record took under 2 seconds, and a retry needs time to connect and wait for the room's lock.
+const FIRST_TRY_TIMEOUT_MS = 3_000;
 // A NULL room ID can never match the room locked by save_game_update.
 const WRITER_PROBE = Object.freeze({
   p_room_id: null,
@@ -29,9 +31,14 @@ const PROBE_WRITE_GRANTS = `with append_event as (
 )`;
 let pool;
 const _saves = new Set();
+const _answeredAt = new WeakMap();
 
 function _logConnectionError(error) {
   console.warn('[game-save] Postgres connection closed', { code: error.code });
+}
+
+function _noteAnswer(client) {
+  _answeredAt.set(client, performance.now());
 }
 
 function _getPool() {
@@ -64,39 +71,67 @@ function _getPool() {
     application_name: 'literati-game-save',
   });
   pool.on('error', _logConnectionError);
+  pool.on('connect', _noteAnswer);
+  pool.on('release', (error, client) => { if (!error) _noteAnswer(client); });
   return pool;
 }
 
-async function _savePooledGameUpdate(procedure, update, timing) {
-  let client;
+function _timeLeft(started) {
+  return Math.floor(GAME_SAVE_TIMEOUT_MS - (performance.now() - started));
+}
+
+async function _queryAndRelease(client, procedure, update, timeout) {
   let failed = true;
+  client.on('error', _logConnectionError);
   try {
-    client = await _getPool().connect();
-    timing.acquired = performance.now();
-    client.on('error', _logConnectionError);
-    const remaining = Math.floor(GAME_SAVE_TIMEOUT_MS - (timing.acquired - timing.started));
-    if (remaining < 1) throw new Error('Game save timed out waiting for Postgres');
+    if (timeout < 1) throw new Error('Game save timed out waiting for Postgres');
     const sql = `select public.${procedure}($1::uuid, $2::uuid, $3::integer, $4::uuid, $5::jsonb, $6::jsonb, $7::public.room_status)`;
     await client.query({
       text: update === WRITER_PROBE ? `${PROBE_WRITE_GRANTS} ${sql}` : sql,
       values: [update.p_room_id, update.p_generation, update.p_sequence, update.p_write_id,
         update.p_event, update.p_checkpoint, update.p_status],
-      query_timeout: remaining,
+      query_timeout: timeout,
     });
     failed = false;
   } catch (error) {
     if (update === WRITER_PROBE && error.code === 'P0002') failed = false;
     throw error;
   } finally {
-    if (client) {
-      client.removeListener('error', _logConnectionError);
-      // A lost acknowledgement can leave the statement running on this connection.
-      client.release(failed);
-    }
+    client.removeListener('error', _logConnectionError);
+    // A lost acknowledgement can leave the statement running on this connection.
+    client.release(failed);
   }
 }
 
-async function _writeWithDeadline(request) {
+async function _retrySave(procedure, update, started) {
+  let client = await _getPool().connect();
+  // Other idle connections may have died the same way, so take only one that answered since this save began.
+  while (_answeredAt.get(client) < started) {
+    client.release(true);
+    client = await _getPool().connect();
+  }
+  await _queryAndRelease(client, procedure, update, _timeLeft(started));
+}
+
+async function _savePooledGameUpdate(procedure, update, timing) {
+  const client = await _getPool().connect();
+  timing.acquired = performance.now();
+  const timeLeft = _timeLeft(timing.started);
+  if (update === WRITER_PROBE) return _queryAndRelease(client, procedure, update, timeLeft);
+
+  const idleMs = Math.round(timing.acquired - _answeredAt.get(client));
+  try {
+    await _queryAndRelease(client, procedure, update, Math.min(timeLeft, FIRST_TRY_TIMEOUT_MS));
+  } catch (error) {
+    const retryTime = _timeLeft(timing.started);
+    // An error from the database is an answer, and the same save would get it again.
+    if (error instanceof DatabaseError || retryTime < 1) throw error;
+    console.warn('[game-save] no answer from Postgres, trying once more', { reason: error.message, idleMs });
+    await _writeWithDeadline(_retrySave(procedure, update, timing.started), retryTime);
+  }
+}
+
+async function _writeWithDeadline(request, timeout = GAME_SAVE_TIMEOUT_MS) {
   const controller = new AbortController();
   request.abortSignal?.(controller.signal);
   let timer;
@@ -105,7 +140,7 @@ async function _writeWithDeadline(request) {
       const error = new Error('Game save timed out');
       controller.abort(error);
       reject(error);
-    }, GAME_SAVE_TIMEOUT_MS);
+    }, timeout);
   });
   try {
     return await Promise.race([request, deadline]);
