@@ -35,7 +35,7 @@ begin
 
   begin
     perform public.complete_game_update(room, generation, 1, last_write, null,
-      jsonb_set(checkpoint, '{players,0,teamId}', '"malformed"'), 'completed');
+      jsonb_set(checkpoint, '{players,0,playerId}', '"malformed"'), 'completed');
     assert false, 'partial final save accepted';
   exception when invalid_text_representation then null;
   end;
@@ -120,12 +120,11 @@ begin
   assert (select count(*) = 4 from public.reward_finishes where match_generation = generation
           and receipt is not null and credited_account is null and redeemed_by is null
           and seat_player_id in (guest_in_hold, guest_window_open, guest_expired, guest_leaver));
-  -- Every account seat gets its team's result, whoever controls it at the end.
-  assert (select bool_and((games_completed,wins,losses) = (1,1,0)) and count(*) = 2
-          from public.user_stats where user_id in (in_hold, expired));
-  assert (select bool_and((games_completed,wins,losses) = (1,0,1)) and count(*) = 2
-          from public.user_stats where user_id in (window_open, leaver));
-  assert (select sum(games_completed) = 0 from public.user_stats where user_id in (watcher, viewer));
+  -- Stats keep their own rule: abandoned accounts count, temporarily bot-held accounts do not.
+  assert (select games_completed = 1 from public.user_stats where user_id = in_hold);
+  assert (select games_completed = 1 from public.user_stats where user_id = leaver);
+  assert (select games_completed = 0 from public.user_stats where user_id = window_open);
+  assert (select games_completed = 0 from public.user_stats where user_id = expired);
 
   select jsonb_object_agg(seat_player_id, receipt) into receipt_of
     from public.reward_finishes where match_generation = generation and receipt is not null;

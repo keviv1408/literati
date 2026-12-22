@@ -11,12 +11,12 @@ declare
   leaver uuid := gen_random_uuid();
   quiet uuid := gen_random_uuid();
   guest uuid := gen_random_uuid();
-  bot text := 'bot_1700000000000_7';
+  bot uuid := gen_random_uuid();
   deleted_account uuid := gen_random_uuid();
   vote uuid := gen_random_uuid();
   checkpoint jsonb;
 begin
-  insert into auth.users (id) values (winner), (loser), (leaver), (quiet), (guest);
+  insert into auth.users (id) values (winner), (loser), (leaver), (quiet), (guest), (bot);
   insert into public.rooms (id, code, invite_code, spectator_token, player_count, card_removal_variant, status, game_start_id)
     values (room, 'DONE01', 'invite-done01', 'spectate-done01', 8, 'remove_7s', 'starting', generation);
   perform public.save_game_update(room, generation, 0, gen_random_uuid(), null, '{"status":"active"}', 'in_progress');
@@ -39,12 +39,12 @@ begin
 
   begin
     perform public.complete_game_update(room, generation, 1, last_write, null,
-      jsonb_set(checkpoint, '{players,0,teamId}', '"malformed"'), 'completed');
+      jsonb_set(checkpoint, '{players,0,playerId}', '"malformed"'), 'completed');
     assert false, 'partial final save accepted';
   exception when invalid_text_representation then null;
   end;
   assert (select status = 'in_progress' and game_sequence = 0 from public.rooms where id = room);
-  assert (select sum(games_completed) = 0 from public.user_stats where user_id in (winner, loser, quiet, guest));
+  assert (select sum(games_completed) = 0 from public.user_stats where user_id in (winner, loser, quiet, guest, bot));
 
   perform public.complete_game_update(room, generation, 1, last_write, null, checkpoint, 'completed');
   perform public.complete_game_update(room, generation, 1, last_write, null, checkpoint, 'completed');
@@ -56,7 +56,7 @@ begin
   assert (select (games_played,games_completed,wins,losses,declarations_correct,declarations_incorrect,declarations_attempted)
           = (1,1,0,1,0,1,1) from public.user_stats where user_id = leaver);
   assert (select credited_account = leaver from public.reward_finishes where match_generation = generation and seat_player_id = leaver);
-  assert (select sum(games_completed) = 0 from public.user_stats where user_id = guest);
+  assert (select sum(games_completed) = 0 from public.user_stats where user_id in (guest,bot));
 
   assert not public.close_game_rematch(room, gen_random_uuid());
   assert public.close_game_rematch(room, vote);
