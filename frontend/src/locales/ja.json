@@ -1331,6 +1331,8 @@
     "askStats": "要求の成績",
     "winner": "チーム{{team}}の勝利",
     "winnerTiebreaker": "ダイヤのハイを獲得したチーム{{team}}の勝利",
+    "youWon": "あなたの勝ちです",
+    "youLost": "あなたの負けです",
     "team": "チーム{{team}}",
     "teamAbbreviation": "T{{team}}",
     "seconds": "{{seconds}}秒",

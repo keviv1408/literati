@@ -1368,6 +1368,8 @@
     "askStats": "Statistiques des demandes",
     "winner": "L’équipe {{team}} gagne",
     "winnerTiebreaker": "L’équipe {{team}} gagne grâce aux grands carreaux",
+    "youWon": "Tu as gagné",
+    "youLost": "Tu as perdu",
     "team": "Équipe {{team}}",
     "teamAbbreviation": "É{{team}}",
     "seconds": "{{seconds}} s",

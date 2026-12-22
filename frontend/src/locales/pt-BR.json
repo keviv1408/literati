@@ -1402,6 +1402,8 @@
     "askStats": "Estatísticas de pedidos",
     "winner": "A equipe {{team}} venceu",
     "winnerTiebreaker": "A equipe {{team}} venceu pelo grupo alto de ouros",
+    "youWon": "Você venceu",
+    "youLost": "Você perdeu",
     "team": "Equipe {{team}}",
     "teamAbbreviation": "E{{team}}",
     "seconds": "{{seconds}}s",

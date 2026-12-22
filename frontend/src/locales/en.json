@@ -1331,6 +1331,8 @@
     "askStats": "Ask Stats",
     "winner": "Team {{team}} wins",
     "winnerTiebreaker": "Team {{team}} wins on High Diamonds",
+    "youWon": "You won",
+    "youLost": "You lost",
     "team": "Team {{team}}",
     "teamAbbreviation": "T{{team}}",
     "seconds": "{{seconds}}s",

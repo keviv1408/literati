@@ -1368,6 +1368,8 @@
     "askStats": "Estadísticas de pedidos",
     "winner": "Gana el equipo {{team}}",
     "winnerTiebreaker": "El equipo {{team}} gana por los diamantes altos",
+    "youWon": "Ganaste",
+    "youLost": "Perdiste",
     "team": "Equipo {{team}}",
     "teamAbbreviation": "E{{team}}",
     "seconds": "{{seconds}}s",
