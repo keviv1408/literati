@@ -201,6 +201,23 @@ describe('Home entry points', () => {
     expect(screen.queryByRole('link', { name: 'Profile' })).toBeNull();
   });
 
+  it('links a signed-in player to the profile inside the Android app', () => {
+    process.env.NEXT_PUBLIC_BUILD_TARGET = 'android';
+    const account = jest.spyOn(Account, 'useAccount').mockReturnValue({
+      session: { user: { id: 'account-id' }, access_token: 'account-token' } as Session,
+      displayName: 'Ada',
+      loading: false,
+    });
+    try {
+      render(<Home />);
+      fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
+      expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/settings.html');
+      expect(screen.getByRole('link', { name: 'My stats' })).toHaveAttribute('href', '/stats.html');
+    } finally {
+      account.mockRestore();
+    }
+  });
+
   it('starts a Hard bot game with the signed-in account even when a guest identity exists', async () => {
     mockGuest = { displayName: 'Old guest', sessionId: 'old-key' };
     const account = jest.spyOn(Account, 'useAccount').mockReturnValue({

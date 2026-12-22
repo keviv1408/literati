@@ -241,6 +241,7 @@ function PracticeHand({ returnTo, onExit, storyAvatar }: PracticeHandProps) {
 
   return (
     <dialog ref={dialog} onClose={onExit} aria-label={t('practice.title')} className={styles.dialog}
+      onCancel={event => { if (picker === 'ask') { event.preventDefault(); closePicker(); } }}
       aria-labelledby={stage === 'intro' ? 'intro-title' : stage === 'done' ? 'practice-popup-title' : undefined}
       aria-describedby={stage === 'done' ? 'practice-popup-rules practice-popup-note' : undefined}>
       <div inert={showPopup} aria-hidden={showPopup} className="relative isolate flex h-dvh flex-col overflow-hidden bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950" onClickCapture={event => {
