@@ -526,6 +526,8 @@
     "gameInviteClosed": "Este convite foi encerrado. Você pode criar ou entrar em outra sala na página inicial.",
     "seatedCount": "{{joined}}/{{total}} lugares ocupados",
     "kickPlayer": "Remover {{name}}",
+    "kickThisPlayer": "Remover {{name}}?",
+    "kickedCannotReturn": "Essa pessoa não poderá voltar a esta sala.",
     "seatsFilled": "{{filled}} de {{total}} lugares ocupados",
     "teamSeats": "Lugares de {{team}}",
     "playerLabel": "{{name}}",
@@ -641,7 +643,7 @@
     "confirmAbandon": "Confirmar encerramento",
     "roomHost": "Organiza a sala",
     "you": "Você",
-    "dragToReassign": "⠿ arraste para mudar de equipe",
+    "dragToReassign": "⠿ segure e arraste",
     "waiting": "Aguardando…",
     "lobbyTeams": "Equipes na sala de espera",
     "copied": "Copiado",
@@ -661,10 +663,10 @@
     "backToHome": "Voltar ao início",
     "moveHelp": {
       "chooseOpponent": "Escolha um adversário para {{name}} ou pressione Escape para cancelar.<keyboard> Use Tab e Enter para escolher cada jogador.</keyboard>",
-      "swapPlayers": "Arraste um jogador sobre um adversário para trocá-los de equipe.<keyboard> Use Tab e Enter para escolher cada jogador.</keyboard>",
+      "swapPlayers": "Segure um jogador e arraste-o sobre um adversário para trocá-los de equipe.<keyboard> Use Tab e Enter para escolher cada jogador.</keyboard>",
       "teamsFull": "As duas equipes estão cheias. Quem organiza a sala pode trocar jogadores de lugar.<keyboard> Pressione Enter em um jogador que possa ser movido para mudar sua equipe.</keyboard>",
-      "movePlayers": "Arraste os cartões dos jogadores entre as colunas para mudar as equipes.<keyboard> Pressione Enter em um jogador que possa ser movido para mudar sua equipe.</keyboard>",
-      "moveSelf": "Arraste seu cartão para a outra equipe para mudar.<keyboard> Pressione Enter em um jogador que possa ser movido para mudar sua equipe.</keyboard>"
+      "movePlayers": "Segure o cartão de um jogador e arraste-o para a outra coluna para mudar as equipes.<keyboard> Pressione Enter em um jogador que possa ser movido para mudar sua equipe.</keyboard>",
+      "moveSelf": "Segure seu cartão e arraste-o para a outra equipe para mudar.<keyboard> Pressione Enter em um jogador que possa ser movido para mudar sua equipe.</keyboard>"
     },
     "connectionClosed": "Conexão encerrada ({{code}})",
     "startWithBots_zero": "Começar com {{count}} bots",
