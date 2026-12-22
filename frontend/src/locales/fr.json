@@ -772,7 +772,15 @@
       "them": "Eux",
       "home": "Accueil",
       "gameControls": "Commandes du jeu",
-      "botSpeed": "Vitesse des robots"
+      "botSpeed": "Vitesse des robots",
+      "clinchedUs": "Ton équipe a gagné. Il reste {{count}} demi-couleurs à jouer.",
+      "clinchedUs_one": "Ton équipe a gagné. Il reste {{count}} demi-couleur à jouer.",
+      "clinchedUs_other": "Ton équipe a gagné. Il reste {{count}} demi-couleurs à jouer.",
+      "clinchedUs_many": "Ton équipe a gagné. Il reste {{count}} demi-couleurs à jouer.",
+      "clinchedThem": "L’autre équipe a gagné. Il reste {{count}} demi-couleurs à jouer.",
+      "clinchedThem_one": "L’autre équipe a gagné. Il reste {{count}} demi-couleur à jouer.",
+      "clinchedThem_other": "L’autre équipe a gagné. Il reste {{count}} demi-couleurs à jouer.",
+      "clinchedThem_many": "L’autre équipe a gagné. Il reste {{count}} demi-couleurs à jouer."
     },
     "GamePlayerSeat": {
       "waiting": "En attente…",
@@ -893,7 +901,8 @@
       },
       "label": "{{name}}{{bot}}{{statuses}}",
       "botSuffix": " (robot)",
-      "statusSuffix": ", {{statuses}}"
+      "statusSuffix": ", {{statuses}}",
+      "turn": "Tour"
     },
     "botTakeover": "{{name}} n’a plus de temps. Un robot joue à sa place…",
     "playerTurn": "C’est à {{name}} de jouer",
@@ -1034,7 +1043,11 @@
     "suitCount_many": "{{suit}} : {{count}} cartes",
     "label": "{{rank}}, couleur {{suit}}",
     "selectedLabel": "{{rank}}, couleur {{suit}} (carte sélectionnée)",
-    "compactHalfSuit": "{{tier}} <suit>{{symbol}}</suit>"
+    "compactHalfSuit": "{{tier}} <suit>{{symbol}}</suit>",
+    "moreHalfSuits": "Afficher {{count}} autres demi-couleurs",
+    "moreHalfSuits_one": "Afficher {{count}} autre demi-couleur",
+    "moreHalfSuits_other": "Afficher {{count}} autres demi-couleurs",
+    "moreHalfSuits_many": "Afficher {{count}} autres demi-couleurs"
   },
   "declarations": {
     "tapOutsideToCancel": "Touche en dehors du panneau pour annuler.",
@@ -1221,7 +1234,6 @@
     "baseCard": "Une carte de base est une carte de la même demi-couleur que tu as en main. Tu n’as aucun grand carreau, tu ne peux donc pas demander 10♦.",
     "correct": "Correct.",
     "incorrect": "Incorrect.",
-    "winFive": "Remporte cinq des huit demi-couleurs pour gagner la partie.",
     "teammateFeedback": "Toi, Raj et Ana réunissez les demi-couleurs en équipe. Tu ne peux pas demander de cartes à tes coéquipiers.",
     "low": "Petits",
     "high": "Grands",
@@ -1243,7 +1255,8 @@
     "introduction": "Demande aux adversaires les cartes qui te manquent. Quand ton équipe a les cartes de <strong>A à 6</strong> ou de <strong>8 à K</strong> d’une même couleur, indique qui a chaque carte pour marquer un point.",
     "opponentFeedback": "{{player}} est dans l’équipe adverse. Demande aux adversaires les cartes qui te manquent pour aider ton équipe à compléter une demi-couleur.",
     "askFor": "Demander {{card}}",
-    "compactHalfSuit": "<tier/> <suit/>"
+    "compactHalfSuit": "<tier/> <suit/>",
+    "goalDetail": "Les huit demi-couleurs sont jouées. L’équipe qui en remporte le plus gagne, et les grands carreaux départagent un 4-4."
   },
   "rematch": {
     "timeout": "Délai de vote écoulé",
