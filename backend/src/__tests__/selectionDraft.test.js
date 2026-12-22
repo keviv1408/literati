@@ -140,6 +140,22 @@ describe('selection draft with a fake clock', () => {
     expect(getPartialSelection(ROOM, 'p1')).toEqual({ flow: 'ask', halfSuitId: 'high_s', cardId: '8_s' });
   });
 
+  it('ignores a draft for a set the player cannot ask or declare in', () => {
+    gs.declaredSuits.set('high_s', { teamId: 2, declaredBy: 'p2' });
+    scheduleTurnTimerIfNeeded(gs);
+    for (const halfSuitId of ['no_such_set', 'high_s', 'low_d']) {
+      handleDeclareSelecting(ROOM, 'p1', halfSuitId);
+      handlePartialSelection(ROOM, 'p1', 'ask', halfSuitId);
+      handlePartialSelection(ROOM, 'p1', 'declare', halfSuitId, undefined, { '8_s': 'p1' });
+    }
+    expect(getPartialSelection(ROOM, 'p1')).toBeNull();
+    expect(_declarationPhaseStarted.has(ROOM)).toBe(false);
+
+    handleDeclareSelecting(ROOM, 'p1', 'low_h');
+    handleDeclareSelecting(ROOM, 'p1', 'low_d');
+    expect(getPartialSelection(ROOM, 'p1')).toEqual({ flow: 'declare', halfSuitId: 'low_h' });
+  });
+
   it('drops the draft when the turn changes without a move', async () => {
     handleDeclareSelecting(ROOM, 'p1', 'low_h');
     startPostDeclarationTimer(ROOM, 'p1', ['p1', 'p3', 'p5']);

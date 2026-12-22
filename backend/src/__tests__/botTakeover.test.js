@@ -98,6 +98,11 @@ function makeGame({ status = 'active', currentPlayer = 'p1' } = {}) {
   });
   gs.status              = status;
   gs.currentTurnPlayerId = currentPlayer;
+  // p1 needs a card of every set that a test drafts.
+  for (const card of ['1_s', '8_d', '1_c']) {
+    for (const hand of gs.hands.values()) hand.delete(card);
+    gs.hands.get('p1').add(card);
+  }
   return gs;
 }
 

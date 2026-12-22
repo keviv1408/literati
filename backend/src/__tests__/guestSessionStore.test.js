@@ -154,6 +154,17 @@ describe('createGuestSession', () => {
     expect(() => createGuestSession(tooLong)).toThrow(/between/i);
   });
 
+  it('throws on control characters and half an emoji in the name or the key', () => {
+    for (const broken of ['\u0007', '😀'.slice(0, 1)]) {
+      expect(() => createGuestSession(`An${broken}a`)).toThrow(/plain text/);
+      expect(() => createGuestSession('Ana', undefined, `${'k'.repeat(32)}${broken}k`)).toThrow(/plain text/);
+    }
+  });
+
+  it.each(['José O’Neill', '田中 花子', 'क्षमा', 'علی‌رضا', 'Ana 😀'])('accepts the name %s', name => {
+    expect(createGuestSession(name).session.displayName).toBe(name);
+  });
+
   it(`accepts a displayName of exactly ${MAX_DISPLAY_NAME_LENGTH} characters`, () => {
     const maxName = 'A'.repeat(MAX_DISPLAY_NAME_LENGTH);
     expect(() => createGuestSession(maxName)).not.toThrow();
