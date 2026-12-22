@@ -195,7 +195,8 @@ test('refuse', async ({ browser }) => {
 test('two seats down together', async ({ browser }) => {
   const result = await _killGame(browser, 5, [
     _kill(1, 3, 'refuse', 1, { downMs: 15_000 }),
-    _kill(2, 3, 'freeze', 5, { downMs: 22_000 }),
+    // A freeze would wait for seat 1 whenever seat 1 holds the turn.
+    _kill(2, 3, 'cut', 5),
   ]);
   const [a, b] = [_record(result, 1), _record(result, 2)];
   expect(b.startedAt < a.backAt && a.startedAt < b.backAt, 'the two down intervals overlap').toBe(true);

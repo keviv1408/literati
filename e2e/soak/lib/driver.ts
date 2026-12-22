@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Browser } from '@playwright/test';
 import { cut, findFrame, publicStateAt, type Frame, type GameSocket, type Msg } from '../../tests/helpers/gameWire';
 import { afterMove, afterRecovery, atEnd, scanDrops, scanFrames } from './checks';
-import { mayTakeHolderDown, mayWaitForSeats } from './deadline';
+import { mayTakeHolderDown, mayWaitForSeats, needsMove, noMoveReason } from './deadline';
 import { failure } from './fail';
 import {
   BACK_WITHIN_MS,
@@ -254,11 +254,16 @@ class _Game {
   }
 
   // Waiting caps the moves a seat misses, but never for so long that the holder's clock runs out.
-  private async _waitForSeats(deadline: number): Promise<void> {
+  private _awaited(): _Down[] {
     const used = this.down.filter((d) => !d.back && d.record.movesMadeWhileDown >= d.record.kill.movesWhileDown);
-    if (used.length === 0 || !this._mayWait()) return;
-    const names = used.map((d) => d.seat.name).join(' and ');
-    await this._until(`${names} to come back`, () => (used.every((d) => d.back) ? true : undefined), deadline);
+    return used.length > 0 && this._mayWait() ? used : [];
+  }
+
+  private async _waitForSeats(deadline: number): Promise<void> {
+    const awaited = this._awaited();
+    if (awaited.length === 0) return;
+    const names = awaited.map((d) => d.seat.name).join(' and ');
+    await this._until(`${names} to come back`, () => (awaited.every((d) => d.back) ? true : undefined), deadline);
   }
 
   private _mayWait(): boolean {
@@ -275,6 +280,14 @@ class _Game {
     if (this.table.model.turn === seat.playerId && !mayTakeHolderDown(kill, this._deadlineAt(), Date.now())) {
       return `${seat.name} holds the turn and its clock is too short`;
     }
+    const holder = this._seat(this.table.model.turn);
+    const noMove = noMoveReason(kill, seat.name, {
+      holder: holder.name,
+      holderUp: isUp(holder),
+      awaited: this._awaited().map((d) => d.seat.name),
+      unseen: this.down.filter((d) => !d.back && needsMove(d.record.kill) && d.record.movesMadeWhileDown === 0).map((d) => d.seat.name),
+    });
+    if (noMove) return noMove;
     if (kill.kind === 'freeze') {
       if (!findFrame(socket, 'heartbeat')) return 'no heartbeat yet';
       // The page's clocks count from its last frame, so a stale one would end the freeze early.
