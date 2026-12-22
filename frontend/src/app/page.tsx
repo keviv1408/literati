@@ -19,6 +19,7 @@ import { recentPlayerRoomCodes } from '@/lib/roomMembership';
 import { isKickedFromRoom } from '@/lib/kickedRooms';
 import { HTTP_API_URL, getReturningRoom, type ReturningRoom } from '@/lib/api';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
+import { retryWithBackoff } from '@/lib/backoff';
 import { loadGuestSession } from '@/lib/guestSession';
 import { markSharedInvite, parseRoomJoinInput } from '@/lib/roomJoinInput';
 import TableGuide from '@/components/home/TableGuide';
@@ -28,6 +29,8 @@ import CreateRoomModal, { createPrivateLobby } from '@/components/CreateRoomModa
 
 // A healthy backend answers well under this; a Render cold start takes 30s+.
 const WAKE_NOTICE_DELAY_MS = 2000;
+// Leaves room for a slow cold start before offering Retry.
+const ROOM_CHECK_TIMEOUT_MS = 60_000;
 
 export default function Home() {
   useLanguage();
@@ -59,7 +62,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!identity || !displayName) return;
-    let latest = 0;
+    let cancelLookup: (() => void) | null = null;
     let hasResult = false;
     let timer: ReturnType<typeof setTimeout>;
 
@@ -74,7 +77,8 @@ export default function Home() {
 
     recordHostConflict.current = (hostIdentity, room) => {
       if (hostIdentity !== session.identity) return;
-      latest++;
+      cancelLookup?.();
+      cancelLookup = null;
       hasResult = true;
       clearTimeout(timer);
       setCheck(previous => {
@@ -91,33 +95,39 @@ export default function Home() {
       else setAttempt(value => value + 1);
     };
 
-    async function refresh() {
-      const request = ++latest;
+    function refresh() {
+      if (cancelLookup) return;
       clearTimeout(timer);
-      try {
+      cancelLookup = retryWithBackoff(async signal => {
         const codes = recentPlayerRoomCodes().filter(code => !isKickedFromRoom(code));
-        const result = await getReturningRoom(session.displayName, session.identity, codes, account?.access_token);
-        if (request !== latest) return;
+        const result = await getReturningRoom(session.displayName, session.identity, codes, account?.access_token, signal);
+        if (signal.aborted) return false;
+        cancelLookup = null;
         _recordRoomCheck(result);
-      } catch {
-        if (request !== latest) return;
-        if (hasResult) timer = setTimeout(refreshWhenVisible, 15000);
-        else setCheck(previous => ({
-          ...(previous?.identity === session.identity ? previous : { identity: session.identity, room: null, hosting: false }),
-          status: 'failed',
-        }));
-      }
+        return true;
+      }, {
+        attemptTimeoutMs: ROOM_CHECK_TIMEOUT_MS,
+        maxAttempts: 1,
+        onExhausted: () => {
+          cancelLookup = null;
+          if (hasResult) timer = setTimeout(refreshWhenVisible, 15000);
+          else setCheck(previous => ({
+            ...(previous?.identity === session.identity ? previous : { identity: session.identity, room: null, hosting: false }),
+            status: 'failed',
+          }));
+        },
+      });
     }
 
     function refreshWhenVisible() {
-      if (document.visibilityState === 'visible') void refresh();
+      if (document.visibilityState === 'visible') refresh();
     }
 
-    void refresh();
+    refresh();
     window.addEventListener('focus', refreshWhenVisible);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
-      latest++;
+      cancelLookup?.();
       recordHostConflict.current = null;
       clearTimeout(timer);
       window.removeEventListener('focus', refreshWhenVisible);
