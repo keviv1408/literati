@@ -450,4 +450,30 @@ describe('reconnect sockets', () => {
     });
   });
 
+  describe('a finished game nobody is watching', () => {
+    beforeEach(() => Object.assign(gs, { status: 'completed', winner: 1 }));
+    afterEach(() => require('../game/rematchStore').clearRematch(ROOM_CODE));
+
+    test.each([
+      ['expired', { roundId: 'round', expiresAt: Date.now() - 1 }],
+      ['absent', undefined],
+    ])('leaves memory with its last reader when the ballot is %s', async (_name, rematchWindow) => {
+      gs.rematchWindow = rematchWindow;
+      const p1 = await openPlayer(p1Token);
+      const p2 = await openPlayer(p2Token);
+      await _disconnect(p1, p1Id);
+      expect(gameStore.getGame(ROOM_CODE)).toBe(gs);
+      await _disconnect(p2, p2Id);
+      expect(gameStore.getGameCount()).toBe(0);
+      expect(gameStore.getRoomConnections(ROOM_CODE).size).toBe(0);
+    });
+
+    test('stays while its ballot is running', async () => {
+      gs.rematchWindow = { roundId: 'round', expiresAt: Date.now() + 60_000 };
+      const p1 = await openPlayer(p1Token);
+      await _disconnect(p1, p1Id);
+      expect(gameStore.getGame(ROOM_CODE)).toBe(gs);
+    });
+  });
+
 });

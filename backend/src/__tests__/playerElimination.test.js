@@ -15,6 +15,7 @@
 jest.mock('../db/supabase', () => ({ getSupabaseClient: () => ({ rpc: async () => ({ error: null }) }) }));
 
 const {
+  applyAsk,
   applyDeclaration,
   applyForcedFailedDeclaration,
   _detectNewlyEliminated,
@@ -458,7 +459,7 @@ describe('_processNewlyEliminatedPlayers', () => {
 // ── 7. isEliminated in serialized player state ─────────────────────────────
 
 describe('serializePlayers — isEliminated flag', () => {
-  const { serializePlayers } = require('../game/gameState');
+  const { serializePlayers, buildPersistedSnapshot, restoreGameState } = require('../game/gameState');
 
   test('isEliminated is false for all players when no one is eliminated', () => {
     const gs = buildGameState();
@@ -468,17 +469,33 @@ describe('serializePlayers — isEliminated flag', () => {
     });
   });
 
-  test('isEliminated is true for an eliminated player', () => {
+  test('isEliminated is true as soon as an ask takes the last card', () => {
     const gs = buildGameState();
-    gs.eliminatedPlayerIds.add('p1');
-    const serialized = serializePlayers(gs);
-    const p1 = serialized.find((p) => p.playerId === 'p1');
-    expect(p1.isEliminated).toBe(true);
+    gs.hands = new Map([
+      ['p1', new Set(['1_s'])], ['p2', new Set(['1_h'])], ['p3', new Set(['1_d'])],
+      ['p4', new Set(['2_s'])], ['p5', new Set(['2_h'])], ['p6', new Set(['2_d'])],
+    ]);
+    applyAsk(gs, 'p1', 'p4', '2_s');
+    expect(serializePlayers(gs).filter(p => p.isEliminated).map(p => p.playerId)).toEqual(['p4']);
+    const snapshot = JSON.parse(JSON.stringify(buildPersistedSnapshot(gs)));
+    const restored = restoreGameState(snapshot, gs.roomCode, gs.roomId, new Map());
+    expect(serializePlayers(restored).filter(p => p.isEliminated).map(p => p.playerId)).toEqual(['p4']);
+  });
+
+  test('an ask that empties a hand leaves the turn recipient choice to the next declaration', () => {
+    const gs = buildGameState();
+    gs.hands = new Map([
+      ['p1', new Set(['1_s', '3_s', '4_s', '5_s', '6_s', '1_h'])], ['p2', new Set(['2_h'])], ['p3', new Set(['1_d'])],
+      ['p4', new Set(['2_s'])], ['p5', new Set(['3_h'])], ['p6', new Set(['2_d'])],
+    ]);
+    applyAsk(gs, 'p1', 'p4', '2_s');
+    const assignment = Object.fromEntries(['1_s', '2_s', '3_s', '4_s', '5_s', '6_s'].map(card => [card, 'p1']));
+    expect(applyDeclaration(gs, 'p1', 'low_s', assignment).newlyEliminated).toEqual(['p4']);
   });
 
   test('isEliminated is false for non-eliminated players', () => {
     const gs = buildGameState();
-    gs.eliminatedPlayerIds.add('p1');
+    gs.hands.set('p1', new Set());
     const serialized = serializePlayers(gs);
     const p2 = serialized.find((p) => p.playerId === 'p2');
     expect(p2.isEliminated).toBe(false);

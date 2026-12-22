@@ -1216,15 +1216,16 @@ function _decideMediumMove(gs, botId) {
   const undeclaredHalfSuits = allHalfSuitIds().filter((id) => !isHalfSuitDeclared(gs, id));
 
   // ── Priority 1: Declare if team definitely holds all 6 cards of a half-suit ─
+  // A wrong guess gives its suit away, so every certain claim goes first.
+  let guess = null;
   for (const halfSuitId of undeclaredHalfSuits) {
-    const declareCheck = _tryBuildDeclaration(gs, botId, halfSuitId, halfSuitsMap, teammates);
-    if (declareCheck) {
-      const validation = validateDeclaration(gs, botId, halfSuitId, declareCheck);
-      if (validation.valid) {
-        return { action: 'declare', halfSuitId, assignment: declareCheck };
-      }
-    }
+    const claim = _tryBuildDeclaration(gs, botId, halfSuitId, halfSuitsMap, teammates);
+    if (!claim || !validateDeclaration(gs, botId, halfSuitId, claim.assignment).valid) continue;
+    const move = { action: 'declare', halfSuitId, assignment: claim.assignment };
+    if (claim.certain) return move;
+    guess ??= move;
   }
+  if (guess) return guess;
 
   // ── Priority 2: Ask for a card we KNOW an opponent has ───────────────────────
   if (validOpponents.length > 0) {
@@ -1493,14 +1494,15 @@ function _decideMediumMove(gs, botId) {
 
 /**
  * Try to build a valid declaration assignment for a half-suit.
- * Only returns an assignment if the bot is CERTAIN the team holds all 6 cards.
+ * Only returns a claim if the bot is CERTAIN the team holds all 6 cards.
+ * `certain` is false when more than one split between teammates fits the evidence.
  *
  * @param {Object} gs
  * @param {string} botId
  * @param {string} halfSuitId
  * @param {Map} halfSuitsMap
  * @param {Array} teammates
- * @returns {Object|null} { [cardId]: playerId } or null
+ * @returns {{ certain: boolean, assignment: Object.<string, string> }|null}
  */
 function _tryBuildDeclaration(gs, botId, halfSuitId, halfSuitsMap, teammates) {
   const cards = halfSuitsMap.get(halfSuitId) ?? [];
@@ -1512,11 +1514,11 @@ function _tryBuildDeclaration(gs, botId, halfSuitId, halfSuitsMap, teammates) {
   }
 
   const solutions = _searchPublicAssignments(gs, botId, halfSuitId, cards, teamPlayers, {}, 2);
-  if (solutions.length === 1) return solutions[0];
+  if (solutions.length === 1) return { certain: true, assignment: solutions[0] };
   // Team provably owns all 6 cards but exact assignment is ambiguous.
   // Declare with best-guess rather than wasting moves on signal asks.
   if (solutions.length > 1) {
-    return _buildBestGuessAssignment(gs, botId, halfSuitId, cards, teamPlayers, {});
+    return { certain: false, assignment: _buildBestGuessAssignment(gs, botId, halfSuitId, cards, teamPlayers, {}) };
   }
   return null;
 }
