@@ -2359,6 +2359,9 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
   // eliminated players have been added to gs.eliminatedPlayerIds).
   const eligibleNextTurnPlayerIds = getEligibleNextTurnPlayers(gs);
 
+  const opensNoChoice = correct && (hardBotDeclaration || (isBot &&
+    !getTeamPlayers(gs, winningTeam).some((p) => !p.isBot && getCardCount(gs, p.playerId) > 0)));
+
   // Broadcast declaration result (always sent — correct or incorrect)
   broadcastToGame(roomCode, {
     type:                     'declaration_result',
@@ -2371,7 +2374,8 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
     lastMove,
     // IDs of all non-eliminated players with cards remaining,
     // ordered by seatIndex. Includes declarant if they still hold cards.
-    eligibleNextTurnPlayerIds,
+    // Clients offer a turn choice whenever a correct result carries this list.
+    ...(opensNoChoice ? {} : { eligibleNextTurnPlayerIds }),
   });
 
   // On a failed declaration, also broadcast the detailed diff so clients can
@@ -2463,13 +2467,6 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
         } else {
           // All-bot team — no human to choose; skip the timer.
           chooserId = null;
-          // Clients offer the choice after every correct declaration until this message says it is made.
-          broadcastToGame(roomCode, {
-            type: 'post_declaration_turn_selected',
-            selectedPlayerId: gs.currentTurnPlayerId,
-            chooserId: declarerId,
-            reason: 'bot_choice',
-          });
         }
       }
 

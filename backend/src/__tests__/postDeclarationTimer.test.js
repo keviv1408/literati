@@ -239,6 +239,7 @@ describe('post_declaration_timer — broadcast', () => {
       const timerMsg = ws._sent.find((m) => m.type === 'post_declaration_timer');
       expect(timerMsg).toBeDefined();
       expect(timerMsg.eligiblePlayers).toEqual(['p1', 'p3', 'p5']);
+      expect(ws._sent.find((m) => m.type === 'declaration_result')).toHaveProperty('eligibleNextTurnPlayerIds');
     }
 
     // The chooser should be a human teammate (p3 or p5), not the bot declarant
@@ -265,6 +266,7 @@ describe('post_declaration_timer — broadcast', () => {
       expect.objectContaining({ type: 'declaration_result', correct: true, newTurnPlayerId: 'p5' }),
       expect.objectContaining({ type: 'post_declaration_turn_selected', selectedPlayerId: 'p5' }),
     ]));
+    expect(wsP5._sent.find((m) => m.type === 'declaration_result')).not.toHaveProperty('eligibleNextTurnPlayerIds');
     expect(wsP5._sent.some(m => m.type === 'post_declaration_timer')).toBe(false);
   });
 
@@ -312,8 +314,7 @@ describe('post_declaration_timer — broadcast', () => {
     expect(gs.currentTurnPlayerId).toBe('p3');
     expect(gs.players.find((p) => p.playerId === 'p3').isBot).toBe(false);
     expect(_postDeclarationTimers.has(ROOM)).toBe(false);
-    const types = wsP3._sent.map((m) => m.type);
-    expect(types.lastIndexOf('post_declaration_turn_selected')).toBeGreaterThan(types.lastIndexOf('declaration_result'));
+    expect(wsP3._sent.find((m) => m.type === 'declaration_result')).not.toHaveProperty('eligibleNextTurnPlayerIds');
   });
 
   test('4. _postDeclarationTimers map has entry with correct fields after correct declaration', async () => {
