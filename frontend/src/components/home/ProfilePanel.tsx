@@ -7,7 +7,7 @@ import { useAccount, useAccountProfile } from '@/contexts/AccountContext';
 import Avatar from '@/components/Avatar';
 import AccountControls from '@/components/AccountControls';
 import LanguageControl from '@/components/LanguageControl';
-import MuteToggle from '@/components/MuteToggle';
+import VolumeSlider from '@/components/VolumeSlider';
 import { isAndroidBuild } from '@/lib/appPaths';
 import { AVATAR_IDS, getLegendaryCreature } from '@/utils/avatar';
 import styles from './Guide.module.css';
@@ -72,7 +72,7 @@ export default function ProfilePanel({ guestName, changeDisabled, onChangeName }
           </div>
         )}
         {!session && <LanguageControl />}
-        {open && <MuteToggle className={`${styles.profileMute} my-2 flex min-h-11 w-full items-center gap-2 border border-sage px-3`} />}
+        {open && <VolumeSlider className="my-2 block rounded-md border border-sage px-3 py-2 text-paper accent-gold [&_.menu-value]:text-gold!" />}
         <AccountControls showLegalNote visible={open} onSignInFailure={showSignInError} />
         {session && isAndroidBuild() && <a className="px-2 text-sm text-paper-muted underline" href="/privacy.html#delete-account">
           {t('account.requestAccountDeletion')}

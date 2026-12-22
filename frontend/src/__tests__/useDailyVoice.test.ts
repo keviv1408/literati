@@ -8,11 +8,10 @@ import { ApiError } from '@/lib/api';
 
 const mockJoinRoomVoice = jest.fn();
 const mockGetUserMedia = jest.fn();
-const microphone = Object.assign(new EventTarget(), { stop: jest.fn(), readyState: 'live', enabled: true });
-const stream = { getTracks: () => [microphone], getAudioTracks: () => [microphone] };
 const mockListeners = new Map<string, (event?: object) => void>();
 const mockCall = {
   on: (event: string, listener: (event?: object) => void) => mockListeners.set(event, listener),
+  startCamera: jest.fn(),
   join: jest.fn(),
   destroy: jest.fn(),
   setLocalAudio: jest.fn(),
@@ -39,11 +38,9 @@ function _participants(state: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  microphone.enabled = true;
-  microphone.readyState = 'live';
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: mockGetUserMedia } });
-  mockGetUserMedia.mockResolvedValue(stream);
   mockListeners.clear();
+  mockCall.startCamera.mockResolvedValue({ camera: {}, mic: {}, speaker: {} });
   mockJoinRoomVoice.mockResolvedValue(credentials);
   mockCall.join.mockResolvedValue(undefined);
   mockCall.destroy.mockResolvedValue(undefined);
@@ -61,44 +58,56 @@ it.each([
   await act(() => result.current.joinVoice());
   expect(result.current.error).toBe(message);
   expect(mockCall.join).not.toHaveBeenCalled();
-  expect(microphone.stop).toHaveBeenCalledTimes(1);
+  expect(mockCall.destroy).toHaveBeenCalledTimes(1);
 });
 
 it.each([{ isGuest: true }, { canJoin: false }, { bearerToken: null }])('blocks an ineligible join %j', async changes => {
   const { result } = renderHook(() => useDailyVoice({ ...options, ...changes }));
   expect(result.current.canJoin).toBe(false);
   await act(() => result.current.joinVoice());
-  expect(mockGetUserMedia).not.toHaveBeenCalled();
   expect(mockJoinRoomVoice).not.toHaveBeenCalled();
   expect(mockCreateCallObject).not.toHaveBeenCalled();
 });
 
+it('has Daily open the microphone, and waits for it before requesting voice minutes', async () => {
+  let grant!: () => void;
+  mockCall.startCamera.mockImplementationOnce(() => new Promise<void>(resolve => { grant = resolve; }));
+  const { result } = renderHook(() => useDailyVoice(options));
+  let joining!: Promise<void>;
+  await act(async () => { joining = result.current.joinVoice(); });
+  // Daily restarts a microphone that an iPhone pauses only when it opened that microphone.
+  expect(mockCreateCallObject).toHaveBeenCalledWith(expect.objectContaining({ audioSource: true }));
+  expect(mockCall.startCamera).toHaveBeenCalledTimes(1);
+  expect(mockJoinRoomVoice).not.toHaveBeenCalled();
+  await act(async () => { grant(); await joining; });
+  expect(mockJoinRoomVoice).toHaveBeenCalledTimes(1);
+  expect(mockGetUserMedia).not.toHaveBeenCalled();
+  expect(result.current.isJoined).toBe(true);
+});
+
 it('joins once on tap with the mic on, reflects track changes, and destroys the call on leave', async () => {
   const { result } = renderHook(() => useDailyVoice(options));
-  expect(mockGetUserMedia).not.toHaveBeenCalled();
+  expect(mockCall.startCamera).not.toHaveBeenCalled();
   expect(mockJoinRoomVoice).not.toHaveBeenCalled();
   await act(async () => { await Promise.all([result.current.joinVoice(), result.current.joinVoice()]); });
   expect(mockJoinRoomVoice).toHaveBeenCalledTimes(1);
-  expect(mockGetUserMedia).toHaveBeenCalledWith({ audio: true, video: false });
-  expect(mockCreateCallObject).toHaveBeenCalledWith(expect.objectContaining({ audioSource: microphone, startAudioOff: false, videoSource: false }));
+  expect(mockCall.startCamera).toHaveBeenCalledTimes(1);
+  expect(mockCreateCallObject).toHaveBeenCalledWith(expect.objectContaining({ startAudioOff: false, videoSource: false }));
   expect(mockCall.join).toHaveBeenCalledWith({ url: credentials.roomUrl, token: credentials.meetingToken });
   expect(result.current.isMicOn).toBe(true);
   act(() => result.current.toggleMic());
   expect(mockCall.setLocalAudio).toHaveBeenCalledWith(false);
-  expect(microphone.enabled).toBe(false);
   mockCall.participants.mockReturnValue(_participants('off'));
   act(() => mockListeners.get('participant-updated')?.());
   expect(result.current.getSeatState('me')?.muted).toBe(true);
   act(() => result.current.toggleMic());
   expect(mockCall.setLocalAudio).toHaveBeenCalledWith(true);
-  expect(microphone.enabled).toBe(true);
   expect(result.current.isMicOn).toBe(true);
   mockCall.participants.mockReturnValue(_participants('playable'));
   act(() => mockListeners.get('participant-updated')?.());
   expect(result.current.isMicOn).toBe(true);
   await act(() => result.current.leaveVoice());
   expect(mockCall.destroy).toHaveBeenCalledTimes(1);
-  expect(microphone.stop).toHaveBeenCalledTimes(1);
   expect(result.current.getSeatState('me')).toBeNull();
   expect(result.current.isJoined).toBe(false);
 });
@@ -113,22 +122,41 @@ it.each(['loading', 'interrupted'])('can mute during %s and keeps the choice acr
   expect(result.current.isMicOn).toBe(true);
   act(() => result.current.toggleMic());
   expect(mockCall.setLocalAudio).toHaveBeenLastCalledWith(false);
-  expect(microphone.enabled).toBe(false);
   mockCall.participants.mockReturnValue(_participants('playable'));
-  microphone.enabled = true;
   act(() => mockListeners.get('participant-updated')?.());
-  expect(microphone.enabled).toBe(false);
   expect(result.current.isMicOn).toBe(false);
   expect(result.current.getSeatState('me')?.muted).toBe(true);
   act(() => result.current.toggleMic());
   expect(mockCall.setLocalAudio).toHaveBeenLastCalledWith(true);
   mockCall.participants.mockReturnValue(_participants('off'));
-  microphone.enabled = false;
   act(() => mockListeners.get('participant-updated')?.());
-  expect(microphone.enabled).toBe(true);
   expect(result.current.isMicOn).toBe(true);
   expect(result.current.getSeatState('me')?.muted).toBe(false);
-  expect(mockGetUserMedia).toHaveBeenCalledTimes(1);
+});
+
+it('shows the seat muted while the phone pauses the microphone, and keeps the call', async () => {
+  const { result } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  expect(result.current.getSeatState('me')?.muted).toBe(false);
+  mockCall.participants.mockReturnValue(_participants('interrupted'));
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(result.current.getSeatState('me')?.muted).toBe(true);
+  expect(result.current.isJoined).toBe(true);
+  mockCall.participants.mockReturnValue(_participants('playable'));
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(result.current.getSeatState('me')?.muted).toBe(false);
+});
+
+it('opens a new microphone when the player unmutes one that the phone paused', async () => {
+  const { result } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  act(() => result.current.toggleMic());
+  const paused = _participants('off');
+  mockCall.participants.mockReturnValue({ local: { ...paused.local, tracks: { audio: { state: 'off', persistentTrack: { muted: true } } } } });
+  mockCall.setLocalAudio.mockClear();
+  act(() => result.current.toggleMic());
+  expect(mockCall.setLocalAudio.mock.calls).toEqual([[false, { forceDiscardTrack: true }], [true]]);
+  expect(result.current.isMicOn).toBe(true);
 });
 
 it('starts the local seat muted when Daily joins with the microphone off', async () => {
@@ -136,46 +164,43 @@ it('starts the local seat muted when Daily joins with the microphone off', async
   const { result } = renderHook(() => useDailyVoice(options));
   await act(() => result.current.joinVoice());
   expect(result.current.isMicOn).toBe(false);
-  expect(microphone.enabled).toBe(false);
   act(() => result.current.toggleMic());
-  expect(microphone.enabled).toBe(true);
   expect(mockCall.setLocalAudio).toHaveBeenLastCalledWith(true);
 });
 
-it('ends the call if the owned microphone was stopped while muted', async () => {
-  const { result } = renderHook(() => useDailyVoice(options));
-  await act(() => result.current.joinVoice());
-  act(() => result.current.toggleMic());
-  microphone.readyState = 'ended';
-  await act(async () => result.current.toggleMic());
-  expect(mockCall.setLocalAudio).toHaveBeenCalledTimes(1);
-  expect(mockCall.destroy).toHaveBeenCalledTimes(1);
-  expect(result.current.error).toMatch(/microphone/i);
-  expect(result.current.isJoined).toBe(false);
-});
-
-it('requests no allowance when microphone access is denied', async () => {
-  mockGetUserMedia.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'));
+it.each([true, false])('requests no allowance when microphone access is denied (error event: %s)', async sendsEvent => {
+  mockCall.startCamera.mockImplementationOnce(async () => {
+    mockCall.participants.mockReturnValue(_participants('blocked'));
+    if (sendsEvent) mockListeners.get('camera-error')?.({ errorMsg: { errorMsg: 'Permission denied' } });
+  });
   const { result } = renderHook(() => useDailyVoice(options));
   await act(() => result.current.joinVoice());
   expect(mockJoinRoomVoice).not.toHaveBeenCalled();
-  expect(mockCreateCallObject).not.toHaveBeenCalled();
+  expect(mockCall.destroy).toHaveBeenCalledTimes(1);
   expect(result.current.isJoined).toBe(false);
   expect(result.current.isMicOn).toBe(false);
   expect(result.current.error).toMatch(/microphone.*permissions/i);
 });
 
-it('stops a microphone granted after navigation and never requests a token', async () => {
-  let grant!: (stream: object) => void;
-  mockGetUserMedia.mockImplementationOnce(() => new Promise(resolve => { grant = resolve; }));
+it('never opens the microphone when the player leaves while the voice library loads', async () => {
   const { result, unmount } = renderHook(() => useDailyVoice(options));
   let joining!: Promise<void>;
   act(() => { joining = result.current.joinVoice(); });
   unmount();
-  await act(async () => { grant(stream); await joining; });
-  expect(microphone.stop).toHaveBeenCalledTimes(1);
-  expect(mockJoinRoomVoice).not.toHaveBeenCalled();
+  await act(async () => { await joining; });
   expect(mockCreateCallObject).not.toHaveBeenCalled();
+});
+
+it('destroys the call and never requests a token when the player leaves with the microphone prompt open', async () => {
+  let grant!: () => void;
+  mockCall.startCamera.mockImplementationOnce(() => new Promise<void>(resolve => { grant = resolve; }));
+  const { result, unmount } = renderHook(() => useDailyVoice(options));
+  let joining!: Promise<void>;
+  await act(async () => { joining = result.current.joinVoice(); });
+  unmount();
+  expect(mockCall.destroy).toHaveBeenCalledTimes(1);
+  await act(async () => { grant(); await joining; });
+  expect(mockJoinRoomVoice).not.toHaveBeenCalled();
 });
 
 it('aborts a pending token request and never joins the call after leaving the game', async () => {
@@ -187,7 +212,6 @@ it('aborts a pending token request and never joins the call after leaving the ga
   unmount();
   expect(mockJoinRoomVoice.mock.calls[0][2].aborted).toBe(true);
   await act(async () => { grantToken(credentials); await joining; });
-  expect(microphone.stop).toHaveBeenCalledTimes(1);
   expect(mockCall.destroy).toHaveBeenCalledTimes(1);
   expect(mockCall.join).not.toHaveBeenCalled();
 });

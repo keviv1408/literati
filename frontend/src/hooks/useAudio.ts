@@ -4,10 +4,9 @@
  * useAudio — React hook for managing game audio cues, mute preference, and
  * volume control.
  *
- * Reads the initial mute state from localStorage on first render (via the
- * `audio` utility), exposes a reactive `muted` boolean, a `toggleMute`
- * callback that both updates localStorage and triggers a React re-render,
- * and stable sound callbacks for every game event.
+ * Exposes the shared `muted` and `volume` settings, which stay the same in
+ * every component that uses the hook, a `setVolume` callback that saves the
+ * level (0 turns sound off), and stable sound callbacks for every game event.
  *
  * Volume is managed by the `soundManager` service — a persistent AudioContext
  * singleton that supports preloading (to unlock audio on mobile browsers) and
@@ -24,7 +23,7 @@
  * | playDeclarationFanfare() | Any `declaration_result` (correct or not)     |
  *
  * @example
- * const { muted, toggleMute, volume, setVolume, preload,
+ * const { muted, volume, setVolume, preload,
  *         playAskSuccess, playAskFail, playDeclarationFanfare } = useAudio();
  *
  * // Unlock audio on the very first user interaction
@@ -39,15 +38,11 @@
  * // Volume slider
  * <input type="range" min={0} max={1} step={0.05}
  *   value={volume} onChange={e => setVolume(Number(e.target.value))} />
- *
- * // Mute toggle button
- * <button onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'}>
- *   {muted ? '🔇' : '🔔'}
- * </button>
  */
 
-import { useState, useCallback } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import {
+  AUDIO_SETTINGS_CHANGED,
   isMuted,
   setMuted,
   unlockGameAudio,
@@ -63,8 +58,6 @@ import { soundManager } from '@/lib/soundManager';
 export interface UseAudioReturn {
   /** Whether game sounds are currently muted. */
   muted: boolean;
-  /** Toggle mute on/off and persist the preference. */
-  toggleMute: () => void;
   /** Play the turn-start chime (respects mute preference). */
   playTurnChime: () => void;
   /** Play the card-deal sound when cards are distributed at game start. */
@@ -81,13 +74,13 @@ export interface UseAudioReturn {
   // --- SoundManager-backed features -----------------------------------------
 
   /**
-   * Current master volume level (0.0 = silent, 1.0 = full).
+   * Current game volume (0.0 = off, 1.0 = full).
    * Persisted to localStorage; survives page refresh.
    */
   volume: number;
   /**
-   * Set the master volume for all SoundManager-based audio events.
-   * Value is clamped to [0.0, 1.0] and persisted automatically.
+   * Set the volume of every game sound. 0 turns sound off and keeps the last
+   * level. Values above 1.0 are clamped.
    */
   setVolume: (level: number) => void;
   /**
@@ -108,24 +101,18 @@ export interface UseAudioReturn {
   playDeclarationFanfare: () => void;
 }
 
+function _subscribe(onChange: () => void) {
+  window.addEventListener(AUDIO_SETTINGS_CHANGED, onChange);
+  return () => window.removeEventListener(AUDIO_SETTINGS_CHANGED, onChange);
+}
+
+const _getVolume = () => soundManager.volume;
+
 export function useAudio(): UseAudioReturn {
-  // Initialise muted state from localStorage so the preference survives a
-  // page refresh.
-  const [muted, setMutedState] = useState<boolean>(() => isMuted());
+  // The table and its menu use this hook at the same time, so both read the shared setting.
+  const muted = useSyncExternalStore(_subscribe, isMuted, () => false);
+  const volume = useSyncExternalStore(_subscribe, _getVolume, _getVolume);
 
-  // Volume state is seeded from soundManager (which reads localStorage).
-  const [volume, setVolumeState] = useState<number>(() => soundManager.volume);
-
-  const toggleMute = useCallback(() => {
-    setMutedState((prev) => {
-      const next = !prev;
-      setMuted(next);
-      return next;
-    });
-  }, []);
-
-  // Legacy audio.ts-backed callbacks (no volume control, recreate AudioContext
-  // per call — kept for backwards compatibility with existing callers).
   const playTurnChime          = useCallback(() => rawPlayChime(), []);
   const playDealSound          = useCallback(() => rawPlayDealSound(), []);
   const playAskSuccess         = useCallback(() => rawPlayAskSuccess(), []);
@@ -135,8 +122,11 @@ export function useAudio(): UseAudioReturn {
 
   // SoundManager-backed callbacks (persistent AudioContext, volume-aware).
   const setVolume = useCallback((level: number) => {
-    soundManager.setVolume(level);
-    setVolumeState(soundManager.volume); // read back clamped value
+    if (level > 0) {
+      if (isMuted()) unlockGameAudio();
+      soundManager.setVolume(level);
+    }
+    setMuted(level <= 0);
   }, []);
 
   const preload = useCallback(() => {
@@ -154,14 +144,13 @@ export function useAudio(): UseAudioReturn {
 
   return {
     muted,
-    toggleMute,
     playTurnChime,
     playDealSound,
     playAskSuccess,
     playAskFail,
     playDeclarationSuccess,
     playDeclarationFail,
-    volume,
+    volume: muted ? 0 : volume,
     setVolume,
     preload,
     playCardDeal,

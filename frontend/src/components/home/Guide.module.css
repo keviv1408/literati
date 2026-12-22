@@ -47,9 +47,6 @@
 .guest button { min-height: 2.75rem; color: var(--color-gold); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .profilePanel section button { min-height: 2.75rem; }
 .profilePanel :is(a, button, select):focus-visible { outline-color: var(--color-gold); }
-.profilePanel .profileMute { color: var(--color-paper); }
-.profileMute:hover { background: var(--menu-hover); }
-.profileMute[aria-pressed='true'], .profileMute :global(.menu-value) { color: var(--color-gold); }
 .hero {
   isolation: isolate; position: relative; overflow: hidden; min-height: calc(100svh - 4.5rem);
   display: grid; grid-template-columns: .92fr 1.08fr; align-items: center;

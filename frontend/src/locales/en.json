@@ -122,13 +122,8 @@
   },
   "sound": {
     "enable": "Enable sound",
-    "unmuteGame": "Unmute game sounds",
-    "muteGame": "Mute game sounds",
-    "unmute": "Unmute sounds",
-    "mute": "Mute sounds",
-    "status": "Game sound <state/>",
-    "off": "Off",
-    "on": "On"
+    "volume": "Game volume",
+    "off": "Off"
   },
   "session": {
     "signInAgain": "Please sign in again.",

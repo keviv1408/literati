@@ -6,14 +6,12 @@
  * Coverage:
  *   • Defaults to unmuted when localStorage has no entry
  *   • Reads initial mute preference from localStorage
- *   • toggleMute() flips muted state and persists to localStorage
- *   • toggleMute() can round-trip mute → unmute
+ *   • setVolume() saves the level, turns sound off at 0, and reaches every component
  *   • All sound callbacks delegate to the audio utility (respect mute)
  *   • Stable callback references across re-renders
  */
 
 import { renderHook, act } from '@testing-library/react';
-import { MUTE_STORAGE_KEY } from '@/lib/audio';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -31,9 +29,14 @@ const mockPlayDeclarationSuccess = jest.fn<void, []>();
 const mockPlayDeclarationFail  = jest.fn<void, []>();
 
 jest.mock('@/lib/audio', () => ({
+  AUDIO_SETTINGS_CHANGED: 'audio-settings-changed',
   MUTE_STORAGE_KEY: 'literati:muted',
   isMuted:               (...args: unknown[]) => mockIsMuted(...(args as [])),
-  setMuted:              (...args: unknown[]) => mockSetMuted(...(args as [boolean])),
+  setMuted: (muted: boolean) => {
+    mockSetMuted(muted);
+    mockIsMuted.mockReturnValue(muted);
+    window.dispatchEvent(new Event('audio-settings-changed'));
+  },
   unlockGameAudio:       (...args: unknown[]) => mockUnlockGameAudio(...(args as [])),
   toggleMuted:           jest.fn(),   // not used by the hook directly
   playTurnChime:         (...args: unknown[]) => mockPlayChime(...(args as [])),
@@ -59,6 +62,7 @@ jest.mock('@/lib/soundManager', () => ({
       mockSmSetVolume(...(args as [number]));
       // Mirror clamping the real SoundManager applies
       mockSmVolume = Math.max(0, Math.min(1, args[0] as number));
+      window.dispatchEvent(new Event('audio-settings-changed'));
     },
     preload:                (...args: unknown[]) => mockSmPreload(...(args as [])),
     playCardDeal:           (...args: unknown[]) => mockSmPlayCardDeal(...(args as [])),
@@ -99,78 +103,6 @@ describe('useAudio — initial state', () => {
     mockIsMuted.mockReturnValue(true);
     const { result } = renderHook(() => useAudio());
     expect(result.current.muted).toBe(true);
-  });
-
-  it('calls isMuted() exactly once to seed the initial state', () => {
-    renderHook(() => useAudio());
-    // useState initializer runs once
-    expect(mockIsMuted).toHaveBeenCalledTimes(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// toggleMute()
-// ---------------------------------------------------------------------------
-
-describe('useAudio — toggleMute()', () => {
-  it('flips muted from false to true', () => {
-    mockIsMuted.mockReturnValue(false);
-    const { result } = renderHook(() => useAudio());
-
-    act(() => result.current.toggleMute());
-
-    expect(result.current.muted).toBe(true);
-  });
-
-  it('calls setMuted(true) when toggling from unmuted', () => {
-    mockIsMuted.mockReturnValue(false);
-    const { result } = renderHook(() => useAudio());
-
-    act(() => result.current.toggleMute());
-
-    expect(mockSetMuted).toHaveBeenCalledWith(true);
-  });
-
-  it('flips muted from true to false on second toggle', () => {
-    mockIsMuted.mockReturnValue(false);
-    const { result } = renderHook(() => useAudio());
-
-    act(() => result.current.toggleMute()); // → true
-    act(() => result.current.toggleMute()); // → false
-
-    expect(result.current.muted).toBe(false);
-  });
-
-  it('calls setMuted(false) when toggling from muted', () => {
-    mockIsMuted.mockReturnValue(false);
-    const { result } = renderHook(() => useAudio());
-
-    act(() => result.current.toggleMute()); // → muted
-    mockSetMuted.mockClear();
-    act(() => result.current.toggleMute()); // → unmuted
-
-    expect(mockSetMuted).toHaveBeenCalledWith(false);
-  });
-
-  it('starts muted=true and toggles to false', () => {
-    mockIsMuted.mockReturnValue(true);
-    const { result } = renderHook(() => useAudio());
-
-    act(() => result.current.toggleMute());
-
-    expect(result.current.muted).toBe(false);
-    expect(mockSetMuted).toHaveBeenCalledWith(false);
-  });
-
-  it('persists the correct key via setMuted (integration smoke)', () => {
-    // Verify the hook passes through to setMuted which writes MUTE_STORAGE_KEY
-    mockIsMuted.mockReturnValue(false);
-    const { result } = renderHook(() => useAudio());
-
-    act(() => result.current.toggleMute());
-
-    expect(mockSetMuted).toHaveBeenCalledTimes(1);
-    expect(MUTE_STORAGE_KEY).toBe('literati:muted');
   });
 });
 
@@ -335,10 +267,24 @@ describe('useAudio — setVolume()', () => {
     expect(result.current.volume).toBe(1);
   });
 
-  it('clamps values below 0 via soundManager', () => {
+  it('turns sound off at 0, keeps the saved level, and unlocks audio when raised again', () => {
     const { result } = renderHook(() => useAudio());
-    act(() => result.current.setVolume(-1));
-    expect(result.current.volume).toBe(0);
+    act(() => result.current.setVolume(0));
+    expect(result.current).toMatchObject({ muted: true, volume: 0 });
+    expect(mockSmVolume).toBe(0.7);
+    expect(mockUnlockGameAudio).not.toHaveBeenCalled();
+    act(() => result.current.setVolume(0.05));
+    expect(result.current).toMatchObject({ muted: false, volume: 0.05 });
+    expect(mockUnlockGameAudio).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps every open screen in step', () => {
+    const table = renderHook(() => useAudio());
+    const menu = renderHook(() => useAudio());
+    act(() => menu.result.current.setVolume(0));
+    expect(table.result.current).toMatchObject({ muted: true, volume: 0 });
+    act(() => menu.result.current.setVolume(0.4));
+    expect(table.result.current).toMatchObject({ muted: false, volume: 0.4 });
   });
 
   it('is a stable callback reference across re-renders', () => {

@@ -122,13 +122,8 @@
   },
   "sound": {
     "enable": "音声をオンにする",
-    "unmuteGame": "ゲーム音をオンにする",
-    "muteGame": "ゲーム音をミュートする",
-    "unmute": "音をオンにする",
-    "mute": "音をミュートする",
-    "status": "ゲーム音：<state/>",
-    "off": "オフ",
-    "on": "オン"
+    "volume": "ゲーム音量",
+    "off": "オフ"
   },
   "session": {
     "signInAgain": "もう一度ログインしてください。",

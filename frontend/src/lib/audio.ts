@@ -30,6 +30,9 @@
  * console.log(nowMuted); // true | false
  */
 
+// soundManager imports this file too. That is safe because neither uses the other while loading.
+import { soundManager } from '@/lib/soundManager';
+
 /** localStorage key used to persist the mute preference. */
 export const AUDIO_SETTINGS_CHANGED = 'audio-settings-changed';
 export const MUTE_STORAGE_KEY = 'literati:muted';
@@ -176,7 +179,7 @@ function _playTones(
       gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(_getEffectsOutput(ctx));
 
       osc.start(t);
       osc.stop(t + duration + 0.005);
@@ -233,6 +236,20 @@ function _getSharedCtx(): AudioContext | null {
   } catch {
     return null;
   }
+}
+
+/** Shared by every effect, so the game volume also reaches a sound that is already playing. */
+let _effectsOutput: GainNode | null = null;
+
+function _getEffectsOutput(ctx: AudioContext): GainNode {
+  if (_effectsOutput) return _effectsOutput;
+  const output = ctx.createGain();
+  const update = () => { output.gain.value = isMuted() ? 0 : soundManager.volume; };
+  update();
+  window.addEventListener(AUDIO_SETTINGS_CHANGED, update);
+  output.connect(ctx.destination);
+  _effectsOutput = output;
+  return output;
 }
 
 export function getTableAudioContext(): AudioContext | null {
@@ -324,7 +341,7 @@ function _playFile(path: string): void {
       if (ctx.state !== 'running' || isMuted()) return;
       const source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.connect(ctx.destination);
+      source.connect(_getEffectsOutput(ctx));
       source.start(0);
     };
 

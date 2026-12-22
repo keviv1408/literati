@@ -86,7 +86,9 @@ function _normalizeParticipants(
       get displayName() { return participant.user_name || t('shared.player'); },
       local: Boolean(participant.local),
       connected: true,
-      muted: participant.local ? !localMicEnabled : participant.tracks?.audio?.state !== 'playable',
+      muted: participant.local
+        ? !localMicEnabled || participant.tracks?.audio?.state === 'interrupted'
+        : participant.tracks?.audio?.state !== 'playable',
       audioTrack: _getAudioTrack(participant),
     };
   }
@@ -106,7 +108,7 @@ export function useDailyVoice({
   const eligible = Boolean(roomCode && bearerToken && !isGuest && canJoin);
   const session = useRef<AbortController | null>(null);
   const callObjectRef = useRef<DailyCall | null>(null);
-  const microphoneRef = useRef<{ track: MediaStreamTrack; enabled: boolean } | null>(null);
+  const wantsMicOn = useRef(false);
   const [participants, setParticipants] = useState<Record<string, VoiceParticipantState>>({});
   const [activeSpeakerSessionId, setActiveSpeakerSessionId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'joining' | 'joined' | 'leaving'>('idle');
@@ -117,7 +119,6 @@ export function useDailyVoice({
     if (!session.current) return;
     session.current.abort();
     session.current = null;
-    microphoneRef.current = null;
     const call = callObjectRef.current;
     callObjectRef.current = null;
     setParticipants({});
@@ -149,34 +150,15 @@ export function useDailyVoice({
       void endCall();
     };
     try {
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      } catch {
-        microphoneFailed();
-        return;
-      }
-      const stopMicrophone = () => stream.getTracks().forEach(track => track.stop());
-      if (attempt.signal.aborted) {
-        stopMicrophone();
-        return;
-      }
-      attempt.signal.addEventListener('abort', stopMicrophone, { once: true });
-      const [microphone] = stream.getAudioTracks();
-      if (!microphone || microphone.readyState === 'ended') {
-        microphoneFailed();
-        return;
-      }
-      const input = { track: microphone, enabled: true };
-      microphoneRef.current = input;
-      microphone.addEventListener('ended', microphoneFailed, { once: true, signal: attempt.signal });
       const { default: Daily } = await import('@daily-co/daily-js');
       await _destroyingCall;
       if (attempt.signal.aborted) return;
 
+      wantsMicOn.current = true;
       const call = Daily.createCallObject({
         activeSpeakerMode: true,
-        audioSource: microphone,
+        // Daily restarts a microphone that an iPhone pauses, but only one it opened itself.
+        audioSource: true,
         videoSource: false,
         startAudioOff: false,
         startVideoOff: true,
@@ -190,11 +172,9 @@ export function useDailyVoice({
           microphoneFailed();
           return;
         }
-        if (audio?.off?.byRemoteRequest || audio?.off?.byCanSendPermission) input.enabled = false;
-        // A delayed SDK update must preserve the latest choice on the caller-owned track.
-        input.track.enabled = input.enabled;
-        setIsMicOn(input.enabled);
-        setParticipants(_normalizeParticipants(source, input.enabled));
+        if (audio?.off?.byRemoteRequest || audio?.off?.byCanSendPermission) wantsMicOn.current = false;
+        setIsMicOn(wantsMicOn.current);
+        setParticipants(_normalizeParticipants(source, wantsMicOn.current));
       };
       call.on('participant-joined', sync);
       call.on('participant-updated', sync);
@@ -217,11 +197,18 @@ export function useDailyVoice({
         if (!attempt.signal.aborted) setError(() => playerError(event.errorMsg, 'voice.unavailable'));
       });
 
+      // A refused microphone must not use up voice minutes.
+      await call.startCamera();
+      if (attempt.signal.aborted) return;
+      if (call.participants().local?.tracks.audio.state === 'blocked') {
+        microphoneFailed();
+        return;
+      }
       const credentials = await joinRoomVoice(roomCode, bearerToken, attempt.signal);
       if (attempt.signal.aborted) return;
       await call.join({ url: credentials.roomUrl, token: credentials.meetingToken });
       if (attempt.signal.aborted) return;
-      if (call.participants().local?.tracks.audio.state === 'off') input.enabled = false;
+      if (call.participants().local?.tracks.audio.state === 'off') wantsMicOn.current = false;
       sync();
       if (!attempt.signal.aborted) setStatus('joined');
     } catch (cause) {
@@ -239,20 +226,17 @@ export function useDailyVoice({
 
   const toggleMic = useCallback(() => {
     const call = callObjectRef.current;
-    const input = microphoneRef.current;
-    if (!call || !input || status !== 'joined') return;
-    if (input.track.readyState === 'ended') {
-      setError(() => t('voice.microphoneUnavailable'));
-      void endCall();
-      return;
-    }
+    if (!call || status !== 'joined') return;
     setError(null);
-    input.enabled = !input.enabled;
-    input.track.enabled = input.enabled;
+    wantsMicOn.current = !wantsMicOn.current;
     try {
-      call.setLocalAudio(input.enabled);
-      setIsMicOn(input.enabled);
-      setParticipants(_normalizeParticipants(call.participants(), input.enabled));
+      // Daily misses a pause that began while muted, so discard that microphone and let it open a new one.
+      if (wantsMicOn.current && call.participants().local?.tracks.audio.persistentTrack?.muted) {
+        call.setLocalAudio(false, { forceDiscardTrack: true });
+      }
+      call.setLocalAudio(wantsMicOn.current);
+      setIsMicOn(wantsMicOn.current);
+      setParticipants(_normalizeParticipants(call.participants(), wantsMicOn.current));
     } catch {
       setError(() => t('voice.microphoneUnavailable'));
       void endCall();

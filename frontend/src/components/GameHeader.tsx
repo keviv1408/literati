@@ -8,7 +8,7 @@ import { useVoice } from '@/contexts/VoiceContext';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { GameWsStatus } from '@/hooks/useGameSocket';
 import { DEFAULT_BOT_DELAY_MS, MAX_BOT_DELAY_MS, MIN_BOT_DELAY_MS, type PublicGameState } from '@/types/game';
-import MuteToggle from './MuteToggle';
+import VolumeSlider from './VolumeSlider';
 import LanguageControl from './LanguageControl';
 import GuestVoiceSignIn from './GuestVoiceSignIn';
 
@@ -16,8 +16,6 @@ interface GameHeaderProps {
   gameState: PublicGameState | null;
   myTeamId: 1 | 2 | null;
   wsStatus: GameWsStatus;
-  muted: boolean;
-  onToggleMute: () => void;
   onGoHome: () => void;
   onBotSpeed: (delayMs: number) => void;
   onAbandon: () => void;
@@ -80,7 +78,7 @@ function VoiceButtons({ voice, token }: { voice: ReturnType<typeof useVoice>; to
 }
 
 export default function GameHeader({
-  gameState, myTeamId, wsStatus, muted, onToggleMute, onGoHome, onBotSpeed, guestVoiceSeat, voiceToken,
+  gameState, myTeamId, wsStatus, onGoHome, onBotSpeed, guestVoiceSeat, voiceToken,
   onAbandon, abandonPending, error, hostName,
 }: GameHeaderProps) {
   const voice = useVoice();
@@ -133,13 +131,13 @@ export default function GameHeader({
             <div id="game-header-panel" className="header-panel" role="group" aria-label={t('game.GameHeader.gameControls')}>
               {hostName && <div className="header-menu-row">{t('lobby.host')} <span className="menu-value">{hostName}</span></div>}
               <LanguageControl />
-              <MuteToggle className="header-menu-row" muted={muted} onToggle={onToggleMute} />
+              <VolumeSlider className="header-slider header-volume" />
               {gameState?.botDifficulty && (
                 <div className="header-menu-row">
                   {t('lobby.botDifficulty')} <span className="menu-value">{t(`lobby.botLevels.${gameState.botDifficulty}`)}</span>
                 </div>
               )}
-              <label className="header-bot-speed">
+              <label className="header-slider">
                 <span><Translate i18nKey="game.botSpeed" values={{ count: delay / 1000 }} components={{ value: <span className="menu-value" data-testid="bot-speed-value" /> }} /></span>
                 <input type="range" min={MIN_BOT_DELAY_MS} max={MAX_BOT_DELAY_MS} step={1000} value={delay}
                   onChange={(event) => onBotSpeed(Number(event.target.value))} disabled={!connected}
