@@ -29,8 +29,9 @@ def _run():
         snapshot = "release/" + args.selection
 
     if args.operation == "release-verified":
-        store.release(snapshot)
-        print("Released the verified migration snapshot.")
+        daily = store.release(snapshot, datetime.now(timezone.utc).date())
+        print(f"Released the migration snapshot. Verified {daily} covers it." if daily
+              else "There is no migration snapshot for this commit.")
         return
     if args.operation != "restore":
         print("Checking for an existing copy.", flush=True)
