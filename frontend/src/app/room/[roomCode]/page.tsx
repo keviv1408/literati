@@ -796,6 +796,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
 
         <header className="flex flex-col gap-4">
           <LobbyHeading roomCode={room.code} />
+          <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
           {myWsPlayer?.isGuest && <LanguageControl />}
           {lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
             <LobbyGuestBanner key={room.code} />
@@ -826,7 +827,6 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
             <BotDifficultySelect value={botDifficulty} onChange={_selectBotDifficulty}
               disabled={isStarting || lobbyStarting || wsStatus !== 'connected'} />
           )}
-          <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
           {myWsPlayer && lobbyWaiting && !isStarting && !lobbyStarting && (
             <LobbyTutorial />
           )}
@@ -925,7 +925,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
                           >
                             {t('lobby.makeHost')}
                           </button>
-                          <KickPlayerButton playerId={player.playerId} name={player.displayName} onKick={kickPlayer} />
+                          <KickPlayerButton playerId={player.playerId} name={player.displayName} avatarId={player.avatarId} onKick={kickPlayer} />
                         </span>
                       )}
                     </li>
