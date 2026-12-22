@@ -37,6 +37,8 @@ export interface LobbyPlayer {
   isCurrentUser: boolean;
   /** One of the backend's `avatar-1..12` ids; null for bots. */
   avatarId?: string | null;
+  /** Whether the connection dropped and the seat is held for this player. */
+  isReconnecting?: boolean;
 }
 
 // ── Team assignment helpers ──────────────────────────────────────────────────

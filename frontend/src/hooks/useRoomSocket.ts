@@ -82,6 +82,8 @@ export interface LobbyPlayer {
   teamId?: 1 | 2;
   /** True when this player is an AI bot (present in lobby-starting seats). */
   isBot?: boolean;
+  /** True when the connection dropped and the server still holds the seat. */
+  isReconnecting?: boolean;
 }
 
 export type WsStatus = 'idle' | 'connecting' | 'connected' | 'disconnected' | 'error';
@@ -139,6 +141,8 @@ export interface UseRoomSocketResult {
    * 'player-kicked', and 'player-left' events.
    */
   players: LobbyPlayer[];
+  /** Players whose connection dropped and whose seat the server still holds. */
+  reconnectingPlayers: LobbyPlayer[];
   /**
    * This client's server-assigned playerId (from the 'connected' event).
    * Null until the WebSocket handshake completes. Use this to identify the
@@ -242,6 +246,11 @@ function toWsBase(httpUrl: string): string {
   );
 }
 
+// Backend sends `userId`; LobbyPlayer uses `playerId`.
+function _toLobbyPlayer(player: LobbyPlayer & { userId?: string }): LobbyPlayer {
+  return { ...player, playerId: player.playerId ?? player.userId };
+}
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useRoomSocket({
@@ -257,6 +266,7 @@ export function useRoomSocket({
   const [voiceEnabled, setVoiceEnabled] = useState<boolean | null>(null);
   const [voiceSaving, setVoiceSaving] = useState(false);
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
+  const [reconnectingPlayers, setReconnectingPlayers] = useState<LobbyPlayer[]>([]);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [isKicked, setIsKicked] = useState(false);
   const [lobbyTimer, setLobbyTimer] = useState<LobbyTimerState | null>(null);
@@ -276,6 +286,7 @@ export function useRoomSocket({
     // Keep the roster during reconnects to the same room.
     if (roomCode && hasToken) {
       setPlayers([]);
+      setReconnectingPlayers([]);
       setMyPlayerId(null);
       setIsKicked(false);
       setLobbyTimer(null);
@@ -434,14 +445,10 @@ export function useRoomSocket({
         case 'room_players': {
           const rawPlayers = msg.players;
           if (Array.isArray(rawPlayers)) {
-            setPlayers(
-              // Backend sends `userId`; LobbyPlayer uses `playerId`.
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (rawPlayers as any[]).map((p) => ({
-                ...p,
-                playerId: p.playerId ?? p.userId,
-              })) as LobbyPlayer[],
-            );
+            setPlayers(rawPlayers.map(_toLobbyPlayer));
+            // A server from before this field sends none.
+            const held = Array.isArray(msg.reconnecting) ? msg.reconnecting : [];
+            setReconnectingPlayers(held.map(player => ({ ..._toLobbyPlayer(player), isReconnecting: true })));
           }
           break;
         }
@@ -490,6 +497,7 @@ export function useRoomSocket({
                 isBot:       (s.isBot      as boolean) ?? false,
               }))
             );
+            setReconnectingPlayers([]);
           }
           break;
         }
@@ -614,6 +622,7 @@ export function useRoomSocket({
       if (voiceEnabled !== null && socketRef.current?.send({ type: 'set_voice_enabled', enabled })) setVoiceSaving(true);
     },
     players,
+    reconnectingPlayers,
     myPlayerId,
     isKicked,
     kickReason: isKicked ? t('lobby.youHaveBeenRemovedFromThisRoom') : null,

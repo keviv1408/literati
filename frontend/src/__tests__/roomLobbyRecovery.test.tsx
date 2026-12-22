@@ -45,6 +45,7 @@ const mockGetGuestBearerToken = jest.fn();
 const mockValidateSession = jest.fn();
 const mockSignInWithOAuth = jest.fn();
 const mockStartGame = jest.fn();
+const mockEmit = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
 }));
@@ -70,7 +71,7 @@ const mockSocketCalls: UseRoomSocketOptions[] = [];
 const mockRefusedTokens = new Set<string>();
 let mockSetSocket: (state: SocketState) => void = () => {};
 const mockNoPlayers: LobbyPlayer[] = [];
-let mockRoster: { players: LobbyPlayer[]; myPlayerId: string | null } = {
+let mockRoster: { players: LobbyPlayer[]; reconnectingPlayers?: LobbyPlayer[]; myPlayerId: string | null } = {
   players: mockNoPlayers,
   myPlayerId: null,
 };
@@ -89,7 +90,8 @@ jest.mock('@/hooks/useRoomSocket', () => {
     kickPlayer: jest.fn(),
     changeTeam: jest.fn(),
     setAvatar: jest.fn(),
-    emit: jest.fn(),
+    emit: (type: string) => mockEmit(type),
+    reconnectingPlayers: [],
     startGame: (difficulty?: string) => mockStartGame(difficulty),
     lobbyTimer: null,
     errorSeq: 0,
@@ -491,6 +493,68 @@ describe('room lobby invite link', () => {
     _drive({ wsStatus: 'error', stopCode: 4009 });
     expect(await screen.findByRole('heading', { name: 'Room is full' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/');
+  });
+
+  it('tries a full room again with the same guest', async () => {
+    await _renderConnecting();
+    const guest = loadGuestSession();
+    _drive({ wsStatus: 'error', stopCode: 4009 });
+    mockGetGuestBearerToken.mockResolvedValueOnce('token-2');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try Again' }));
+    await waitFor(() => expect(_lastToken()).toBe('token-2'));
+    expect(screen.queryByRole('heading', { name: 'Room is full' })).toBeNull();
+    expect(loadGuestSession()).toEqual(guest);
+  });
+
+  it('looks up a full room again for a guest who has no name yet', async () => {
+    window.localStorage.clear();
+    const seated = Array.from({ length: 6 }, (_, i) => ({ userId: `p${i}`, displayName: `Player ${i}`, isHost: i === 0 }));
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, players: seated } });
+    _renderPage();
+    const again = await screen.findByRole('button', { name: 'Try Again' });
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, players: seated.slice(1) } });
+    fireEvent.click(again);
+    expect(again).toBeDisabled();
+    expect(await screen.findByTestId('join-name-input')).toBeVisible();
+  });
+
+  it('asks a guest named by "Play with bots" for a name before seating them', async () => {
+    window.localStorage.clear();
+    const bots = saveGuestSession('Guest', true);
+    _renderPage();
+    const name = await screen.findByTestId('join-name-input');
+    expect(name).toHaveValue('');
+    expect(mockGetGuestBearerToken).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: 'Gita' } });
+    fireEvent.click(screen.getByTestId('join-room-btn'));
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    expect(mockGetGuestBearerToken).toHaveBeenLastCalledWith('Gita', bots.sessionId, expect.any(Function));
+  });
+
+  it('does not ask for a name in a room where that guest already has a seat', async () => {
+    window.localStorage.clear();
+    saveGuestSession('Guest', true);
+    saveRoomMembership('ABC123', 'sid-1', 'host');
+    await _renderConnecting();
+    expect(screen.queryByTestId('join-name-input')).toBeNull();
+  });
+
+  it('shows a held seat, counts it as taken and says goodbye on the way home', async () => {
+    const player = (playerId: string, teamId: 1 | 2, isHost = false): LobbyPlayer =>
+      ({ playerId, displayName: playerId, avatarId: null, isGuest: true, isHost, teamId });
+    mockRoster = {
+      myPlayerId: 'sid-1',
+      players: [player('sid-1', 1, true)],
+      reconnectingPlayers: [{ ...player('Gita', 2), isReconnecting: true }],
+    };
+    await _renderConnecting();
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(screen.getByLabelText('Gita, reconnecting')).toBeVisible();
+    expect(screen.getByTestId('lobby-player-count')).toHaveTextContent('2/6');
+    expect(screen.getByTestId('start-game-btn')).toHaveTextContent('Start with 4 bots');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
+    expect(mockEmit.mock.calls).toEqual([['leave']]);
     expect(mockRouter.push).toHaveBeenCalledWith('/');
   });
 

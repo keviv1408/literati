@@ -13,6 +13,8 @@ export interface GuestSession {
   sessionId: string;
   /** Unix timestamp (ms) when the guest session was created */
   createdAt: number;
+  /** True when the app picked the name, so the player is asked for one before friends see them. */
+  placeholder?: boolean;
 }
 
 export interface AuthedUser {
