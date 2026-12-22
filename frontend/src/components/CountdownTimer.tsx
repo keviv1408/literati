@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCountdown } from '@/hooks/useCountdown';
 import { t } from '@/lib/i18n';
 
 /**
@@ -14,14 +14,12 @@ import { t } from '@/lib/i18n';
  * | > 10 s         | emerald (my timer)   | emerald       |
  * |                | slate   (other)      | slate         |
  * | ≤ 10 s         | red-500              | red-400       |
- * | 0 s            | none (width: 0%)     | red-400       |
+ * | 0 s            | none (slid out)      | red-400       |
  *
  * ### Behaviour
- * - Uses `requestAnimationFrame` for smooth 60 fps progress.
- * - The RAF loop stops automatically once `remaining` reaches 0.
- * - `onExpiry` fires **exactly once** when the remaining time first hits 0.
- *   Passing a new `expiresAt` resets the fired-flag so the callback can fire
- *   again for the next timer instance.
+ * - Renders once a second; the browser animates the bar between renders.
+ * - `onExpiry` fires **exactly once** for each `expiresAt`, when the remaining
+ *   time first hits 0.
  * - `isMyTimer` drives the "normal" colour scheme (emerald vs slate) but has
  *   no effect once the warning threshold (≤ 10 s) is reached — both cases go
  *   red.
@@ -67,39 +65,7 @@ export default function CountdownTimer({
   onExpiry,
   className = '',
 }: CountdownTimerProps) {
-  const [remaining, setRemaining] = useState<number>(() =>
-    Math.max(0, expiresAt - Date.now()),
-  );
-
-  // Ref so we only fire onExpiry once even if the effect re-runs.
-  const onExpiryFiredRef = useRef(false);
-  // Keep latest onExpiry in a ref so the RAF closure can call it without
-  // being re-created every render.
-  const onExpiryRef = useRef(onExpiry);
-  useEffect(() => { onExpiryRef.current = onExpiry; }, [onExpiry]);
-
-  // RAF-based smooth countdown; re-runs only when expiresAt changes (new timer).
-  useEffect(() => {
-    // Reset the fired flag for the new timer instance.
-    onExpiryFiredRef.current = false;
-
-    const tick = () => {
-      const r = Math.max(0, expiresAt - Date.now());
-      setRemaining(r);
-      if (r > 0) {
-        rafId = requestAnimationFrame(tick);
-      } else if (!onExpiryFiredRef.current) {
-        onExpiryFiredRef.current = true;
-        onExpiryRef.current?.();
-      }
-    };
-
-    let rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [expiresAt]);
-
-  const secs      = Math.ceil(remaining / 1000);
-  const pct       = durationMs > 0 ? Math.min(100, (remaining / durationMs) * 100) : 0;
+  const { seconds: secs, fillRef, fillStyle } = useCountdown(expiresAt, durationMs, onExpiry);
   const isWarning = secs <= WARNING_THRESHOLD_S;
 
   // ── Colour tokens ────────────────────────────────────────────────────────
@@ -144,8 +110,9 @@ export default function CountdownTimer({
         data-testid="countdown-timer-bar"
       >
         <div
-          className={['h-full rounded-full transition-none', fillColour].join(' ')}
-          style={{ width: `${pct}%` }}
+          ref={fillRef}
+          className={`h-full rounded-full ${fillColour}`}
+          style={fillStyle}
           data-testid="countdown-timer-fill"
         />
       </div>

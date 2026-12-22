@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCountdown } from '@/hooks/useCountdown';
 import { t } from '@/lib/i18n';
 import { WARNING_THRESHOLD_S } from './CountdownTimer';
 
@@ -8,7 +8,7 @@ import { WARNING_THRESHOLD_S } from './CountdownTimer';
  * phase (Step 2 of DeclareModal, card-assignment form).
  *
  * Behaviour:
- * • Uses requestAnimationFrame for smooth 60fps countdown
+ * • Renders once a second; the browser animates the bar between renders
  * • Normal state: emerald progress bar (plenty of time)
  * • Warning state (≤ WARNING_THRESHOLD_S seconds): red bar and text
  * • Calls `onExpiry` exactly once when the remaining time reaches 0
@@ -45,41 +45,7 @@ export default function DeclarationTimerBar({
   onExpiry,
   className = '',
 }: DeclarationTimerBarProps) {
-  const [remaining, setRemaining] = useState<number>(() =>
-    Math.max(0, expiresAt - Date.now()),
-  );
-
-  // Ref so we only fire onExpiry once even if the effect re-runs.
-  const onExpiryFiredRef = useRef(false);
-  // Keep latest onExpiry in a ref so it's accessible from the RAF closure
-  // without recreating the effect.
-  const onExpiryRef = useRef(onExpiry);
-  useEffect(() => { onExpiryRef.current = onExpiry; }, [onExpiry]);
-
-  // RAF-based smooth countdown; re-runs when expiresAt changes (new timer).
-  useEffect(() => {
-    onExpiryFiredRef.current = false;
-
-    const tick = () => {
-      const r = Math.max(0, expiresAt - Date.now());
-      setRemaining(r);
-      if (r > 0) {
-        rafId = requestAnimationFrame(tick);
-      } else if (!onExpiryFiredRef.current) {
-        // Time is up — fire auto-submit exactly once.
-        onExpiryFiredRef.current = true;
-        onExpiryRef.current?.();
-      }
-    };
-
-    let rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [expiresAt]);
-
-  const secs = Math.ceil(remaining / 1000);
-  const pct = durationMs > 0
-    ? Math.min(100, Math.max(0, Math.round((remaining / durationMs) * 1000) / 10))
-    : 0;
+  const { seconds: secs, fillRef, fillStyle } = useCountdown(expiresAt, durationMs, onExpiry);
   const isWarning = secs <= WARNING_THRESHOLD_S;
   const fillColour = isWarning ? 'bg-red-500' : 'bg-emerald-400';
   const labelColour = isWarning ? 'text-red-400' : 'text-emerald-300';
@@ -118,8 +84,9 @@ export default function DeclarationTimerBar({
         data-testid="declaration-timer-progress"
       >
         <div
-          className={['h-full rounded-full transition-none', fillColour].join(' ')}
-          style={{ width: `${pct}%` }}
+          ref={fillRef}
+          className={`h-full rounded-full ${fillColour}`}
+          style={fillStyle}
           data-testid="declaration-timer-fill"
         />
       </div>

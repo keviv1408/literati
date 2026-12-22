@@ -3274,7 +3274,7 @@ describe('GamePage — while the game socket reconnects', () => {
       const fake = fakeGameSocket();
       const update = await renderWithFake(fake, 'game-view');
       openDeclareTray();
-      // The countdown runs on requestAnimationFrame, so fake timers must be in place before it mounts.
+      // The countdown runs on timers, so fake ones must be in place before it mounts.
       jest.useFakeTimers();
       try {
         update({
