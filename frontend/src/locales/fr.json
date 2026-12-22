@@ -526,6 +526,8 @@
     "gameInviteClosed": "Cette invitation est close. Tu peux créer ou rejoindre un autre salon depuis l’accueil.",
     "seatedCount": "{{joined}}/{{total}} places occupées",
     "kickPlayer": "Exclure {{name}}",
+    "kickThisPlayer": "Exclure {{name}} ?",
+    "kickedCannotReturn": "Cette personne ne pourra pas revenir dans ce salon.",
     "seatsFilled": "{{filled}} places occupées sur {{total}}",
     "teamSeats": "Places des joueurs de {{team}}",
     "playerLabel": "{{name}}",
@@ -657,7 +659,7 @@
     "confirmAbandon": "Confirmer la fermeture",
     "roomHost": "Hôte du salon",
     "you": "Toi",
-    "dragToReassign": "⠿ glisser pour changer d’équipe",
+    "dragToReassign": "⠿ appui long puis glisser",
     "waiting": "En attente…",
     "lobbyTeams": "Équipes du salon",
     "copied": "Copié",
@@ -677,10 +679,10 @@
     "backToHome": "Retour à l’accueil",
     "moveHelp": {
       "chooseOpponent": "Choisis un adversaire à échanger avec {{name}}, ou appuie sur Échap pour annuler.<keyboard> Utilise Tab et Entrée pour choisir chaque joueur.</keyboard>",
-      "swapPlayers": "Fais glisser un joueur sur un adversaire pour échanger leurs équipes.<keyboard> Utilise Tab et Entrée pour choisir chaque joueur.</keyboard>",
+      "swapPlayers": "Appuie longuement sur un joueur, puis fais-le glisser sur un adversaire pour échanger leurs équipes.<keyboard> Utilise Tab et Entrée pour choisir chaque joueur.</keyboard>",
       "teamsFull": "Les deux équipes sont complètes. L’hôte peut échanger des joueurs.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>",
-      "movePlayers": "Fais glisser les fiches des joueurs d’une colonne à l’autre pour changer les équipes.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>",
-      "moveSelf": "Fais glisser ta fiche vers l’autre équipe pour la rejoindre.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>"
+      "movePlayers": "Appuie longuement sur la fiche d’un joueur, puis fais-la glisser vers l’autre colonne pour changer les équipes.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>",
+      "moveSelf": "Appuie longuement sur ta fiche, puis fais-la glisser vers l’autre équipe pour la rejoindre.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>"
     },
     "connectionClosed": "Connexion fermée ({{code}})"
   },

@@ -521,6 +521,8 @@
     "gameInviteClosed": "この招待は終了しました。ホームから別のルームを作成するか、ほかのルームに参加できます。",
     "seatedCount": "着席：{{joined}}/{{total}}人",
     "kickPlayer": "{{name}}を退室させる",
+    "kickThisPlayer": "{{name}}を退室させますか？",
+    "kickedCannotReturn": "このルームには戻れなくなります。",
     "seatsFilled": "{{total}}席中{{filled}}席が埋まっています",
     "teamSeats": "{{team}}の席",
     "playerLabel": "{{name}}",
@@ -636,7 +638,7 @@
     "confirmAbandon": "ロビーを閉じる",
     "roomHost": "ルームのホスト",
     "you": "自分",
-    "dragToReassign": "⠿ ドラッグでチーム変更",
+    "dragToReassign": "⠿ 長押ししてドラッグ",
     "waiting": "待機中…",
     "lobbyTeams": "ロビーのチーム分け",
     "copied": "コピーしました",
@@ -656,10 +658,10 @@
     "backToHome": "ホームに戻る",
     "moveHelp": {
       "chooseOpponent": "{{name}}と入れ替える相手チームのプレイヤーを選んでください。Escキーでキャンセルできます。<keyboard>Tabキーで移動し、Enterキーで各プレイヤーを選びます。</keyboard>",
-      "swapPlayers": "相手チームのプレイヤーに別のプレイヤーをドラッグすると、2人のチームが入れ替わります。<keyboard>Tabキーで移動し、Enterキーで各プレイヤーを選びます。</keyboard>",
+      "swapPlayers": "プレイヤーを長押しして相手チームのプレイヤーにドラッグすると、2人のチームが入れ替わります。<keyboard>Tabキーで移動し、Enterキーで各プレイヤーを選びます。</keyboard>",
       "teamsFull": "両チームとも満員です。ホストは両チームのプレイヤーを入れ替えられます。<keyboard>移動できるプレイヤーを選び、Enterキーでチームを変更します。</keyboard>",
-      "movePlayers": "プレイヤーのカードを別のチームの列にドラッグすると、チームを変更できます。<keyboard>移動できるプレイヤーを選び、Enterキーでチームを変更します。</keyboard>",
-      "moveSelf": "自分のカードをもう一方のチームにドラッグすると、チームを変更できます。<keyboard>移動できるプレイヤーを選び、Enterキーでチームを変更します。</keyboard>"
+      "movePlayers": "プレイヤーのカードを長押しして別のチームの列にドラッグすると、チームを変更できます。<keyboard>移動できるプレイヤーを選び、Enterキーでチームを変更します。</keyboard>",
+      "moveSelf": "自分のカードを長押ししてもう一方のチームにドラッグすると、チームを変更できます。<keyboard>移動できるプレイヤーを選び、Enterキーでチームを変更します。</keyboard>"
     },
     "connectionClosed": "接続が切れました（{{code}}）"
   },

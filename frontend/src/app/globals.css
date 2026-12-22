@@ -56,6 +56,9 @@
   --felt-backdrop: radial-gradient(ellipse at 80% 45%, #33564a, transparent 60%), var(--color-felt);
 }
 
+/* Keeps a control that takes focus clear of the bar with the Start button. */
+html:has(.lobby-start-bar) { scroll-padding-bottom: 5.5rem; }
+
 @utility bg-felt-glow {
   background: var(--felt-backdrop);
 }

@@ -58,11 +58,13 @@ test('a host whose lobby socket froze sees a guest who joined meanwhile', async 
   await _freeze(sockets[0]);
   await guest.getByTestId('join-room-btn').click();
   const guestCount = guest.getByTestId('lobby-player-count');
-  // The split: the server dropped the host, and the host's page has not noticed yet.
-  await expect(guestCount).toHaveText(/^1\//, { timeout: 30_000 });
+  const heldSeat = guest.getByText('Reconnecting…', { exact: true });
+  // The split: the server holds the host's seat, and the host's page has not noticed yet.
+  await expect(heldSeat).toBeVisible({ timeout: 30_000 });
   await expect(hostCount).toHaveText(/^1\//);
 
   await expect(hostCount).toHaveText(/^2\//, { timeout: 45_000 });
+  await expect(heldSeat).toHaveCount(0);
   await expect(guestCount).toHaveText(/^2\//);
   expect(sockets.length, 'the host page opened no new lobby socket').toBeGreaterThan(1);
   expect(loads, 'the host page reloaded').toBe(0);
