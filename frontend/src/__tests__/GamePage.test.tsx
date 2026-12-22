@@ -35,6 +35,7 @@ import avatarReplies from '@/locales/en-avatar-replies.json';
 // Mocks
 // ---------------------------------------------------------------------------
 
+jest.mock('@/components/RewardResults', () => ({ __esModule: true, default: () => <div data-testid="reward-results" /> }));
 jest.mock('@/lib/en-ask-recordings.json', () => ({ 'gecko/5_h': [1] }));
 jest.mock('@/lib/audio', () => ({
   ...jest.requireActual('@/lib/audio'),
@@ -2691,12 +2692,11 @@ describe('GamePage — rematch vote UI and room_dissolved', () => {
     lastMockWsInstance = null;
   });
 
-  it('1. shows RematchVotePanel after game_over + rematch_vote_update', async () => {
+  it('1. shows RematchVotePanel above the rewards after game_over + rematch_vote_update', async () => {
     await setupCompletedGame();
 
-    await waitFor(() => {
-      expect(screen.getByTestId('rematch-vote-panel')).toBeTruthy();
-    });
+    const vote = await screen.findByTestId('rematch-vote-panel');
+    expect(vote.compareDocumentPosition(screen.getByTestId('reward-results'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('shows the duration and lets only the host start an approved rematch', async () => {
