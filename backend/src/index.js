@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const http = require('http');
 const { guardUpgradeSocket } = require('./ws/socketRoute');
+const { closeWithNotice } = require('./ws/closeWs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -196,7 +197,7 @@ if (require.main === module) {
   // the same port via the 'upgrade' event.
   const httpServer = http.createServer(app);
 
-  attachPlayerSockets(httpServer);
+  const { game, lobby } = attachPlayerSockets(httpServer);
 
   httpServer.listen(PORT, () => {
     console.log(`Literati backend listening on port ${PORT}`);
@@ -236,7 +237,7 @@ if (require.main === module) {
   // Prevent the sweep timer from keeping Node alive during shutdown.
   sweepTimer.unref();
 
-  // Graceful shutdown: stop the cleanup timer and close the HTTP server.
+  // Graceful shutdown: stop the cleanup timer, drop every player and let open requests and saves finish.
   const shutdown = () => {
     console.log('Shutting down...');
     stopCleanupTimer();
@@ -246,6 +247,15 @@ if (require.main === module) {
       console.log('Server closed.');
       process.exit(0);
     });
+    for (const sockets of [game, lobby]) {
+      sockets.close();
+      for (const ws of sockets.clients) {
+        // A close handler can abandon a game or move a host, and a restart must leave both as they were.
+        ws.removeAllListeners('close');
+        closeWithNotice(ws, 1012, 'Server restarting');
+        ws.terminate();
+      }
+    }
   };
 
   process.on('unhandledRejection', (reason) => {
