@@ -30,6 +30,7 @@ const {
 const { BOT_DIFFICULTIES, findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
 const { getGame } = require('../game/gameStore');
 const { getPendingRematch } = require('../game/pendingRematchStore');
+const { hasRematch } = require('../game/rematchStore');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const { roomClients, isLobbyFullFor, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
 const { requireAuth, extractBearerToken } = require('../middleware/auth');
@@ -114,6 +115,14 @@ router.post('/:code/abandon', requireAuth, async (req, res) => {
   }
 });
 
+/** A finished table waits for its rematch, unless only bots are left there. */
+function _hasRematchSeat(code, playerId, recoveryKey) {
+  const game = hasRematch(code) ? getGame(code) : null;
+  if (game?.status !== 'completed') return false;
+  const seat = findReturningSeat(game.players, playerId, recoveryKey);
+  return !!seat && game.players.some(player => player !== seat && !player.isBot);
+}
+
 router.post('/return', requireAuth, async (req, res) => {
   const codes = req.body?.codes;
   if (!Array.isArray(codes) || codes.length > 20 || !codes.every(code => typeof code === 'string' && /^[A-Z0-9]{6}$/.test(code))) {
@@ -168,6 +177,8 @@ router.post('/return', requireAuth, async (req, res) => {
         }
       }
     }
+    const finished = candidates.find(code => _hasRematchSeat(code, playerId, recoveryKey));
+    if (finished) return res.json({ room: { code: finished, destination: 'game' }, hosting, ...otherLobby });
     return res.json({ room: hostedLobby ? { code: hostedLobby, destination: 'lobby' } : null, hosting });
   } catch {
     return res.status(500).json({ error: 'Could not check your room' });

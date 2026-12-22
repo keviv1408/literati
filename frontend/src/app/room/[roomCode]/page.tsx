@@ -399,7 +399,8 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
       try {
         const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal, errors.record);
         if (signal.aborted || navigatingToGame.current) return true;
-        if (fetched.status === 'in_progress') {
+        // The results page of a finished game also holds the rematch vote.
+        if (fetched.status === 'in_progress' || (fetched.status === 'completed' && previousSeat)) {
           enterGame();
           return true;
         }
@@ -421,7 +422,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
       onRetry: () => { if (!cached) setLookup('retrying'); },
       onExhausted: () => { errors.finish(); if (!cached) setLookup('error'); },
     });
-  }, [roomCode, invalidCode, kickedOnEntry, isKicked, enterGame, lookupAttempt]);
+  }, [roomCode, invalidCode, kickedOnEntry, isKicked, previousSeat, enterGame, lookupAttempt]);
 
   useEffect(() => {
     if (stopCode === 4007) enterGame();
