@@ -198,7 +198,7 @@ export default function GameHeader({
       <dialog ref={rules} aria-labelledby="intro-title"
         className="m-auto max-h-dvh w-full max-w-lg overscroll-contain bg-transparent p-4 backdrop:bg-[#040e17b8]"
         onClose={() => { setRulesOpen(false); trigger.current?.focus(); }}>
-        {rulesOpen && <TutorialIntro onDone={() => rules.current?.close()} onExit={() => rules.current?.close()} />}
+        {rulesOpen && <TutorialIntro doneLabel={t('voice.keepPlaying')} onDone={() => rules.current?.close()} onExit={() => rules.current?.close()} />}
       </dialog>
       {voice.canJoin && voice.error && <p className="header-voice-error" role="alert">{voice.error}</p>}
       {clinched && (

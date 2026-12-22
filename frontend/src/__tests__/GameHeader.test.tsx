@@ -57,7 +57,11 @@ it('opens the rules from the game menu and gives the focus back on the way out',
   expect(screen.queryByRole('group', { name: 'Game controls' })).not.toBeInTheDocument();
   expect(within(rules).getByRole('heading')).toHaveFocus();
 
-  fireEvent.click(within(rules).getByRole('button', { name: 'Exit tutorial' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Lets Go!' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Raj' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Got it' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Understood!' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Keep playing' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByTestId('game-menu-toggle')).toHaveFocus();
 });

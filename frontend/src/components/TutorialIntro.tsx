@@ -33,7 +33,7 @@ function QuizFeedback({ id, correct, children }: { id: string; correct?: boolean
   );
 }
 
-export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; onExit: () => void }) {
+export default function TutorialIntro({ onDone, onExit, doneLabel }: { onDone: () => void; onExit: () => void; doneLabel?: string }) {
   const [slide, setSlide] = useState(0);
   const [seat, setSeat] = useState<string | null>(null);
   const [half, setHalf] = useState<HalfSuitId>('low_c');
@@ -125,7 +125,7 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
         <button type="button" className={styles.confirm} disabled={needsTeammate}
           aria-describedby={needsTeammate ? 'team-prompt' : undefined}
           onClick={() => slide === slides.length - 1 ? onDone() : setSlide(slide + 1)}>
-          {t(slides[slide].action)}
+          {(slide === slides.length - 1 && doneLabel) || t(slides[slide].action)}
         </button>
       </div>
     </section>
