@@ -362,6 +362,28 @@ describe('decideBotMove — declares when public information uniquely identifies
 // decideBotMove — ask when knowledge is available
 // ---------------------------------------------------------------------------
 
+describe('decideBotMove — certain claims come before guesses', () => {
+  const lowClubs = ['1_c', '2_c', '3_c', '4_c', '5_c', '6_c'];
+  const highHearts = ['8_h', '9_h', '10_h', '11_h', '12_h', '13_h'];
+
+  it('claims the suit it holds outright before an earlier suit it can only guess', () => {
+    const gs = buildBotTestGame(new Map([
+      ['p1', new Set([...lowClubs.slice(0, 2), ...highHearts])],
+      ['p2', new Set(lowClubs.slice(2, 4))],
+      ['p3', new Set(lowClubs.slice(4))],
+      ['p4', new Set(['1_s'])], ['p5', new Set(['2_s'])], ['p6', new Set(['3_s'])],
+    ]));
+    // Opponents are known not to hold the clubs, so the team owns them but the split is unknown.
+    for (const opponent of ['p4', 'p5', 'p6']) {
+      gs.botKnowledge.set(opponent, new Map(lowClubs.map(card => [card, false])));
+    }
+    expect(decideBotMove(gs, 'p1', 'medium')).toMatchObject({ action: 'declare', halfSuitId: 'high_h' });
+    gs.declaredSuits.set('high_h', { teamId: 1, declaredBy: 'p1' });
+    for (const card of highHearts) gs.hands.get('p1').delete(card);
+    expect(decideBotMove(gs, 'p1', 'medium')).toMatchObject({ action: 'declare', halfSuitId: 'low_c' });
+  });
+});
+
 describe('decideBotMove — asks for a known card', () => {
   it('returns { action: "ask" } when opponent is known to have a card the bot needs', () => {
     const gs = buildBotTestGame();
