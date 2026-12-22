@@ -91,7 +91,7 @@ function detectEmptySeats(playerCount, occupiedSeats) {
  * seatIndex: number, // empty slot index
  * playerId: string, // "bot_<timestamp>_<seatIndex>"
  * displayName: string, // Memorable bot display name
- * avatarId: null,
+ * avatarId: string, // common avatar no other seat uses
  * teamId: 1|2, // parity of seatIndex
  * isBot: true,
  * isGuest: false,
