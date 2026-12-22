@@ -751,7 +751,13 @@
       "them": "Them",
       "home": "Home",
       "gameControls": "Game controls",
-      "botSpeed": "Bot speed"
+      "botSpeed": "Bot speed",
+      "clinchedUs": "Your team has won. {{count}} sets left to play.",
+      "clinchedUs_one": "Your team has won. {{count}} set left to play.",
+      "clinchedUs_other": "Your team has won. {{count}} sets left to play.",
+      "clinchedThem": "The other team has won. {{count}} sets left to play.",
+      "clinchedThem_one": "The other team has won. {{count}} set left to play.",
+      "clinchedThem_other": "The other team has won. {{count}} sets left to play."
     },
     "GamePlayerSeat": {
       "waiting": "Waiting…",
@@ -871,7 +877,8 @@
       },
       "label": "{{name}}{{bot}}{{statuses}}",
       "botSuffix": " (bot)",
-      "statusSuffix": ", {{statuses}}"
+      "statusSuffix": ", {{statuses}}",
+      "turn": "Turn"
     },
     "botTakeover": "{{name}}'s turn timed out — bot is playing their move…",
     "playerTurn": "{{name}}’s turn",
@@ -1005,7 +1012,10 @@
     "suitCount_other": "{{suit}} — {{count}} cards",
     "label": "{{rank}} of {{suit}}",
     "selectedLabel": "{{rank}} of {{suit}} (selected)",
-    "compactHalfSuit": "{{tier}} <suit>{{symbol}}</suit>"
+    "compactHalfSuit": "{{tier}} <suit>{{symbol}}</suit>",
+    "moreHalfSuits": "Show {{count}} more half-suits",
+    "moreHalfSuits_one": "Show {{count}} more half-suit",
+    "moreHalfSuits_other": "Show {{count}} more half-suits"
   },
   "declarations": {
     "tapOutsideToCancel": "Tap outside to cancel.",
@@ -1188,7 +1198,6 @@
     "baseCard": "A base card is a card you hold in the same half-suit. You hold no High Diamonds, so you can’t ask for 10♦.",
     "correct": "Correct.",
     "incorrect": "Incorrect.",
-    "winFive": "Win five of the eight half-suits to win the game.",
     "teammateFeedback": "You, Raj and Ana collect half-suits as a team. You can’t ask your teammates for cards.",
     "low": "Low",
     "high": "High",
@@ -1210,7 +1219,8 @@
     "introduction": "Ask opponents for missing cards. When your team holds <strong>A–6</strong> or <strong>8–K</strong> of one suit, name who holds each card to score.",
     "opponentFeedback": "{{player}} is an opponent. Ask opponents for cards you don’t hold to help your team complete a half-suit.",
     "askFor": "Ask for {{card}}",
-    "compactHalfSuit": "<tier/><suit/>"
+    "compactHalfSuit": "<tier/><suit/>",
+    "goalDetail": "All eight half-suits are played. The team with the most wins, and High Diamonds breaks a 4–4 tie."
   },
   "rematch": {
     "timeout": "Vote timed out",

@@ -19,7 +19,7 @@ Literati is an online, real-time version of the classic Literature card game. It
   - Low half: A-6
   - High half: 8-K
 - Objective: collect all 6 cards of a half-suit across your team and declare it
-- Win condition: first team to 5 declared half-suits out of 8
+- Win condition: all 8 half-suits are played, and the team that wins the most takes the game. If each team wins 4, the team that won High Diamonds takes it
 
 ## Tech Stack
 

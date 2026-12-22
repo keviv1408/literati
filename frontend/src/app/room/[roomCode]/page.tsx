@@ -648,7 +648,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
               aria-describedby={joinError ? 'join-name-error' : undefined}
               placeholder={t('lobby.eGAda')}
               className="
-                px-3 py-2.5 rounded-xl bg-felt-inset text-paper
+                px-3 py-2.5 rounded-xl bg-felt-inset text-base text-paper
                 border border-sage
                 focus:outline-none focus:ring-2 focus:ring-sage
               "

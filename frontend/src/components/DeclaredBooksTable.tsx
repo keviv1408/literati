@@ -1,7 +1,9 @@
 'use client';
 import { t } from '@/lib/i18n';
 
+import type { CSSProperties } from 'react';
 import PlayingCard from '@/components/PlayingCard';
+import { WON_SET_GATHER_MS } from '@/lib/declarationSeatReveal';
 import tabletopStyles from './BrowserTabletop.module.css';
 import {
   halfSuitLabel,
@@ -12,6 +14,8 @@ import {
 interface DeclaredBooksTableProps {
   declaredSuits: DeclaredSuit[];
   playerCount: 6 | 8;
+  /** The set still on show in the declaration result, whose cards have yet to land here. */
+  arrivingId?: string;
 }
 
 function representativeCardForHalfSuit(halfSuitId: string): string {
@@ -31,9 +35,11 @@ function halfSuitPip(halfSuitId: string): { symbol: string; isRed: boolean; tier
 function BookZone({
   teamId,
   declaredSuits,
+  arrivingId,
 }: {
   teamId: 1 | 2;
   declaredSuits: DeclaredSuit[];
+  arrivingId?: string;
 }) {
   const teamBooks = declaredSuits.filter((declaredSuit) => declaredSuit.teamId === teamId);
   return (
@@ -57,6 +63,8 @@ function BookZone({
             <div
               key={declaredSuit.halfSuitId}
               className="relative"
+              data-arriving={declaredSuit.halfSuitId === arrivingId || undefined}
+              style={{ '--gather-at': `${WON_SET_GATHER_MS}ms` } as CSSProperties}
               title={halfSuitLabel(declaredSuit.halfSuitId)}
               data-testid={`table-book-${declaredSuit.halfSuitId}`}
             >
@@ -95,6 +103,7 @@ function BookZone({
 export default function DeclaredBooksTable({
   declaredSuits,
   playerCount,
+  arrivingId,
 }: DeclaredBooksTableProps) {
   return (
     <div
@@ -114,10 +123,12 @@ export default function DeclaredBooksTable({
       <BookZone
         teamId={2}
         declaredSuits={declaredSuits}
+        arrivingId={arrivingId}
       />
       <BookZone
         teamId={1}
         declaredSuits={declaredSuits}
+        arrivingId={arrivingId}
       />
     </div>
   );

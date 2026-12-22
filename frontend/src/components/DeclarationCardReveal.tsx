@@ -1,6 +1,7 @@
+import type { CSSProperties } from 'react';
 import PlayingCard from '@/components/PlayingCard';
 import Translate from '@/components/Translate';
-import { compareDeclaration } from '@/lib/declarationSeatReveal';
+import { compareDeclaration, WON_SET_GATHER_MS } from '@/lib/declarationSeatReveal';
 import { t } from '@/lib/i18n';
 import { cardLabel, halfSuitLabel, SUIT_SYMBOLS, type CardSuit, type DeclarationReveal, type GamePlayer } from '@/types/game';
 import type { CardRemovalVariant } from '@/types/room';
@@ -27,7 +28,7 @@ export default function DeclarationCardReveal({ reveal, players, variant, viewer
     : t('declarations.result.playerDeclared', { name: _name(reveal.declarerId) });
 
   return (
-    <section className="declaration-reveal" aria-label={t('declarations.DeclarationCardReveal.declaredCardsByActualHolder')}>
+    <section className="declaration-reveal" style={{ '--gather-at': `${WON_SET_GATHER_MS}ms` } as CSSProperties} aria-label={t('declarations.DeclarationCardReveal.declaredCardsByActualHolder')}>
       <header className="reveal-header" aria-live="polite">
         <h2>
           <span><span className="reveal-suit" aria-hidden="true">{SUIT_SYMBOLS[suit]}</span> {halfSuitLabel(reveal.halfSuitId)}</span>

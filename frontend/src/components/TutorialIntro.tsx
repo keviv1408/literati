@@ -71,7 +71,7 @@ export default function TutorialIntro({ onDone, onExit }: { onDone: () => void; 
           ))}
         </div>
         <QuizFeedback id="team-feedback" correct={player && player.teamId === 1}>
-          {!player ? t('tutorial.winFive')
+          {!player ? t('tutorial.goalDetail')
             : player.teamId === 1 ? t('tutorial.teammateFeedback')
             : t('tutorial.opponentFeedback', { player: player.name })}
         </QuizFeedback>

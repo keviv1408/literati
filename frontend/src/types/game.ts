@@ -40,7 +40,7 @@ export interface GamePlayer {
   isGuest: boolean;
   isCurrentTurn: boolean;
   /**
-   * true when this player's hand was emptied by a declaration
+   * true when this player has no cards left, after an ask or a declaration,
    * and they can no longer ask, be asked, or declare.
    */
   isEliminated?: boolean;
@@ -574,6 +574,9 @@ export function getCardHalfSuit(
   if (idx === -1) return null;
   return idx < 6 ? `low_${suit}` : `high_${suit}`;
 }
+
+/** Breaks a 4–4 tie. */
+export const TIEBREAKER_HALF_SUIT: HalfSuitId = 'high_d';
 
 export function allHalfSuitIds(): HalfSuitId[] {
   const ids: HalfSuitId[] = [];
