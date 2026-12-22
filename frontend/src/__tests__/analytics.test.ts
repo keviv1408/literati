@@ -8,6 +8,7 @@ import type { CaptureResult } from 'posthog-js';
 import {
   redactUrls,
   reportPendingSocketDrop,
+  startTracking,
   trackEvent,
   trackException,
   trackGameInit,
@@ -26,6 +27,7 @@ beforeEach(() => {
   localStorage.clear();
   jest.restoreAllMocks();
   process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test';
+  startTracking(posthog);
 });
 
 it('counts a game once, even when game_init arrives again after a reload', () => {
