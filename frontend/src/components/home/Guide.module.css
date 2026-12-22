@@ -65,16 +65,29 @@
 .actions form label { color: #ede9d9; }
 .actions form input { background: var(--color-felt-inset); border-color: var(--color-sage); color: #f5efdf; }
 .actions form input::placeholder { color: #aebfb7; }
-.play {
+.choices { display: grid; gap: .8rem; }
+/* In the app the first button has a second line and needs the full width. */
+.webHero .choices { grid-template-columns: 1fr 1fr; container-type: inline-size; }
+.play, .bots {
   display: flex; justify-content: space-between; align-items: center; text-align: left;
-  border-radius: .55rem; padding: .85rem 1.2rem; background: var(--color-copper); color: var(--color-felt);
-  box-shadow: 0 4px 14px #0b211c55; font-size: 1.1rem; font-weight: 700; cursor: pointer;
+  border-radius: .55rem; padding: .85rem 1.2rem; font-size: 1.1rem; font-weight: 700; cursor: pointer;
 }
+.play { background: var(--color-copper); color: var(--color-felt); box-shadow: 0 4px 14px #0b211c55; }
+/* Two lines fit in the height of one, so the page does not jump while the game starts. */
+.bots {
+  justify-content: center; min-height: 3.5rem; padding: .35rem .6rem; border: 1px solid var(--color-sage);
+  color: var(--color-paper); line-height: 1.15; text-align: center;
+}
+.bots:enabled:hover { background: var(--color-felt-hover); }
 .play::after { content: '→'; font-size: 1.65rem; font-weight: 400; }
-.play:hover { background: var(--color-copper-hover); }
-.play:disabled { opacity: .7; }
+.play:enabled:hover { background: var(--color-copper-hover); }
+.play:disabled, .bots:disabled { opacity: .7; cursor: wait; }
 .webHero .play { min-height: 3.5rem; box-shadow: 0 1px 2px #071a1733, 0 4px 12px #071a174d; }
 .webHero .play::after { content: '→' / ''; }
+@container (max-width: 26rem) {
+  .webHero .play { justify-content: center; padding-inline: .6rem; }
+  .webHero .play::after { display: none; }
+}
 .webHero .actions form { padding: .75rem; border-radius: 1.25rem; }
 .webHero .actions form :is(input, button) { min-height: 2.75rem; }
 .read { display: inline-flex; align-items: center; min-height: 2.75rem; gap: .7rem; font-size: .84rem; color: #ece8d8; }
@@ -144,7 +157,7 @@
 .footer button:hover { background: var(--color-copper-hover); }
 .footer button:disabled { opacity: .65; cursor: wait; }
 .footer small { display: block; margin-top: .65rem; color: var(--color-paper-muted); }
-.footer [role='alert'] { margin-top: .6rem; color: #ffcfb8; }
+.footer small + p { margin-top: .6rem; color: #ffcfb8; }
 
 .policyLinks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
 .policyLinks a { padding: .5rem 0; border: 0; font-size: .9rem; font-weight: 400; text-decoration: underline; text-underline-offset: .2em; }

@@ -59,9 +59,11 @@ export default function Home() {
   const checking = Boolean(identity && (!current || current.status === 'checking'));
   const checkFailed = current?.status === 'failed';
   const hostedLobby = current?.hostedLobby;
+  const botsDisabled = !mounted || accountLoading || startingBots || checking;
 
   useEffect(() => {
-    if (!identity || !displayName) return;
+    // The room that is being made would show up as one to return to.
+    if (!identity || !displayName || startingBots) return;
     let cancelLookup: (() => void) | null = null;
     let hasResult = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -141,7 +143,7 @@ export default function Home() {
       window.removeEventListener('focus', refreshWhenVisible);
       document.removeEventListener('visibilitychange', restartWhenVisible);
     };
-  }, [identity, displayName, attempt, account?.access_token]);
+  }, [identity, displayName, attempt, account?.access_token, startingBots]);
 
   // Ping the backend on landing so a spun-down Render instance starts waking
   // before the first real request, and tell the player if it is slow.
@@ -193,7 +195,6 @@ export default function Home() {
     } catch (error) {
       setBotError(() => playerError(error, 'home.botStartFailed'));
       setStartingBots(false);
-      setAttempt(value => value + 1);
     }
   }
 
@@ -279,18 +280,24 @@ export default function Home() {
           {/* Action buttons */}
           <div className={styles.actions}>
             {!isCreateRoomOpen && roomActions}
-            {!current?.hosting && <button
-              disabled={accountLoading}
-              onClick={_createPrivateRoom}
-              className={styles.play}
-            >
-              <span className="flex flex-col items-start leading-tight">
-                <span>{t('home.playNow')}</span>
-                {!isPublicHome && <span className="text-xs font-medium mt-1">
-                  {t('home.playWithFriendsOrBotsInA')}
-                </span>}
-              </span>
-            </button>}
+            {!current?.hosting && <div className={styles.choices}>
+              <button
+                disabled={accountLoading || startingBots}
+                onClick={_createPrivateRoom}
+                className={styles.play}
+              >
+                <span className="flex flex-col items-start leading-tight">
+                  <span>{t('home.playNow')}</span>
+                  {!isPublicHome && <span className="text-xs font-medium mt-1">
+                    {t('home.playWithFriendsOrBotsInA')}
+                  </span>}
+                </span>
+              </button>
+              <button type="button" disabled={botsDisabled} onClick={_playWithBots} className={styles.bots}>
+                {t(startingBots ? 'home.startingYourGame' : 'home.playWithBots')}
+              </button>
+            </div>}
+            {botError && <p role="alert" className="text-sm text-rose-200">{botError}</p>}
             <form
               onSubmit={_joinPrivateRoom}
               className="rounded-xl border border-emerald-800/70 bg-emerald-950/40 p-3 text-left sm:p-4"
@@ -312,10 +319,10 @@ export default function Home() {
                   spellCheck={false}
                   aria-invalid={invalidRoomInput}
                   aria-describedby={invalidRoomInput ? 'room-join-error' : undefined}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-emerald-300"
+                  className="w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-white placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-emerald-300"
                 />
                 <button
-                  disabled={accountLoading || checking || checkFailed}
+                  disabled={accountLoading || startingBots || checking || checkFailed}
                   type="submit"
                   className="shrink-0 rounded-lg border border-sage bg-transparent px-3 py-2.5 text-sm font-semibold text-paper hover:bg-felt-hover"
                 >
@@ -352,7 +359,7 @@ export default function Home() {
       <TableGuide
         onPlay={_playWithBots}
         playLabel={startingBots ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('home.startingYourGame')}</span> : current?.hosting ? t('home.returnToYourRoom') : t('home.playWithBots')}
-        playDisabled={!mounted || accountLoading || startingBots || checking}
+        playDisabled={botsDisabled}
         playError={botError ?? ''}
       />
 
