@@ -1,6 +1,6 @@
 # Back up and recover Literati
 
-**Back up Literati** takes one encrypted snapshot at 03:17 UTC daily (12:17 JST). Each snapshot contains the database and the bytes of every current Storage object. Daily keys cover the last seven UTC dates. A separate key protects the first snapshot for a migration until the owner marks that release verified.
+**Back up Literati** takes one encrypted snapshot a day. It starts at 00:17 UTC (09:17 JST) and again at 03:17 UTC. The second run only checks that day's copy, or makes it if the first run failed. Each snapshot contains the database and the bytes of every current Storage object. Daily keys cover the last seven UTC dates. A separate key protects the first snapshot for a migration until the owner marks that release verified.
 
 ## Owner setup
 

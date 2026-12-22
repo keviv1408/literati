@@ -78,20 +78,26 @@ async function _rewards(sql, api, accountId) {
   const { rows: [stats] } = await sql.query(`
     select s.user_id, s.games_played, s.games_completed, s.wins, s.losses,
            s.declarations_correct, s.declarations_incorrect, s.declarations_attempted,
-           p.deck_id, p.avatar_id,
-           (select count(*)::int from public.reward_finishes f
-            where f.credited_account = s.user_id and f.receipt is not null) as claimed
+           p.deck_id, p.avatar_id
     from public.user_stats s join public.user_profiles p on p.id = s.user_id
     where s.user_id = $1
   `, [accountId]);
   assert.ok(stats);
-  const { user_id, deck_id, avatar_id, claimed, ...counters } = stats;
+  const { user_id, deck_id, avatar_id, ...counters } = stats;
   const result = await api.from('user_stats').select(Object.keys(counters).join(',')).eq('user_id', user_id).single();
   if (result.error) throw result.error;
   assert.deepEqual(result.data, counters);
   assert.ok(counters.games_completed <= counters.games_played);
   assert.ok(counters.wins + counters.losses <= counters.games_completed);
-  const total = counters.games_completed + claimed;
+  const { rows: [schema] } = await sql.query("select to_regclass('public.reward_baselines') is not null as baselines");
+  // A snapshot from before 2026-12-19 has no baselines. Its total is the finished games plus the claimed guest games.
+  const { rows: [{ total }] } = await sql.query(schema.baselines ? `
+    select (coalesce((select games from public.reward_baselines where account_id = $1), 0)
+      + (select count(*) from public.reward_finishes where credited_account = $1))::int as total
+  ` : `
+    select ((select games_completed from public.user_stats where user_id = $1)
+      + (select count(*) from public.reward_finishes where credited_account = $1 and receipt is not null))::int as total
+  `, [user_id]);
   const { rows: unlocked } = await sql.query(`
     select c.id, r.reward_id is null as unseen from public.reward_catalog c
     left join public.reward_reveals r on r.reward_id = c.id and r.account_id = $1
