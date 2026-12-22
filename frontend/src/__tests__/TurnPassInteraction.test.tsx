@@ -448,7 +448,7 @@ describe('TurnPassInteraction — seat click dispatches choose_next_turn', () =>
 // ---------------------------------------------------------------------------
 
 describe('TurnPassInteraction — pending ack state (post-click, pre-server-ack)', () => {
-  it('shows the pending handoff status after clicking a highlighted seat', async () => {
+  it('shows the pending handoff status after clicking a teammate', async () => {
     await setupActiveGame();
     await waitFor(() => expect(screen.getByTestId('toggle-ask')).toBeTruthy());
 
@@ -459,7 +459,7 @@ describe('TurnPassInteraction — pending ack state (post-click, pre-server-ack)
       expect(rings.length).toBeGreaterThan(0);
     });
 
-    const clickableSeats = document.querySelectorAll('[data-highlighted="true"][role="button"]');
+    const clickableSeats = document.querySelectorAll(`[data-highlighted="true"][role="button"]:not([data-player-id="${MY_PLAYER_ID}"])`);
     act(() => (clickableSeats[0] as HTMLElement).click());
 
     await waitFor(() => {
@@ -488,7 +488,7 @@ describe('TurnPassInteraction — pending ack state (post-click, pre-server-ack)
     });
   });
 
-  it('turn-pass action prompt shows "Passing the turn…" text after click', async () => {
+  it('turn-pass action prompt shows "Passing the turn…" after a click on a teammate', async () => {
     await setupActiveGame();
     await waitFor(() => expect(screen.getByTestId('toggle-ask')).toBeTruthy());
 
@@ -499,7 +499,7 @@ describe('TurnPassInteraction — pending ack state (post-click, pre-server-ack)
       expect(rings.length).toBeGreaterThan(0);
     });
 
-    const clickableSeats = document.querySelectorAll('[data-highlighted="true"][role="button"]');
+    const clickableSeats = document.querySelectorAll(`[data-highlighted="true"][role="button"]:not([data-player-id="${MY_PLAYER_ID}"])`);
     act(() => (clickableSeats[0] as HTMLElement).click());
 
     await waitFor(() => {

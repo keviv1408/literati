@@ -97,7 +97,9 @@ interface PendingAskBatch {
 /** The closing tray takes the focus with it, so the half-suit that opened it gets the focus back. */
 function _closeTrayWithKeyboard(reset: () => void, halfSuitId: HalfSuitId | null) {
   flushSync(reset);
-  document.querySelector<HTMLElement>(`[data-half-suit="${halfSuitId}"]`)?.focus();
+  // A half-suit held whole can only be declared, so back in Ask its button is off.
+  (document.querySelector<HTMLElement>(`[data-half-suit="${halfSuitId}"]:enabled`)
+    ?? document.querySelector<HTMLElement>('[data-testid="toggle-declare"]'))?.focus();
 }
 
 function _askPartial(halfSuitId: HalfSuitId, cardIds: CardId[]): PartialSelectionPayload {
@@ -631,6 +633,8 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
 
   // The result covers seats that the next move needs, so it can be put away before its time is up.
   const [closedReveal, setClosedReveal] = useState<typeof declarationReveal>(null);
+  const openReveal = declarationReveal === closedReveal ? null : declarationReveal;
+  const revealTappedAt = useRef(-Infinity);
   const closeReveal = useCallback(() => setClosedReveal(declarationReveal), [declarationReveal]);
 
   const handleAskHalfSuitSelect = useCallback((halfSuitId: HalfSuitId) => {
@@ -761,8 +765,12 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
 
   // Only the current turn player (typically the declarant) can click a seat.
   // Other clients see the highlight as read-only visual feedback.
+  const [chosenNextId, setChosenNextId] = useState<string | null>(null);
   const handleChooseNextTurnSeat = useCallback(
     (chosenPlayerId: string) => {
+      // The second tap of a double tap on the result lands on the seat behind it.
+      if (performance.now() - revealTappedAt.current < 400) return;
+      setChosenNextId(chosenPlayerId);
       sendChooseNextTurn(chosenPlayerId);
     },
     [sendChooseNextTurn],
@@ -910,7 +918,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   ) : null;
 
   const gameFinished = Boolean(finalGameOver || room.status === 'completed');
-  if (gameFinished && !declarationReveal) {
+  if (gameFinished && !openReveal) {
     // Show a brief "Rematch starting…" overlay while redirect is in flight
     if (rematchStarted) {
       return (
@@ -1106,7 +1114,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
         </div>
       )}
 
-      <LastMoveDisplay message={currentLastMoveMessage} players={players} concealed={!!declarationReveal} />
+      <LastMoveDisplay message={currentLastMoveMessage} players={players} concealed={!!openReveal} />
 
       {declareProgress && declareProgress.declarerId !== myPlayerId && (
         <div className="relative z-10 px-4 py-2 border-b border-amber-800/40">
@@ -1142,8 +1150,9 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
           <>
           <main className="relative z-10 flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 sm:py-3 lg:px-5 xl:px-6">
             <div className="game-table-space h-full w-full">
-              {declarationReveal && declarationReveal !== closedReveal && (
-                <DeclarationCardReveal key={`result-${declarationReveal.halfSuitId}`} reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} onClose={closeReveal} />
+              {openReveal && (
+                <DeclarationCardReveal key={`result-${openReveal.halfSuitId}`} reveal={openReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId}
+                  onClose={() => { revealTappedAt.current = performance.now(); closeReveal(); }} />
               )}
               <CircularGameTable
                 storyPortraits
@@ -1218,6 +1227,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
                       canGoAgain={!!highlightedPlayerIds?.has(myPlayer.playerId)}
                       chooserName={currentTurnPlayer?.displayName ?? null}
                       pending={pendingTurnPassAck}
+                      goingAgain={chosenNextId === myPlayer.playerId}
                     />
                   ) : (
                     <span className="text-sm font-medium text-slate-200" role="status" data-testid={

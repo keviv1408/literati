@@ -5,6 +5,7 @@ interface DeclarationTurnPassPromptProps {
   canGoAgain: boolean;
   chooserName: string | null;
   pending: boolean;
+  goingAgain?: boolean;
 }
 
 export default function DeclarationTurnPassPrompt({
@@ -12,11 +13,12 @@ export default function DeclarationTurnPassPrompt({
   canGoAgain,
   chooserName,
   pending,
+  goingAgain,
 }: DeclarationTurnPassPromptProps) {
   let message = t('declarations.choosingNext', { name: chooserName ?? t('game.labels.someone') });
   if (isMyTurn) {
     message = canGoAgain ? t('game.labels.goAgainOrPass') : t('game.labels.tapAHighlightedTeammateToPlayNext');
-    if (pending) message = t('game.labels.passingTheTurn');
+    if (pending) message = t(goingAgain ? 'game.labels.yourTurn' : 'game.labels.passingTheTurn');
   }
   return (
     <span
