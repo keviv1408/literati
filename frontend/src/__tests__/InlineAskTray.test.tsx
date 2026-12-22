@@ -47,6 +47,15 @@ describe('InlineAskTray', () => {
     expect(onToggleCard).toHaveBeenCalledWith('1_h');
   });
 
+  it('ignores taps while an ask is on its way', () => {
+    const { props } = renderTray({ isLoading: true });
+    for (const card of screen.getAllByRole('button')) {
+      expect(card).toBeDisabled();
+      fireEvent.click(card);
+    }
+    expect(props.onToggleCard).not.toHaveBeenCalled();
+  });
+
   it('keeps both selected cards marked in the tray', () => {
     renderTray({ selectedCardIds: ['1_h', '2_h'] });
     expect(screen.getByTestId('inline-ask-card-1_h')).toHaveAttribute('aria-pressed', 'true');
