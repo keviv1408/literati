@@ -160,7 +160,9 @@ const {
   getTeamPlayers,
   getCardCount,
   getHand,
+  isHalfSuitDeclared,
 } = require('./gameState');
+const { buildHalfSuitMap } = require('./halfSuits');
 const {
   validateAsk,
   applyAsk,
@@ -1478,6 +1480,12 @@ function _acceptsDraft(gs, playerId, moveCount) {
     (moveCount === undefined || moveCount === gs.moveHistory.length);
 }
 
+function _canPlayHalfSuit(gs, playerId, halfSuitId) {
+  const cards = buildHalfSuitMap(gs.variant).get(halfSuitId);
+  const hand = getHand(gs, playerId);
+  return !!cards && !isHalfSuitDeclared(gs, halfSuitId) && cards.some(card => hand.has(card));
+}
+
 // Other seats learn only whether a declaration is in progress, never the draft itself.
 function _replaceDraft(roomCode, playerId, draft) {
   const wasDeclaring = getPartialSelection(roomCode, playerId)?.flow === 'declare';
@@ -1506,8 +1514,10 @@ function _replaceDraft(roomCode, playerId, draft) {
  * @param {number} [moveCount]
  */
 function handleDeclareSelecting(roomCode, playerId, halfSuitId, moveCount) {
-  if (!_acceptsDraft(getGame(roomCode), playerId, moveCount)) return;
+  const gs = getGame(roomCode);
+  if (!_acceptsDraft(gs, playerId, moveCount)) return;
   if (typeof halfSuitId === 'string' && halfSuitId.length > 0) {
+    if (!_canPlayHalfSuit(gs, playerId, halfSuitId)) return;
     _replaceDraft(roomCode, playerId, { flow: 'declare', halfSuitId });
     startDeclarationPhaseTimer(roomCode, playerId);
   } else if (getPartialSelection(roomCode, playerId)?.flow === 'declare') {
@@ -1654,7 +1664,7 @@ function handlePartialSelection(roomCode, playerId, flow, halfSuitId, cardId, as
     return;
   }
   if (flow !== 'ask' && flow !== 'declare') return; // ignore unknown flows
-  if (!halfSuitId) return; // half-suit is the minimum required context
+  if (!_canPlayHalfSuit(gs, playerId, halfSuitId)) return;
 
   const partial = { flow, halfSuitId };
   if (flow === 'ask' && typeof cardId === 'string') {
@@ -3504,7 +3514,8 @@ function attachGameSocketServer(httpServer) {
 
         case 'declare_suit': {
           const { halfSuitId, assignment } = msg;
-          if (!halfSuitId || !assignment || typeof assignment !== 'object') {
+          if (!halfSuitId || typeof halfSuitId !== 'string' || !assignment || typeof assignment !== 'object' ||
+              !Object.values(assignment).every(id => typeof id === 'string')) {
             sendJson(ws, { type: 'error', message: 'halfSuitId and assignment are required', code: 'MISSING_FIELDS' });
             return;
           }

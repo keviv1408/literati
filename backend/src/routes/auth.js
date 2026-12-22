@@ -23,6 +23,7 @@ const {
   MAX_RECOVERY_KEY_LENGTH,
   SESSION_TTL_MS,
 } = require('../sessions/guestSessionStore');
+const { isPlainText } = require('../sessions/plainText');
 
 const { loadPlayerProfile, requireAuth, extractBearerToken } = require('../middleware/auth');
 
@@ -102,6 +103,8 @@ router.post('/guest', guestCreateLimiter, (req, res) => {
       errors.push(
         `displayName must be at most ${MAX_DISPLAY_NAME_LENGTH} characters`
       );
+    } else if (!isPlainText(trimmed)) {
+      errors.push('displayName must be plain text');
     }
   }
 
@@ -121,6 +124,8 @@ router.post('/guest', guestCreateLimiter, (req, res) => {
       errors.push(`recoveryKey must be at least ${MIN_RECOVERY_KEY_LENGTH} characters`);
     } else if (recoveryKey.trim().length > MAX_RECOVERY_KEY_LENGTH) {
       errors.push(`recoveryKey must be at most ${MAX_RECOVERY_KEY_LENGTH} characters`);
+    } else if (!isPlainText(recoveryKey.trim())) {
+      errors.push('recoveryKey must be plain text');
     }
   }
 

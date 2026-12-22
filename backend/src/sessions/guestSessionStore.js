@@ -24,6 +24,7 @@
 
 const crypto = require('crypto');
 const { v4: uuidv4, v5: uuidv5 } = require('uuid');
+const { isPlainText } = require('./plainText');
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -96,6 +97,7 @@ function createGuestSession(displayName, avatarId, recoveryKey = null) {
       `displayName must be between ${MIN_DISPLAY_NAME_LENGTH} and ${MAX_DISPLAY_NAME_LENGTH} characters`
     );
   }
+  if (!isPlainText(trimmedName)) throw new Error('displayName must be plain text');
 
   // --- validate / normalise avatarId ---
   const resolvedAvatar =
@@ -119,6 +121,7 @@ function createGuestSession(displayName, avatarId, recoveryKey = null) {
   ) {
     throw new Error(`recoveryKey must be at most ${MAX_RECOVERY_KEY_LENGTH} characters`);
   }
+  if (!isPlainText(resolvedRecoveryKey)) throw new Error('recoveryKey must be plain text');
 
   const now = Date.now();
   const session = {

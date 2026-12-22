@@ -522,6 +522,23 @@ describe('declare_selecting — private suit selection ', () => {
     }
   });
 
+  it('answers a declaration whose fields are not text and leaves the table alone', async () => {
+    const { ws: declarer } = await waitForInit(`token=${p1Token}`, 'game_init');
+    const { ws: opponent } = await waitForInit(`token=${p2Token}`, 'game_init');
+    const closed = [];
+    for (const ws of [declarer, opponent]) ws.on('close', code => closed.push(code));
+    const assignment = { '1_s': p1Id, '2_s': p1Id, '3_s': p1Id, '4_s': 'bot-1', '5_s': 'bot-1', '6_s': 'bot-3' };
+    for (const broken of [{ halfSuitId: 'low_s', assignment: { ...assignment, '6_s': 7 } }, { halfSuitId: 7, assignment }]) {
+      const answer = waitForMessage(declarer, msg => msg.type === 'error');
+      declarer.send(JSON.stringify({ type: 'declare_suit', ...broken }));
+      expect((await answer).code).toBe('MISSING_FIELDS');
+    }
+    expect(gs.moveHistory).toEqual([]);
+    expect(closed).toEqual([]);
+    declarer.close();
+    opponent.close();
+  });
+
   it('restores only the declarer notice when another seat reconnects mid-draft', async () => {
     gameSocketServer.handleDeclareSelecting(ROOM_CODE, p1Id, 'low_s');
     const { ws, initMsg } = await waitForInit(`token=${p2Token}&updates=delta-v1`, 'declaration_activity');
