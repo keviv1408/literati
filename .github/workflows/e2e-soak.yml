@@ -68,7 +68,7 @@ jobs:
         working-directory: backend
       - run: npm run soak:unit
         working-directory: e2e
-      - name: Check Home to lobby in Chrome
+      - name: Check Home to lobby and languages in Chrome
         working-directory: e2e
         env:
           NODE_ENV: development
@@ -83,7 +83,7 @@ jobs:
           backend_pid=$!
           trap 'kill "$backend_pid" "$standin_pid" 2>/dev/null || true; wait' EXIT
           curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://localhost:3012/health/db
-          npm test -- tests/home-to-lobby.spec.ts
+          npm test -- tests/home-to-lobby.spec.ts tests/localization.spec.ts
       - run: npm run soak:short
         working-directory: e2e
         # Stops the soak before the job timeout does, because a cancelled job skips the upload.

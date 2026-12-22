@@ -193,7 +193,7 @@ for (const { locale, label, catalog, guestName } of additionalLanguages) {
 
     await page.reload();
     await expect(page.getByRole('textbox', { name: catalog.home.joinByCode, exact: true })).toBeVisible();
-    await expect(page).toHaveTitle(catalog.app.title);
+    await expect(page).toHaveTitle(catalog.home.pageTitle);
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', `/manifest.${locale}.json`);
     const manifest = await (await page.request.get(`/manifest.${locale}.json`)).json();
     expect(manifest).toMatchObject({
@@ -203,6 +203,7 @@ for (const { locale, label, catalog, guestName } of additionalLanguages) {
     });
 
     await page.goto('/tutorial');
+    await expect(page).toHaveTitle(catalog.app.title);
     const tutorial = page.getByRole('dialog');
     await tutorial.getByRole('button', { name: catalog.tutorial.letsGo, exact: true }).click();
     await expect(tutorial.getByRole('heading', { name: catalog.tutorial.teamTitle, exact: true })).toBeVisible();
