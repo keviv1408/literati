@@ -33,23 +33,33 @@ jest.mock('../db/supabase', () => ({ getSupabaseClient: () => ({ rpc: async () =
 
 const {
   handleChooseNextTurn,
-  broadcastStateUpdate,
+  startPostDeclarationTimer,
+  cancelPostDeclarationTimer,
+  cancelBotTimer,
   cancelTurnTimer,
-  scheduleBotTurnIfNeeded,
+  recoverGame,
   scheduleTurnTimerIfNeeded,
+  _clearAllReconnectWindows,
+  _clearAllSeatHolds,
+  _postDeclarationTimers,
+  _startReconnectWindow,
+  _turnTimers,
+  POST_DECLARATION_TURN_SELECTION_MS,
 } = require('../game/gameSocketServer');
 
+const { buildPersistedSnapshot } = require('../game/gameState');
 const {
   setGame,
   getGame,
-  getRoomConnections,
+  registerConnection,
+  _clearAll,
 } = require('../game/gameStore');
 
 // ---------------------------------------------------------------------------
 // Helper: build a minimal 6-player game state
 // ---------------------------------------------------------------------------
 
-function buildGame({ currentTurnPlayerId = 'p1', roomCode = 'ROOM28B' } = {}) {
+function buildGame({ currentTurnPlayerId = 'p1', roomCode = 'ROOM28B', choiceOpen = true } = {}) {
   const players = [
     { playerId: 'p1', displayName: 'P1', teamId: 1, seatIndex: 0, isBot: false, isGuest: false },
     { playerId: 'p2', displayName: 'P2', teamId: 1, seatIndex: 2, isBot: false, isGuest: false },
@@ -88,6 +98,11 @@ function buildGame({ currentTurnPlayerId = 'p1', roomCode = 'ROOM28B' } = {}) {
 
   startGameJournal(gs, gs.roomId);
   setGame(roomCode, gs);
+  if (choiceOpen) {
+    const { teamId } = players.find(player => player.playerId === currentTurnPlayerId);
+    const eligible = players.filter(player => player.teamId === teamId).map(player => player.playerId);
+    startPostDeclarationTimer(roomCode, currentTurnPlayerId, eligible);
+  }
   return gs;
 }
 
@@ -119,6 +134,8 @@ describe('handleChooseNextTurn — ', () => {
 
   afterEach(() => {
     // Clean up game state after each test
+    cancelPostDeclarationTimer(ROOM);
+    cancelTurnTimer(ROOM);
     setGame(ROOM, null);
   });
 
@@ -298,5 +315,133 @@ describe('handleChooseNextTurn — ', () => {
 
     expect(gs.currentTurnPlayerId).toBe('p2');
     expect(ws._messages).toHaveLength(0);
+  });
+});
+
+describe('handleChooseNextTurn and the choice window', () => {
+  const ROOM = 'WINDOW';
+  let p1;
+  let p3;
+
+  function _seat(options) {
+    const gs = buildGame({ roomCode: ROOM, ...options });
+    p1 = mockWs();
+    p3 = mockWs();
+    registerConnection(ROOM, 'p1', p1);
+    registerConnection(ROOM, 'p3', p3);
+    return gs;
+  }
+
+  function _selections(ws) {
+    return ws._messages.filter(message => message.type === 'post_declaration_turn_selected');
+  }
+
+  async function _expectRefused(gs, chosenPlayerId) {
+    const clock = _turnTimers.get(ROOM);
+    expect(clock).toMatchObject({ playerId: 'p1' });
+    p1._messages.length = 0;
+    p3._messages.length = 0;
+    await jest.advanceTimersByTimeAsync(500);
+    await handleChooseNextTurn(ROOM, 'p1', chosenPlayerId, p1);
+    expect(gs.currentTurnPlayerId).toBe('p1');
+    expect(_turnTimers.get(ROOM)).toBe(clock);
+    expect(p1._messages).toEqual([expect.objectContaining({ type: 'post_declaration_turn_selected', selectedPlayerId: 'p1' })]);
+    expect(p3._messages).toEqual([]);
+  }
+
+  beforeEach(() => jest.useFakeTimers());
+
+  afterEach(() => {
+    cancelPostDeclarationTimer(ROOM);
+    cancelTurnTimer(ROOM);
+    cancelBotTimer(ROOM);
+    _clearAllReconnectWindows();
+    _clearAllSeatHolds();
+    _clearAll();
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
+
+  test.each(['p1', 'p2'])('an ordinary turn cannot go to %s', async chosen => {
+    const gs = _seat({ choiceOpen: false });
+    scheduleTurnTimerIfNeeded(gs);
+    await _expectRefused(gs, chosen);
+  });
+
+  test.each(['p1', 'p2'])('a choice of %s after the window expired is refused', async chosen => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    const gs = _seat();
+    await jest.advanceTimersByTimeAsync(POST_DECLARATION_TURN_SELECTION_MS);
+    expect(_selections(p1)).toEqual([expect.objectContaining({ selectedPlayerId: 'p1', reason: 'timeout' })]);
+    await _expectRefused(gs, chosen);
+  });
+
+  test.each(['p1', 'p2'])('a second choice of %s is refused after the player kept the turn', async chosen => {
+    const gs = _seat();
+    await handleChooseNextTurn(ROOM, 'p1', 'p1', p1);
+    await _expectRefused(gs, chosen);
+  });
+
+  test('a second choice cannot move a turn that already went to a teammate', async () => {
+    const gs = _seat();
+    await handleChooseNextTurn(ROOM, 'p1', 'p2', p1);
+    const clock = _turnTimers.get(ROOM);
+    await handleChooseNextTurn(ROOM, 'p1', 'p3', p1);
+    expect(gs.currentTurnPlayerId).toBe('p2');
+    expect(_turnTimers.get(ROOM)).toBe(clock);
+    expect(p1._messages.at(-1)).toMatchObject({ type: 'error', code: 'NOT_YOUR_TURN' });
+  });
+
+  test.each(['p1', 'p2'])('an open choice gives the turn and a clock to %s', async chosen => {
+    const gs = _seat();
+    await handleChooseNextTurn(ROOM, 'p1', chosen, p1);
+    expect(gs.currentTurnPlayerId).toBe(chosen);
+    expect(_postDeclarationTimers.has(ROOM)).toBe(false);
+    expect(_turnTimers.get(ROOM)).toMatchObject({ playerId: chosen });
+    for (const ws of [p1, p3]) {
+      expect(_selections(ws)).toEqual([expect.objectContaining({ selectedPlayerId: chosen, reason: 'player_choice' })]);
+    }
+  });
+
+  test('a teammate cannot answer an open choice for the chooser', async () => {
+    const gs = _seat();
+    await handleChooseNextTurn(ROOM, 'p3', 'p3', p3);
+    expect(gs.currentTurnPlayerId).toBe('p1');
+    expect(_postDeclarationTimers.has(ROOM)).toBe(true);
+    expect(p3._messages.at(-1)).toMatchObject({ type: 'error', code: 'NOT_YOUR_TURN' });
+  });
+
+  test('a player who inherits the turn from an absent chooser can still answer the open choice', async () => {
+    const gs = _seat();
+    gs.hands.set('p1', new Set());
+    _startReconnectWindow(gs, gs.players[0]);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(gs.currentTurnPlayerId).toBe('p2');
+    expect(_postDeclarationTimers.has(ROOM)).toBe(true);
+    await handleChooseNextTurn(ROOM, 'p2', 'p3', null);
+    expect(gs.currentTurnPlayerId).toBe('p3');
+    expect(_postDeclarationTimers.has(ROOM)).toBe(false);
+  });
+
+  describe('after a backend restart', () => {
+    function _restart(emptyHanded) {
+      const gs = _seat();
+      if (emptyHanded) gs.hands.set('p1', new Set());
+      const snapshot = JSON.parse(JSON.stringify(buildPersistedSnapshot(gs)));
+      cancelPostDeclarationTimer(ROOM);
+      return recoverGame(ROOM, gs.roomId, snapshot);
+    }
+
+    test.each(['p1', 'p2'])('a choice of %s sent to the old backend is refused', async chosen => {
+      await _expectRefused(_restart(false), chosen);
+    });
+
+    test('a chooser with no cards does not need the lost choice', async () => {
+      const gs = _restart(true);
+      await handleChooseNextTurn(ROOM, 'p1', 'p3', p1);
+      expect(gs.currentTurnPlayerId).toBe('p2');
+      expect(_turnTimers.get(ROOM)).toMatchObject({ playerId: 'p2' });
+      expect(p1._messages.at(-1)).toMatchObject({ type: 'error', code: 'NOT_YOUR_TURN' });
+    });
   });
 });

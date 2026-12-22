@@ -33,6 +33,7 @@ const {
   handlePartialSelection,
   handleDeclareSelecting,
   handleChooseNextTurn,
+  startPostDeclarationTimer,
   executeTimedOutTurn,
   createGame,
   _turnTimers,
@@ -141,6 +142,7 @@ describe('selection draft with a fake clock', () => {
 
   it('drops the draft when the turn changes without a move', async () => {
     handleDeclareSelecting(ROOM, 'p1', 'low_h');
+    startPostDeclarationTimer(ROOM, 'p1', ['p1', 'p3', 'p5']);
     await handleChooseNextTurn(ROOM, 'p1', 'p3', null);
     expect(getGame(ROOM).currentTurnPlayerId).toBe('p3');
     expect(getPartialSelection(ROOM, 'p1')).toBeNull();
@@ -207,6 +209,7 @@ describe('declaration clock with a fake clock', () => {
 
   it('a new turn gets a fresh grant', async () => {
     handleDeclareSelecting(ROOM, 'p1', 'low_h');
+    startPostDeclarationTimer(ROOM, 'p1', ['p1', 'p3', 'p5']);
     await handleChooseNextTurn(ROOM, 'p1', 'p3', null);
     expect(gs.currentTurnPlayerId).toBe('p3');
     expect(_turnTimers.get(ROOM)).toMatchObject({ playerId: 'p3' });

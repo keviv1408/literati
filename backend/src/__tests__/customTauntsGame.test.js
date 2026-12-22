@@ -3,8 +3,8 @@ const { setImmediate: flush } = require('node:timers/promises');
 const { randomUUID } = require('node:crypto');
 const { _setSupabaseClient } = require('../db/supabase');
 const {
-  startGame, recoverGame, handlePassTurn, handleRematchInitiate, handleRematchVote, _openRematchVote,
-  cancelTurnTimer, cancelBotTimer, _clearAllSeatHolds,
+  startGame, recoverGame, handleChooseNextTurn, handleRematchInitiate, handleRematchVote, _openRematchVote,
+  cancelTurnTimer, cancelBotTimer, startPostDeclarationTimer, _clearAllSeatHolds,
 } = require('../game/gameSocketServer');
 const { getGame, registerConnection, _clearAll: clearGames } = require('../game/gameStore');
 const { enableCompactUpdates, sendGameInit } = require('../game/gameBroadcast');
@@ -83,6 +83,11 @@ async function _startWithPendingTaunts() {
   return { db, game, messages, socket, recordings, reads, captures, snapshotReads, writes };
 }
 
+function _giveTurnToBot(socket) {
+  startPostDeclarationTimer(code, owner, [owner, 'bot-2']);
+  return handleChooseNextTurn(code, owner, 'bot-2', socket);
+}
+
 function _recoverOpeningCheckpoint(checkpoint, db, socket) {
   const snapshot = readGameSnapshot({
     game_state: checkpoint.p_checkpoint, game_generation: checkpoint.p_generation,
@@ -117,10 +122,10 @@ it('commits a turn pass while taunt capture is pending and publishes recordings 
   await flush();
   const { body, reply } = captures[0];
   expect(body).toMatchObject({ p_room_id: roomId, p_generation: generation, p_recordings: [{ playerId: owner, avatarId: player.avatarId }] });
-  await handlePassTurn(code, owner, 2, socket);
+  await _giveTurnToBot(socket);
   expect(game.currentTurnPlayerId).toBe('bot-2');
   expect(writes[1]).toMatchObject({ p_sequence: 1, p_event: { changes: [[['currentTurnPlayerId'], 'bot-2']] } });
-  expect(messages.some(frame => frame.type === 'turn-passed')).toBe(true);
+  expect(messages.some(frame => frame.type === 'post_declaration_turn_selected')).toBe(true);
   sendGameInit(game, owner, socket);
   expect(messages.at(-1).players[0]).not.toHaveProperty('customTaunts');
 
@@ -175,7 +180,7 @@ it.each([200, 403, 404])('recovers the hand and saves a turn without retrying a 
   await flush();
   const game = _recoverOpeningCheckpoint(writes[0], db, socket);
   expect(messages.at(-1).myHand).toHaveLength(8);
-  await handlePassTurn(code, owner, 2, socket);
+  await _giveTurnToBot(socket);
   expect(writes[1].p_event.changes).toEqual([[['currentTurnPlayerId'], 'bot-2']]);
   snapshotReads[0].reply(Response.json(status === 200 ? [] : { message: 'Unavailable' }, { status }));
   await flush();
@@ -264,7 +269,7 @@ it.each(['denied', 'closed generation'])('keeps the deal playable if capture ret
   await flush();
   expect(messages.map(frame => frame.type)).toEqual(['game_init']);
   expect(serializePlayers(game)[0]).not.toHaveProperty('customTaunts');
-  await handlePassTurn(code, owner, 2, socket);
+  await _giveTurnToBot(socket);
   expect(writes[1].p_event.changes).toEqual([[['currentTurnPlayerId'], 'bot-2']]);
 });
 
