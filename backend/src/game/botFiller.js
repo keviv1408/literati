@@ -10,16 +10,20 @@
  * the same memorable fixed-name pool surfaced in the frontend UI.
  */
 
-const BOT_NAME_KEYS = [
-  'ziggy',
-  'mochi',
-  'nova',
-  'tango',
-  'pebble',
-  'echo',
-  'jinx',
-  'vega',
-];
+const { chooseLobbyAvatar } = require('../lobby/availableAvatar');
+const { shuffleDeck } = require('./deck');
+
+// Must match the faces frontend/src/utils/avatar.ts draws for these names.
+const BOT_AVATARS = {
+  ziggy: 'avatar-10',
+  mochi: 'avatar-8',
+  nova: 'avatar-12',
+  tango: 'avatar-2',
+  pebble: 'avatar-6',
+  echo: 'avatar-5',
+  jinx: 'avatar-1',
+  vega: 'avatar-9',
+};
 
 // Helpers
 
@@ -44,26 +48,17 @@ function _keyToDisplayName(key) {
 }
 
 /**
- * Generate a unique bot name key that is not already taken.
+ * Order the bot names from best to worst fit for this table: names whose usual
+ * face is free, then names whose face is taken, then names a player is using.
  *
- * @param {Set<string>} usedKeys - Keys already assigned in this session.
- * @returns {string} A unique bot name key.
+ * @param {Array<Object>} seats - Seats already occupied.
+ * @returns {string[]} All bot name keys, in random order within each group.
  */
-function _generateUniqueBotKey(usedKeys) {
-  let attempts = 0;
-  const maxAttempts = BOT_NAME_KEYS.length * 4;
-
-  while (attempts < maxAttempts) {
-    const key = BOT_NAME_KEYS[Math.floor(Math.random() * BOT_NAME_KEYS.length)];
-    if (!usedKeys.has(key)) return key;
-    attempts++;
-  }
-
-  // Fallback: attach a numeric suffix if the full pool is already occupied.
-  for (let suffix = 2; ; suffix++) {
-    const base = `${BOT_NAME_KEYS[0]}_${suffix}`;
-    if (!usedKeys.has(base)) return base;
-  }
+function _rankBotKeys(seats) {
+  const usedWords = new Set(seats.flatMap((seat) => (seat.displayName ?? '').toLowerCase().split(/[^a-z]+/)));
+  const usedAvatars = new Set(seats.map((seat) => seat.avatarId));
+  const rank = (key) => (usedWords.has(key) ? 2 : usedAvatars.has(BOT_AVATARS[key]) ? 1 : 0);
+  return shuffleDeck(Object.keys(BOT_AVATARS)).sort((a, b) => rank(a) - rank(b));
 }
 
 // Public API
@@ -109,13 +104,9 @@ function fillWithBots(playerCount, occupiedSeats) {
   let needT1 = Math.max(0, target - countT1);
   let needT2 = Math.max(0, target - countT2);
 
-  // ── Step 3: Collect display names already in use to avoid duplicates ─────
-  const usedKeys = new Set();
-  for (const seat of occupiedSeats.values()) {
-    if (seat.isBot && seat.displayName) {
-      usedKeys.add(seat.displayName.toLowerCase().split(' ').join('_'));
-    }
-  }
+  // ── Step 3: Rank the bot names that suit this table ──────────────────────
+  const seated  = [...occupiedSeats.values()];
+  const botKeys = _rankBotKeys(seated);
 
   const bots   = [];
   const nowMs  = Date.now();
@@ -141,14 +132,13 @@ function fillWithBots(playerCount, occupiedSeats) {
     if (teamId === 1) needT1--;
     else              needT2--;
 
-    const nameKey = _generateUniqueBotKey(usedKeys);
-    usedKeys.add(nameKey);
+    const nameKey = botKeys[bots.length];
 
     bots.push({
       seatIndex,
       playerId:    `bot_${nowMs}_${seatIndex}`,
       displayName: _keyToDisplayName(nameKey),
-      avatarId:    null,
+      avatarId:    chooseLobbyAvatar(BOT_AVATARS[nameKey], [...seated, ...bots]),
       teamId,
       isBot:       true,
       isGuest:     false,
