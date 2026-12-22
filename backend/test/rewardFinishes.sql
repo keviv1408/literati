@@ -66,6 +66,11 @@ begin
   assert public.reward_progress(claimant)->'owned' = '["impossible-hotel"]'::jsonb;
   update public.user_profiles set deck_id='impossible-hotel' where id=claimant;
   assert (select added = 0 from public.claim_reward_finishes(claimant, array[(select receipt from public.reward_finishes where seat_player_id=guest and match_generation=room)]));
+  begin
+    insert into public.reward_finishes(match_generation, seat_player_id, credited_account) values (room, gen_random_uuid(), claimant);
+    assert false, 'a second reward for the same account and match was accepted';
+  exception when unique_violation then null;
+  end;
 end $$;
 -- Every human seat earns one credit, whoever controls it at the end.
 do $$

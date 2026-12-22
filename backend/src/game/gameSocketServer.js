@@ -578,7 +578,6 @@ const handleDeclare = _serializeAction(_handleDeclare);
 const handleForcedFailedDeclaration = _serializeAction(_handleForcedFailedDeclaration);
 const handleChooseNextTurn = _serializeAction(_handleChooseNextTurn);
 const handleChooseTurnRecipient = _serializeAction(_handleChooseTurnRecipient);
-const handlePassTurn = _serializeAction(_handlePassTurn);
 const _setBotSpeed = _serializeAction(async (roomCode, delayMs) => {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') return;
@@ -1938,12 +1937,6 @@ async function _handleAskCard(
   const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success, botBatch);
   const voiceEventId = crypto.randomUUID();
   const serverTime = Date.now();
-  console.info('[table-voice]', JSON.stringify({
-    at: new Date(serverTime).toISOString(), event: 'ask-result',
-    roomCode, voiceEventId, serverTime, askerId, asker: gs.players.find(p => p.playerId === askerId)?.displayName,
-    targetId, target: gs.players.find(p => p.playerId === targetId)?.displayName, cardId, success, newTurnPlayerId,
-    botDelayMs: gs.botDelayMs, batchSize: publicBatchCardIds?.length ?? 1,
-  }));
   broadcastToGame(roomCode, {
     type:            'ask_result',
     voiceEventId, serverTime,
@@ -2108,12 +2101,13 @@ async function _handleChooseTurnRecipient(roomCode, playerId, recipientId) {
  *
  * After a successful declaration the declaring team keeps the turn. The
  * current turn player (the declarant, or whoever `_resolveValidTurn` assigned)
- * may redirect the turn to any same-team teammate who still has cards before
- * they take an ask/declare action.
+ * may redirect the turn to any same-team teammate who still has cards while
+ * the post-declaration choice is open.
  *
  * Validation:
  * - Game must be active.
  * - requesterId must be `gs.currentTurnPlayerId`.
+ * - The post-declaration choice must be open.
  * - chosenPlayerId must be on the same team as the requester.
  * - chosenPlayerId must not be eliminated (has ≥1 card).
  *
@@ -2142,6 +2136,14 @@ async function _handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) 
     return;
   }
 
+  const selection = _postDeclarationTimers.get(roomCode);
+  if (!selection) {
+    console.warn(`[game-ws] Rejected choose_next_turn in room ${roomCode}: requester=${requesterId}, chosen=${chosenPlayerId}, reason=CHOICE_CLOSED`);
+    // Clients block Ask and Declare until this message answers their choice; an error does not unblock them.
+    if (ws) sendJson(ws, { type: 'post_declaration_turn_selected', selectedPlayerId: requesterId, reason: 'choice_closed' });
+    return;
+  }
+
   // Chosen player must exist in the game.
   const requester = gs.players.find((p) => p.playerId === requesterId);
   const chosen    = gs.players.find((p) => p.playerId === chosenPlayerId);
@@ -2164,7 +2166,7 @@ async function _handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) 
 
   // Chosen player must still have cards (not eliminated).
   if ((gs.eliminatedPlayerIds && gs.eliminatedPlayerIds.has(chosenPlayerId)) ||
-      getCardCount(gs, chosenPlayerId) === 0) {
+      !selection.eligiblePlayers.includes(chosenPlayerId) || getCardCount(gs, chosenPlayerId) === 0) {
     console.warn(
       `[game-ws] Rejected choose_next_turn in room ${roomCode}: requester=${requesterId}, chosen=${chosenPlayerId}, reason=TARGET_EMPTY_HAND`
     );
@@ -2182,110 +2184,13 @@ async function _handleChooseNextTurn(roomCode, requesterId, chosenPlayerId, ws) 
   // Broadcast updated game state so all clients immediately see the new turn.
   broadcastStateUpdate(gs, new Set());
 
-  // If a post-declaration turn-selection timer is active (the
-  // player chose before the 30-second window expired), broadcast the
-  // selection event and cancel the timer.
-  if (_postDeclarationTimers.has(roomCode)) {
-    cancelPostDeclarationTimer(roomCode);
-    broadcastToGame(roomCode, {
-      type:             'post_declaration_turn_selected',
-      selectedPlayerId: chosenPlayerId,
-      chooserId:        requesterId,
-      reason:           'player_choice',
-    });
-  }
-
-  scheduleBotTurnIfNeeded(gs);
-  scheduleTurnTimerIfNeeded(gs);
-}
-
-/**
- * Handle a `pass_turn` message from the active (declarant) player.
- *
- * The current turn player ("declarant") may pass the active turn to any
- * same-team, non-eliminated teammate who still holds at least one card.
- * The target is identified by their **seat index** so the client does not need
- * to expose internal player IDs.
- *
- * Validation:
- * 1. Game must be active.
- * 2. requesterId must be `gs.currentTurnPlayerId` ("declarant eligibility").
- * 3. targetSeatIndex must resolve to an existing player.
- * 4. Target player must be on the same team as the requester.
- * 5. Target player must not be eliminated (holds ≥1 card).
- * 6. Requester and target may not be the same seat.
- *
- * On success:
- * - `gs.currentTurnPlayerId` is updated to the target player's id.
- * - Updated `game_state` is broadcast to all connected clients.
- * - A `turn-passed` event is emitted to all clients with the new active seat.
- * - Any active turn or post-declaration timer is cancelled and a fresh timer
- * is scheduled for the target player.
- *
- * @param {string} roomCode
- * @param {string} requesterId - The current turn player passing the turn
- * @param {number} targetSeatIndex - Seat index of the intended recipient
- * @param {import('ws').WebSocket|null} ws - Requester's socket (for error replies)
- */
-async function _handlePassTurn(roomCode, requesterId, targetSeatIndex, ws) {
-  const gs = getGame(roomCode);
-  if (!gs || gs.status !== 'active') return;
-  if (_turnOnHold(gs, ws)) return;
-
-  // 1. Only the current turn player may pass the turn (declarant eligibility).
-  if (gs.currentTurnPlayerId !== requesterId) {
-    if (ws) sendJson(ws, { type: 'error', message: 'Not your turn', code: 'NOT_YOUR_TURN' });
-    return;
-  }
-
-  // 2. Resolve target by seat index.
-  const target = gs.players.find((p) => p.seatIndex === targetSeatIndex);
-  if (!target) {
-    if (ws) sendJson(ws, { type: 'error', message: 'Seat not found', code: 'SEAT_NOT_FOUND' });
-    return;
-  }
-
-  // 3. Cannot pass to yourself.
-  if (target.playerId === requesterId) {
-    if (ws) sendJson(ws, { type: 'error', message: 'Cannot pass turn to yourself', code: 'SELF_PASS' });
-    return;
-  }
-
-  // 4. Must pass within the same team.
-  const requester = gs.players.find((p) => p.playerId === requesterId);
-  if (!requester || requester.teamId !== target.teamId) {
-    if (ws) sendJson(ws, { type: 'error', message: 'Must pass turn to a teammate', code: 'WRONG_TEAM' });
-    return;
-  }
-
-  // 5. Target must still have cards (not eliminated).
-  if ((gs.eliminatedPlayerIds && gs.eliminatedPlayerIds.has(target.playerId)) ||
-      getCardCount(gs, target.playerId) === 0) {
-    if (ws) sendJson(ws, { type: 'error', message: 'Target player has no cards', code: 'TARGET_EMPTY_HAND' });
-    return;
-  }
-
-  cancelTurnTimer(roomCode);
-  await _commitDraft(gs, { currentTurnPlayerId: target.playerId });
-
-  // Broadcast the updated game state so all clients see the new active turn.
-  broadcastStateUpdate(gs, new Set());
-
-  // Emit a dedicated `turn-passed` event with the new active seat details so
-  // the UI can animate / highlight the transition without polling game_state.
+  cancelPostDeclarationTimer(roomCode);
   broadcastToGame(roomCode, {
-    type:              'turn-passed',
-    fromPlayerId:      requesterId,
-    fromSeatIndex:     requester.seatIndex,
-    newActivePlayerId: target.playerId,
-    newActiveSeatIndex: target.seatIndex,
+    type:             'post_declaration_turn_selected',
+    selectedPlayerId: chosenPlayerId,
+    chooserId:        requesterId,
+    reason:           'player_choice',
   });
-
-  // If a post-declaration timer is still running (declarant is passing before
-  // the 30-second window expired), cancel it — the team has made its choice.
-  if (_postDeclarationTimers.has(roomCode)) {
-    cancelPostDeclarationTimer(roomCode);
-  }
 
   scheduleBotTurnIfNeeded(gs);
   scheduleTurnTimerIfNeeded(gs);
@@ -2454,6 +2359,9 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
   // eliminated players have been added to gs.eliminatedPlayerIds).
   const eligibleNextTurnPlayerIds = getEligibleNextTurnPlayers(gs);
 
+  const opensNoChoice = correct && (hardBotDeclaration || (isBot &&
+    !getTeamPlayers(gs, winningTeam).some((p) => !p.isBot && getCardCount(gs, p.playerId) > 0)));
+
   // Broadcast declaration result (always sent — correct or incorrect)
   broadcastToGame(roomCode, {
     type:                     'declaration_result',
@@ -2466,7 +2374,8 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
     lastMove,
     // IDs of all non-eliminated players with cards remaining,
     // ordered by seatIndex. Includes declarant if they still hold cards.
-    eligibleNextTurnPlayerIds,
+    // Clients offer a turn choice whenever a correct result carries this list.
+    ...(opensNoChoice ? {} : { eligibleNextTurnPlayerIds }),
   });
 
   // On a failed declaration, also broadcast the detailed diff so clients can
@@ -3279,7 +3188,7 @@ function attachGameSocketServer(httpServer) {
       return;
     }
 
-    let { playerId, displayName } = user;
+    let { playerId } = user;
 
     // Find game state — try in-memory first, then Supabase
     let gs = getGame(roomCode);
@@ -3370,7 +3279,6 @@ function attachGameSocketServer(httpServer) {
     const recoveredIdentity = playerInGame.playerId !== playerId;
     if (recoveredIdentity) {
       playerId = playerInGame.playerId;
-      displayName = playerInGame.displayName || displayName;
     }
 
     const superseded = () => admissionOrders.get(getConnection(roomCode, playerId)) > admissionOrder;
@@ -3471,7 +3379,7 @@ function attachGameSocketServer(httpServer) {
 
     const isReconnect = Boolean(reconnectEntry) || Boolean(playerInGame?.botReplacedAt);
     console.log(
-      `[game-ws] Player ${displayName} (${playerId}) connected to room ${roomCode}` +
+      `[game-ws] Player ${playerId} connected to room ${roomCode}` +
       (isReconnect ? ' (reconnect)' : '') +
       (user.isGuest ? ' [guest]' : '')
     );
@@ -3693,28 +3601,13 @@ function attachGameSocketServer(httpServer) {
 
         case 'choose_next_turn': {
           // ── Current turn player redirects turn to a teammate ──
-          // Sent by the current turn player (typically the declarant after a
-          // correct declaration) to pass their turn to a same-team teammate
-          // with cards. The server validates, updates currentTurnPlayerId,
+          // Sent by the current turn player (typically the declarant) in the
+          // choice after a correct declaration to pass their turn to a same-team
+          // teammate with cards. The server validates, updates currentTurnPlayerId,
           // broadcasts game_state, and restarts the turn timer.
           const { chosenPlayerId: nextPlayerId } = msg;
           if (typeof nextPlayerId === 'string') {
             handleChooseNextTurn(roomCode, playerId, nextPlayerId, ws);
-          }
-          break;
-        }
-
-        case 'pass_turn': {
-          // ── Active player passes turn to a teammate by seat index ──
-          // The current turn player ("declarant") identifies the recipient by
-          // their seat index (not player ID) so the client doesn't need to
-          // expose internal IDs. The server validates eligibility and emits
-          // a `turn-passed` event with the new active seat.
-          const { targetSeatIndex: seatIdx } = msg;
-          if (typeof seatIdx === 'number') {
-            handlePassTurn(roomCode, playerId, seatIdx, ws);
-          } else {
-            sendJson(ws, { type: 'error', message: 'targetSeatIndex must be a number', code: 'MISSING_FIELDS' });
           }
           break;
         }
@@ -3754,7 +3647,7 @@ function attachGameSocketServer(httpServer) {
         if (player && !player.isBot) {
           _startSeatHold(roomCode, playerId);
           console.log(
-            `[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode} — ` +
+            `[game-ws] Player ${playerId} disconnected from game ${roomCode} — ` +
             `seat held ${SEAT_HOLD_MS / 1000}s`
           );
           return;
@@ -3762,7 +3655,7 @@ function attachGameSocketServer(httpServer) {
         if (wasQueued) void _abandonGameIfAllBots(roomCode);
       }
 
-      console.log(`[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode}`);
+      console.log(`[game-ws] Player ${playerId} disconnected from game ${roomCode}`);
     }
 
     ws.on('error', (err) => {
@@ -3824,8 +3717,6 @@ module.exports = {
   handleChooseTurnRecipient,
   // declarant redirects turn to a same-team player after correct declaration
   handleChooseNextTurn,
-  // active (declarant) player passes turn to a teammate by seat index
-  handlePassTurn,
   // Declaration phase timer:
   startDeclarationPhaseTimer,
   // Bot declaration takeover countdown:

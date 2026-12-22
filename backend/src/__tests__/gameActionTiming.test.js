@@ -8,8 +8,8 @@ const { addToReclaimQueue, removeFromReclaimQueue } = require('../game/disconnec
 const { clearRematch } = require('../game/rematchStore');
 const {
   _clearAllReconnectWindows, _executeReclaim, _startReconnectWindow, cancelBotTimer, cancelTurnTimer,
-  handleChooseNextTurn, handleDeclare, handlePassTurn, RECONNECT_WINDOW_MS,
-  scheduleBotTurnIfNeeded, scheduleTurnTimerIfNeeded,
+  handleChooseNextTurn, handleDeclare, RECONNECT_WINDOW_MS,
+  scheduleBotTurnIfNeeded, scheduleTurnTimerIfNeeded, startPostDeclarationTimer,
 } = require('../game/gameSocketServer');
 
 const { decideBotMove, completeBotFromPartial } = require('../game/botLogic');
@@ -142,15 +142,13 @@ test('a human who exhausts their own clock still receives the automatic move', a
   expect(frames.find(frame => frame.type === 'ask_result')).toMatchObject({ askerId: 'p0', success: true });
 });
 
-test.each([
-  ['choose_next_turn', () => handleChooseNextTurn(ROOM, 'p0', 'p2', ws)],
-  ['pass_turn', () => handlePassTurn(ROOM, 'p0', 2, ws)],
-])('%s retires the old clock while the new turn is being saved', async (_, transfer) => {
+test('choose_next_turn retires the old clock while the new turn is being saved', async () => {
   scheduleTurnTimerIfNeeded(gs);
   const oldDeadline = frames.find(frame => frame.type === 'turn_timer').expiresAt;
   await jest.advanceTimersByTimeAsync(oldDeadline - Date.now() - 100);
+  startPostDeclarationTimer(ROOM, 'p0', ['p0', 'p2', 'p4']);
   const pending = _pauseSave();
-  const action = transfer();
+  const action = handleChooseNextTurn(ROOM, 'p0', 'p2', ws);
   await pending.started;
   await jest.advanceTimersByTimeAsync(oldDeadline - Date.now());
   expect(frames.some(frame => frame.type === 'bot_takeover')).toBe(false);

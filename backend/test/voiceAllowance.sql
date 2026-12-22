@@ -1,6 +1,12 @@
 \set ON_ERROR_STOP on
 begin;
 
+-- A grant stops at the end of the UTC month, so one made in the last three hours is shorter.
+create function pg_temp.month_capped(seconds bigint, granted_at bigint) returns bigint language sql as $$
+  select least(seconds, extract(epoch from
+    date_trunc('month', to_timestamp(granted_at) at time zone 'UTC') + interval '1 month')::bigint - granted_at);
+$$;
+
 do $$
 declare
   player uuid := gen_random_uuid();
@@ -19,7 +25,9 @@ begin
   reservation := public.reserve_metered_voice_window(player, roster_a);
   assert public.finish_voice_window((reservation->>'claim_id')::uuid, true);
   assert public.reserve_metered_voice_window(player, roster_a) = jsonb_set(reservation, '{claim_id}', 'null'::jsonb);
-  assert public.reserve_metered_voice_window(player, roster_b) is null;
+  -- Only a shortened grant leaves a balance for another room.
+  assert (public.reserve_metered_voice_window(player, roster_b) is null)
+    = (pg_temp.month_capped(10800, (reservation->>'expires_at')::bigint - 20) = 10800);
 end;
 $$;
 
@@ -94,6 +102,8 @@ declare
   grant_data jsonb;
   connected_at bigint;
   duration_seconds integer;
+  full_seconds integer;
+  granted_seconds integer;
   visit uuid;
   report jsonb;
 begin
@@ -107,10 +117,16 @@ begin
 
   foreach room in array array['ROOM01','ROOM02'] loop
     duration_seconds := case when room = 'ROOM01' then 3600 else 900 end;
+    full_seconds := case when room = 'ROOM01' then 10800 else 7200 end;
     grant_data := public.reserve_metered_voice_window(player, room);
     assert public.finish_voice_window((grant_data->>'claim_id')::uuid, true);
-    assert (grant_data->>'call_seconds')::integer =
-      case when room = 'ROOM01' then 10800 - 20 else 7200 - 20 end;
+    granted_seconds := pg_temp.month_capped(full_seconds, (grant_data->>'expires_at')::bigint - 20);
+    assert (grant_data->>'call_seconds')::integer = granted_seconds - 20;
+    if granted_seconds < full_seconds then
+      -- The accounting below needs the full grant.
+      update public.voice_windows set expires_at = expires_at - reserved_seconds + full_seconds,
+        reserved_seconds = full_seconds where grant_id = (grant_data->>'claim_id')::uuid;
+    end if;
     update public.voice_windows set expires_at = expires_at - duration_seconds - 5,
       admit_until = admit_until - duration_seconds - 5
       where grant_id = (grant_data->>'claim_id')::uuid
@@ -181,24 +197,29 @@ declare
   legacy jsonb;
   metered jsonb;
   started bigint;
+  earliest bigint;
+  latest bigint;
 begin
   delete from public.voice_windows;
   started := floor(extract(epoch from clock_timestamp()));
+  earliest := started + pg_temp.month_capped(10800, started);
+  latest := started + 1 + pg_temp.month_capped(10800, started + 1);
   legacy := public.reserve_voice_window(player, 'OLDNEW');
-  assert (legacy->>'expires_at')::bigint between started + 10800 and started + 10801 and not (legacy ? 'call_seconds');
+  assert (legacy->>'expires_at')::bigint between earliest and latest and not (legacy ? 'call_seconds');
   assert public.finish_voice_window((legacy->>'claim_id')::uuid, true);
   metered := public.reserve_metered_voice_window(player, 'OLDNEW');
   assert metered = jsonb_set(legacy, '{claim_id}', 'null'::jsonb);
 
   player := gen_random_uuid();
   metered := public.reserve_metered_voice_window(player, 'NEWOLD');
-  assert metered->>'call_seconds' = '10780' and (metered->>'expires_at')::bigint <= started + 21;
+  assert (metered->>'call_seconds')::bigint = pg_temp.month_capped(10800, (metered->>'expires_at')::bigint - 20) - 20
+    and (metered->>'expires_at')::bigint <= started + 21;
   assert public.reserve_voice_window(player, 'NEWOLD') = '{"retry":true}'::jsonb;
   assert public.finish_voice_window((metered->>'claim_id')::uuid, true);
   legacy := public.reserve_voice_window(player, 'NEWOLD');
-  assert not (legacy ? 'call_seconds') and (legacy->>'expires_at')::bigint between started + 10800 and started + 10801;
+  assert not (legacy ? 'call_seconds') and (legacy->>'expires_at')::bigint between earliest and latest;
   metered := public.reserve_metered_voice_window(player, 'NEWOLD');
-  assert not (metered ? 'call_seconds') and (metered->>'expires_at')::bigint between started + 10800 and started + 10801;
+  assert not (metered ? 'call_seconds') and (metered->>'expires_at')::bigint between earliest and latest;
   assert (select count(*) from public.voice_windows where account_id = player) = 1;
   assert not has_function_privilege('anon', 'public.reserve_voice_window(uuid,text)', 'EXECUTE');
 end;

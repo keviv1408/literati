@@ -30,6 +30,32 @@ it('offers one keyboard stop per available half-suit', async () => {
   expect(onSelect).toHaveBeenLastCalledWith('high_d');
 });
 
+it.each([null, '2_s'])('flips no card when the arriving card is %s', arriving => {
+  render(<HalfSuitHand hand={['5_s', '6_s', '8_h']} newlyArrivedCardId={arriving} variant="remove_7s" />);
+  expect(screen.queryByTestId('card-flip-wrapper')).toBeNull();
+});
+
+it('flips only the arriving card', () => {
+  render(<HalfSuitHand hand={['5_s', '6_s', '8_h']} newlyArrivedCardId="5_s" variant="remove_7s" />);
+  expect(screen.getAllByTestId('card-flip-wrapper')).toEqual([
+    within(screen.getByTestId('card-wrapper-5_s')).getByTestId('card-flip-wrapper'),
+  ]);
+});
+
+it('disables every half-suit while the player cannot act', () => {
+  render(<HalfSuitHand hand={['3_h', '9_h']} available={['low_h', 'high_h']} variant="remove_7s" />);
+  for (const group of screen.getAllByRole('button')) expect(group).toBeDisabled();
+});
+
+it('announces the size of the hand and says when it is empty', () => {
+  const { rerender } = render(<HalfSuitHand hand={['3_h', '9_h']} variant="remove_7s" />);
+  expect(screen.getByRole('group', { name: 'Your hand: 2 cards' })).toBeInTheDocument();
+  rerender(<HalfSuitHand hand={['3_h']} variant="remove_7s" />);
+  expect(screen.getByRole('group', { name: 'Your hand: 1 card' })).toBeInTheDocument();
+  rerender(<HalfSuitHand hand={[]} variant="remove_7s" />);
+  expect(screen.getByTestId('card-hand-empty')).toHaveTextContent('No cards in hand.');
+});
+
 describe('a hand wider than the screen', () => {
   const _GROUP_PX = 72;
   const hand = ['3_h', '9_h', '3_c', '9_c', '3_d'];
