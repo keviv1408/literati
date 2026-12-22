@@ -153,7 +153,7 @@
     "unmute": "マイクのミュートを解除",
     "leave": "通話から退出",
     "signInButton": "通話にログイン",
-    "gameSignInWarning": "今ログインすると、この対局から退出します。通話するには次の対局の前にログインしてください。",
+    "gameSignInWarning": "ゲストの席では通話できません。ログインすると、次に参加するルームから通話できます。",
     "keepPlaying": "対局を続ける",
     "guestHint": "通話するにはログイン",
     "microphoneUnavailable": "マイクが使えません。マイクとブラウザの権限を確認して、もう一度お試しください。",
@@ -492,6 +492,8 @@
     "verificationFailed": "コードまたはリンクが無効です。新しいメールを送信して、もう一度お試しください。",
     "changeEmail": "メールアドレスの変更・再送",
     "emailSendFailed": "リンクを送れませんでした。メールアドレスを確認し、1分後にもう一度お試しください。",
+    "keepSeat": "このタブの席はそのまま残ります。ログインしたら、このタブに戻ってください。",
+    "signedInGuestSeat": "ログインしました。このタブで対局を続けられます。獲得した報酬はホームで確認できます。",
     "signInIncomplete": "ログインが完了しませんでした。元のタブで新しいメールを送信し、コードを入力するかリンクを貼り付けてください。"
   },
   "lobby": {
@@ -1329,6 +1331,8 @@
     "askStats": "要求の成績",
     "winner": "チーム{{team}}の勝利",
     "winnerTiebreaker": "ダイヤのハイを獲得したチーム{{team}}の勝利",
+    "youWon": "あなたの勝ちです",
+    "youLost": "あなたの負けです",
     "team": "チーム{{team}}",
     "teamAbbreviation": "T{{team}}",
     "seconds": "{{seconds}}秒",

@@ -153,7 +153,7 @@
     "unmute": "Unmute microphone",
     "leave": "Leave voice",
     "signInButton": "Sign in for voice",
-    "gameSignInWarning": "Signing in leaves this game. Sign in before your next game to use voice chat.",
+    "gameSignInWarning": "This guest seat has no voice chat. Sign in, and you can talk in the next room you join.",
     "keepPlaying": "Keep playing",
     "guestHint": "Sign in to use voice",
     "microphoneUnavailable": "Microphone unavailable. Check your microphone and browser permissions, then try again.",
@@ -492,6 +492,8 @@
     "verificationFailed": "That code or link didn’t work. Request a new email and use it here.",
     "changeEmail": "Try another email or resend",
     "emailSendFailed": "Couldn’t send the link. Check your email address and try again in a minute.",
+    "keepSeat": "You keep your seat in this tab. Come back here after you sign in.",
+    "signedInGuestSeat": "You’re signed in. Stay in this tab to keep playing. Your rewards are on the home page.",
     "signInIncomplete": "Sign-in didn’t finish. In the tab where you started, request a new email and enter the code or paste the link."
   },
   "lobby": {
@@ -1329,6 +1331,8 @@
     "askStats": "Ask Stats",
     "winner": "Team {{team}} wins",
     "winnerTiebreaker": "Team {{team}} wins on High Diamonds",
+    "youWon": "You won",
+    "youLost": "You lost",
     "team": "Team {{team}}",
     "teamAbbreviation": "T{{team}}",
     "seconds": "{{seconds}}s",

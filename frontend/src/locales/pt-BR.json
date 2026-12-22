@@ -158,7 +158,7 @@
     "unmute": "Ativar microfone",
     "leave": "Sair do chat de voz",
     "signInButton": "Entrar para falar",
-    "gameSignInWarning": "Entrar na conta faz você sair desta partida. Entre antes da próxima para usar o chat de voz.",
+    "gameSignInWarning": "Um lugar de convidado não tem chat de voz. Entre na conta e você poderá falar na próxima sala em que entrar.",
     "keepPlaying": "Continuar jogando",
     "guestHint": "Entre na sua conta para usar o chat de voz",
     "microphoneUnavailable": "Microfone indisponível. Confira o microfone e as permissões do navegador e tente de novo.",
@@ -497,6 +497,8 @@
     "verificationFailed": "Esse código ou link não funcionou. Peça outro e-mail e use-o aqui.",
     "changeEmail": "Alterar e-mail ou reenviar",
     "emailSendFailed": "Não foi possível enviar o link. Confira o endereço e tente novamente em um minuto.",
+    "keepSeat": "Seu lugar continua guardado nesta aba. Volte aqui depois de entrar na conta.",
+    "signedInGuestSeat": "Você entrou na sua conta. Fique nesta aba para continuar jogando. Suas recompensas estão na página inicial.",
     "signInIncomplete": "O login não foi concluído. Na aba onde você começou, peça outro e-mail e digite o código ou cole o link."
   },
   "lobby": {
@@ -1400,6 +1402,8 @@
     "askStats": "Estatísticas de pedidos",
     "winner": "A equipe {{team}} venceu",
     "winnerTiebreaker": "A equipe {{team}} venceu pelo grupo alto de ouros",
+    "youWon": "Você venceu",
+    "youLost": "Você perdeu",
     "team": "Equipe {{team}}",
     "teamAbbreviation": "E{{team}}",
     "seconds": "{{seconds}}s",

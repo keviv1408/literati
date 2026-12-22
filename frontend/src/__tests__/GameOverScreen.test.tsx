@@ -210,22 +210,24 @@ describe('GameOverScreen', () => {
   });
 
   // 3. Result heading
-  it('shows the winner in the main heading', () => {
-    render(<GameOverScreen {...makeProps()} />);
-    expect(screen.getByRole('heading', { level: 1, name: /Team 1 wins/ })).toBeTruthy();
+  it.each([
+    [1, 'You won'], [2, 'You lost'], [null, 'Team 1 wins'],
+  ] as const)('gives a player of team %s the main heading "%s"', (myTeamId, heading) => {
+    render(<GameOverScreen {...makeProps({ myTeamId })} />);
+    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeTruthy();
   });
 
   // 4. Team 1 winner announcement
   it('shows "Team 1 wins" when winner is 1', () => {
     render(<GameOverScreen {...makeProps({ winner: 1, scores: { team1: 5, team2: 3 } })} />);
-    const el = screen.getByTestId('result-winner');
+    const el = screen.getByTestId('game-over-hero');
     expect(el.textContent).toMatch(/Team 1 wins/i);
   });
 
   // 5. Team 2 winner announcement
   it('shows "Team 2 wins" when winner is 2', () => {
     render(<GameOverScreen {...makeProps({ winner: 2, myTeamId: 1, scores: { team1: 3, team2: 5 } })} />);
-    const el = screen.getByTestId('result-winner');
+    const el = screen.getByTestId('game-over-hero');
     expect(el.textContent).toMatch(/Team 2 wins/i);
   });
 
@@ -281,7 +283,8 @@ describe('GameOverScreen', () => {
         {...makeProps({ winner: 2, scores: { team1: 4, team2: 4 }, tiebreakerWinner: 2 })}
       />
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Team 2 wins on High Diamonds' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'You lost' })).toBeTruthy();
+    expect(screen.getByTestId('tiebreak-reason').textContent).toBe('Team 2 wins on High Diamonds');
     expect(screen.queryByTestId('result-tie')).toBeNull();
   });
 
@@ -310,7 +313,8 @@ describe('GameOverScreen', () => {
 
   it('uses the awarded High Diamonds set when an older result has no winner fields', () => {
     render(<GameOverScreen {...makeProps({ winner: null, scores: { team1: 4, team2: 4 }, declaredSuits: MIXED_DECLARATIONS })} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Team 1 wins on High Diamonds' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'You won' })).toBeTruthy();
+    expect(screen.getByTestId('tiebreak-reason').textContent).toBe('Team 1 wins on High Diamonds');
   });
 
   // 16. Tiebreak NOT shown when scores differ

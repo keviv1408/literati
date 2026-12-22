@@ -28,8 +28,9 @@ const {
   generateInviteCode,
 } = require('../utils/roomCode');
 const { BOT_DIFFICULTIES, findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
-const { getGame } = require('../game/gameStore');
+const { getGame, getRoomConnections } = require('../game/gameStore');
 const { getPendingRematch } = require('../game/pendingRematchStore');
+const { hasRematch } = require('../game/rematchStore');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const { roomClients, isLobbyFullFor, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
 const { requireAuth, extractBearerToken } = require('../middleware/auth');
@@ -114,6 +115,14 @@ router.post('/:code/abandon', requireAuth, async (req, res) => {
   }
 });
 
+/** A finished table waits for its rematch while somebody else is still there. */
+function _hasRematchSeat(code, playerId, recoveryKey) {
+  const game = hasRematch(code) ? getGame(code) : null;
+  if (game?.status !== 'completed') return false;
+  const seat = findReturningSeat(game.players, playerId, recoveryKey);
+  return !!seat && [...getRoomConnections(code).keys()].some(id => id !== seat.playerId);
+}
+
 router.post('/return', requireAuth, async (req, res) => {
   const codes = req.body?.codes;
   if (!Array.isArray(codes) || codes.length > 20 || !codes.every(code => typeof code === 'string' && /^[A-Z0-9]{6}$/.test(code))) {
@@ -168,7 +177,9 @@ router.post('/return', requireAuth, async (req, res) => {
         }
       }
     }
-    return res.json({ room: hostedLobby ? { code: hostedLobby, destination: 'lobby' } : null, hosting });
+    if (hostedLobby) return res.json({ room: { code: hostedLobby, destination: 'lobby' }, hosting });
+    const finished = candidates.find(code => _hasRematchSeat(code, playerId, recoveryKey));
+    return res.json({ room: finished ? { code: finished, destination: 'game' } : null, hosting });
   } catch {
     return res.status(500).json({ error: 'Could not check your room' });
   }

@@ -896,13 +896,6 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
 
     const resultActions = (
       <div className="flex w-full max-w-sm flex-col items-center gap-2">
-        {myPlayerId && <RewardResults
-          token={reconnectBearerToken}
-          guest={!!isGuest}
-          rewardReceipt={rewardReceipt}
-          rematchRoundId={rematchVote?.roundId}
-          rewardRevision={gameOver?.rewardRevision}
-        />}
         {roomDissolved ? (
           <div
             className="flex flex-col items-center gap-3 px-4 py-4 rounded-2xl border border-slate-700/60 bg-slate-800/70 backdrop-blur-sm w-full max-w-sm text-center"
@@ -935,6 +928,13 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
           )
         )}
 
+        {myPlayerId && <RewardResults
+          token={reconnectBearerToken}
+          guest={!!isGuest}
+          rewardReceipt={rewardReceipt}
+          rematchRoundId={rematchVote?.roundId}
+          rewardRevision={gameOver?.rewardRevision}
+        />}
         <BackToHomeButton onClick={handleGoHome} />
       </div>
     );

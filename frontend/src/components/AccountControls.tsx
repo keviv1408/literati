@@ -10,7 +10,7 @@ import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
 import { isInAppBrowser } from '@/lib/inAppBrowser';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { currentLobbyCode, pastedEmailLink, SIGN_IN_ROOM_COOKIE, signInCallbackUrl } from '@/lib/signInReturn';
+import { currentLobbyCode, isGamePage, pastedEmailLink, SIGN_IN_ROOM_COOKIE, signInCallbackUrl } from '@/lib/signInReturn';
 import InAppSignInNotice from './InAppSignInNotice';
 import LegalNote from './LegalNote';
 
@@ -25,7 +25,7 @@ interface AccountControlsProps {
 export default function AccountControls({
   signInOnly = false, visible = true, showLegalNote = false, signInLabel, onSignInFailure,
 }: AccountControlsProps) {
-  const { session, loading } = useAccount();
+  const { session, loading, keepsGuestSeat } = useAccount();
   const android = isAndroidBuild();
   const StatsLink = android ? 'a' : Link;
   const signedIn = !!session && !signInOnly;
@@ -74,9 +74,10 @@ export default function AccountControls({
         setBusy(false);
         return;
       }
-      if (currentLobbyCode()) {
+      if (currentLobbyCode() || isGamePage()) {
         tab = window.open('about:blank', '_blank');
         if (tab) tab.opener = null;
+        else if (isGamePage()) throw new Error('A redirect would leave the table');
       }
       const { data, error } = await auth.signInWithOAuth({
         provider: 'google',
@@ -126,7 +127,15 @@ export default function AccountControls({
       const value = verification.trim();
       const link = pastedEmailLink(value);
       if (link) {
-        window.location.assign(link.href);
+        if (!isGamePage()) {
+          window.location.assign(link.href);
+          return;
+        }
+        const tab = window.open('about:blank', '_blank');
+        if (!tab) throw new Error('The browser blocked the new tab');
+        tab.opener = null;
+        tab.location.replace(link.href);
+        setBusy(false);
         return;
       }
       if (!/^\d{6,10}$/.test(value)) throw new Error();
@@ -134,6 +143,7 @@ export default function AccountControls({
         email: email.trim(), token: value, type: 'email',
       });
       if (error || !data.session) throw new Error();
+      if (isGamePage()) return;
       const room = currentLobbyCode();
       document.cookie = `${SIGN_IN_ROOM_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
       window.location.replace(room ? `/auth/return/${room}` : '/');
@@ -142,6 +152,8 @@ export default function AccountControls({
       setBusy(false);
     }
   }
+
+  if (keepsGuestSeat) return <p role="status" className="text-sm text-paper">{t('account.signedInGuestSeat')}</p>;
 
   const buttonClass = 'flex min-h-11 items-center justify-center gap-3 rounded-lg border border-sage px-3 py-2 font-medium hover:bg-felt-hover disabled:opacity-60';
   return (
@@ -165,6 +177,7 @@ export default function AccountControls({
             <button type="button" className={buttonClass} disabled={loading || !hydrated}
               onClick={() => setChoosing(true)}>{signInLabel}</button>
           ) : <div className="grid gap-2">
+            {hydrated && isGamePage() && <p>{t('account.keepSeat')}</p>}
             <button type="button" onClick={_changeAccount} disabled={busy || loading || !hydrated}
               className={buttonClass + ' border-[#747775] bg-white text-[#1f1f1f] hover:bg-[#f2f2f2]'}>
               <Image unoptimized src="/icons/google-g.svg" width="20" height="20" alt="" />

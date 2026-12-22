@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { clearLobbySignInSource, isLobbySignInSource } from '@/lib/signInReturn';
+import { clearLobbySignInSource, isGameSignInSource, isLobbySignInSource } from '@/lib/signInReturn';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { t, type Language } from '@/lib/i18n';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -11,7 +11,7 @@ type Profile = { display_name: string; nickname_suggestion: string | null; avata
 // A stalled profile lookup must still let the player enter in the device language.
 const PROFILE_TIMEOUT_MS = 8000;
 const columns = 'display_name, avatar_id, default_language, nickname_suggestion';
-const AccountContext = createContext<{ session: Session | null; loading: boolean }>({
+const AccountContext = createContext<{ session: Session | null; loading: boolean; keepsGuestSeat?: boolean }>({
   session: null, loading: false,
 });
 const ProfileContext = createContext<{
@@ -60,7 +60,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [authSession, setAuthSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   // Keep the guest socket alive when the sign-in tab broadcasts its account.
-  const session = isLobbySignInSource(pathname) ? null : authSession;
+  const guestGame = isGameSignInSource(pathname);
+  const session = guestGame || isLobbySignInSource(pathname) ? null : authSession;
 
   useEffect(() => clearLobbySignInSource, [pathname]);
 
@@ -73,7 +74,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AccountContext.Provider value={{ session, loading }}>
+    <AccountContext.Provider value={{ session, loading, keepsGuestSeat: guestGame && !!authSession }}>
       {session ? <AccountProfileProvider key={session.user.id} id={session.user.id}>{children}</AccountProfileProvider> : children}
     </AccountContext.Provider>
   );

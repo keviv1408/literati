@@ -6,7 +6,8 @@
 
 const request = require('supertest');
 const { _setSupabaseClient } = require('../db/supabase');
-const { setGame, deleteGame } = require('../game/gameStore');
+const { setGame, deleteGame, registerConnection, removeConnection } = require('../game/gameStore');
+const { initRematch, clearRematch } = require('../game/rematchStore');
 const roomsApp = require('../index');
 
 describe('returning while the first game snapshot is pending', () => {
@@ -38,6 +39,45 @@ describe('returning while the first game snapshot is pending', () => {
     db.auth.getUser.mockResolvedValue({ data: { user: { id: 'visitor' } } });
     chain.order.mockResolvedValue({ data: [] });
     expect((await returnFromHome()).body).toEqual({ room: null, hosting: false });
+  });
+});
+
+describe('returning to a finished table', () => {
+  const code = 'TABLE1';
+  afterEach(() => { clearRematch(code); deleteGame(code); removeConnection(code, 'friend'); });
+
+  it('offers the way back during the rematch vote while somebody else is at the table', async () => {
+    const db = buildMockSupabase();
+    _setSupabaseClient(db);
+    db.auth.getUser.mockResolvedValue({ data: { user: { id: 'owner' } } });
+    db._chain.order.mockResolvedValue({ data: [] });
+    db._chain.then = resolve => resolve({ data: [] });
+    const returnFromHome = async () => (await request(roomsApp).post('/api/rooms/return')
+      .set('Authorization', 'Bearer valid-token').send({ codes: [code] })).body;
+    const finishGame = (...others) => {
+      const players = [{ playerId: 'owner' }, ...others];
+      setGame(code, { status: 'completed', players });
+      initRematch(code, players, () => {});
+    };
+    const nowhere = { room: null, hosting: false };
+
+    finishGame({ playerId: 'friend' });
+    expect(await returnFromHome()).toEqual(nowhere);
+    registerConnection(code, 'friend', { readyState: 1 });
+    expect(await returnFromHome()).toEqual({ room: { code, destination: 'game' }, hosting: false });
+
+    const lobby = { code: 'LOBBY1', status: 'waiting', player_count: 6 };
+    db._chain.order.mockResolvedValue({ data: [lobby] });
+    db._chain.then = resolve => resolve({ data: [lobby] });
+    expect(await returnFromHome()).toEqual({ room: { code: lobby.code, destination: 'lobby' }, hosting: true });
+    db._chain.order.mockResolvedValue({ data: [] });
+    db._chain.then = resolve => resolve({ data: [] });
+
+    db.auth.getUser.mockResolvedValue({ data: { user: { id: 'visitor' } } });
+    expect(await returnFromHome()).toEqual(nowhere);
+    db.auth.getUser.mockResolvedValue({ data: { user: { id: 'owner' } } });
+    clearRematch(code);
+    expect(await returnFromHome()).toEqual(nowhere);
   });
 });
 

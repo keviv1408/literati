@@ -157,7 +157,7 @@
     "unmute": "Activar el micrófono",
     "leave": "Salir del chat de voz",
     "signInButton": "Entrar para hablar",
-    "gameSignInWarning": "Si inicias sesión, saldrás de esta partida. Inicia sesión antes de la próxima para usar el chat de voz.",
+    "gameSignInWarning": "Un lugar de invitado no tiene chat de voz. Inicia sesión y podrás hablar en la próxima sala a la que te unas.",
     "keepPlaying": "Seguir jugando",
     "guestHint": "Inicia sesión para usar el chat de voz",
     "microphoneUnavailable": "No se puede usar el micrófono. Comprueba el micrófono y los permisos del navegador e inténtalo de nuevo.",
@@ -496,6 +496,8 @@
     "verificationFailed": "El código o el enlace no funcionó. Solicita otro correo y úsalo aquí.",
     "changeEmail": "Cambiar correo o reenviar",
     "emailSendFailed": "No se pudo enviar el enlace. Revisa tu dirección y vuelve a intentarlo en un minuto.",
+    "keepSeat": "Conservas tu lugar en esta pestaña. Vuelve aquí después de iniciar sesión.",
+    "signedInGuestSeat": "Sesión iniciada. Quédate en esta pestaña para seguir jugando. Tus recompensas están en la página de inicio.",
     "signInIncomplete": "No se completó el inicio de sesión. En la pestaña donde empezaste, solicita otro correo e introduce el código o pega el enlace."
   },
   "lobby": {
@@ -1366,6 +1368,8 @@
     "askStats": "Estadísticas de pedidos",
     "winner": "Gana el equipo {{team}}",
     "winnerTiebreaker": "El equipo {{team}} gana por los diamantes altos",
+    "youWon": "Ganaste",
+    "youLost": "Perdiste",
     "team": "Equipo {{team}}",
     "teamAbbreviation": "E{{team}}",
     "seconds": "{{seconds}}s",

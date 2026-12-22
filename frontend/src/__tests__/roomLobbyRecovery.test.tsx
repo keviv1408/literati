@@ -510,6 +510,15 @@ describe('room lobby invite link', () => {
     expect(mockSocketCalls.every(call => !call.roomCode)).toBe(true);
   });
 
+  it('takes a player of the finished game back to its results and keeps their room note', async () => {
+    saveRoomMembership('ABC123', 'sid-1', 'player');
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, status: 'completed' } });
+    _renderPage();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/game/ABC123'));
+    expect(screen.queryByTestId('closed-lobby')).toBeNull();
+    expect(loadRoomMembership('ABC123')?.playerId).toBe('sid-1');
+  });
+
   it.each([[4011, 'Game finished'], [4012, 'Game ended early']] as const)(
     'shows the final room state if admission closes with %i', async (stopCode, heading) => {
       await _renderConnecting();

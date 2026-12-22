@@ -282,6 +282,11 @@ export default function GameOverScreen({
   const onHighDiamonds = tiedAtFour && winningTeam !== null;
   const myTeamWon = myTeamId === winningTeam && winningTeam !== null;
   const emoji = winningTeam === null ? '🤝' : myTeamId == null || myTeamWon ? '🏆' : '😔';
+  const teamResult = winningTeam && (
+    <span data-testid={onHighDiamonds ? 'tiebreak-reason' : undefined}>
+      {t(onHighDiamonds ? 'results.winnerTiebreaker' : 'results.winner', { team: winningTeam })}
+    </span>
+  );
 
   return (
     <div
@@ -298,12 +303,11 @@ export default function GameOverScreen({
       >
         <div className="text-3xl mb-2" aria-hidden="true">{emoji}</div>
         <h1 className="text-3xl font-bold text-white" data-testid={winningTeam ? 'result-winner' : 'result-tie'}>
-          {winningTeam ? (
-            <span data-testid={onHighDiamonds ? 'tiebreak-reason' : undefined}>
-              {t(onHighDiamonds ? 'results.winnerTiebreaker' : 'results.winner', { team: winningTeam })}{myTeamWon && <span aria-hidden="true"> 🎉</span>}
-            </span>
-          ) : t('results.tie')}
+          {!winningTeam ? t('results.tie')
+            : myTeamId == null ? teamResult
+            : <>{t(myTeamWon ? 'results.youWon' : 'results.youLost')}{myTeamWon && <span aria-hidden="true"> 🎉</span>}</>}
         </h1>
+        {winningTeam && myTeamId != null && <p className="mt-1 text-base text-slate-200">{teamResult}</p>}
       </section>
 
       {seconds != null && (

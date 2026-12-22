@@ -118,6 +118,41 @@ it.each(['leave the lobby', 'reload the page'])('defers the broadcast account in
   window.history.replaceState(null, '', '/');
 });
 
+it('keeps the guest at a game table after signing in, also after a reload, until they leave it', () => {
+  let notify!: (event: AuthChangeEvent, session: Session | null) => void;
+  const account = { access_token: 'member-token', user: { id: 'member' } } as Session;
+  let currentSession: Session | null = null;
+  (getSupabaseBrowserClient as jest.Mock).mockReturnValue({
+    auth: { onAuthStateChange: (callback: typeof notify) => {
+      notify = callback;
+      callback('INITIAL_SESSION', currentSession);
+      return { data: { subscription: { unsubscribe: jest.fn() } } };
+    } },
+    from: jest.fn(),
+  });
+  function Identity() {
+    const { session, keepsGuestSeat } = useAccount();
+    return <span>{session?.user.id || (keepsGuestSeat ? 'signed in, playing as guest' : 'guest')}</span>;
+  }
+  const view = () => <AccountProvider><Identity /></AccountProvider>;
+  window.history.pushState(null, '', '/game/ABC123');
+  const app = render(view());
+  signInCallbackUrl();
+  expect(screen.getByText('guest')).toBeVisible();
+  currentSession = account;
+  act(() => notify('SIGNED_IN', account));
+  expect(screen.getByText('signed in, playing as guest')).toBeVisible();
+
+  app.unmount();
+  const reloaded = render(view());
+  expect(screen.getByText('signed in, playing as guest')).toBeVisible();
+  window.history.pushState(null, '', '/');
+  reloaded.rerender(view());
+  expect(screen.getByText('member')).toBeVisible();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
+});
+
 it.each(['Original', '   '])('saves the signed-in profile from nickname %j and restores its defaults with a different device language', async initialName => {
   const row = { display_name: initialName, avatar_id: 'avatar-1', default_language: null };
   let failSave = true;
