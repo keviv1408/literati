@@ -177,7 +177,10 @@ it('signs in beside the game, so the guest keeps the seat in this tab', async ()
   await user.click(screen.getByRole('button', { name: 'Send sign-in link' }));
   await user.type(screen.getByLabelText('Code or sign-in link'), link);
   await user.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
-  expect(open).toHaveBeenLastCalledWith(expect.stringContaining('/auth/v1/verify?token=test'), '_blank', 'noopener');
+  expect(tab.location.replace).toHaveBeenLastCalledWith(expect.stringContaining('/auth/v1/verify?token=test'));
+  open.mockReturnValueOnce(null);
+  await user.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+  expect(screen.getByRole('alert')).toHaveTextContent('That code or link didn’t work.');
 
   const navigation = jest.spyOn(console, 'error').mockImplementation(() => {});
   await user.clear(screen.getByLabelText('Code or sign-in link'));

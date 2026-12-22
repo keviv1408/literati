@@ -127,10 +127,15 @@ export default function AccountControls({
       const value = verification.trim();
       const link = pastedEmailLink(value);
       if (link) {
-        if (isGamePage()) {
-          window.open(link.href, '_blank', 'noopener');
-          setBusy(false);
-        } else window.location.assign(link.href);
+        if (!isGamePage()) {
+          window.location.assign(link.href);
+          return;
+        }
+        const tab = window.open('about:blank', '_blank');
+        if (!tab) throw new Error('The browser blocked the new tab');
+        tab.opener = null;
+        tab.location.replace(link.href);
+        setBusy(false);
         return;
       }
       if (!/^\d{6,10}$/.test(value)) throw new Error();
