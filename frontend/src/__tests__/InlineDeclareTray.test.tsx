@@ -54,6 +54,28 @@ describe('InlineDeclareTray', () => {
     expect(props.onCancel).not.toHaveBeenCalled();
   });
 
+  it('cannot be sent twice or cancelled while the declaration is on its way', () => {
+    const cards = getHalfSuitCards('low_s', 'remove_7s');
+    const { props } = _renderTray({ isLoading: true, assignment: Object.fromEntries(cards.map(card => [card, 'p2'])) });
+    const confirm = screen.getByTestId('inline-declare-confirm');
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveTextContent('Declaring...');
+    fireEvent.click(confirm);
+    fireEvent.click(document.body);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    for (const card of screen.getAllByTestId('declare-draggable-card')) fireEvent.click(card);
+    expect(props.onConfirm).not.toHaveBeenCalled();
+    expect(props.onCancel).not.toHaveBeenCalled();
+    expect(props.onTapCard).not.toHaveBeenCalled();
+  });
+
+  it('shows the clock only when the turn has a deadline', () => {
+    const { rerender, props } = _renderTray({ timer: { expiresAt: Date.now() + 25_000, durationMs: 30_000 } });
+    expect(within(screen.getByTestId('inline-declare-tray')).getByTestId('declaration-timer-seconds')).toHaveTextContent('25s');
+    rerender(<InlineDeclareTray {...props} timer={null} />);
+    expect(screen.queryByTestId('declaration-timer-bar')).toBeNull();
+  });
+
   it('offers outside-tap and keyboard cancellation', () => {
     const { props } = _renderTray();
     expect(screen.queryByRole('button', { name: 'Cancel Declaration' })).toBeNull();

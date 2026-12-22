@@ -48,8 +48,15 @@ export function trainCornerPaper(rank: CardRank, suit: CardSuit) {
 export function cardBackground(rank: CardRank, suit: CardSuit, id?: string) {
   const atlas = deckSheet(id);
   if (!atlas) {
-    const file = (rankFiles[rank] ?? rank) + '_of_' + suitFiles[suit] + (rank >= 11 ? '2' : '');
-    return { backgroundImage: `url("/cards/svg/${file}.svg")`, backgroundSize: '100% 100%' };
+    const file = (rankFiles[rank] ?? rank) + '_of_' + suitFiles[suit];
+    if (rank < 11) return { backgroundImage: `url("/cards/svg/${file}.svg")`, backgroundSize: '100% 100%' };
+    // Contain letterboxes the court faces the way an SVG letterboxes itself.
+    return {
+      backgroundImage: `url("/cards/webp/${file}.webp")`,
+      backgroundSize: 'contain',
+      backgroundPosition: 'center',
+      backgroundRepeat: 'no-repeat',
+    };
   }
   if (rank === 7) {
     const sevens = illustratedDecks.get(id ?? '')?.sevens;

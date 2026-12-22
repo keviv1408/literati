@@ -17,6 +17,20 @@ async function run() {
     return rows[0].finished;
   }
 
+  // A grant holds the balance, or the time left in the UTC month if that is shorter.
+  async function _granted(balance, claimId) {
+    const { rows } = await pool.query(`
+      select least($1, extract(epoch from date_trunc('month', to_timestamp(started) at time zone 'UTC') + interval '1 month')
+        - started)::int as seconds
+      from (select expires_at - reserved_seconds as started from public.voice_windows where grant_id = $2) grants`, [balance, claimId]);
+    return rows[0].seconds;
+  }
+
+  // A grant under 80 seconds has no separate admission period, so it reports no call length.
+  function _callSeconds(granted) {
+    return granted < 80 ? undefined : granted - 20;
+  }
+
   try {
     const concurrent = await Promise.all([_reserve(), _reserve()]);
     const pending = concurrent.find((result) => result?.claim_id);
@@ -34,7 +48,14 @@ async function run() {
     const expected = { ...retry, claim_id: null };
     assert.deepEqual(await Promise.all([_reserve(), _reserve()]), [expected, expected]);
 
-    assert.equal(retry.call_seconds, 180 * 60 - 20);
+    const granted = await _granted(180 * 60, retry.claim_id);
+    assert.equal(retry.call_seconds, _callSeconds(granted));
+    if (granted < 180 * 60) {
+      // The checks below need the full grant.
+      await pool.query(`
+        update public.voice_windows set expires_at = expires_at - reserved_seconds + 10800, reserved_seconds = 10800
+        where grant_id = $1`, [retry.claim_id]);
+    }
     assert.deepEqual(await Promise.all([_reserve('RACE02'), _reserve('RACE03')]), [null, null]);
     await pool.query(`
       update public.voice_windows set expires_at = expires_at - 3602, admit_until = admit_until - 3602
@@ -43,8 +64,11 @@ async function run() {
       select public.record_voice_participation(account_id, room_code, $2, expires_at - reserved_seconds + 1, 3600)
       from public.voice_windows where grant_id = $1`, [retry.claim_id, randomUUID()]);
     const lastWindow = await Promise.all([_reserve('RACE02'), _reserve('RACE03')]);
-    assert.equal(lastWindow.filter((result) => result?.call_seconds === 120 * 60 - 20).length, 1);
-    assert.equal(lastWindow.filter((result) => result === null).length, 1);
+    const [longer, shorter] = lastWindow.sort((a, b) => (b?.call_seconds ?? 0) - (a?.call_seconds ?? 0));
+    const first = await _granted(120 * 60, longer.claim_id);
+    assert.equal(longer.call_seconds, _callSeconds(first));
+    if (first === 120 * 60) assert.equal(shorter, null);
+    else assert.equal(shorter.call_seconds, _callSeconds(await _granted(120 * 60 - first, shorter.claim_id)));
   } finally {
     await pool.query('delete from public.voice_windows where account_id = $1', [account]);
   }
@@ -79,7 +103,7 @@ async function run() {
       from public.voice_window_usage(date_trunc('month', now() at time zone 'UTC')::date, extract(epoch from now()), null)`);
     assert.ok(Number(totals.app) <= 540000 && Number(totals.account) <= 540000);
     const { rows: [month] } = await pool.query(
-      `select extract(epoch from date_trunc('month', now() at time zone 'UTC') + interval '1 month' - now()) as left`);
+      `select extract(epoch from date_trunc('month', now() at time zone 'UTC') + interval '1 month' - now() at time zone 'UTC') as left`);
     // Near month end grants shrink, so only the full-size case has an exact count.
     if (Number(month.left) > 10800 + 60) {
       assert.equal(granted, 49);

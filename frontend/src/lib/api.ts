@@ -191,6 +191,21 @@ export function getGuestBearerToken(
   return promise;
 }
 
+// The registration is shared, so a caller's signal ends only that caller's wait.
+async function _waitForGuestToken(displayName: string, recoveryKey?: string | null, signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted();
+  const token = getGuestBearerToken(displayName, recoveryKey);
+  if (!signal) return token;
+  return new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => {
+      // A retry must not join a registration that already hung.
+      if (signal.reason?.name === 'TimeoutError' && _inflightGuestAuth?.promise === token) _inflightGuestAuth = null;
+      reject(signal.reason);
+    }, { once: true });
+    token.then(resolve, reject);
+  });
+}
+
 /** Invalidate the cached backend token (call on guest logout / name change). */
 export function invalidateGuestToken(): void {
   clearToken();
@@ -201,13 +216,14 @@ async function _withGuestRetry<T>(
   token: string,
   guest: { displayName: string; recoveryKey?: string | null },
   send: (token: string) => Promise<T>,
+  signal?: AbortSignal,
 ): Promise<T> {
   try {
     return await send(token);
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) throw err;
     clearToken();
-    const retryToken = await getGuestBearerToken(guest.displayName, guest.recoveryKey);
+    const retryToken = await _waitForGuestToken(guest.displayName, guest.recoveryKey, signal);
     return send(retryToken);
   }
 }
@@ -547,14 +563,14 @@ export interface ReturningRoom {
   destination: 'lobby' | 'game';
 }
 
-export async function getReturningRoom(displayName: string, identity: string, codes: string[], accountToken?: string) {
+export async function getReturningRoom(displayName: string, identity: string, codes: string[], accountToken?: string, signal?: AbortSignal) {
   const lookup = (token: string) =>
     apiFetch<{ room: ReturningRoom | null; hosting: boolean; hostedLobby?: string }>('/api/rooms/return', {
-      method: 'POST', token, body: JSON.stringify({ codes }),
+      method: 'POST', token, signal, body: JSON.stringify({ codes }),
     });
   if (accountToken) return lookup(accountToken);
-  const token = await getGuestBearerToken(displayName, identity);
-  return _withGuestRetry(token, { displayName, recoveryKey: identity }, lookup);
+  const token = await _waitForGuestToken(displayName, identity, signal);
+  return _withGuestRetry(token, { displayName, recoveryKey: identity }, lookup, signal);
 }
 
 export function getMyTaunts(token: string, avatarId: string): Promise<TauntLibrary> {

@@ -40,6 +40,25 @@ it('assigns a free starter when a player switches from a legendary to an occupie
   expect(result[0].avatarId).not.toBe('avatar-2');
 });
 
+it('gives players the starters they equip for a rematch and moves the bots that wore them', async () => {
+  const seats = [
+    { playerId: 'one', avatarId: 'avatar-2' },
+    { playerId: 'two', avatarId: 'avatar-3' },
+    { playerId: 'bot_1', isBot: true, avatarId: 'avatar-10' },
+    { playerId: 'bot_2', isBot: true, avatarId: 'avatar-8' },
+    { playerId: 'bot_3', isBot: true, avatarId: 'avatar-1' },
+  ];
+  const db = _profilesForRound([{ id: 'one', avatar_id: 'avatar-10' }, { id: 'two', avatar_id: 'avatar-8' }]);
+  for (let round = 0; round < 50; round++) {
+    const result = await rematchPreferences(db, seats, 'round');
+    const faces = result.map(seat => seat.avatarId);
+    expect(faces.slice(0, 2)).toEqual(['avatar-10', 'avatar-8']);
+    expect(result[4]).toEqual(seats[4]);
+    expect(new Set(faces).size).toBe(seats.length);
+    for (const id of faces) expect(id).toMatch(/^avatar-([1-9]|1[0-2])$/);
+  }
+});
+
 function _profilesForRound(data) {
   return { from: () => ({ select: () => ({ eq: (key, round) => ({
     in: async () => ({ data: key === 'avatar_equip_round' && round === 'round' ? data : [] }),

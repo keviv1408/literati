@@ -46,7 +46,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 
 ```bash
 # Frontend: Run tests with pattern
-cd frontend && npm test -- --testPathPattern=GamePage --no-coverage
+cd frontend && npm test -- --testPathPatterns=GamePage --no-coverage
 
 # Frontend: Watch mode
 cd frontend && npm test:watch
@@ -61,7 +61,7 @@ cd backend && npm test:watch
 cd backend && npm test -- rooms.test
 ```
 
-**Key note**: Always use `--testPathPattern` or `--no-coverage` to avoid slowness. Never run `npm test` alone without flags.
+**Key note**: Always use `--testPathPatterns` or `--no-coverage` to avoid slowness. Never run `npm test` alone without flags.
 
 ### End-to-end (`e2e/`, Playwright)
 
@@ -97,7 +97,7 @@ Voice routes are **unavailable** unless both `DAILY_API_KEY` and `DAILY_DOMAIN` 
 
 ```
 literati/
-├── frontend/          # Next.js 14 App Router (TypeScript)
+├── frontend/          # Next.js 16 App Router (TypeScript)
 └── backend/           # Express + WebSocket server (JavaScript)
 ```
 
@@ -107,12 +107,13 @@ literati/
 | Route | File |
 |-------|------|
 | `/` | `app/page.tsx` |
-| `/auth/login` | `app/auth/login/page.tsx` |
-| `/auth/register` | `app/auth/register/page.tsx` |
+| `/auth/return/[roomCode]` | `app/auth/return/[roomCode]/page.tsx` |
 | `/room/[roomCode]` | `app/room/[roomCode]/page.tsx` |
 | `/game/[room-id]` | `app/game/[room-id]/page.tsx` |
-| `/leaderboard` | `app/leaderboard/page.tsx` |
-| `/profile/[userId]` | `app/profile/[userId]/page.tsx` |
+| `/stats` | `app/stats/page.tsx` |
+| `/settings` | `app/settings/page.tsx` |
+| `/tutorial` | `app/tutorial/page.tsx` |
+| `/profile/[username]` | `app/profile/[username]/page.tsx` |
 
 ### Key Files
 | File | Purpose |
@@ -127,7 +128,8 @@ literati/
 | `src/hooks/useGameSocket.ts` | Main game WebSocket hook |
 | `src/hooks/useRoomSocket.ts` | Room lobby WebSocket hook |
 | `src/hooks/useReconnect.ts` | Auto-reconnect logic |
-| `src/hooks/useAuth.ts` | Auth state (Supabase + guest) |
+| `src/contexts/AccountContext.tsx` | Signed-in account state (Supabase) |
+| `src/contexts/GuestContext.tsx` | Guest state |
 | `src/hooks/useTurnIndicator.ts` | Whose turn it is |
 | `src/types/game.ts` | Game state types |
 | `src/types/room.ts` | Room types |
@@ -138,12 +140,11 @@ literati/
 | Component | Purpose |
 |-----------|---------|
 | `GamePlayerSeat.tsx` | Single seat in the game oval |
-| `OvalTable.tsx` | 6/8 player oval layout |
-| `CardHand.tsx` | Player's hand (mobile+desktop) |
-| `CardRequestWizard.tsx` | Multi-step ask-card flow |
-| `DeclareModal.tsx` | Half-suit declaration UI |
-| `AskCardModal.tsx` | Ask card from opponent |
-| `TurnTimerStrip.tsx` | Turn countdown timer |
+| `CircularGameTable.tsx` | 6/8 player table layout |
+| `HalfSuitHand.tsx` | Player's hand (mobile+desktop) |
+| `InlineDeclareTray.tsx` | Half-suit declaration UI |
+| `InlineAskTray.tsx` | Ask card from opponent |
+| `CountdownTimer.tsx` | Turn countdown timer |
 | `DraggableLobbyTeamColumns.tsx` | Drag-to-assign teams in lobby |
 | `CreateRoomModal.tsx` | New private room form |
 | `RematchVotePanel.tsx` | Post-game rematch voting |
@@ -221,6 +222,6 @@ FRONTEND_URL=http://localhost:3011
 - When spawning sub-agents, default to Haiku unless the task requires reasoning or code generation
 
 **Testing:**
-- Frontend tests: `cd frontend && npm test -- --testPathPattern=<name> --no-coverage`
+- Frontend tests: `cd frontend && npm test -- --testPathPatterns=<name> --no-coverage`
 - Backend tests: `cd backend && npm test -- <name>`
-- Never run `npm test` without `--testPathPattern` unless checking full suite
+- Never run `npm test` without `--testPathPatterns` unless checking full suite

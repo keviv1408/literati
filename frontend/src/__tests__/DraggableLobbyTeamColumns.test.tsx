@@ -426,4 +426,24 @@ describe('DraggableLobbyTeamColumns — accessible labels', () => {
     // The occupied seat card should have an aria-label containing the player name
     expect(screen.getByLabelText('TestPlayer')).toBeDefined();
   });
+
+  it('announces who is the host, the player and a bot, and marks nobody else', () => {
+    render(
+      <DraggableLobbyTeamColumns
+        playerCount={6}
+        seats={[
+          makePlayer(0, { displayName: 'Alice', isHost: true, isCurrentUser: true }),
+          makePlayer(1, { displayName: 'Bob' }),
+          makePlayer(2, { displayName: 'Quirky Turing', isBot: true }),
+          null, null, null,
+        ]}
+        isHost={true}
+      />
+    );
+    expect(screen.getByLabelText('Alice, host, you')).toBeDefined();
+    expect(screen.getByLabelText('Bob')).toBeDefined();
+    expect(screen.getByLabelText('Quirky Turing (bot)')).toBeDefined();
+    expect(screen.getAllByTitle('Room host')).toHaveLength(1);
+    expect(screen.getAllByText('You')).toHaveLength(1);
+  });
 });
