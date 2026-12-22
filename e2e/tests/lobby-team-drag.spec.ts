@@ -141,4 +141,42 @@ test.describe('on a phone', () => {
     await _touch(host, held, { x: 390 - held.x, y: held.y }, 350);
     await expect.poll(team).toBe(3 - seated);
   });
+
+  test('two fast taps on Kick only ask, and the picture of a dragged player stays under the finger', async ({ page: host, browser }) => {
+    await _createRoom(host);
+    const guest = await browser.newPage();
+    try {
+      await guest.goto(host.url());
+      await guest.getByTestId('join-name-input').fill('Finch');
+      await guest.getByTestId('join-room-btn').click();
+
+      const kick = host.getByRole('button', { name: 'Kick Finch' });
+      await kick.scrollIntoViewIfNeeded();
+      const firstTap = (await kick.boundingBox())!;
+      await kick.tap();
+      const question = host.getByRole('alertdialog', { name: 'Kick Finch?' });
+      const confirm = (await question.getByRole('button', { name: 'Kick', exact: true }).boundingBox())!;
+      expect(confirm.x + confirm.width).toBeLessThan(firstTap.x);
+      await question.getByRole('button', { name: 'Cancel' }).tap();
+
+      const card = host.getByRole('button', { name: 'Finch', exact: true });
+      await card.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      await host.waitForTimeout(200);
+      const from = (await card.boundingBox())!;
+      const finger = { x: from.x + from.width / 2, y: from.y + from.height / 2 - 30 };
+      const session = await host.context().newCDPSession(host);
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await touch('touchStart', [{ x: finger.x, y: finger.y + 30 }]);
+      await host.waitForTimeout(350);
+      await touch('touchMove', [finger]);
+      const picture = host.getByRole('listitem', { name: 'Finch', exact: true });
+      await expect(picture).toBeVisible();
+      const drawn = (await picture.boundingBox())!;
+      expect(Math.abs(drawn.x + drawn.width / 2 - finger.x)).toBeLessThan(drawn.width / 2);
+      expect(Math.abs(drawn.y + drawn.height / 2 - finger.y)).toBeLessThan(drawn.height / 2);
+      await touch('touchEnd', []);
+    } finally {
+      await guest.close();
+    }
+  });
 });

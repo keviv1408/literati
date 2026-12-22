@@ -3,6 +3,7 @@
 import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import {
   DndContext,
   type DragEndEvent,
@@ -451,17 +452,20 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
         />
       </div>
 
-      {/* Drag overlay — floating copy rendered above everything while dragging */}
-      <DragOverlay dropAnimation={null}>
-        {activeSeatPlayer ? (
-          <DraggablePlayerCard
-            seatIndex={activeSeatPlayer.seatIndex}
-            player={activeSeatPlayer}
-            isDragEnabled={false}
-            isOverlay
-          />
-        ) : null}
-      </DragOverlay>
+      {/* In the body: inside the animated panel the copy would float away from the finger. */}
+      {createPortal(
+        <DragOverlay dropAnimation={null}>
+          {activeSeatPlayer ? (
+            <DraggablePlayerCard
+              seatIndex={activeSeatPlayer.seatIndex}
+              player={activeSeatPlayer}
+              isDragEnabled={false}
+              isOverlay
+            />
+          ) : null}
+        </DragOverlay>,
+        document.body,
+      )}
 
       {!readOnly && (isHost || seats.some(player => player?.isCurrentUser)) && (
         <p id="team-move-help" aria-live="polite" className="mt-2 text-center text-[0.65rem] text-paper-muted">
