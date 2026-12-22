@@ -3622,6 +3622,21 @@ describe('GamePage — while the game socket reconnects', () => {
       expect(result()).toBeInTheDocument();
     });
 
+    it('closes on Escape, after a tray or the menu that is open as well', async () => {
+      await renderWithFake(fakeGameSocket({ declarationReveal: failed() }), 'game-view');
+      const _escape = () => fireEvent.keyDown(document, { key: 'Escape' });
+      openAskTray([]);
+      _escape();
+      expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+      expect(result()).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('game-menu-toggle'));
+      _escape();
+      expect(screen.getByTestId('game-menu-toggle')).toHaveAttribute('aria-expanded', 'false');
+      expect(result()).toBeInTheDocument();
+      expect(_escape()).toBe(false);
+      expect(result()).toBeNull();
+    });
+
     it('makes room for the opponents as soon as a card is picked', async () => {
       const fake = fakeGameSocket({ declarationReveal: failed() });
       await renderWithFake(fake, 'game-view');

@@ -11,7 +11,7 @@ import PlayingCard from './PlayingCard';
 import DeclarationTimerBar from './DeclarationTimerBar';
 
 /** The menu and its dialogs lie over the table: a tap or key that closes them is not meant for the tray. */
-const _OPEN_MENU = '.player-header [aria-expanded="true"], .player-header dialog[open]';
+export const OPEN_MENU = '.player-header [aria-expanded="true"], .player-header dialog[open]';
 
 interface InlineDeclareTrayProps {
   halfSuitId: HalfSuitId;
@@ -42,7 +42,7 @@ export default function InlineDeclareTray({
     if (isLoading || disabled) return;
 
     function _pointerDown(event: PointerEvent) {
-      pressKeepsTray.current = !!document.querySelector(_OPEN_MENU)
+      pressKeepsTray.current = !!document.querySelector(OPEN_MENU)
         || (event.target instanceof Element && !!event.target.closest('button.declare-card, button.declare-chip'));
     }
     function _outsideClick(event: MouseEvent) {
@@ -55,7 +55,7 @@ export default function InlineDeclareTray({
       onCancel(false);
     }
     function _escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || active || document.querySelector(_OPEN_MENU)
+      if (event.key !== 'Escape' || active || document.querySelector(OPEN_MENU)
         || tray.current?.querySelector('[data-memory-hints] [aria-expanded="true"]')) return;
       event.preventDefault();
       onCancel(true);
