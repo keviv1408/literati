@@ -822,9 +822,6 @@ describe('GamePage — in_progress game view', () => {
 
   it.each(['hangup', 'bot takeover'])('joins from the opted-in score header and releases voice on %s', async end => {
     mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'account', isGuest: false, displayName: 'Me', errorMessage: null, retry: jest.fn() };
-    const microphone = Object.assign(new EventTarget(), { stop: jest.fn() });
-    const getUserMedia = jest.fn().mockResolvedValue({ getAudioTracks: () => [microphone], getTracks: () => [microphone] });
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
     const me = { ...makePlayer('me', 'Me', 1, 0), isGuest: false };
     const other = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
     const init = makeGameInit('me', [me, other]);
@@ -837,6 +834,7 @@ describe('GamePage — in_progress game view', () => {
         local.tracks.audio.state = on ? 'playable' : 'off';
         listeners.get('participant-updated')?.();
       },
+      startCamera: jest.fn().mockResolvedValue(undefined),
       join: jest.fn().mockResolvedValue(undefined),
       destroy: jest.fn().mockResolvedValue(undefined),
     };
@@ -853,7 +851,7 @@ describe('GamePage — in_progress game view', () => {
     expect(join).toHaveAccessibleDescription('56 min of 60 min left this month');
     expect(header.getByTestId('game-menu-toggle')).toHaveAttribute('aria-expanded', 'false');
     expect(mockJoinRoomVoice).not.toHaveBeenCalled();
-    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(call.startCamera).not.toHaveBeenCalled();
     fireEvent.click(join);
     const mute = await header.findByRole('button', { name: 'Mute microphone' });
     expect(header.getByRole('button', { name: 'Leave voice' })).toHaveAccessibleDescription('56 min of 60 min left this month');
@@ -871,7 +869,6 @@ describe('GamePage — in_progress game view', () => {
       expect(header.queryByRole('button', { name: /join voice|leave voice|mute microphone/i })).toBeNull();
     }
     expect(call.destroy).toHaveBeenCalledTimes(1);
-    expect(microphone.stop).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('voice-audio-layer')).toBeNull();
   });
 
