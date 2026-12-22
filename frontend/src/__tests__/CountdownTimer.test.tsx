@@ -30,7 +30,7 @@
  * Already-expired timer:
  * • Renders without crashing when expiresAt is already in the past
  * • Shows "0s" countdown
- * • Fill width is 0%
+ * • Fill is empty
  * onExpiry callback:
  * • onExpiry is NOT called immediately when timer is rendered with time remaining
  * • onExpiry IS called when timer is already expired on mount
@@ -48,18 +48,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import CountdownTimer, { WARNING_THRESHOLD_S } from '@/components/CountdownTimer';
-
-// ---------------------------------------------------------------------------
-// Mock requestAnimationFrame so the RAF loop doesn't run in JSDOM tests
-// ---------------------------------------------------------------------------
-beforeAll(() => {
-  jest.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0);
-  jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-});
-
-afterAll(() => {
-  jest.restoreAllMocks();
-});
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -266,14 +254,14 @@ describe('CountdownTimer — already expired', () => {
     expect(screen.getByTestId('countdown-timer-seconds').textContent).toBe('0s');
   });
 
-  it('fill width is 0% when timer is expired', () => {
+  it('fill is empty when timer is expired', () => {
     const props = {
       expiresAt: Date.now() - 5_000,
       durationMs: DURATION_MS,
     };
     render(<CountdownTimer {...props} />);
     const fill = screen.getByTestId('countdown-timer-fill');
-    expect(fill.getAttribute('style')).toContain('width: 0%');
+    expect(fill.getAttribute('style')).toContain('translateX(-100%)');
   });
 });
 
@@ -290,14 +278,6 @@ describe('CountdownTimer — onExpiry callback', () => {
 
   it('onExpiry IS called when timer is already expired on mount (expiresAt in past)', () => {
     const onExpiry = jest.fn();
-    // requestAnimationFrame is mocked to call the callback synchronously here;
-    // since the RAF mock returns 0 immediately, the tick runs once and triggers expiry.
-    // We need to mock RAF to actually invoke the callback to test expiry.
-    (window.requestAnimationFrame as jest.Mock).mockImplementationOnce((cb: FrameRequestCallback) => {
-      cb(0);
-      return 1;
-    });
-
     const props = {
       expiresAt: Date.now() - 1_000, // already expired
       durationMs: DURATION_MS,
