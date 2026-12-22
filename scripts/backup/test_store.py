@@ -1,3 +1,4 @@
+from datetime import date
 import os
 from pathlib import Path
 import subprocess
@@ -65,16 +66,35 @@ class SnapshotLifecycleTest(unittest.TestCase):
         self.assertFalse(restored.exists())
         store.fetch(self.release, restored)
         self.assertEqual((restored / self.payload.name).read_bytes(), b"private media bytes")
-        with self.assertRaisesRegex(RuntimeError, "daily"):
-            store.release(self.release)
-        self.assertTrue(store.existing(self.release))
+        today = date(2026, 1, 1)
         store.publish(self.source, "daily/2026-01-01")
         with self.assertRaisesRegex(BackupError, "release"):
-            store.release("daily/2026-01-01")
-        store.release(self.release)
-        store.release(self.release)
+            store.release("daily/2026-01-01", today)
+        self.assertEqual(store.release(self.release, today), "daily/2026-01-01")
+        self.assertIsNone(store.release(self.release, today))
         self.assertFalse(store.existing(self.release))
         self.assertTrue(store.existing("daily/2026-01-01"))
+
+    def test_release_needs_a_recent_daily(self):
+        today = date(2026, 1, 10)
+        store.publish(self.source, self.release)
+
+        def _refused(message):
+            with self.assertRaisesRegex(BackupError, message):
+                store.release(self.release, today)
+            self.assertTrue(store.existing(self.release))
+
+        _refused("no daily snapshot.*Run a daily backup first")
+        self._copy(self.release, "daily/2026-01-11")
+        _refused("no daily snapshot.*Run a daily backup first")
+        self._copy(self.release, "daily/2026-01-07")
+        _refused("2026-01-07.*Run a daily backup first")
+        for covering in ("daily/2026-01-08", "daily/2026-01-10"):
+            self._copy(self.release, covering)
+            self._copy(self.release, "release/" + "2" * 40)
+            self.assertEqual(store.release("release/" + "2" * 40, today), covering)
+            self.assertFalse(store.existing("release/" + "2" * 40))
+        self.assertTrue(store.existing(self.release))
 
     def test_expire_only_after_upload_and_readback_succeed(self):
         first = "daily/2026-01-01"
@@ -126,7 +146,7 @@ class SnapshotLifecycleTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "SHA-256"):
             store.publish(self.source, daily)
         with self.assertRaisesRegex(RuntimeError, "SHA-256"):
-            store.release(self.release)
+            store.release(self.release, date(2026, 1, 2))
         with self.assertRaisesRegex(RuntimeError, "SHA-256"):
             store.fetch(daily, self.directory / "damage")
         self.assertFalse((self.directory / "damage").exists())
