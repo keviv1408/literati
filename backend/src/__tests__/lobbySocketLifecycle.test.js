@@ -370,8 +370,11 @@ describe('lobby socket lifecycle', () => {
     const seat = { userId: gita.session.sessionId, displayName: 'Gita', avatarId: 'avatar-3', isGuest: true, isHost: false, teamId: 2 };
 
     async function _dropGita(token) {
+      // A host without a saved avatar gets a random free one, and it must not be Gita's.
+      const random = jest.spyOn(Math, 'random').mockReturnValue(0);
       const host = connect(token);
       expect(await received(host, 'connected')).toBe(true);
+      random.mockRestore();
       const friend = connect(gita.token);
       expect(await received(friend, 'connected')).toBe(true);
       friend.ws.terminate();
