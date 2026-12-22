@@ -46,6 +46,7 @@ jest.mock('@/components/CreateRoomModal', () => ({
 }));
 
 beforeEach(() => {
+  mockGuest = null;
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
 });
@@ -234,7 +235,7 @@ describe('Home entry points', () => {
       fireEvent.keyDown(trigger, { key: 'Escape' });
       expect(trigger).toHaveFocus();
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
-      await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Play with bots' }).at(-1)!); });
+      await act(async () => { fireEvent.click(within(document.getElementById('full-tutorial')!).getByRole('button', { name: 'Play with bots' })); });
       expect(mockCreatePrivateLobby).toHaveBeenCalledWith(6, 'Ada', {
         bearerToken: 'account-token', recoveryKey: null, startWithBots: true, botDifficulty: 'hard',
       });
@@ -297,20 +298,50 @@ describe('Home entry points', () => {
     expect(_hero().getByRole('button', { name: 'Play with bots' })).toBeEnabled();
   });
 
+  it('keeps the other ways to play off while the game with bots starts', async () => {
+    mockGuest = { displayName: 'Mira', sessionId: 'guest-1' };
+    mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
+    let fail!: (reason: Error) => void;
+    mockCreatePrivateLobby.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    render(<Home />);
+    await act(async () => {});
+    const hero = _hero();
+    fireEvent.click(hero.getByRole('button', { name: 'Play with bots' }));
+    expect(hero.getByRole('button', { name: 'Starting your game…' })).toBeDisabled();
+    expect(hero.getByRole('button', { name: 'Play now!' })).toBeDisabled();
+    expect(hero.getByRole('button', { name: 'Join room' })).toBeDisabled();
+    await act(async () => fail(new Error('offline')));
+    for (const name of ['Play with bots', 'Play now!', 'Join room']) expect(hero.getByRole('button', { name })).toBeEnabled();
+  });
+
+  it('does not offer the room of the game that is just starting', async () => {
+    mockGuest = { displayName: 'Mira', sessionId: 'guest-1' };
+    mockGetReturningRoom.mockResolvedValueOnce({ room: null, hosting: false })
+      .mockResolvedValue({ room: { code: 'ABC123', destination: 'lobby' }, hosting: true });
+    mockCreatePrivateLobby.mockReturnValueOnce(new Promise(() => {}));
+    render(<Home />);
+    await act(async () => {});
+    fireEvent.click(_hero().getByRole('button', { name: 'Play with bots' }));
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(_hero().getByRole('button', { name: 'Starting your game…' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Return to lobby/ })).toBeNull();
+  });
+
   it('asks a guest who only played with bots for a name before they host friends', async () => {
     mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
     mockCreatePrivateLobby.mockResolvedValue({ code: 'ABC123' });
     const guest = { displayName: 'Guest', sessionId: 'guest-1', placeholder: true };
     mockSetGuestName.mockReturnValueOnce(guest);
     window.localStorage.clear();
-    const { rerender } = render(<Home />);
+    const { unmount } = render(<Home />);
     try {
       await act(async () => { fireEvent.click(_hero().getByRole('button', { name: 'Play with bots' })); });
       expect(mockSetGuestName).toHaveBeenCalledWith('Guest', true);
       expect(mockEnsureGuestName).not.toHaveBeenCalled();
 
+      unmount();
       mockGuest = guest;
-      await act(async () => { rerender(<Home />); });
+      await act(async () => { render(<Home />); });
       let name!: (session: typeof guest) => void;
       mockEnsureGuestName.mockReturnValueOnce(new Promise(resolve => { name = resolve; }));
       fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
@@ -740,20 +771,22 @@ describe('Home room recovery', () => {
       }
     });
 
-    it('never repeats a slow request to create a room', async () => {
+    it.each(['with bots', 'with friends'])('never repeats a slow request to create a room %s', async kind => {
       mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
       mockCreatePrivateLobby.mockReset().mockReturnValue(new Promise(() => {}));
       mockCreateRoom.mockReturnValue(new Promise(() => {}));
       render(<Home />);
       await _wait(0);
-      fireEvent.click(_hero().getByRole('button', { name: 'Play with bots' }));
-      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create Room' }));
+      if (kind === 'with bots') {
+        fireEvent.click(_hero().getByRole('button', { name: 'Play with bots' }));
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create Room' }));
+      }
       await _returnToTab();
       await _wait(120_000);
       await _returnToTab();
-      expect(mockCreatePrivateLobby).toHaveBeenCalledTimes(1);
-      expect(mockCreateRoom).toHaveBeenCalledTimes(1);
+      expect(kind === 'with bots' ? mockCreatePrivateLobby : mockCreateRoom).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
     });
   });
