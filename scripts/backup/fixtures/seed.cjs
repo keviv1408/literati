@@ -28,8 +28,7 @@ async function _schema(sql) {
   const migrations = path.join(path.dirname(backend.resolve('./package.json')), 'supabase', 'migrations');
   // These two superseded definitions conflict with the schema used by the application.
   const ignored = new Set(['002_create_user_profiles.sql', '003_oauth_auto_profile.sql']);
-  const files = readdirSync(migrations).sort().filter(file => file.endsWith('.sql')
-    && file <= '20261203063841_avatar_taunt_recordings.sql' && !ignored.has(file));
+  const files = readdirSync(migrations).sort().filter(file => file.endsWith('.sql') && !ignored.has(file));
   for (const file of files) {
     try {
       await sql.query(readFileSync(path.join(migrations, file), 'utf8'));
@@ -115,6 +114,10 @@ async function _seed() {
     await sql.query('select public.increment_user_stats($1, 2, 2, 1, 1, 2, 1, 3)', [owner]);
     await sql.query(`insert into public.reward_finishes(match_generation,seat_player_id,receipt,credited_account,redeemed_by)
       values (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),$1,$1)`, [owner]);
+    await sql.query('insert into public.reward_baselines(account_id, games) values ($1, 2)', [owner]);
+    // An older match that ended with a bot in the seat: rewards count it, stats do not.
+    await sql.query(`insert into public.reward_finishes(match_generation,seat_player_id,credited_account)
+      values (gen_random_uuid(),$1,$1)`, [owner]);
     await sql.query("update public.user_profiles set deck_id = 'last-train-home' where id = $1", [owner]);
     await sql.query("insert into public.reward_reveals(account_id,reward_id) values ($1, 'impossible-hotel')", [owner]);
     stage = 'saving a game checkpoint and move';
