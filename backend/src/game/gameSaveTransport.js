@@ -28,6 +28,7 @@ const PROBE_WRITE_GRANTS = `with append_event as (
     checkpoint_sequence = $3::integer, game_write_id = $4::uuid where false
 )`;
 let pool;
+const _saves = new Set();
 
 function _logConnectionError(error) {
   console.warn('[game-save] Postgres connection closed', { code: error.code });
@@ -140,7 +141,7 @@ async function probeGameWriter(db) {
   }
 }
 
-async function saveGameUpdate(db, update) {
+async function _runSave(db, update) {
   const transport = _gameSaveTransport();
   const procedure = update.p_status === 'completed' ? 'complete_game_update' : 'save_game_update';
   const timing = { started: performance.now(), acquired: null };
@@ -163,6 +164,12 @@ async function saveGameUpdate(db, update) {
   }
 }
 
+function saveGameUpdate(db, update) {
+  const save = _runSave(db, update).finally(() => _saves.delete(save));
+  _saves.add(save);
+  return save;
+}
+
 async function probeGameSavePool() {
   if (!process.env.GAME_SAVE_DATABASE_URL) return;
   try {
@@ -174,6 +181,8 @@ async function probeGameSavePool() {
 }
 
 async function closeGameSavePool() {
+  // Ending the pool drops saves that still wait for a connection.
+  await Promise.allSettled(_saves);
   if (pool) await pool.end();
 }
 

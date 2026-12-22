@@ -66,6 +66,7 @@ const {
   POST_DECLARATION_TURN_SELECTION_MS,
 } = require('../game/gameSocketServer');
 const { createGameState } = require('../game/gameState');
+const { addToReclaimQueue } = require('../game/disconnectStore');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -238,6 +239,7 @@ describe('post_declaration_timer — broadcast', () => {
       const timerMsg = ws._sent.find((m) => m.type === 'post_declaration_timer');
       expect(timerMsg).toBeDefined();
       expect(timerMsg.eligiblePlayers).toEqual(['p1', 'p3', 'p5']);
+      expect(ws._sent.find((m) => m.type === 'declaration_result')).toHaveProperty('eligibleNextTurnPlayerIds');
     }
 
     // The chooser should be a human teammate (p3 or p5), not the bot declarant
@@ -264,6 +266,7 @@ describe('post_declaration_timer — broadcast', () => {
       expect.objectContaining({ type: 'declaration_result', correct: true, newTurnPlayerId: 'p5' }),
       expect.objectContaining({ type: 'post_declaration_turn_selected', selectedPlayerId: 'p5' }),
     ]));
+    expect(wsP5._sent.find((m) => m.type === 'declaration_result')).not.toHaveProperty('eligibleNextTurnPlayerIds');
     expect(wsP5._sent.some(m => m.type === 'post_declaration_timer')).toBe(false);
   });
 
@@ -294,6 +297,24 @@ describe('post_declaration_timer — broadcast', () => {
       const timerMsg = ws._sent.find((m) => m.type === 'post_declaration_timer');
       expect(timerMsg).toBeUndefined();
     }
+  });
+
+  test('3c. a player who gets their seat back on the turn after a bot declaration is not left with a choice', async () => {
+    jest.useFakeTimers();
+
+    const gs = getGame(ROOM);
+    for (const id of ['p1', 'p3', 'p5']) gs.players.find((p) => p.playerId === id).isBot = true;
+    gs.players.find((p) => p.playerId === 'p3').botReplacedAt = 1;
+    gs.hands.set('p1', new Set(['1_s', '2_s']));
+    addToReclaimQueue(ROOM, 'p3');
+
+    await handleDeclare(ROOM, 'p1', 'low_s', CORRECT_ASSIGNMENT, null, true);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(gs.currentTurnPlayerId).toBe('p3');
+    expect(gs.players.find((p) => p.playerId === 'p3').isBot).toBe(false);
+    expect(_postDeclarationTimers.has(ROOM)).toBe(false);
+    expect(wsP3._sent.find((m) => m.type === 'declaration_result')).not.toHaveProperty('eligibleNextTurnPlayerIds');
   });
 
   test('4. _postDeclarationTimers map has entry with correct fields after correct declaration', async () => {
@@ -451,18 +472,14 @@ describe('handleChooseNextTurn — manual selection', () => {
     }
   });
 
-  test('12. handleChooseNextTurn is a no-op when no timer is active', () => {
+  test('12. handleChooseNextTurn does not move the turn when no timer is active', async () => {
     // Ensure no timer is active
     cancelPostDeclarationTimer(ROOM);
 
-    // Should silently do nothing (no errors)
-    expect(() => {
-      handleChooseNextTurn(ROOM, 'p1', 'p3', wsP1);
-    }).not.toThrow();
+    await handleChooseNextTurn(ROOM, 'p1', 'p3', wsP1);
 
-    // No post_declaration_turn_selected should be sent
-    const selMsg = wsP1._sent.find((m) => m.type === 'post_declaration_turn_selected');
-    expect(selMsg).toBeUndefined();
+    expect(getGame(ROOM).currentTurnPlayerId).toBe('p1');
+    expect(wsP3._sent).toEqual([]);
   });
 
   test('13. Game-over declaration does not broadcast post_declaration_timer', async () => {
