@@ -8,10 +8,16 @@ export interface DeclarationSeatRevealCard {
 }
 
 export const DECLARATION_REVEAL_MS = 7_000;
+/** The result stays readable until here, then the cards leave for the winner's pile. */
+export const WON_SET_GATHER_MS = 5_200;
+
+export function cardHolders(reveal: DeclarationReveal): Record<CardId, string> {
+  return reveal.type === 'declarationFailed' ? reveal.actualHolders : reveal.assignment;
+}
 
 export function compareDeclaration(reveal: DeclarationReveal, variant: CardRemovalVariant) {
   const cards = getHalfSuitCards(reveal.halfSuitId, variant);
-  const holders = reveal.type === 'declarationFailed' ? reveal.actualHolders : reveal.assignment;
+  const holders = cardHolders(reveal);
   const missed = [];
   const correctByHolder = new Map<string, CardId[]>();
   let correct = 0;

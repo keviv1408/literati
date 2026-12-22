@@ -25,6 +25,7 @@ import TableVoiceControl from './TableVoiceControl';
 import TableCardTransfer from '@/components/creatures/TableCardTransfer';
 import HalfSuitHand from './HalfSuitHand';
 import CircularGameTable from './CircularGameTable';
+import WonSetGather from './WonSetGather';
 import DeclarationCardReveal from './DeclarationCardReveal';
 import DeclaredBooksTable from './DeclaredBooksTable';
 import { TableScore } from './GameHeader';
@@ -266,9 +267,10 @@ function PracticeHand({ returnTo, onExit, storyAvatar }: PracticeHandProps) {
                 indicatorActive={table.turn === 'you'} renderSeatWrapper={renderSeat} tableAsk={tableAsk}
                 presentingAskerId={askResult?.askerId} pendingAskTargetId={askResult?.targetId}
                 askTargetPlayerIds={requested.length ? opponents : undefined} onAskTargetClick={askSeat}>
-                <DeclaredBooksTable declaredSuits={table.declared} playerCount={6} />
+                <DeclaredBooksTable declaredSuits={table.declared} playerCount={6} arrivingId={declarationResult?.halfSuitId} />
               </CircularGameTable>
               <TableCardTransfer denial={askDeniedCue} flight={cardFlight} onComplete={clearAskAnimation} />
+              {stage === 'play' && declarationResult && <WonSetGather reveal={declarationResult} variant={TUTORIAL_VARIANT} />}
             </div>
           </div>
           <footer className="hand-tray relative z-20 border-t px-3 py-2.5 lg:px-5 lg:py-3" data-testid="practice-hand-area">

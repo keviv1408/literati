@@ -41,6 +41,7 @@ import InlineDeclareTray from '@/components/InlineDeclareTray';
 import DeclarationProgressBanner from '@/components/DeclarationProgressBanner';
 import LastMoveDisplay from '@/components/LastMoveDisplay';
 import DeclarationCardReveal from '@/components/DeclarationCardReveal';
+import WonSetGather from '@/components/WonSetGather';
 import CircularGameTable from '@/components/CircularGameTable';
 import RematchVotePanel from '@/components/RematchVotePanel';
 import ReconnectBar from '@/components/ReconnectBar';
@@ -1114,7 +1115,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
           <main className="relative z-10 flex min-h-0 flex-1 items-stretch justify-center overflow-hidden px-2 py-2 sm:px-3 sm:py-3 lg:px-5 xl:px-6">
             <div className="game-table-space h-full w-full">
               {declarationReveal && (
-                <DeclarationCardReveal reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} />
+                <DeclarationCardReveal key={`result-${declarationReveal.halfSuitId}`} reveal={declarationReveal} players={players} variant={effectiveVariant} viewerId={myPlayerId} />
               )}
               <CircularGameTable
                 storyPortraits
@@ -1136,9 +1137,11 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
                 <DeclaredBooksTable
                   declaredSuits={declaredSuits}
                   playerCount={effectivePlayerCount === 8 ? 8 : 6}
+                  arrivingId={declarationReveal?.halfSuitId}
                 />
               </CircularGameTable>
               <TableCardTransfer denial={askDeniedCue} flight={cardFlight} onComplete={clearAskAnimation} />
+              {declarationReveal && <WonSetGather key={`cards-${declarationReveal.halfSuitId}`} reveal={declarationReveal} variant={effectiveVariant} />}
             </div>
           </main>
           </>
