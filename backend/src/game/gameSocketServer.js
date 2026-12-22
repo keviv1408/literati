@@ -2584,9 +2584,12 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
 
 const _closingVote = new WeakSet();
 
-function _releaseIdleRematch(gs) {
-  if (!gs?.rematchWindow?.approvedVotes || _startingRooms.has(gs.roomCode)) return;
+/** Drops a finished game nobody is reading; the next visitor reloads it from its saved snapshot. */
+function _releaseIdleResults(gs) {
+  if (gs?.status !== 'completed' || _startingRooms.has(gs.roomCode)) return;
   if (getGame(gs.roomCode) !== gs || getRoomConnections(gs.roomCode).size) return;
+  // A running ballot still has a deadline to enforce, and its timeout does this cleanup.
+  if (hasRematch(gs.roomCode) && !gs.rematchWindow?.approvedVotes) return;
   clearRematch(gs.roomCode);
   deleteGame(gs.roomCode);
 }
@@ -2877,7 +2880,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
     ...summary,
   });
 
-  if (summary.majorityReached) _releaseIdleRematch(gs);
+  if (summary.majorityReached) _releaseIdleResults(gs);
   if (summary.majorityDeclined) {
     clearRematch(roomCode);
     clearPendingRematchSettings(roomCode);
@@ -3013,7 +3016,7 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
     if (ws) sendJson(ws, { type: 'error', code: 'REMATCH_START_FAILED', message: 'Could not start the rematch.' });
   } finally {
     _startingRooms.delete(roomCode);
-    _releaseIdleRematch(finishedGs);
+    _releaseIdleResults(finishedGs);
   }
 }
 
@@ -3351,7 +3354,10 @@ function attachGameSocketServer(httpServer) {
     }
 
     // A socket that closed during the awaits above has no close listener yet.
-    if (ws.readyState !== 1) return;
+    if (ws.readyState !== 1) {
+      _releaseIdleResults(gs);
+      return;
+    }
 
     const playerInGame = _admitReturningSeat(ws, gs.players, playerId, user.isGuest && guestRecoveryKey);
     if (!playerInGame) {
@@ -3742,7 +3748,7 @@ function attachGameSocketServer(httpServer) {
       // Only human players in active games get a seat hold.
 
       const currentGs = getGame(roomCode);
-      _releaseIdleRematch(currentGs);
+      _releaseIdleResults(currentGs);
       if (currentGs && currentGs.status === 'active') {
         const player = currentGs.players.find((p) => p.playerId === playerId);
         if (player && !player.isBot) {

@@ -298,8 +298,8 @@ function serializePlayers(gs) {
       ...(p.customTaunts && !p.isBot && !p.isGuest ? { customTaunts: p.customTaunts } : {}),
       cardCount:     hand.size,
       isCurrentTurn: p.playerId === gs.currentTurnPlayerId,
-      // true when this player has no cards left (hand emptied by declaration)
-      isEliminated:  gs.eliminatedPlayerIds ? gs.eliminatedPlayerIds.has(p.playerId) : false,
+      // eliminatedPlayerIds only advances on declarations, because only those hand the turn to a teammate.
+      isEliminated:  hand.size === 0,
     };
   });
 }
