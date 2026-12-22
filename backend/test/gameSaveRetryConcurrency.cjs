@@ -84,13 +84,14 @@ async function _deadIdleConnections() {
   _breakOpenConnections({ toServer: false, toClient: false });
   assert(await _save(game) < 5_000);
   assert(await _save(game) < 1_000);
-  assert.equal(links.length, 4);
   await _assertSaved(game, 2);
 }
 
 async function _lostAnswers() {
   const game = await _startGame();
   for (const [save, updates] of [[_save, 1], [_finishGame, 0]]) {
+    // Leaves an idle connection behind for the save to pick up.
+    await _startGame();
     _breakOpenConnections({ toClient: false });
     const saving = save(game);
     await sleep(1_000);
@@ -120,6 +121,27 @@ async function _slowFirstTry() {
   }
   await _assertSaved(game, 0);
   await _assertCreditedOnce(game, 2);
+}
+
+async function _slowDatabase() {
+  const games = [];
+  for (let i = 0; i < 8; i += 1) games.push(await _startGame());
+  // Stands in for a second server during a deploy. The role may hold 8 connections.
+  const otherServer = new pg.Client({ host, port, user: 'literati_game_writer', database: PGDATABASE });
+  const holder = await db.connect();
+  try {
+    await otherServer.connect();
+    await holder.query('begin');
+    await holder.query('lock table public.rooms in access exclusive mode');
+    const saving = Promise.all(games.map(game => _save(game)));
+    await Promise.race([saving, sleep(5_000)]);
+    await holder.query('commit');
+    await saving;
+  } finally {
+    holder.release(true);
+    await otherServer.end();
+  }
+  for (const game of games) await _assertSaved(game, 1);
 }
 
 async function _closedConnection() {
@@ -154,8 +176,10 @@ async function run() {
     `postgresql://literati_game_writer:test@127.0.0.1:${proxy.address().port}/${PGDATABASE}`;
   await db.query('insert into auth.users (id) select unnest($1::uuid[])', [accounts]);
   try {
-    for (const check of [_deadIdleConnections, _lostAnswers, _slowFirstTry, _closedConnection, _refusedSave]) {
+    for (const check of [_deadIdleConnections, _lostAnswers, _slowFirstTry, _slowDatabase, _closedConnection, _refusedSave]) {
       await check();
+      // The server notices a dead connection in time, and until then it counts against the role's limit.
+      for (const { server, toClient } of links) if (!toClient) server.destroy();
     }
   } finally {
     await closeGameSavePool();

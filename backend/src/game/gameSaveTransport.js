@@ -6,7 +6,7 @@ const { DatabaseError, Pool } = require('pg');
 const { performance } = require('node:perf_hooks');
 
 const GAME_SAVE_TIMEOUT_MS = 10_000;
-// The slowest save on record took under 2 seconds, and a retry needs time to connect and wait for the room's lock.
+// The slowest save on record took under 2 seconds.
 const FIRST_TRY_TIMEOUT_MS = 3_000;
 // A NULL room ID can never match the room locked by save_game_update.
 const WRITER_PROBE = Object.freeze({
@@ -30,6 +30,8 @@ const PROBE_WRITE_GRANTS = `with append_event as (
     checkpoint_sequence = $3::integer, game_write_id = $4::uuid where false
 )`;
 let pool;
+let retryPool;
+let _silentAt = 0;
 const _saves = new Set();
 const _answeredAt = new WeakMap();
 
@@ -41,8 +43,7 @@ function _noteAnswer(client) {
   _answeredAt.set(client, performance.now());
 }
 
-function _getPool() {
-  if (pool) return pool;
+function _createPool(size) {
   let url;
   try {
     url = new URL(process.env.GAME_SAVE_DATABASE_URL);
@@ -54,15 +55,14 @@ function _getPool() {
       !url.password || url.search || url.hash) {
     throw new Error('Expected a game writer Postgres URL without connection options');
   }
-  pool = new Pool({
+  const created = new Pool({
+    ...size,
     connectionString: url.href,
     ssl: {
       rejectUnauthorized: true,
       ca: url.hostname.endsWith('.pooler.supabase.com')
         ? readFileSync(path.join(__dirname, '../db/prod-ca-2021.crt'), 'utf8') : undefined,
     },
-    min: 1,
-    max: 4,
     keepAlive: true,
     keepAliveInitialDelayMillis: 30_000,
     connectionTimeoutMillis: GAME_SAVE_TIMEOUT_MS,
@@ -70,10 +70,25 @@ function _getPool() {
     allowExitOnIdle: true,
     application_name: 'literati-game-save',
   });
-  pool.on('error', _logConnectionError);
-  pool.on('connect', _noteAnswer);
-  pool.on('release', (error, client) => { if (!error) _noteAnswer(client); });
+  created.on('error', _logConnectionError);
+  created.on('connect', _noteAnswer);
+  created.on('release', (error, client) => { if (!error) _noteAnswer(client); });
+  return created;
+}
+
+function _getPool() {
+  pool ??= _createPool({ min: 1, max: 4 });
   return pool;
+}
+
+async function _connect(source) {
+  let client = await source.connect();
+  // A connection not heard from since the last silence may have died with that one.
+  while (_answeredAt.get(client) < _silentAt) {
+    client.release(true);
+    client = await source.connect();
+  }
+  return client;
 }
 
 function _timeLeft(started) {
@@ -103,31 +118,35 @@ async function _queryAndRelease(client, procedure, update, timeout) {
   }
 }
 
-async function _retrySave(procedure, update, started) {
-  let client = await _getPool().connect();
-  // Other idle connections may have died the same way, so take only one that answered since this save began.
-  while (_answeredAt.get(client) < started) {
-    client.release(true);
-    client = await _getPool().connect();
-  }
-  await _queryAndRelease(client, procedure, update, _timeLeft(started));
-}
-
 async function _savePooledGameUpdate(procedure, update, timing) {
-  const client = await _getPool().connect();
+  const client = await _connect(_getPool());
   timing.acquired = performance.now();
-  const timeLeft = _timeLeft(timing.started);
-  if (update === WRITER_PROBE) return _queryAndRelease(client, procedure, update, timeLeft);
-
-  const idleMs = Math.round(timing.acquired - _answeredAt.get(client));
+  const first = _queryAndRelease(client, procedure, update, _timeLeft(timing.started));
+  if (update === WRITER_PROBE) return first;
+  let saved = false;
+  first.then(() => { saved = true; }, () => {});
   try {
-    await _queryAndRelease(client, procedure, update, Math.min(timeLeft, FIRST_TRY_TIMEOUT_MS));
+    await _writeWithDeadline(first, FIRST_TRY_TIMEOUT_MS);
   } catch (error) {
-    const retryTime = _timeLeft(timing.started);
-    // An error from the database is an answer, and the same save would get it again.
-    if (error instanceof DatabaseError || retryTime < 1) throw error;
-    console.warn('[game-save] no answer from Postgres, trying once more', { reason: error.message, idleMs });
-    await _writeWithDeadline(_retrySave(procedure, update, timing.started), retryTime);
+    const timeLeft = _timeLeft(timing.started);
+    // An error from the database is an answer, so the save is not sent again.
+    if (error instanceof DatabaseError || timeLeft < FIRST_TRY_TIMEOUT_MS) return first;
+    _silentAt = performance.now();
+    console.warn('[game-save] no answer from Postgres, trying once more', {
+      waitedMs: Math.round(_silentAt - timing.acquired),
+      idleMs: Math.round(timing.acquired - _answeredAt.get(client)),
+    });
+    // The database may only be slow, so retries share one extra connection and the first try keeps running.
+    retryPool ??= _createPool({ max: 1 });
+    const retry = _connect(retryPool).then(spare => {
+      const retryTime = _timeLeft(timing.started);
+      if (!saved && retryTime >= FIRST_TRY_TIMEOUT_MS) return _queryAndRelease(spare, procedure, update, retryTime);
+      spare.release();
+      if (!saved) throw error;
+    });
+    // Both tries carry the same write ID, so either answer means the update is stored.
+    const either = Promise.any([first, retry]).catch(({ errors }) => { throw errors[1]; });
+    await _writeWithDeadline(either, timeLeft);
   }
 }
 
@@ -218,7 +237,7 @@ async function probeGameSavePool() {
 async function closeGameSavePool() {
   // Ending the pool drops saves that still wait for a connection.
   await Promise.allSettled(_saves);
-  if (pool) await pool.end();
+  await Promise.all([pool?.end(), retryPool?.end()]);
 }
 
 module.exports = { saveGameUpdate, probeGameWriter, probeGameSavePool, closeGameSavePool };

@@ -36,8 +36,8 @@ class MockConnection extends EventEmitter {
 
   end(closed) {
     this.open = false;
-    // A dead socket never confirms that it closed.
-    if (!this.silent) closed();
+    // pg cuts the socket under an open query, but says goodbye to an idle one, which a dead socket never confirms.
+    if (!this.silent || this.queries.length) closed();
   }
 }
 
@@ -109,21 +109,26 @@ function _silence() {
   for (const connection of mockNetwork.connections) connection.silent = true;
 }
 
+async function _mostOpenConnections() {
+  let most = 0;
+  for (let i = 0; i < 200; i += 1) {
+    await jest.advanceTimersByTimeAsync(50);
+    most = Math.max(most, mockNetwork.connections.filter(({ open }) => open).length);
+  }
+  return most;
+}
+
 function _queries() {
   return mockNetwork.connections.flatMap(connection => connection.queries);
 }
 
-test('a save on a dead idle connection succeeds on a new one, and the other idle ones are dropped', async () => {
+test('a save on a dead idle connection succeeds on a new one, and no later save picks a dead one', async () => {
   await _openIdleConnections(3);
   _silence();
   const save = _save();
-  await _finish([save]);
-
+  await jest.advanceTimersByTimeAsync(4_000);
   expect(save.error).toBeUndefined();
   expect(save.ms).toBeLessThan(4_000);
-  expect(mockNetwork.connections.map(({ open, queries }) => [open, queries.length])).toEqual([
-    [false, 0], [false, 0], [false, 1], [true, 1],
-  ]);
   const [first, second] = _queries();
   expect(second.text).toBe(first.text);
   expect(second.values).toEqual(first.values);
@@ -132,32 +137,70 @@ test('a save on a dead idle connection succeeds on a new one, and the other idle
   const next = _save();
   await _finish([next]);
   expect(next.ms).toBeLessThan(100);
+  expect(mockNetwork.connections.slice(0, 3).map(({ open, queries }) => [open, queries.length])).toEqual([
+    [false, 0], [false, 0], [false, 1],
+  ]);
 });
 
-test('four stuck saves all recover without opening more than four connections', async () => {
+test('saves stuck on every pooled connection all recover through one extra connection', async () => {
   await _openIdleConnections(4);
   _silence();
   const saves = Array.from({ length: 4 }, () => _save());
-  let mostOpen = 0;
-  for (let i = 0; i < 100; i += 1) {
-    await jest.advanceTimersByTimeAsync(50);
-    mostOpen = Math.max(mostOpen, mockNetwork.connections.filter(({ open }) => open).length);
-  }
+  const mostOpen = await _mostOpenConnections();
   await _finish(saves);
   expect(saves.map(({ error }) => error)).toEqual(Array(4).fill(undefined));
   expect(Math.max(...saves.map(({ ms }) => ms))).toBeLessThan(4_000);
-  expect(mostOpen).toBe(4);
+  expect(mostOpen).toBe(5);
 });
 
-test('a retry may use a connection that answered another save in the meantime', async () => {
+test('a slow database is not asked again for saves it already answered', async () => {
+  await _openIdleConnections(4);
+  const recovered = Date.now() + 5_000;
+  mockNetwork.answer = () => new Promise(resolve => { setTimeout(resolve, recovered - Date.now(), {}); });
+  const saves = Array.from({ length: 4 }, () => _save());
+  const mostOpen = await _mostOpenConnections();
+  await _finish(saves);
+  expect(saves.map(({ error, ms }) => [error, ms])).toEqual(Array(4).fill([undefined, 5_000]));
+  expect(mostOpen).toBe(5);
+  expect(_queries()).toHaveLength(5);
+});
+
+test('a retry whose turn comes too late is not sent', async () => {
+  await _openIdleConnections(4);
+  mockNetwork.answer = () => new Promise(() => {});
+  const saves = [];
+  for (let i = 0; i < 4; i += 1) {
+    saves.push(_save());
+    await jest.advanceTimersByTimeAsync(500);
+  }
+  await _finish(saves);
+  expect(saves.every(({ error, ms }) => error && ms <= 10_000)).toBe(true);
+  expect(_queries()).toHaveLength(5);
+});
+
+test('a slow first try still counts when the retry is refused', async () => {
+  await _openIdleConnections(1);
+  mockNetwork.answer = () => new Promise(resolve => { setTimeout(resolve, 5_000, {}); });
+  mockNetwork.reachable = false;
+  const save = _save();
+  await jest.advanceTimersByTimeAsync(3_500);
+  mockNetwork.connections[1].connected(new DatabaseError('too many connections', 0, 'error'));
+  await _finish([save]);
+  expect(save.error).toBeUndefined();
+  expect(save.ms).toBe(5_000);
+});
+
+test('a retry does not trust a connection that answered before the silence', async () => {
   await _openIdleConnections(2);
   mockNetwork.connections[1].silent = true;
   const stuck = _save();
   await jest.advanceTimersByTimeAsync(1_000);
   const other = _save();
+  await jest.advanceTimersByTimeAsync(100);
+  _silence();
   await _finish([stuck, other]);
   expect([stuck.error, other.error]).toEqual([undefined, undefined]);
-  expect(mockNetwork.connections.map(({ queries }) => queries.length)).toEqual([2, 1]);
+  expect(stuck.ms).toBeLessThan(4_000);
 });
 
 test('a connection lost during the save is replaced at once', async () => {
@@ -219,7 +262,7 @@ test('a retry that cannot connect fails within ten seconds and gives its connect
 });
 
 test('shutdown waits for a save that is being retried', async () => {
-  await _openIdleConnections(1);
+  await _openIdleConnections(2);
   _silence();
   const save = _save();
   await jest.advanceTimersByTimeAsync(1_000);
@@ -227,6 +270,7 @@ test('shutdown waits for a save that is being retried', async () => {
   await _finish([save]);
   expect(save.error).toBeUndefined();
   expect(await closed).toBe(true);
+  expect(mockNetwork.connections.map(({ open }) => open)).toEqual([false, false, false]);
 });
 
 test('the writer health check still makes one ten-second try', async () => {
@@ -246,7 +290,7 @@ test('one log line reports a retry without saying which game it was', async () =
   const save = _save();
   await _finish([save]);
   expect(console.warn.mock.calls).toEqual([
-    ['[game-save] no answer from Postgres, trying once more', { reason: 'Query read timeout', idleMs: expect.any(Number) }],
+    ['[game-save] no answer from Postgres, trying once more', { waitedMs: 3_000, idleMs: expect.any(Number) }],
   ]);
   expect(console.warn.mock.calls[0][1].idleMs).toBeGreaterThan(20_000);
 });

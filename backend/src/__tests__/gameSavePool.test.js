@@ -63,8 +63,8 @@ test('a save that failed twice keeps its write ID before the next move and termi
   expect(queries[4].values[5].moveHistory).toEqual([move]);
   expect(connection.release).toHaveBeenLastCalledWith(false);
   expect(connection.listenerCount('error')).toBe(0);
-  expect(Pool).toHaveBeenCalledTimes(1);
-  expect(Pool).toHaveBeenCalledWith(expect.objectContaining({
+  expect(Pool.mock.calls.map(([{ max }]) => max)).toEqual([4, 1]);
+  expect(Pool).toHaveBeenNthCalledWith(1, expect.objectContaining({
     keepAlive: true, keepAliveInitialDelayMillis: 30_000,
     min: 1, max: 4, ssl: { rejectUnauthorized: true, ca: expect.any(String) }, connectionTimeoutMillis: 10_000,
   }));
