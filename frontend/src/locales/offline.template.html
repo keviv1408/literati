@@ -50,6 +50,9 @@
     <button data-copy="offlineRetry" onclick="window.location.reload()">{{offlineRetry}}</button>
   </div>
   <script>
+    window.addEventListener('online', () => window.location.reload());
+    // A phone can report a connection before the network answers.
+    if (window.navigator.onLine) window.setTimeout(() => window.location.reload(), 10000);
     try {
       const translations = {{offlineTranslations}};
       const language = localStorage.getItem('literati_language');

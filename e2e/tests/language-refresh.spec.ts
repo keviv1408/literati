@@ -180,7 +180,7 @@ for (const { device, profile, catalog } of [
       };
     });
     await ask.click();
-    await expect(page.getByText(catalog.app.applicationError, { exact: false })).toBeVisible();
+    await expect(page.getByText(catalog.game.page.somethingWentWrong)).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', profile ?? device);
     expect(await page.evaluate(() => localStorage.getItem('literati_language'))).toBe(device);
   });

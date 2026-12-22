@@ -73,11 +73,11 @@ it.each([[206, true], [200, true], [204, false], [404, false]])(
 
 it('keeps the active UI and media caches during activation', async () => {
   const { listener, caches } = _worker();
-  caches.keys.mockResolvedValue(['literati-v7', 'literati-v8', 'literati-media-v1', 'literati-media-v0']);
+  caches.keys.mockResolvedValue(['literati-v8', 'literati-v9', 'literati-media-v1', 'literati-media-v0']);
   const waitUntil = jest.fn();
   listener('activate')({ waitUntil });
   await waitUntil.mock.calls[0][0];
-  expect(caches.delete.mock.calls).toEqual([['literati-v7'], ['literati-media-v0']]);
+  expect(caches.delete.mock.calls).toEqual([['literati-v8'], ['literati-media-v0']]);
 });
 
 it('stores the offline page on install and never the home page, whose scripts it does not have', async () => {

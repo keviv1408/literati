@@ -50,6 +50,9 @@
     <button data-copy="offlineRetry" onclick="window.location.reload()">Try Again</button>
   </div>
   <script>
+    window.addEventListener('online', () => window.location.reload());
+    // A phone can report a connection before the network answers.
+    if (window.navigator.onLine) window.setTimeout(() => window.location.reload(), 10000);
     try {
       const translations = {"en":{"offlineTitle":"Offline — Literati","offlineHeading":"You're Offline","offlineBody":"Check your internet connection and try again. Your game will resume once you're back online.","offlineRetry":"Try Again"},"ja":{"offlineTitle":"オフライン | Literati","offlineHeading":"オフラインです","offlineBody":"インターネット接続を確認して、もう一度お試しください。接続が戻ると対局を再開します。","offlineRetry":"もう一度試す"},"fr":{"offlineTitle":"Hors connexion - Literati","offlineHeading":"Tu es hors connexion","offlineBody":"Vérifie ta connexion Internet et réessaie. Ta partie reprendra dès le retour de la connexion.","offlineRetry":"Réessayer"},"es":{"offlineTitle":"Sin conexión - Literati","offlineHeading":"No tienes conexión","offlineBody":"Revisa tu conexión a internet y vuelve a intentarlo. Tu partida continuará cuando vuelvas a conectarte.","offlineRetry":"Reintentar"},"pt-BR":{"offlineTitle":"Sem conexão - Literati","offlineHeading":"Você está sem conexão","offlineBody":"Confira sua conexão com a internet e tente de novo. A partida continuará quando você voltar.","offlineRetry":"Tentar de novo"}};
       const language = localStorage.getItem('literati_language');
