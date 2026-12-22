@@ -27,7 +27,7 @@
  * Already-expired timer:
  * • Renders without crashing when expiresAt is in the past
  * • Shows "0s" countdown
- * • Fill width is 0%
+ * • Fill is empty
  * onExpiry callback:
  * • onExpiry is NOT called immediately when timer is rendered with time remaining
  * • onExpiry is called when expiresAt is in the past (expired on mount)
@@ -43,18 +43,6 @@
 import React from 'react';
 import { render, screen, act } from '@testing-library/react';
 import DeclarationTimerBar from '@/components/DeclarationTimerBar';
-
-// ---------------------------------------------------------------------------
-// Mock requestAnimationFrame so the RAF loop doesn't run in JSDOM tests
-// ---------------------------------------------------------------------------
-beforeAll(() => {
-  jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
-  jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-});
-
-afterAll(() => {
-  jest.restoreAllMocks();
-});
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -243,7 +231,7 @@ describe('DeclarationTimerBar — already expired', () => {
     expect(screen.getByTestId('declaration-timer-seconds').textContent).toBe('0s');
   });
 
-  it('fill width is 0% when timer is expired', () => {
+  it('fill is empty when timer is expired', () => {
     render(
       <DeclarationTimerBar
         expiresAt={Date.now() - 5000}
@@ -251,7 +239,7 @@ describe('DeclarationTimerBar — already expired', () => {
       />
     );
     const fill = screen.getByTestId('declaration-timer-fill');
-    expect(fill.getAttribute('style')).toContain('width: 0%');
+    expect(fill.getAttribute('style')).toContain('translateX(-100%)');
   });
 });
 
@@ -267,14 +255,6 @@ describe('DeclarationTimerBar — onExpiry callback', () => {
   });
 
   it('onExpiry IS called when expiresAt is already in the past on mount', () => {
-    // To trigger onExpiry we need RAF to fire with remaining = 0.
-    // Restore the mock temporarily so the callback fires.
-    (window.requestAnimationFrame as jest.Mock).mockImplementationOnce((cb: FrameRequestCallback) => {
-      // Invoke the tick callback once so the component's RAF loop runs
-      cb(0);
-      return 0;
-    });
-
     const onExpiry = jest.fn();
     act(() => {
       render(
@@ -344,16 +324,16 @@ describe('DeclarationTimerBar — className forwarding', () => {
 // ---------------------------------------------------------------------------
 
 describe('DeclarationTimerBar — fill percentage', () => {
-  it('fill width is 100% when full duration remains', () => {
+  it('fill is full when full duration remains', () => {
     render(<DeclarationTimerBar {...buildProps(60_000)} />);
     const fill = screen.getByTestId('declaration-timer-fill');
-    expect(fill.getAttribute('style')).toContain('width: 100%');
+    expect(fill.getAttribute('style')).toContain('translateX(0%)');
   });
 
-  it('fill width is approximately 50% when half duration remains', () => {
+  it('fill is half full when half duration remains', () => {
     render(<DeclarationTimerBar {...buildProps(30_000)} />);
     const fill = screen.getByTestId('declaration-timer-fill');
     // 30000/60000 * 100 = 50%
-    expect(fill.getAttribute('style')).toContain('width: 50%');
+    expect(fill.getAttribute('style')).toContain('translateX(-50%)');
   });
 });

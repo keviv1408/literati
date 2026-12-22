@@ -9,7 +9,6 @@ import type { Session } from '@supabase/supabase-js';
 import Home from '@/app/page';
 import { ApiError } from '@/lib/api';
 import guideStyles from '@/components/home/Guide.module.css';
-import * as cardDeck from '@/lib/cardDeck';
 
 const mockPush = jest.fn();
 const mockEnsureGuestName = jest.fn();
@@ -243,27 +242,13 @@ describe('Home entry points', () => {
     }
   });
 
-  it('uses Impossible Hotel for the home fan and the animated guide', () => {
-    const faces = jest.spyOn(cardDeck, 'cardBackground');
-    try {
-      render(<Home />);
-      expect(faces).toHaveBeenCalledWith(13, 's', 'impossible-hotel');
-      expect(faces).toHaveBeenCalledWith(12, 'h', 'impossible-hotel');
-      for (const rank of [1, 2, 3, 4, 5, 6]) {
-        expect(faces).toHaveBeenCalledWith(rank, 'd', 'impossible-hotel');
-      }
-    } finally {
-      faces.mockRestore();
-    }
-  });
-
-  it('paints the artwork directly on each rounded card front', () => {
+  it('paints the home fan and the guide from the small sheet, not the whole deck', () => {
     const { container } = render(<Home />);
-    const fronts = container.querySelectorAll<HTMLElement>(`.${guideStyles.front}`);
-    expect(fronts).toHaveLength(9);
-    for (const front of fronts) {
-      expect(front.style.backgroundImage).toContain(cardDeck.deckUrl);
-    }
+    const fronts = Array.from(container.querySelectorAll<HTMLElement>(`.${guideStyles.front}`));
+    expect(fronts.map(front => front.style.backgroundSize)).toEqual(Array(9).fill('400% 200%'));
+    const [king, queen, ace, ...lesson] = fronts.map(front => front.style.backgroundPosition);
+    expect([king, queen, ace]).toEqual(['100% 100%', `${200 / 3}% 100%`, '0% 0%']);
+    expect(lesson).toEqual(['0% 0%', `${100 / 3}% 0%`, `${200 / 3}% 0%`, '100% 0%', '0% 100%', `${100 / 3}% 100%`]);
   });
 
   it('offers a clear way to create a private room', () => {
@@ -519,26 +504,204 @@ describe('Home room recovery', () => {
     }
   });
 
-  it('keeps the room usable during refresh and ignores a superseded response', async () => {
-    jest.useFakeTimers();
-    try {
-      const room = { code: 'ABC123', destination: 'lobby' };
-      let resolveSlow!: (value: unknown) => void;
-      mockGetReturningRoom.mockResolvedValueOnce({ room, hosting: true })
-        .mockReturnValueOnce(new Promise(done => { resolveSlow = done; }))
+  describe('when a lookup hangs', () => {
+    const room = { code: 'ABC123', destination: 'lobby' };
+    let visibility: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      visibility = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    });
+
+    afterEach(() => {
+      visibility.mockRestore();
+      jest.useRealTimers();
+    });
+
+    async function _wait(ms: number) {
+      await act(async () => { jest.advanceTimersByTime(ms); });
+    }
+
+    async function _returnToTab() {
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('focus'));
+      });
+    }
+
+    function _signal(call: number): AbortSignal {
+      return mockGetReturningRoom.mock.calls[call][4];
+    }
+
+    it('offers a working Retry after 60 seconds', async () => {
+      mockGetReturningRoom.mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValueOnce({ room, hosting: false });
+      render(<Home />);
+      await _wait(59_999);
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Join room' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Play with bots' })).toBeDisabled();
+
+      await _wait(1);
+      const retry = screen.getByRole('button', { name: /Retry/ });
+      expect(_signal(0).reason.name).toBe('TimeoutError');
+      expect(screen.getByRole('button', { name: 'Play with bots' })).toBeEnabled();
+      await act(async () => { fireEvent.click(retry); });
+      expect(screen.getByRole('button', { name: /Return to lobby · ABC123/ })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Join room' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
+    });
+
+    it('joins a running lookup when the window only regains focus', async () => {
+      mockGetReturningRoom.mockReturnValue(new Promise(() => {}));
+      render(<Home />);
+      await act(async () => { window.dispatchEvent(new Event('focus')); });
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(1);
+      expect(_signal(0).aborted).toBe(false);
+    });
+
+    it.each([
+      ['visibility first', ['visibilitychange', 'focus']],
+      ['focus first', ['focus', 'visibilitychange']],
+    ])('replaces a running lookup once on return from the background: %s', async (_order, events) => {
+      mockGetReturningRoom.mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValueOnce({ room, hosting: false })
+        .mockReturnValue(new Promise(() => {}));
+      async function _return() {
+        await act(async () => {
+          for (const name of events) (name === 'focus' ? window : document).dispatchEvent(new Event(name));
+        });
+      }
+      render(<Home />);
+      visibility.mockReturnValue('hidden');
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(_signal(0).aborted).toBe(false);
+
+      visibility.mockReturnValue('visible');
+      await _return();
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
+      expect(_signal(0).reason.name).toBe('AbortError');
+      expect(screen.getByRole('button', { name: /Return to lobby · ABC123/ })).toBeEnabled();
+
+      await _return();
+      const live = mockGetReturningRoom.mock.calls.slice(2).filter(call => !call[4].aborted);
+      expect(live).toHaveLength(1);
+      expect(screen.getByRole('button', { name: /Return to lobby · ABC123/ })).toBeEnabled();
+    });
+
+    it('gives the restarted lookup its own 60 seconds', async () => {
+      mockGetReturningRoom.mockReturnValue(new Promise(() => {}));
+      render(<Home />);
+      await _wait(50_000);
+      await _returnToTab();
+      await _wait(59_999);
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+      await _wait(1);
+      expect(screen.getByRole('button', { name: /Retry/ })).toBeEnabled();
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the known room through a hung refresh and checks again later', async () => {
+      mockGetReturningRoom.mockResolvedValueOnce({ room, hosting: false })
+        .mockReturnValueOnce(new Promise(() => {}))
         .mockResolvedValueOnce({ room: null, hosting: false });
       render(<Home />);
-      await act(async () => {});
-      await act(async () => { jest.advanceTimersByTime(15000); });
-      expect(screen.getByRole('button', { name: /Return to lobby/ })).toBeEnabled();
-      expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
-      await act(async () => { window.dispatchEvent(new Event('focus')); });
-      expect(screen.getByRole('button', { name: /Play now!/ })).toBeEnabled();
-      await act(async () => resolveSlow({ room, hosting: true }));
+      await _wait(0);
+      await _wait(15_000);
+      await _wait(60_000);
+      expect(screen.getByRole('button', { name: /Return to lobby · ABC123/ })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Join room' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+
+      await _wait(15_000);
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(3);
+      expect(_signal(1).reason.name).toBe('TimeoutError');
       expect(screen.queryByRole('button', { name: /Return to lobby/ })).toBeNull();
-    } finally {
-      jest.useRealTimers();
-    }
+    });
+
+    it('keeps the newest answer when a lookup from before the background answers last', async () => {
+      let resolveOld!: (value: unknown) => void;
+      mockGetReturningRoom.mockResolvedValueOnce({ room, hosting: true })
+        .mockReturnValueOnce(new Promise(done => { resolveOld = done; }))
+        .mockResolvedValueOnce({ room: null, hosting: false });
+      render(<Home />);
+      await _wait(0);
+      await _wait(15_000);
+      visibility.mockReturnValue('hidden');
+      await _wait(90_000);
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
+
+      visibility.mockReturnValue('visible');
+      await _returnToTab();
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(3);
+      expect(screen.getByRole('button', { name: /Play now!/ })).toBeEnabled();
+      await act(async () => resolveOld({ room, hosting: true }));
+      expect(screen.queryByRole('button', { name: /Return to lobby/ })).toBeNull();
+    });
+
+    it('cancels the old lookup when the player changes, retries or leaves', async () => {
+      mockGetReturningRoom.mockReturnValue(new Promise(() => {}));
+      const { rerender, unmount } = render(<Home />);
+      mockGuest = { displayName: 'Bo', sessionId: 'next' };
+      rerender(<Home />);
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
+      expect(_signal(0).reason.name).toBe('AbortError');
+
+      await _wait(60_000);
+      await _returnToTab();
+      fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(4);
+      expect(_signal(2).reason.name).toBe('AbortError');
+      expect(_signal(3).aborted).toBe(false);
+
+      unmount();
+      expect(_signal(3).reason.name).toBe('AbortError');
+    });
+
+    it('starts over with a renewed account token', async () => {
+      const account = jest.spyOn(Account, 'useAccount');
+      function _signIn(token: string) {
+        account.mockReturnValue({
+          session: { user: { id: 'account-id' }, access_token: token } as Session, displayName: 'Ada', loading: false,
+        });
+      }
+      const profile = jest.spyOn(Account, 'useAccountProfile').mockReturnValue({
+        profile: { avatar_id: 'avatar-3', display_name: 'Ada', default_language: 'en', nickname_suggestion: null },
+        failed: false, retry: jest.fn(), save: jest.fn(),
+      });
+      try {
+        _signIn('old-token');
+        mockGetReturningRoom.mockReturnValueOnce(new Promise(() => {}))
+          .mockResolvedValueOnce({ room, hosting: false });
+        const { rerender } = render(<Home />);
+        _signIn('new-token');
+        await act(async () => { rerender(<Home />); });
+        expect(_signal(0).reason.name).toBe('AbortError');
+        expect(mockGetReturningRoom.mock.calls.map(call => call[3])).toEqual(['old-token', 'new-token']);
+        expect(screen.getByRole('button', { name: /Return to lobby/ })).toBeEnabled();
+      } finally {
+        account.mockRestore();
+        profile.mockRestore();
+      }
+    });
+
+    it('never repeats a slow request to create a room', async () => {
+      mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
+      mockCreatePrivateLobby.mockReset().mockReturnValue(new Promise(() => {}));
+      mockCreateRoom.mockReturnValue(new Promise(() => {}));
+      render(<Home />);
+      await _wait(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Play with bots' }));
+      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create Room' }));
+      await _returnToTab();
+      await _wait(120_000);
+      await _returnToTab();
+      expect(mockCreatePrivateLobby).toHaveBeenCalledTimes(1);
+      expect(mockCreateRoom).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+    });
   });
 
   it('can retry a failed lookup and rejects a cancelled switch from a guest lobby', async () => {

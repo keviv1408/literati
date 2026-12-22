@@ -26,6 +26,7 @@ import {
   createRoom,
   getGuestBearerToken,
   getMyTaunts,
+  getReturningRoom,
   getRoomByCode,
   joinRoomVoice,
   saveMyTaunt,
@@ -231,6 +232,96 @@ describe('getGuestBearerToken', () => {
     expect(viv).toBe('guest-token-viv');
     expect(ada).toBe('guest-token-ada');
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('getReturningRoom', () => {
+  const originalFetch = global.fetch;
+  const noRoom = { room: null, hosting: false };
+  const timeout = () => new DOMException('Request timed out', 'TimeoutError');
+  const registered = (token: string) =>
+    ({ ok: true, status: 201, json: async () => ({ token, session: { expiresAt: 1_900_000_000_000 } }) }) as Response;
+  const answered = () => ({ ok: true, status: 200, json: async () => noRoom }) as Response;
+  let fetchMock: jest.MockedFunction<typeof fetch>;
+
+  beforeEach(() => {
+    mockGetCachedToken.mockReset().mockReturnValue(null);
+    mockSaveToken.mockReset();
+    mockClearToken.mockReset();
+    jest.mocked(trackEvent).mockClear();
+    fetchMock = global.fetch = jest.fn();
+  });
+
+  afterAll(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('lets the caller cancel the lookup but not the shared registration', async () => {
+    fetchMock.mockResolvedValueOnce(registered('guest-token')).mockResolvedValueOnce(answered());
+    const { signal } = new AbortController();
+    await expect(getReturningRoom('Viv', 'lookup-key', [], undefined, signal)).resolves.toEqual(noRoom);
+    expect(fetchMock.mock.calls[0][1]?.signal).toBeUndefined();
+    expect(fetchMock.mock.calls[1][1]?.signal).toBe(signal);
+  });
+
+  it('stops waiting for a registration without breaking its other callers', async () => {
+    let register!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { register = resolve; }));
+    const lookup = new AbortController();
+    const cancelled = getReturningRoom('Viv', 'shared-key', [], undefined, lookup.signal);
+    const other = getGuestBearerToken('Viv', 'shared-key');
+    lookup.abort();
+    await expect(cancelled).rejects.toBe(lookup.signal.reason);
+
+    fetchMock.mockResolvedValueOnce(answered());
+    const restarted = getReturningRoom('Viv', 'shared-key', [], undefined, new AbortController().signal);
+    register(registered('guest-token'));
+    await expect(Promise.all([other, restarted])).resolves.toEqual(['guest-token', noRoom]);
+    expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/api/auth/guest', '/api/rooms/return']);
+    expect(trackEvent).not.toHaveBeenCalled();
+  });
+
+  it('registers afresh after a registration outlasts the lookup', async () => {
+    let register!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { register = resolve; }))
+      .mockResolvedValueOnce(registered('second-token')).mockResolvedValueOnce(answered());
+    const lookup = new AbortController();
+    const hung = getReturningRoom('Viv', 'hung-key', [], undefined, lookup.signal);
+    const other = getGuestBearerToken('Viv', 'hung-key');
+    lookup.abort(timeout());
+    await expect(hung).rejects.toBe(lookup.signal.reason);
+
+    await expect(getReturningRoom('Viv', 'hung-key', [], undefined, new AbortController().signal)).resolves.toEqual(noRoom);
+    register(registered('first-token'));
+    await expect(other).resolves.toBe('first-token');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('also bounds the registration that follows a rejected token', async () => {
+    mockGetCachedToken.mockReturnValueOnce('stale-token');
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) } as Response)
+      .mockReturnValueOnce(new Promise(() => {}));
+    const lookup = new AbortController();
+    const hung = getReturningRoom('Viv', 'expired-key', [], undefined, lookup.signal);
+    while (fetchMock.mock.calls.length < 2) await Promise.resolve();
+    lookup.abort(timeout());
+    await expect(hung).rejects.toBe(lookup.signal.reason);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts a timed-out lookup and skips a cancelled one', async () => {
+    fetchMock.mockImplementation((_url, init) => new Promise((_, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+    }));
+    for (const reason of [undefined, timeout()]) {
+      const lookup = new AbortController();
+      const pending = getReturningRoom('Ada', 'account-id', [], 'account-token', lookup.signal);
+      lookup.abort(reason);
+      await expect(pending).rejects.toBe(lookup.signal.reason);
+    }
+    expect(jest.mocked(trackEvent).mock.calls).toEqual([
+      ['api_error', { path: '/api/rooms/return', status: 0, method: 'POST' }],
+    ]);
   });
 });
 
