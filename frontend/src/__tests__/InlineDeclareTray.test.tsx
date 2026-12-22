@@ -31,6 +31,7 @@ describe('InlineDeclareTray', () => {
     const slots = Array.from(tray.querySelectorAll('.declare-slot'));
     expect(slots).toHaveLength(6);
     expect(slots[0]).toHaveTextContent('You');
+    expect(within(slots[1] as HTMLElement).getByText('Unassigned')).toHaveClass('sr-only');
     expect(within(slots[0] as HTMLElement).queryByRole('button')).toBeNull();
     const firstMissing = within(tray).getByRole('button', { name: /2♠/ });
     fireEvent.click(firstMissing);

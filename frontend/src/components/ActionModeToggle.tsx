@@ -17,7 +17,7 @@ export default function ActionModeToggle({ declareMode, disabled, onChange }: Ac
           <button key={String(declare)} type="button" role="radio" aria-checked={selected}
             disabled={disabled} data-testid={declare ? 'toggle-declare' : 'toggle-ask'}
             onClick={() => { if (!selected) onChange(declare); }}
-            className="group relative rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50">
+            className="group relative rounded-full before:absolute before:inset-x-0 before:-inset-y-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50">
             <span className={[
               'button-face block rounded-full px-3 py-1 text-xs font-semibold',
               declare ? '[--button-light:var(--color-violet-400)]' : '[--button-light:var(--color-emerald-400)]',

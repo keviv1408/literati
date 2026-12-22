@@ -91,7 +91,7 @@ export default function InlineDeclareTray({
           const fixed = ownerId === myPlayerId;
           const owner = fixed ? t('declarations.DeclareModal.you') : players.find(player => player.playerId === ownerId)?.displayName;
           const inTransit = draggedCard === cardId;
-          const caption = inTransit ? t('declarations.inTransit') : owner ?? t('declarations.unassigned');
+          const caption = inTransit ? t('declarations.inTransit') : owner;
           return (
             <div key={cardId} className="declare-slot" data-owner={ownerId} data-ghost={inTransit || undefined}>
               {fixed ? (
@@ -103,7 +103,9 @@ export default function InlineDeclareTray({
                   label={owner ? t('declarations.reassignCard', { card: cardLabel(cardId), name: owner }) : undefined}
                   onTap={() => onTapCard(cardId)} disabled={disabled || isLoading} />
               )}
-              <span className="declare-owner" title={caption}>{caption}</span>
+              <span className="declare-owner" title={caption}>
+                {caption ?? <span className="sr-only">{t('declarations.unassigned')}</span>}
+              </span>
             </div>
           );
         })}

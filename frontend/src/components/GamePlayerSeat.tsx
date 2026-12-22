@@ -291,6 +291,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
       data-player-id={playerId}
       data-team={teamId}
       data-active-turn={isTurn ? 'true' : undefined}
+      data-turn-label={isTurn ? t('game.seat.turn') : undefined}
       data-eliminated={isEliminated ? 'true' : undefined}
       data-highlighted={isHighlighted && !isEliminated ? 'true' : undefined}
       data-ask-targetable={isAskTargetable && !isEliminated ? 'true' : undefined}

@@ -161,6 +161,37 @@
   .hand-half-suit:has(button:is(:active, [data-pressed])) .hand-half-suit-stack::before { transition: none; }
 }
 
+.hand-scroller {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+.hand-scroller[data-fade-start] { --fade-start: 1.5rem; }
+.hand-scroller[data-fade-end] { --fade-end: 1.5rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .hand-scroller { scroll-behavior: smooth; }
+}
+
+.hand-more {
+  flex: none;
+  align-self: center;
+  width: 2.75rem;
+  height: 4.5rem;
+  border-radius: .6rem;
+  color: #d5e6df;
+  font-size: .875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (hover: hover) { .hand-more:hover { background: #20303c; } }
+.hand-more:focus-visible { outline: 2px solid #a7f3d0; outline-offset: -2px; }
+.hand-more:disabled { visibility: hidden; }
+
 .held-card-label {
   position: absolute;
   inset: auto 0 0.25rem;
@@ -339,7 +370,12 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .declare-actions { display: flex; gap: .5rem; justify-content: space-between; align-items: center; }
 .declare-actions button { flex: none; }
 .declare-confirm { min-width: 4.5rem; }
-.declare-slot:not([data-owner]):not([data-ghost]) .declare-owner { color: #d7cde0; background: #272230; }
+.declare-slot:not([data-owner]):not([data-ghost]) .declare-owner {
+  min-height: calc(1.2em + .3rem);
+  background: none;
+  outline: 1.5px dashed #a78fbe;
+  outline-offset: -1.5px;
+}
 .declare-countdown {
   display: grid;
   grid-template-columns: minmax(1.5rem, 2.75rem) auto;
@@ -354,7 +390,8 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 }
 .game-table:has(.declare-seat) { --seat-y-scale: .82; }
 .declare-seat { position: relative; }
-.declare-seat[data-self] [data-active-turn="true"]::after { top: 0; transform: translate(-50%, -62%); }
+/* The turn label hangs below the tile, where the assigned cards start. */
+.declare-seat[data-self]:has([data-active-turn]) .seat-assignment-cards { padding-top: .9rem; }
 .declare-seat-face { position: relative; border-radius: .75rem; }
 .declare-seat[data-eligible] .declare-seat-face { outline: 2px solid #b298d3; }
 .declare-seat-target { position: absolute; inset: 0; z-index: 20; border-radius: inherit; cursor: pointer; }
@@ -421,7 +458,8 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   }
 }
 
-.hand-status { display: flex; align-items: center; gap: 0.5rem; }
+/* The mode buttons' tap area reaches over the hand below. */
+.hand-status { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.5rem; }
 .hand-status > [role="status"] { flex: 1; }
 .tray-timer { width: 2.4rem; }
 .tray-timer [data-testid="countdown-timer-seconds"] { margin-left: auto; }
@@ -498,8 +536,13 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
     width: min(3.4rem, 20cqh);
     margin-top: -.65rem;
   }
+  /* Leaves room for the turn label and the assigned cards under the declarer's own seat. */
+  .declare-seat[data-self] :has(> [data-testid='you-pill']) { display: none; }
+  .game-table[data-story-seats]:has(.declare-seat) { --seat-y-scale: .7; }
+  .declare-seat[data-self] [data-active-turn]::after { transform: translate(-50%, -15%); }
   .hand-tray { padding-block: .25rem; }
-  .hand-tray > div { zoom: .75; }
+  .hand-tray > div { gap: .25rem; }
+  .hand-tray > div > :not(.hand-status) { zoom: .75; }
   .hand-half-suit-stack [role='img'] { width: 3.25rem; height: auto; aspect-ratio: 2 / 3; }
   .hand-tray [data-testid='card-hand'] > div { padding-block: .125rem; }
   .tray-card-cell { flex-basis: 3.5rem; }
@@ -550,6 +593,20 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .header-score[data-team='2'] > span:first-child,
 .header-score[data-team='1'] > span:last-child { color: #c9afea; }
 .score-divider { color: #8596a3; }
+.score-tiebreak { color: #ff9b94; font-size: .9em; line-height: 1; }
+.header-clinch {
+  grid-column: 1 / -1;
+  padding: 0 .5rem .4rem;
+  color: #f0dfae;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+@media (min-width: 40rem) and (max-height: 31rem) {
+  .header-clinch { position: absolute; left: 3.25rem; top: 50%; translate: 0 -50%; max-width: calc(50% - 10rem); padding: 0; text-align: start; }
+}
 .header-actions, .header-voice-actions {
   display: flex;
   align-items: center;
@@ -791,8 +848,26 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .reveal-correct li span[aria-hidden] { color: #a4b2c2; }
 .reveal-faces { gap: .12rem; }
 
+.won-set-gather { position: absolute; inset: 0; z-index: 25; overflow: hidden; pointer-events: none; }
+.won-set-card { position: absolute; top: 0; left: 0; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .declaration-reveal { animation: reveal-clear 200ms ease-in var(--gather-at) forwards; }
+  .won-set-card { animation: won-card-gather 700ms ease-in-out both; }
+  [data-arriving] { animation: won-set-land 600ms ease-out calc(var(--gather-at) + 850ms) both; }
+}
+@keyframes reveal-clear { to { opacity: 0; visibility: hidden; } }
+@keyframes won-card-gather {
+  from { opacity: 0; transform: translate(var(--from-x), var(--from-y)) translate(-50%, -50%); }
+  15%, 80% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--to-x), var(--to-y)) translate(-50%, -50%) scale(.45); }
+}
+@keyframes won-set-land {
+  from { opacity: 0; box-shadow: 0 0 0 0 #ffe7a3; }
+  25% { opacity: 1; box-shadow: 0 0 0 3px #ffe7a3, 0 0 14px 4px #ffe7a3aa; }
+}
+
 [data-active-turn="true"]::after {
-  content: "Turn";
+  content: attr(data-turn-label);
   position: absolute;
   top: 100%;
   left: 50%;
