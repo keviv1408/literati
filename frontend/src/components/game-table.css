@@ -460,6 +460,8 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 
 .hand-status { display: flex; align-items: center; gap: 0.5rem; }
 .hand-status > [role="status"] { flex: 1; }
+.keyboard-hint { display: none; }
+@media (hover: hover) and (pointer: fine) { .keyboard-hint { display: inline; } }
 .tray-timer { width: 2.4rem; }
 .tray-timer [data-testid="countdown-timer-seconds"] { margin-left: auto; }
 .tray-timer [data-testid="countdown-timer-label"] { position: absolute; clip-path: inset(50%); }

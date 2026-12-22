@@ -23,7 +23,7 @@ import { getTableAudioContext, playAskFail, playAskSuccess, playDealSound } from
 import { i18n } from '@/lib/i18n';
 import { queueOpeningDeal } from '@/lib/openingDeal';
 import type { ReconnectResult } from '@/hooks/useReconnect';
-import type { CardId, GamePlayer, PublicGameState } from '@/types/game';
+import type { CardId, DeclarationReveal, GamePlayer, PublicGameState } from '@/types/game';
 import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';
@@ -1731,7 +1731,8 @@ describe('GamePage — game controls always available', () => {
       fireEvent.click(cards[0]);
       expect(within(tray).getByText(/1\/6 assigned/)).toBeTruthy();
       fireEvent.click(mySeat!);
-      expect(tray).not.toBeInTheDocument();
+      expect(tray).toBeInTheDocument();
+      expect(within(tray).getByText(/1\/6 assigned/)).toBeTruthy();
     });
 
     it('keeps the declare tray open when assigning a card to a teammate seat', async () => {
@@ -3559,6 +3560,199 @@ describe('GamePage — while the game socket reconnects', () => {
       await renderResults({ wsStatus: 'error', error: 'Player not in game', myPlayerId: null, myHand: [] });
 
       expect(screen.queryByTestId('ws-error-banner')).toBeNull();
+    });
+  });
+
+  describe('the turn of a player who declared', () => {
+    const turnClock = (expiresAt: number) => ({
+      type: 'turn_timer' as const, playerId: MY_PLAYER_ID, durationMs: 60_000, expiresAt,
+    });
+
+    it('is marked at the seat again when the player keeps it', async () => {
+      const start = Date.now();
+      const fake = fakeGameSocket({ turnTimer: turnClock(start + 60_000) });
+      const update = await renderWithFake(fake, 'game-view');
+      const mySeat = () => document.querySelector(`[data-seat-index][data-player-id="${MY_PLAYER_ID}"]`);
+      expect(mySeat()).toHaveAttribute('data-active-turn', 'true');
+
+      const tray = openDeclareTray();
+      for (const card of within(tray).getAllByTestId('declare-draggable-card')) {
+        fireEvent.click(card);
+        fireEvent.click(teammateDropSeat('p2'));
+      }
+      fireEvent.click(screen.getByTestId('inline-declare-confirm'));
+      expect(fake.state.sendDeclare).toHaveBeenCalledTimes(1);
+      expect(mySeat()).not.toHaveAttribute('data-active-turn');
+
+      update({ turnTimer: null });
+      expect(mySeat()).not.toHaveAttribute('data-active-turn');
+      update({ turnTimer: { ...turnClock(start + 90_000), playerId: 'p2' } });
+      expect(mySeat()).not.toHaveAttribute('data-active-turn');
+      update({ turnTimer: turnClock(start + 95_000) });
+      expect(mySeat()).toHaveAttribute('data-active-turn', 'true');
+    });
+  });
+
+  describe('the declaration result over the table', () => {
+    const HOLDERS = { '1_d': 'p4', '2_d': 'p5', '3_d': 'p5', '4_d': 'p6', '5_d': MY_PLAYER_ID, '6_d': 'p6' };
+    const failed = (): DeclarationReveal => ({
+      type: 'declarationFailed', declarerId: 'p4', halfSuitId: 'low_d', winningTeam: 1,
+      assignment: { ...HOLDERS, '5_d': 'p6' }, actualHolders: HOLDERS,
+      wrongAssignmentDiffs: [{ card: '5_d', claimedPlayerId: 'p6', actualPlayerId: MY_PLAYER_ID }], lastMove: '',
+    });
+    const result = () => screen.queryByRole('region', { name: 'Declared cards by actual holder' });
+
+    it('says the rule when a card was wrong', async () => {
+      await renderWithFake(fakeGameSocket({ declarationReveal: failed() }), 'game-view');
+      expect(result()).toHaveTextContent('5 of 6 correct');
+      expect(result()).toHaveTextContent('All six must be right · Team 1 scores 1 point');
+    });
+
+    it('closes on a tap and leaves the open half-suit alone', async () => {
+      const fake = fakeGameSocket({ declarationReveal: failed() });
+      const update = await renderWithFake(fake, 'game-view');
+      openAskTray([]);
+      expect(result()).toBeInTheDocument();
+      fireEvent.click(result()!);
+      expect(result()).toBeNull();
+      expect(screen.getByTestId('inline-ask-tray')).toBeInTheDocument();
+
+      update({ declarationReveal: failed() });
+      expect(result()).toBeInTheDocument();
+    });
+
+    it('makes room for the opponents as soon as a card is picked', async () => {
+      const fake = fakeGameSocket({ declarationReveal: failed() });
+      await renderWithFake(fake, 'game-view');
+      openAskTray(['1_h']);
+      expect(result()).toBeNull();
+      clickSeat('p4');
+      expect(fake.state.sendAsk).toHaveBeenCalledWith('p4', '1_h', ['1_h']);
+    });
+
+    const right = (): DeclarationReveal => ({
+      type: 'declaration_result', declarerId: MY_PLAYER_ID, halfSuitId: 'low_d', correct: true, winningTeam: 1,
+      newTurnPlayerId: MY_PLAYER_ID, assignment: { ...HOLDERS, '1_d': 'p2', '2_d': 'p2', '3_d': 'p3', '4_d': 'p3', '6_d': 'p2' }, lastMove: '',
+    });
+    const choosing = (eligibleSameTeamIds: string[]) => ({
+      declarationReveal: right(), postDeclarationHighlight: { declarerId: MY_PLAYER_ID, eligibleSameTeamIds },
+    } as Partial<UseGameSocketReturn>);
+
+    it('says nothing about the rule when every card was right', async () => {
+      await renderWithFake(fakeGameSocket({ declarationReveal: right() }), 'game-view');
+      expect(result()).toHaveTextContent('6 of 6 correct');
+      expect(result()).not.toHaveTextContent('All six must be right');
+    });
+
+    it('does not pass the turn on the second tap of a double tap', async () => {
+      const fake = fakeGameSocket(choosing([MY_PLAYER_ID, 'p2', 'p3']));
+      await renderWithFake(fake, 'game-view');
+      jest.useFakeTimers();
+      try {
+        fireEvent.click(result()!);
+        expect(result()).toBeNull();
+        act(() => jest.advanceTimersByTime(300));
+        clickSeat('p2');
+        expect(fake.state.sendChooseNextTurn).not.toHaveBeenCalled();
+        act(() => jest.advanceTimersByTime(200));
+        clickSeat('p2');
+        expect(fake.state.sendChooseNextTurn).toHaveBeenCalledWith('p2');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('shows the last move again once it is closed', async () => {
+      const lastMove = 'Alice declared Low Diamonds';
+      await renderWithFake(fakeGameSocket({ declarationReveal: failed(), gameState: { ...activeState(MY_PLAYER_ID), lastMove } }), 'game-view');
+      expect(screen.getByTestId('last-move-display')).not.toBeVisible();
+      fireEvent.click(result()!);
+      expect(screen.getByTestId('last-move-display')).toBeVisible();
+    });
+
+    it('goes on to the results of the game once it is closed', async () => {
+      const gameState = { ...activeState(MY_PLAYER_ID), status: 'completed' as const, winner: 1 as const, scores: { team1: 5, team2: 3 } };
+      await renderWithFake(fakeGameSocket({ declarationReveal: failed(), gameState }), 'game-view');
+      expect(screen.queryByTestId('game-completed-view')).toBeNull();
+      fireEvent.click(result()!);
+      expect(screen.getByTestId('game-completed-view')).toBeInTheDocument();
+    });
+
+    it('offers to go again only to a player who has cards', async () => {
+      const update = await renderWithFake(fakeGameSocket(choosing([MY_PLAYER_ID, 'p2'])), 'game-view');
+      expect(screen.getByTestId('turn-pass-action-prompt')).toHaveTextContent('Tap your seat to go again, or a teammate to pass.');
+      update({ ...choosing(['p2']), myHand: [] });
+      expect(screen.getByTestId('turn-pass-action-prompt')).toHaveTextContent('Tap a highlighted teammate to play next.');
+    });
+
+    it.each([[MY_PLAYER_ID, 'Your turn'], ['p2', 'Passing the turn…']])('confirms the tap on seat %s', async (seat, prompt) => {
+      const fake = fakeGameSocket({ ...choosing([MY_PLAYER_ID, 'p2']), declarationReveal: null });
+      const update = await renderWithFake(fake, 'game-view');
+      clickSeat(seat);
+      expect(fake.state.sendChooseNextTurn).toHaveBeenCalledWith(seat);
+      update({ postDeclarationHighlight: null, pendingTurnPassAck: true });
+      expect(screen.getByTestId('turn-pass-action-prompt').textContent).toBe(prompt);
+    });
+
+    it('makes room for the teammates when a half-suit is opened to declare', async () => {
+      await renderWithFake(fakeGameSocket({ declarationReveal: failed() }), 'game-view');
+      openDeclareTray();
+      expect(result()).toBeNull();
+    });
+  });
+
+  describe('Escape', () => {
+    it('closes the ask tray and goes back to the half-suit that opened it', async () => {
+      const fake = fakeGameSocket();
+      await renderWithFake(fake, 'game-view');
+      const opener = screen.getByRole('button', { name: 'Low Hearts' });
+      opener.focus();
+      fireEvent.click(opener);
+      expect(screen.getByTestId('ask-prompt')).toHaveTextContent('Or press Escape.');
+      const card = screen.getByTestId('inline-ask-card-1_h');
+      card.focus();
+      fireEvent.click(card);
+
+      fireEvent.keyDown(card, { key: 'Escape' });
+      expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Low Hearts' })).toHaveFocus();
+      expect(fake.state.sendClearSelection).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('ask-declare-toggle')).toBeVisible();
+    });
+
+    it('closes open hints before the ask tray', async () => {
+      await renderWithFake(fakeGameSocket(), 'game-view');
+      openAskTray([]);
+      const hints = screen.getByRole('button', { name: 'Hints' });
+      fireEvent.click(hints);
+      fireEvent.click(screen.getByTestId('inline-ask-card-1_h'));
+      fireEvent.keyDown(hints, { key: 'Escape' });
+      expect(hints).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByTestId('inline-ask-tray')).toBeInTheDocument();
+      fireEvent.keyDown(hints, { key: 'Escape' });
+      expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+    });
+
+    it('goes back to the half-suit after a cancelled declaration too', async () => {
+      await renderWithFake(fakeGameSocket(), 'game-view');
+      fireEvent.click(screen.getByTestId('toggle-declare'));
+      const opener = screen.getByRole('button', { name: 'Low Spades' });
+      opener.focus();
+      fireEvent.click(opener);
+      const card = screen.getAllByTestId('declare-draggable-card')[0];
+      card.focus();
+      fireEvent.keyDown(card, { key: 'Escape' });
+      expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Low Spades' })).toHaveFocus();
+    });
+
+    it('goes back to the Declare switch when the half-suit is held whole and cannot be asked for', async () => {
+      await renderWithFake(fakeGameSocket({ myHand: ['1_s', '2_s', '3_s', '4_s', '5_s', '6_s', '3_h'] }), 'game-view');
+      const tray = openDeclareTray();
+      expect(tray).toHaveTextContent('Or press Escape.');
+      fireEvent.keyDown(tray, { key: 'Escape' });
+      expect(screen.queryByTestId('inline-declare-tray')).toBeNull();
+      expect(screen.getByTestId('toggle-declare')).toHaveFocus();
     });
   });
 

@@ -833,6 +833,7 @@
       "declarationTimer": "Tiempo para declarar",
       "passingTheTurn": "Pasando el turno…",
       "tapAHighlightedTeammateToPlayNext": "Toca a un compañero resaltado para que juegue después.",
+      "goAgainOrPass": "Toca tu lugar para seguir, o a un compañero para pasarle el turno.",
       "yourCardsAreAutoAssignedDuringDeclaration": "Tus cartas se asignan a ti automáticamente al declarar",
       "youHoldNoCardsFromThisHalfSuit": "No tienes cartas de este medio palo",
       "tapATeammateAboveToAssignTheSelectedCard": "Toca a un compañero arriba para asignarle la carta seleccionada:",
@@ -870,7 +871,7 @@
       "pickAHalfSuit": "Tu turno. Toca un grupo para pedir una carta.",
       "waitingForTheNextTurn": "Esperando el siguiente turno.",
       "pickAHalfSuitToDeclare": "Elige un medio palo para declarar.",
-      "reviewAndConfirm": "Revisa y confirma.",
+      "oneWrongCard": "Un error y el otro equipo gana el punto.",
       "tapATeammateToAssign": "Toca a un compañero para asignarle la carta.",
       "dragOrTapACardToAssign": "Arrastra o toca una carta para asignarla.",
       "chooseNextTurn": "Elegir el siguiente turno",
@@ -999,7 +1000,7 @@
     "deselectCard": "Deseleccionar {{card}}",
     "selectCard": "Seleccionar {{card}}",
     "allCardsHeld": "Ya tienes todas las cartas de {{halfSuit}}.",
-    "pickMissingCards": "Elige una o más cartas que te falten de <halfSuit>{{halfSuit}}</halfSuit>. Haz clic fuera para cancelar.",
+    "pickMissingCards": "Elige una o más cartas que te falten de <halfSuit>{{halfSuit}}</halfSuit>. Haz clic fuera para cancelar.<keyboard> O presiona Escape.</keyboard>",
     "chooseOpponent": "Elige un oponente para pedirle <card>{{card}}</card>",
     "chooseOpponentWithSuit": "Elige un oponente para pedirle <card>{{card}}</card><halfSuit> ({{halfSuit}})</halfSuit>",
     "tapOpponentForCard": "Toca a un oponente para pedirle {{card}}.",
@@ -1054,9 +1055,10 @@
     "moreHalfSuits_many": "Mostrar {{count}} medios palos más"
   },
   "declarations": {
-    "tapOutsideToCancel": "Toca fuera para cancelar.",
+    "tapOutsideToCancel": "Toca fuera para cancelar.<keyboard> O presiona Escape.</keyboard>",
     "result": {
       "countCorrect": "{{correct}} de {{total}} aciertos",
+      "allMustBeRight": "Deben ser las seis",
       "point": "El equipo {{team}} gana 1 punto",
       "missedCards": "Cartas falladas",
       "card": "Carta",

@@ -810,6 +810,7 @@
       "declarationTimer": "宣言の制限時間",
       "passingTheTurn": "手番を渡しています…",
       "tapAHighlightedTeammateToPlayNext": "強調表示された味方をタップして、次の手番を渡してください。",
+      "goAgainOrPass": "続けるなら自分の席を、渡すなら味方をタップしてください。",
       "yourCardsAreAutoAssignedDuringDeclaration": "宣言時、自分の手札は自動で割り当てられます",
       "youHoldNoCardsFromThisHalfSuit": "このハーフスートのカードは手札にありません",
       "tapATeammateAboveToAssignTheSelectedCard": "上の味方をタップして、選んだカードを割り当ててください。",
@@ -847,7 +848,7 @@
       "pickAHalfSuit": "あなたの手番です。手札の組を選んで要求しましょう。",
       "waitingForTheNextTurn": "次の手番を待っています。",
       "pickAHalfSuitToDeclare": "宣言するハーフスートを選んでください。",
-      "reviewAndConfirm": "割り当てを確認して確定してください。",
+      "oneWrongCard": "1枚でも間違えると相手の得点です。",
       "tapATeammateToAssign": "味方をタップして割り当ててください。",
       "dragOrTapACardToAssign": "カードをドラッグまたはタップして割り当ててください。",
       "chooseNextTurn": "次のプレイヤーを選ぶ",
@@ -975,7 +976,7 @@
     "deselectCard": "{{card}}の選択を解除",
     "selectCard": "{{card}}を選択",
     "allCardsHeld": "{{halfSuit}}はすべて自分の手札にあります。",
-    "pickMissingCards": "<halfSuit>{{halfSuit}}</halfSuit>の中から、手札にないカードを1枚以上選んでください。枠の外をクリックするとキャンセルできます。",
+    "pickMissingCards": "<halfSuit>{{halfSuit}}</halfSuit>の中から、手札にないカードを1枚以上選んでください。枠の外をクリックするとキャンセルできます。<keyboard>Escキーでもキャンセルできます。</keyboard>",
     "chooseOpponent": "<card>{{card}}</card>を要求する相手を選んでください",
     "chooseOpponentWithSuit": "<card>{{card}}</card><halfSuit>（{{halfSuit}}）</halfSuit>を要求する相手を選んでください",
     "tapOpponentForCard": "{{card}}を要求する相手をタップしてください。",
@@ -1022,9 +1023,10 @@
     "moreHalfSuits_other": "ほかのハーフスートを{{count}}組表示"
   },
   "declarations": {
-    "tapOutsideToCancel": "枠の外をタップするとキャンセルできます。",
+    "tapOutsideToCancel": "枠の外をタップするとキャンセルできます。<keyboard>Escキーでもキャンセルできます。</keyboard>",
     "result": {
       "countCorrect": "{{total}}枚中{{correct}}枚正解",
+      "allMustBeRight": "6枚すべて正解が必要",
       "point": "チーム{{team}}に1点",
       "missedCards": "外れたカード",
       "card": "カード",

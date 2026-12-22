@@ -833,6 +833,7 @@
       "declarationTimer": "Chronomètre de déclaration",
       "passingTheTurn": "Passage de la main…",
       "tapAHighlightedTeammateToPlayNext": "Touche un membre de ton équipe en surbrillance pour lui passer la main.",
+      "goAgainOrPass": "Touche ta place pour rejouer, ou un partenaire pour lui passer la main.",
       "yourCardsAreAutoAssignedDuringDeclaration": "Tes cartes te sont attribuées automatiquement lors de la déclaration",
       "youHoldNoCardsFromThisHalfSuit": "Tu n’as aucune carte de cette demi-couleur",
       "tapATeammateAboveToAssignTheSelectedCard": "Touche un membre de ton équipe au-dessus pour lui attribuer la carte sélectionnée :",
@@ -870,7 +871,7 @@
       "pickAHalfSuit": "À toi ! Touche un groupe de cartes.",
       "waitingForTheNextTurn": "En attente du prochain tour.",
       "pickAHalfSuitToDeclare": "Choisis une demi-couleur à déclarer.",
-      "reviewAndConfirm": "Vérifie et confirme.",
+      "oneWrongCard": "Une erreur, et l’autre équipe marque.",
       "tapATeammateToAssign": "Touche un membre de ton équipe pour lui attribuer la carte.",
       "dragOrTapACardToAssign": "Fais glisser ou touche une carte pour l’attribuer.",
       "chooseNextTurn": "Choisir qui joue ensuite",
@@ -1001,7 +1002,7 @@
     "deselectCard": "Désélectionner {{card}}",
     "selectCard": "Sélectionner {{card}}",
     "allCardsHeld": "Tu as déjà toutes les cartes de la demi-couleur {{halfSuit}}.",
-    "pickMissingCards": "Choisis une ou plusieurs cartes manquantes de la demi-couleur <halfSuit>{{halfSuit}}</halfSuit>. Clique à l’extérieur pour annuler.",
+    "pickMissingCards": "Choisis une ou plusieurs cartes manquantes de la demi-couleur <halfSuit>{{halfSuit}}</halfSuit>. Clique à l’extérieur pour annuler.<keyboard> Ou appuie sur Échap.</keyboard>",
     "chooseOpponent": "Choisis un adversaire à qui demander <card>{{card}}</card>",
     "chooseOpponentWithSuit": "Choisis un adversaire à qui demander <card>{{card}}</card><halfSuit> ({{halfSuit}})</halfSuit>",
     "tapOpponentForCard": "Touche un adversaire pour lui demander {{card}}.",
@@ -1054,9 +1055,10 @@
     "moreHalfSuits_many": "Afficher {{count}} autres demi-couleurs"
   },
   "declarations": {
-    "tapOutsideToCancel": "Touche en dehors du panneau pour annuler.",
+    "tapOutsideToCancel": "Touche en dehors du panneau pour annuler.<keyboard> Ou appuie sur Échap.</keyboard>",
     "result": {
       "countCorrect": "{{correct}} sur {{total}} correctes",
+      "allMustBeRight": "Il faut les six",
       "point": "L’équipe {{team}} marque 1 point",
       "missedCards": "Cartes mal attribuées",
       "card": "Carte",
