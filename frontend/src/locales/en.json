@@ -520,6 +520,8 @@
     "gameInviteClosed": "This invite is closed. You can start or join another room from home.",
     "seatedCount": "{{joined}}/{{total}} seated",
     "kickPlayer": "Kick {{name}}",
+    "kickThisPlayer": "Kick {{name}}?",
+    "kickedCannotReturn": "They cannot come back to this room.",
     "seatsFilled": "{{filled}} of {{total}} seats filled",
     "teamSeats": "{{team}} player seats",
     "playerLabel": "{{name}}",
@@ -622,6 +624,9 @@
     "youMarker": "(you)",
     "host": "Host",
     "kick": "Kick",
+    "makeHost": "Make host",
+    "makePlayerHost": "Make {{name}} the host",
+    "changeHostFailed": "Could not change the host. Check that the lobby is still open.",
     "gameIsStarting": "Game is starting…",
     "theHostHasStartedTheGameRedirecting": "The host has started the game. Redirecting to the game board.",
     "abandonLobby": "Abandon lobby",
@@ -632,7 +637,7 @@
     "confirmAbandon": "Confirm abandon",
     "roomHost": "Room host",
     "you": "You",
-    "dragToReassign": "⠿ drag to reassign",
+    "dragToReassign": "⠿ hold and drag",
     "waiting": "Waiting…",
     "lobbyTeams": "Lobby teams",
     "copied": "Copied",
@@ -652,10 +657,10 @@
     "backToHome": "Back to Home",
     "moveHelp": {
       "chooseOpponent": "Choose an opponent for {{name}}, or press Escape to cancel.<keyboard> Use Tab and Enter to choose each player.</keyboard>",
-      "swapPlayers": "Drag one player onto an opponent to swap teams.<keyboard> Use Tab and Enter to choose each player.</keyboard>",
+      "swapPlayers": "Hold and drag one player onto an opponent to swap teams.<keyboard> Use Tab and Enter to choose each player.</keyboard>",
       "teamsFull": "Both teams are full. The host can swap players.<keyboard> Press Enter on a movable player to change teams.</keyboard>",
-      "movePlayers": "Drag player cards between columns to change teams.<keyboard> Press Enter on a movable player to change teams.</keyboard>",
-      "moveSelf": "Drag your card to the other team to switch.<keyboard> Press Enter on a movable player to change teams.</keyboard>"
+      "movePlayers": "Hold and drag player cards between columns to change teams.<keyboard> Press Enter on a movable player to change teams.</keyboard>",
+      "moveSelf": "Hold and drag your card to the other team to switch.<keyboard> Press Enter on a movable player to change teams.</keyboard>"
     },
     "connectionClosed": "Connection closed ({{code}})"
   },

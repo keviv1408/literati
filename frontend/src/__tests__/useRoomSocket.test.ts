@@ -939,6 +939,20 @@ describe('useRoomSocket', () => {
       );
     });
 
+    it('asks the server to make another player the host', () => {
+      const { result } = renderHook(() =>
+        useRoomSocket({ roomCode: 'ABC123', sessionId: 'sess-1' })
+      );
+      openSocket(wsInstances[0]);
+      sendMessage(wsInstances[0], { type: 'connected', userId: 'p1' });
+      act(() => {
+        result.current.makeHost('target-player-id');
+      });
+      expect(wsInstances[0].send).toHaveBeenCalledWith(
+        JSON.stringify({ type: 'make_host', targetId: 'target-player-id' })
+      );
+    });
+
     it('does nothing when the socket is not OPEN', () => {
       const { result } = renderHook(() =>
         useRoomSocket({ roomCode: 'ABC123', sessionId: 'sess-1' })

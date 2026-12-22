@@ -10,7 +10,7 @@ interface LobbyStartControlProps {
 export function LobbyStartControl({ isHost, hostName, children }: LobbyStartControlProps) {
   if (isHost) return <>{children}</>;
   return (
-    <p className="text-xs text-paper-muted text-center" role="status" data-testid="waiting-for-host">
+    <p className="text-sm text-paper text-center" role="status" data-testid="waiting-for-host">
       {hostName ? t('lobby.waitingForHost', { name: hostName }) : t('lobby.waitingForAHost')}
     </p>
   );

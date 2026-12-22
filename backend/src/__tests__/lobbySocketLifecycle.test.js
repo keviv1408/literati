@@ -417,18 +417,24 @@ describe('lobby socket lifecycle', () => {
 
   it('frees the seat of a player who says goodbye at once and still offers them the way back', async () => {
     const [host, member] = await _fillLobby(6);
+    // The proxy in front of the live server passes on a closed connection only seconds later.
     member.ws.send(JSON.stringify({ type: 'leave' }));
-    member.ws.close(1000);
     expect(await until(() => players(host).length === 5)).toBe(true);
     expect(reconnecting(host)).toEqual([]);
     expect((await join(friendToken)).status).toBe(200);
     expect(room.recentlyLeftLobby(MEMBER_ID, ROOM_CODE)).toBe(true);
+
+    const back = connect(MEMBER_TOKEN);
+    expect(await received(back, 'connected')).toBe(true);
+    member.ws.close(1000);
+    await once(member.ws, 'close');
+    expect(await until(() => players(host).length === 6)).toBe(true);
+    expect(room.getRoomPlayers(ROOM_CODE)).toHaveLength(6);
   });
 
   it('keeps the seat of a host who says goodbye for as long as the crown waits for them', async () => {
     const [host, member] = await _fillLobby(6);
     host.ws.send(JSON.stringify({ type: 'leave' }));
-    host.ws.close(1000);
     expect(await until(() => players(member).length === 5)).toBe(true);
     expect(reconnecting(member)).toEqual([expect.objectContaining({ userId: hostId, isHost: false })]);
     expect((await join(friendToken)).status).toBe(409);
@@ -1055,6 +1061,66 @@ describe('lobby socket lifecycle', () => {
     expect(has(second, 'host_disconnected')).toBe(false);
   });
 
+  describe('the host hands the lobby to another player', () => {
+    const FAILED = { type: 'error', message: 'Could not change the host. Check that the lobby is still open.' };
+    const idOf = (client) => client.messages.find((m) => m.type === 'connected').userId;
+    const makeHost = (client, targetId) => client.ws.send(JSON.stringify({ type: 'make_host', targetId }));
+    let host;
+    let friend;
+
+    beforeEach(async () => {
+      host = connect(hostToken);
+      await received(host, 'connected');
+      friend = connect(friendToken);
+      await until(() => players(host).length === 2);
+    });
+
+    it('moves the controls and the room, and the new host can give them back', async () => {
+      const row = { ...ROOM_ROW };
+      _mockHostUpdate(row);
+      makeHost(host, idOf(friend));
+      expect(await received(host, 'host_changed')).toBe(true);
+      expect(await received(friend, 'host_changed')).toBe(true);
+      expect(friend.messages.find((m) => m.type === 'host_changed')).toEqual({
+        type: 'host_changed', newHostId: idOf(friend), newHostName: 'Friend',
+      });
+      await until(() => hostFlags(host).Friend);
+      expect(hostFlags(host)).toEqual({ Host: false, Friend: true });
+      expect(row).toMatchObject({ host_user_id: null, host_guest_id: idOf(friend) });
+
+      _mockHostUpdate(row);
+      makeHost(friend, hostId);
+      await until(() => hostFlags(friend).Host);
+      expect(hostFlags(friend)).toEqual({ Host: true, Friend: false });
+      expect(row.host_guest_id).toBe(hostId);
+    });
+
+    it.each([
+      ['somebody who is not the host', () => friend, () => idOf(friend)],
+      ['the host, for themselves', () => host, () => hostId],
+      ['the host, for a player who is not there', () => host, () => 'nobody'],
+      ['the host, without naming a player', () => host, () => undefined],
+    ])('refuses a request from %s', async (_who, sender, target) => {
+      makeHost(sender(), target());
+      expect(await received(sender(), 'error')).toBe(true);
+      expect(sender().messages.at(-1)).toEqual(FAILED);
+      expect(hostFlags(host)).toEqual({ Host: true, Friend: false });
+      expect(chain.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps the host and says so when the room cannot be saved', async () => {
+      const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+      nextLookup = async () => ({ data: null, error: new Error('offline') });
+      makeHost(host, idOf(friend));
+      expect(await received(host, 'error')).toBe(true);
+      expect(host.messages.at(-1)).toEqual(FAILED);
+      expect(has(friend, 'host_changed')).toBe(false);
+      expect(hostFlags(friend)).toEqual({ Host: true, Friend: false });
+      expect(room.hostTransferTimers.has(ROOM_CODE)).toBe(false);
+      errors.mockRestore();
+    });
+  });
+
   describe('host transfer timer while no host is connected', () => {
     // ws and Node streams need real nextTick and setImmediate.
     const fakeClock = () => jest.useFakeTimers({
@@ -1102,6 +1168,34 @@ describe('lobby socket lifecycle', () => {
       expect(hostFlags(friend)).toEqual({ Friend: true });
       expect(chain.update).toHaveBeenCalledWith({ host_user_id: null, host_guest_id: friendId });
       expect(room.hostTransferTimers.has(ROOM_CODE)).toBe(false);
+    });
+
+    it('tells the former host who runs the lobby now', async () => {
+      fakeClock();
+      const host = connect(hostToken);
+      await received(host, 'connected');
+      host.ws.terminate();
+      await until(() => !room.roomClients.has(ROOM_CODE));
+      const friend = connect(friendToken);
+      await received(friend, 'host_disconnected');
+      await jest.advanceTimersByTimeAsync(60_000);
+      await received(friend, 'host_changed');
+
+      serveRow({ ...ROOM_ROW, host_guest_id: userIdOf(friend) });
+      const back = connect(hostToken);
+      await received(back, 'host_changed');
+      expect(back.messages.find((m) => m.type === 'host_changed')).toEqual({
+        type: 'host_changed', newHostId: userIdOf(friend), newHostName: 'Friend',
+      });
+      expect(hostFlags(back)).toEqual({ Friend: true, Host: false });
+      expect(count(friend, 'host_changed')).toBe(1);
+
+      back.ws.terminate();
+      await until(() => players(friend).length === 1);
+      const again = connect(hostToken);
+      await received(again, 'room_players');
+      await sleep(50);
+      expect(has(again, 'host_changed')).toBe(false);
     });
 
     it('starts the timer for a room row with no host in either column', async () => {

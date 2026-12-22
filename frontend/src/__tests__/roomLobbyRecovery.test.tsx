@@ -6,7 +6,7 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor, act, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, within, act, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { LobbyPlayer, UseRoomSocketOptions, WsStatus } from '@/hooks/useRoomSocket';
 import type { Room } from '@/types/room';
@@ -46,7 +46,9 @@ const mockGetGuestBearerToken = jest.fn();
 const mockValidateSession = jest.fn();
 const mockSignInWithOAuth = jest.fn();
 const mockStartGame = jest.fn();
+const mockMakeHost = jest.fn();
 const mockEmit = jest.fn();
+const mockKickPlayer = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
 }));
@@ -88,7 +90,8 @@ jest.mock('@/hooks/useRoomSocket', () => {
   const fixed = {
     isKicked: false,
     kickReason: null,
-    kickPlayer: jest.fn(),
+    kickPlayer: (playerId: string) => mockKickPlayer(playerId),
+    makeHost: (id: string) => mockMakeHost(id),
     changeTeam: jest.fn(),
     setAvatar: jest.fn(),
     emit: (type: string) => mockEmit(type),
@@ -1003,6 +1006,18 @@ describe('room lobby controls', () => {
     expect(screen.queryByTestId('start-game-btn')).not.toBeInTheDocument();
   });
 
+  it('lets only the host hand the lobby to another player', async () => {
+    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Make Asha the host' }));
+    expect(mockMakeHost.mock.calls).toEqual([['p-asha']]);
+    expect(screen.queryByRole('button', { name: 'Make Ada the host' })).not.toBeInTheDocument();
+
+    mockRoster = { players: [_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)], myPlayerId: 'p-ada' };
+    _drive({ wsStatus: 'connected', stopCode: null });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Make / })).not.toBeInTheDocument());
+  });
+
   it('shows no host line and no button until the roster holds this player', async () => {
     await _renderLobby([]);
 
@@ -1021,10 +1036,54 @@ describe('room lobby controls', () => {
     mockLobbyStarting = true;
     await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]);
 
-    expect(await screen.findByTestId('game-starting-notice')).toBeInTheDocument();
+    // In the bar that stays on screen, where the waiting line was.
+    expect(within(await screen.findByTestId('start-game-panel')).getByTestId('game-starting-notice')).toBeInTheDocument();
     expect(screen.queryByTestId('waiting-for-host')).not.toBeInTheDocument();
   });
 
+  describe('removing a player', () => {
+    beforeEach(() => {
+      HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+      HTMLDialogElement.prototype.close = function () { this.open = false; };
+    });
+
+    it('asks the host first and names the player', async () => {
+      await _renderLobby([_player('p-ada', 'Ada', true), _player('p-raj', 'Raj', false), _player('p-asha', 'Asha', false)]);
+      fireEvent.click(await screen.findByTestId('kick-btn-p-raj'));
+      const dialog = screen.getByRole('alertdialog', { name: 'Kick Raj?' });
+      expect(dialog).toHaveAccessibleDescription('They cannot come back to this room.');
+      expect(mockKickPlayer).not.toHaveBeenCalled();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(mockKickPlayer).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByTestId('kick-btn-p-raj'));
+      fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Kick Raj?' })).getByRole('button', { name: 'Kick' }));
+      expect(mockKickPlayer.mock.calls).toEqual([['p-raj']]);
+    });
+
+    it('shows each player by their avatar, so two with the same name can be told apart', async () => {
+      await _renderLobby([_player('p-ada', 'Ada', true), { ..._player('p-1', 'Guest', false), avatarId: 'avatar-2' }, { ..._player('p-2', 'Guest', false), avatarId: 'avatar-3' }]);
+      const creature = (id: string) => screen.getByTestId(`player-row-${id}`).querySelector('[data-creature]')?.getAttribute('data-creature');
+      await screen.findByTestId('player-row-p-1');
+      expect(creature('p-1')).toBeTruthy();
+      expect(creature('p-1')).not.toBe(creature('p-2'));
+    });
+  });
+
+  it('lets an invited guest pick a language on the join form', async () => {
+    window.localStorage.clear();
+    _renderPage('ABC123');
+    await screen.findByTestId('join-name-input');
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en');
+  });
+
+  it.each([true, false])('offers the language menu in the lobby to guests only (guest %s)', async isGuest => {
+    await _renderLobby([{ ..._player('p-ada', 'Ada', false), isGuest }, _player('p-asha', 'Asha', true)]);
+    await screen.findByTestId('waiting-for-host');
+    expect(screen.queryAllByRole('combobox', { name: 'Language' })).toHaveLength(isGuest ? 1 : 0);
+  });
 
   it('rejects an old spectator link before opening the room', async () => {
     mockVoice.voiceEnabled = true;
