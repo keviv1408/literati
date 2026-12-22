@@ -331,7 +331,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     };
   }, [roomCode, shouldLoadGameSummary]);
 
-  const { muted, toggleMute, playDealSound, playAskSuccess, playAskFail, playDeclarationSuccess, playDeclarationFail } = useAudio();
+  const { muted, playDealSound, playAskSuccess, playAskFail, playDeclarationSuccess, playDeclarationFail } = useAudio();
   const [audioBlocked, setAudioBlocked] = useState(false);
   useEffect(() => {
     if (!muted) return watchGameAudio(setAudioBlocked);
@@ -1012,11 +1012,6 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
         gameState={gameState}
         myTeamId={myTeamId}
         wsStatus={wsStatus}
-        muted={muted}
-        onToggleMute={() => {
-          if (muted) unlockGameAudio();
-          toggleMute();
-        }}
         onGoHome={handleGoHome}
         onBotSpeed={sendBotSpeed}
         onAbandon={sendAbandonGame}

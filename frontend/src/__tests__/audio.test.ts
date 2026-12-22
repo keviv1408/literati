@@ -312,7 +312,8 @@ describe('audio.ts — user activation and shared context', () => {
 
     expect(win().AudioContext).toHaveBeenCalledTimes(1);
     expect(ctx.createOscillator).toHaveBeenCalledTimes(2);
-    expect(ctx.createGain).toHaveBeenCalledTimes(2);
+    // One per tone, plus the shared game volume.
+    expect(ctx.createGain).toHaveBeenCalledTimes(3);
   });
 
   it('falls back to webkitAudioContext when needed', async () => {
@@ -343,7 +344,7 @@ describe('audio.ts — synthesized gameplay sounds', () => {
     audio.playDealSound();
 
     expect(ctx.createOscillator).toHaveBeenCalledTimes(10);
-    expect(ctx.createGain).toHaveBeenCalledTimes(10);
+    expect(ctx.createGain).toHaveBeenCalledTimes(11);
   });
 
   it('is a no-op for synthesized sounds when muted', () => {
@@ -373,7 +374,6 @@ describe('audio.ts — file-backed gameplay sounds', () => {
 
     expect(ctx.createBufferSource).toHaveBeenCalledTimes(1);
     const source = ctx.createBufferSource.mock.results[0].value as MockBufferSource;
-    expect(source.connect).toHaveBeenCalledWith(ctx.destination);
     expect(source.start).toHaveBeenCalledWith(0);
   });
 
@@ -446,6 +446,38 @@ describe('audio.ts — file-backed gameplay sounds', () => {
     expect(() => audio.unlockGameAudio()).not.toThrow();
     expect(() => audio.playAskSuccess()).not.toThrow();
     expect(() => audio.playTurnChime()).not.toThrow();
+  });
+});
+
+describe('audio.ts — game volume', () => {
+  it('sends every effect through one level that follows the setting, even mid-sound', async () => {
+    localStorageMock.setItem('literati:volume', '0.2');
+    const ctx = buildMockAudioContext('running');
+    installAudioContext(ctx);
+    const audio = loadAudioModule();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { soundManager } = require('@/lib/soundManager') as typeof import('@/lib/soundManager');
+    audio.unlockGameAudio();
+    await flushAsyncWork();
+    ctx.createBufferSource.mockClear();
+
+    audio.playAskSuccess();
+    audio.playTurnChime();
+
+    const gains = ctx.createGain.mock.results.map(result => result.value as MockGainNode);
+    const output = gains.find(node => node.connect.mock.calls.some(([to]) => to === ctx.destination))!;
+    expect(ctx.createBufferSource.mock.results[0].value.connect).toHaveBeenCalledWith(output);
+    const tones = gains.filter(node => node !== output);
+    expect(tones).toHaveLength(2);
+    for (const tone of tones) expect(tone.connect).toHaveBeenCalledWith(output);
+
+    expect(output.gain.value).toBe(0.2);
+    soundManager.setVolume(0.5);
+    expect(output.gain.value).toBe(0.5);
+    audio.setMuted(true);
+    expect(output.gain.value).toBe(0);
+    audio.setMuted(false);
+    expect(output.gain.value).toBe(0.5);
   });
 });
 

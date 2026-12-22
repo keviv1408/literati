@@ -54,7 +54,7 @@ it('mutes a playing avatar immediately and keeps game sounds muted when the prof
     fireEvent.click(screen.getByText('Collection'));
     fireEvent.click(await screen.findByRole('button', { name: 'Preview Frog' }));
     expect(play).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Mute game sounds' }));
+    fireEvent.change(screen.getByRole('slider', { name: 'Game volume' }), { target: { value: '0' } });
     expect(pause.mock.contexts).toContain(play.mock.contexts[0]);
     expect(isMuted()).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Preview Penguin' }));
@@ -62,8 +62,9 @@ it('mutes a playing avatar immediately and keeps game sounds muted when the prof
     first.unmount();
 
     render(<AccountPreferences />);
-    const unmute = screen.getByRole('button', { name: 'Unmute game sounds', pressed: true });
-    fireEvent.click(unmute);
+    const volume = screen.getByRole('slider', { name: 'Game volume' });
+    expect(volume).toHaveValue('0');
+    fireEvent.change(volume, { target: { value: '50' } });
     expect(isMuted()).toBe(false);
     fireEvent.click(screen.getByText('Collection'));
     fireEvent.click(await screen.findByRole('button', { name: 'Preview Penguin' }));

@@ -127,13 +127,8 @@
   },
   "sound": {
     "enable": "Ativar som",
-    "unmuteGame": "Ativar sons do jogo",
-    "muteGame": "Silenciar sons do jogo",
-    "unmute": "Ativar sons",
-    "mute": "Silenciar sons",
-    "status": "Som do jogo <state/>",
-    "off": "desativado",
-    "on": "ativado"
+    "volume": "Volume do jogo",
+    "off": "Desativado"
   },
   "session": {
     "signInAgain": "Entre na sua conta de novo.",
