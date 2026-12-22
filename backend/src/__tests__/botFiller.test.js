@@ -17,8 +17,12 @@
  * I. 8-player rooms — correct behaviour for the larger variant
  * J. Edge: non-standard seat layout — balance still achieved when human seat
  * indices don't match the even=T1 / odd=T2 convention (robustness)
+ * K. Faces — no two seats look alike, and bots keep their usual face when it is free
  */
 
+const { readFileSync } = require('fs');
+const path = require('path');
+const { VALID_AVATAR_IDS } = require('../sessions/guestSessionStore');
 const { fillWithBots, _keyToDisplayName } = require('../game/botFiller');
 
 // ---------------------------------------------------------------------------
@@ -28,7 +32,7 @@ const { fillWithBots, _keyToDisplayName } = require('../game/botFiller');
 /**
  * Build a Map<seatIndex, LobbySeat> from a flat descriptor array.
  *
- * @param {Array<{seatIndex: number, teamId: 1|2, playerId?: string}>} seats
+ * @param {Array<{seatIndex: number, teamId: 1|2, playerId?: string, displayName?: string, avatarId?: string}>} seats
  * @returns {Map<number, Object>}
  */
 function buildOccupiedMap(seats) {
@@ -37,8 +41,8 @@ function buildOccupiedMap(seats) {
     map.set(seat.seatIndex, {
       seatIndex:   seat.seatIndex,
       playerId:    seat.playerId ?? `human_${seat.seatIndex}`,
-      displayName: `Player ${seat.seatIndex}`,
-      avatarId:    null,
+      displayName: seat.displayName ?? `Player ${seat.seatIndex}`,
+      avatarId:    seat.avatarId ?? null,
       teamId:      seat.teamId,
       isBot:       false,
       isGuest:     false,
@@ -356,10 +360,10 @@ describe('G. Seat properties', () => {
     }
   });
 
-  it('all bots have avatarId: null', () => {
-    const bots = fillWithBots(6, new Map());
+  it('all bots have a common avatarId', () => {
+    const bots = fillWithBots(8, new Map());
     for (const bot of bots) {
-      expect(bot.avatarId).toBeNull();
+      expect(VALID_AVATAR_IDS).toContain(bot.avatarId);
     }
   });
 
@@ -502,6 +506,90 @@ describe('J. Balance with non-standard seat layouts (robustness)', () => {
     }
     expect(totalT1).toBe(3);
     expect(totalT2).toBe(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// K. Faces
+// ---------------------------------------------------------------------------
+
+/** Read the client's own tables, so a change on either side fails here. */
+function _clientBotFaces() {
+  const source = readFileSync(path.join(__dirname, '../../../frontend/src/utils/avatar.ts'), 'utf8');
+  const idByCreature = new Map(Array.from(source.matchAll(/'(avatar-\d+)': '([\w-]+)'/g), ([, id, creature]) => [creature, id]));
+  const faces = new Map(Array.from(source.matchAll(/\['(\w+)', '([\w-]+)'\]/g), ([, name, creature]) => [name, idByCreature.get(creature)]));
+  return { idByCreature, faces };
+}
+
+describe('K. Faces', () => {
+  const ROUNDS = 200;
+  const { idByCreature, faces } = _clientBotFaces();
+  // The client draws a seat without an avatarId from the first word of its name.
+  const faceOf = (seat) => seat.avatarId ?? faces.get(seat.displayName.toLowerCase().split(' ')[0]);
+
+  function _fillRepeatedly(playerCount, humans, check) {
+    for (let round = 0; round < ROUNDS; round++) {
+      const occupied = buildOccupiedMap(humans.map((human, seatIndex) => ({ seatIndex, teamId: seatIndex % 2 + 1, ...human })));
+      const bots = fillWithBots(playerCount, occupied);
+      const seats = [...occupied.values(), ...bots];
+      expect(seats).toHaveLength(playerCount);
+      expect(new Set(seats.map(faceOf)).size).toBe(playerCount);
+      expect(new Set(seats.map((seat) => seat.displayName)).size).toBe(playerCount);
+      for (const bot of bots) expect(VALID_AVATAR_IDS).toContain(faceOf(bot));
+      check?.(bots);
+    }
+  }
+
+  it('gives every bot the face the client draws for its name when nobody else has it', () => {
+    expect(idByCreature.size).toBe(12);
+    expect(faces.size).toBe(8);
+    const bots = fillWithBots(8, new Map());
+    expect(new Map(bots.map((bot) => [bot.displayName.toLowerCase(), bot.avatarId]))).toEqual(faces);
+  });
+
+  it.each([6, 8])('never repeats the face of a human with the default avatar (%i seats)', (playerCount) => {
+    _fillRepeatedly(playerCount, [{ displayName: 'Sam', avatarId: 'avatar-1' }], (bots) => {
+      for (const bot of bots) expect(faceOf(bot)).toBe(faces.get(bot.displayName.toLowerCase()));
+    });
+  });
+
+  it.each([
+    [6, 'Jinx'], [8, 'Jinx'], [8, 'JINX'], [8, 'jinx the great'], [8, 'Captain Jinx'], [8, 'Jinx_99'],
+  ])('keeps the name of a human away from the bots (%i seats, "%s")', (playerCount, displayName) => {
+    _fillRepeatedly(playerCount, [{ displayName, avatarId: 'avatar-3' }], (bots) => {
+      expect(bots.map((bot) => bot.displayName)).not.toContain('Jinx');
+    });
+  });
+
+  it('finds an unused face for the last bot when one human rules out two bots', () => {
+    _fillRepeatedly(8, [{ displayName: 'Jinx', avatarId: 'avatar-10' }], (bots) => {
+      expect(bots.map((bot) => bot.displayName).sort()).toEqual(['Echo', 'Mochi', 'Nova', 'Pebble', 'Tango', 'Vega', 'Ziggy']);
+      for (const bot of bots) {
+        if (bot.displayName !== 'Ziggy') expect(faceOf(bot)).toBe(faces.get(bot.displayName.toLowerCase()));
+      }
+    });
+  });
+
+  it('prefers the bots whose usual face is free when several humans are seated', () => {
+    const humans = ['avatar-1', 'avatar-2', 'avatar-5', 'avatar-6'].map((avatarId, i) => ({ displayName: `Friend ${i}`, avatarId }));
+    _fillRepeatedly(8, humans, (bots) => {
+      expect(bots.map((bot) => bot.displayName).sort()).toEqual(['Mochi', 'Nova', 'Vega', 'Ziggy']);
+    });
+  });
+
+  it('never gives a bot a reward avatar when a human wears one', () => {
+    _fillRepeatedly(8, [{ displayName: 'Sam', avatarId: 'avatar-13' }]);
+  });
+
+  it('still fills the table when one human uses two bot names', () => {
+    _fillRepeatedly(8, [{ displayName: 'Jinx Mochi', avatarId: 'avatar-10' }]);
+  });
+
+  it('lets a bot have its usual face back in the next game', () => {
+    fillWithBots(8, buildOccupiedMap([{ seatIndex: 0, teamId: 1, displayName: 'Jinx', avatarId: 'avatar-1' }]));
+    const bots = fillWithBots(8, buildOccupiedMap([{ seatIndex: 0, teamId: 1, displayName: 'Sam', avatarId: 'avatar-3' }]));
+    expect(new Set(bots.map(faceOf)).size).toBe(7);
+    for (const bot of bots) expect(faceOf(bot)).toBe(faces.get(bot.displayName.toLowerCase()));
   });
 });
 

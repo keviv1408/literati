@@ -51,6 +51,8 @@
 
 .practiceLabel { justify-self: end; padding-inline: .5rem; color: #a8c4ba; font-size: .8125rem; }
 .seat { position: relative; }
+/* An enlarged seat would touch its neighbour's face-up cards. */
+.seat [data-seat-index]:not(:active) { scale: 1; }
 .openCards {
   position: absolute;
   top: calc(100% + 3px);

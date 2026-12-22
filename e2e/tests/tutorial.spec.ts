@@ -22,6 +22,20 @@ test('laptop practice keeps every face-up hand clear of the other seats', async 
   await expect(page.getByLabel('Last move', { exact: true })).toContainText('got it');
 });
 
+test('a chosen target stays clear of the face-up hands beside it on a phone', async ({ page }) => {
+  await page.goto('/tutorial');
+  for (const name of ['Lets Go!', 'Ana', 'Got it', 'Understood!', 'Try asking in a game', 'Low Diamonds']) {
+    await page.getByRole('button', { name, exact: true }).tap();
+  }
+  await expectSeatsToFit(page, 6);
+  await page.getByRole('button', { name: 'Select 6♦', exact: true }).tap();
+  await expect(page.locator('[data-ask-targetable]')).toHaveCount(3);
+  await expectSeatsToFit(page, 6);
+  await page.getByRole('button', { name: /Maya, ask target/ }).tap();
+  await expect(page.getByTestId('asked-ring')).toBeVisible();
+  await expectSeatsToFit(page, 6);
+});
+
 test('each half-suit button shows its six cards', async ({ page }) => {
   await page.goto('/tutorial');
   const intro = page.getByRole('dialog');
