@@ -1,13 +1,9 @@
-import type { CaptureResult, PostHog, Properties } from 'posthog-js';
+import posthog from 'posthog-js';
+import type { CaptureResult, Properties } from 'posthog-js';
 import type { DropCause, SocketDrop } from '@/lib/reconnectingSocket';
 import type { PublicGameState } from '@/types/game';
 
-type Tracker = Pick<PostHog, 'capture' | 'captureException'>;
-type WaitingItem = { at: number } & ({ event: string; props: Properties } | { error: unknown });
-
 const _SOCKET_DROPPED_KEY = 'literati:socket-dropped';
-const _UNSENT_KEY = 'literati:unsent-tracking';
-const _MAX_WAITING = 50;
 const _PAGE_FIELD = /(?:^|[$_])(?:url|pathname|referrer)$/i;
 const _PRIVATE_PATH = /\/(room|game|profile)(?:\/|$)/i;
 const _PUBLIC_PATH = /^\/(?:tutorial(?:\.html)?|settings(?:\.html)?|stats(?:\.html)?|privacy\.html|terms\.html|auth\/callback|avatar-preview)?\/?$/;
@@ -18,83 +14,14 @@ function _markerKey(roomCode: string): string {
   return `literati:game-counted:${roomCode}`;
 }
 
-let _tracker: Tracker | null = null;
-let _waiting: WaitingItem[] = [];
-
-function _wait(item: WaitingItem): void {
-  _waiting = [..._waiting, item].slice(-_MAX_WAITING);
-}
-
 function _capture(event: string, props: Properties): void {
   if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
-  if (_tracker) _sendEvent(_tracker, event, props);
-  else _wait({ event, props, at: Date.now() });
-}
-
-function _sendEvent(tracker: Tracker, event: string, props: Properties, at?: number): void {
-  const options = {
+  if (event === 'signin_started') {
     // OAuth leaves the page before the next batched upload.
-    ...(event === 'signin_started' && { send_instantly: true, transport: 'sendBeacon' as const }),
-    ...(at !== undefined && { timestamp: new Date(at) }),
-  };
-  if (Object.keys(options).length) tracker.capture(event, props, options);
-  else tracker.capture(event, props);
-}
-
-// Rebuilds each item from checked fields only, so nothing else in storage reaches PostHog.
-function _readUnsent(): WaitingItem[] {
-  const stored: unknown = JSON.parse(localStorage.getItem(_UNSENT_KEY) ?? '[]');
-  if (!Array.isArray(stored)) return [];
-  return stored.flatMap((item): WaitingItem[] => {
-    if (!_isPlainObject(item) || typeof item.at !== 'number') return [];
-    const { at, event, props, error } = item;
-    if (typeof event === 'string' && _isPlainObject(props)) return [{ at, event, props }];
-    if (!_isPlainObject(error)) return [];
-    const { name, message, stack } = error;
-    if (typeof name !== 'string' || typeof message !== 'string' || typeof stack !== 'string') return [];
-    return [{ at, error: Object.assign(new Error(message), { name, stack }) }];
-  });
-}
-
-function _takeUnsent(): WaitingItem[] {
-  try {
-    return _readUnsent();
-  } catch {
-    return [];
-  } finally {
-    // Removing first means a failing capture cannot resend the backlog on every load.
-    try { localStorage.removeItem(_UNSENT_KEY); } catch { /* Storage can be blocked. */ }
+    posthog.capture(event, props, { send_instantly: true, transport: 'sendBeacon' });
+    return;
   }
-}
-
-// A sign-in redirect or a crash reload can leave the page before the library has loaded.
-export function keepUnsentTracking(): void {
-  if (_tracker || !_waiting.length) return;
-  const items = [..._takeUnsent(), ..._waiting].slice(-_MAX_WAITING).map(item => {
-    if (!('error' in item)) return item;
-    const error = item.error instanceof Error ? item.error : new Error(String(item.error));
-    return { at: item.at, error: { name: error.name, message: error.message, stack: error.stack ?? '' } };
-  });
-  _waiting = [];
-  try {
-    localStorage.setItem(_UNSENT_KEY, JSON.stringify(items));
-  } catch {
-    // Tracking must never break the app.
-  }
-}
-
-export function startTracking(tracker: Tracker): void {
-  const items = [..._takeUnsent(), ..._waiting];
-  _waiting = [];
-  _tracker = tracker;
-  for (const item of items) {
-    try {
-      if ('error' in item) tracker.captureException(item.error);
-      else _sendEvent(tracker, item.event, item.props, item.at);
-    } catch {
-      // One failed event must not hold back the rest.
-    }
-  }
+  posthog.capture(event, props);
 }
 
 function _isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -148,8 +75,7 @@ export function trackEvent(event: string, props: Properties = {}): void {
 export function trackException(error: unknown): void {
   try {
     if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
-    if (_tracker) _tracker.captureException(error);
-    else _wait({ error, at: Date.now() });
+    posthog.captureException(error);
   } catch {
     // Tracking must never break the app.
   }

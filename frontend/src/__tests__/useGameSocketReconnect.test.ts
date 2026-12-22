@@ -425,9 +425,7 @@ describe('useGameSocket reconnect', () => {
       _advance(2000);
       unmount();
       // What the next page load does.
-      const analytics = jest.requireActual<typeof import('@/lib/analytics')>('@/lib/analytics');
-      analytics.startTracking(posthog);
-      analytics.reportPendingSocketDrop();
+      jest.requireActual<typeof import('@/lib/analytics')>('@/lib/analytics').reportPendingSocketDrop();
       const events = jest.mocked(posthog.capture).mock.calls.map(([event]) => event);
       expect(events).toEqual(['game_socket_dropped']);
     });
