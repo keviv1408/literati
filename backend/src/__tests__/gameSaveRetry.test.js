@@ -122,8 +122,8 @@ function _queries() {
   return mockNetwork.connections.flatMap(connection => connection.queries);
 }
 
-test('a save on a dead idle connection succeeds on a new one, and no later save picks a dead one', async () => {
-  await _openIdleConnections(3);
+test('a save on a dead idle connection succeeds on a new one, and each dead one costs one slow save', async () => {
+  await _openIdleConnections(2);
   _silence();
   const save = _save();
   await jest.advanceTimersByTimeAsync(4_000);
@@ -135,11 +135,37 @@ test('a save on a dead idle connection succeeds on a new one, and no later save 
   expect(second.values[3]).toBe(save.update.p_write_id);
 
   const next = _save();
-  await _finish([next]);
-  expect(next.ms).toBeLessThan(100);
-  expect(mockNetwork.connections.slice(0, 3).map(({ open, queries }) => [open, queries.length])).toEqual([
-    [false, 0], [false, 0], [false, 1],
-  ]);
+  await jest.advanceTimersByTimeAsync(4_000);
+  expect(next.error).toBeUndefined();
+  expect(next.ms).toBeLessThan(4_000);
+  const later = _save();
+  await _finish([later]);
+  expect(later.ms).toBeLessThan(100);
+});
+
+test('the extra connection is new for every retry and closes after it', async () => {
+  for (let i = 0; i < 2; i += 1) {
+    await _openIdleConnections(1);
+    _silence();
+    const save = _save();
+    await jest.advanceTimersByTimeAsync(4_000);
+    expect(save.error).toBeUndefined();
+    expect(mockNetwork.connections.map(({ open, queries }) => [open, queries.length])).toEqual([[true, 1], [false, 1]]);
+    await _finish([save]);
+    mockNetwork.connections = [];
+  }
+});
+
+test('a slow save leaves healthy idle connections alone', async () => {
+  await _openIdleConnections(3);
+  const [, , slow] = mockNetwork.connections;
+  mockNetwork.answer = connection => new Promise(resolve => { setTimeout(resolve, connection === slow ? 5_000 : 5, {}); });
+  mockNetwork.reachable = false;
+  const stuck = _save();
+  await jest.advanceTimersByTimeAsync(4_000);
+  const others = [_save(), _save()];
+  await _finish([stuck, ...others]);
+  expect([stuck, ...others].map(({ error, ms }) => [error, ms])).toEqual([[undefined, 5_000], [undefined, 5], [undefined, 5]]);
 });
 
 test('saves stuck on every pooled connection all recover through one extra connection', async () => {
@@ -225,6 +251,19 @@ test('an error from the database is final', async () => {
   expect(console.warn).not.toHaveBeenCalled();
 });
 
+test('an error from the database stays final after a retry has started', async () => {
+  await _openIdleConnections(2);
+  const refused = new DatabaseError('Game update is out of order or the room is closed', 0, 'error');
+  mockNetwork.answer = connection => new Promise((resolve, reject) => {
+    if (mockNetwork.connections.indexOf(connection) < 2) setTimeout(reject, 4_000, refused);
+    else setTimeout(resolve, 2_000, {});
+  });
+  const saves = [_save(), _save()];
+  await _finish(saves);
+  expect(saves.map(({ error, ms }) => [error, ms])).toEqual(Array(2).fill([refused, 4_000]));
+  expect(_queries()).toHaveLength(3);
+});
+
 test('a failed login is not retried', async () => {
   mockNetwork.reachable = false;
   const save = _save();
@@ -286,13 +325,17 @@ test('the writer health check still makes one ten-second try', async () => {
 
 test('one log line reports a retry without saying which game it was', async () => {
   await _openIdleConnections(1);
+  // The health check's refusal is an answer too.
+  mockNetwork.answer = async () => { throw Object.assign(new DatabaseError('no rows', 0, 'error'), { code: 'P0002' }); };
+  await transport.probeGameWriter(null);
+  await jest.advanceTimersByTimeAsync(20_000);
+  mockNetwork.answer = async () => ({});
   _silence();
   const save = _save();
   await _finish([save]);
   expect(console.warn.mock.calls).toEqual([
-    ['[game-save] no answer from Postgres, trying once more', { waitedMs: 3_000, idleMs: expect.any(Number) }],
+    ['[game-save] no answer from Postgres, trying once more', { waitedMs: 3_000, idleMs: 20_000 }],
   ]);
-  expect(console.warn.mock.calls[0][1].idleMs).toBeGreaterThan(20_000);
 });
 
 test('a game whose save gets no answer twice sends its players to reconnect', async () => {

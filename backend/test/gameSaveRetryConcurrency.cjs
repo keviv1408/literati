@@ -79,12 +79,13 @@ async function _assertCreditedOnce(game, games) {
 }
 
 async function _deadIdleConnections() {
-  const [game] = await Promise.all([_startGame(), _startGame(), _startGame()]);
-  assert.equal(links.length, 3);
+  const [game] = await Promise.all([_startGame(), _startGame()]);
+  assert.equal(links.length, 2);
   _breakOpenConnections({ toServer: false, toClient: false });
   assert(await _save(game) < 5_000);
+  assert(await _save(game) < 5_000);
   assert(await _save(game) < 1_000);
-  await _assertSaved(game, 2);
+  await _assertSaved(game, 3);
 }
 
 async function _lostAnswers() {

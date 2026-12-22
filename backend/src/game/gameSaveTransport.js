@@ -31,16 +31,11 @@ const PROBE_WRITE_GRANTS = `with append_event as (
 )`;
 let pool;
 let retryPool;
-let _silentAt = 0;
 const _saves = new Set();
 const _answeredAt = new WeakMap();
 
 function _logConnectionError(error) {
   console.warn('[game-save] Postgres connection closed', { code: error.code });
-}
-
-function _noteAnswer(client) {
-  _answeredAt.set(client, performance.now());
 }
 
 function _createPool(size) {
@@ -71,24 +66,12 @@ function _createPool(size) {
     application_name: 'literati-game-save',
   });
   created.on('error', _logConnectionError);
-  created.on('connect', _noteAnswer);
-  created.on('release', (error, client) => { if (!error) _noteAnswer(client); });
   return created;
 }
 
 function _getPool() {
   pool ??= _createPool({ min: 1, max: 4 });
   return pool;
-}
-
-async function _connect(source) {
-  let client = await source.connect();
-  // A connection not heard from since the last silence may have died with that one.
-  while (_answeredAt.get(client) < _silentAt) {
-    client.release(true);
-    client = await source.connect();
-  }
-  return client;
 }
 
 function _timeLeft(started) {
@@ -113,40 +96,41 @@ async function _queryAndRelease(client, procedure, update, timeout) {
     throw error;
   } finally {
     client.removeListener('error', _logConnectionError);
+    if (!failed) _answeredAt.set(client, performance.now());
     // A lost acknowledgement can leave the statement running on this connection.
     client.release(failed);
   }
 }
 
 async function _savePooledGameUpdate(procedure, update, timing) {
-  const client = await _connect(_getPool());
+  const client = await _getPool().connect();
   timing.acquired = performance.now();
+  const idleMs = _answeredAt.has(client) ? Math.round(timing.acquired - _answeredAt.get(client)) : null;
   const first = _queryAndRelease(client, procedure, update, _timeLeft(timing.started));
   if (update === WRITER_PROBE) return first;
-  let saved = false;
-  first.then(() => { saved = true; }, () => {});
+  let answered = false;
+  // An error from the database is an answer too, so it is final.
+  first.then(() => { answered = true; }, error => { answered = error instanceof DatabaseError; });
   try {
     await _writeWithDeadline(first, FIRST_TRY_TIMEOUT_MS);
-  } catch (error) {
+  } catch {
     const timeLeft = _timeLeft(timing.started);
-    // An error from the database is an answer, so the save is not sent again.
-    if (error instanceof DatabaseError || timeLeft < FIRST_TRY_TIMEOUT_MS) return first;
-    _silentAt = performance.now();
-    console.warn('[game-save] no answer from Postgres, trying once more', {
-      waitedMs: Math.round(_silentAt - timing.acquired),
-      idleMs: Math.round(timing.acquired - _answeredAt.get(client)),
-    });
-    // The database may only be slow, so retries share one extra connection and the first try keeps running.
-    retryPool ??= _createPool({ max: 1 });
-    const retry = _connect(retryPool).then(spare => {
+    if (answered || timeLeft < FIRST_TRY_TIMEOUT_MS) return first;
+    const waitedMs = Math.round(performance.now() - timing.acquired);
+    console.warn('[game-save] no answer from Postgres, trying once more', { waitedMs, idleMs });
+    // The database may only be slow, so retries take turns on one extra connection and the first try keeps running.
+    retryPool ??= _createPool({ max: 1, maxUses: 1 });
+    const retry = retryPool.connect().then(spare => {
       const retryTime = _timeLeft(timing.started);
-      if (!saved && retryTime >= FIRST_TRY_TIMEOUT_MS) return _queryAndRelease(spare, procedure, update, retryTime);
+      if (!answered && retryTime >= FIRST_TRY_TIMEOUT_MS) return _queryAndRelease(spare, procedure, update, retryTime);
       spare.release();
-      if (!saved) throw error;
+      return first;
     });
-    // Both tries carry the same write ID, so either answer means the update is stored.
-    const either = Promise.any([first, retry]).catch(({ errors }) => { throw errors[1]; });
-    await _writeWithDeadline(either, timeLeft);
+    // Both tries carry the same write ID, so either one can store the update.
+    await _writeWithDeadline(Promise.race([
+      first.catch(error => { if (answered) throw error; return retry; }),
+      retry.catch(() => first),
+    ]), timeLeft);
   }
 }
 
