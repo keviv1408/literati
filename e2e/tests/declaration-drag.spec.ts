@@ -1,58 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openFakeGame } from './helpers/fakeGame';
 
 async function _openDeclaration(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('literati_guest_session', JSON.stringify({
-      type: 'guest', displayName: 'Vivek', sessionId: 'declaration-player', createdAt: Date.now(),
-    }));
-    localStorage.setItem('literati_backend_token', JSON.stringify({
-      token: 'declaration-test', displayName: 'Vivek', recoveryKey: 'declaration-player', expiresAt: Date.now() + 86_400_000,
-    }));
-  });
-  await page.route('**/api/**', route => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === '/api/rooms/DRAG01') return route.fulfill({ json: { room: {
-      id: 'declaration-room', code: 'DRAG01', invite_code: '0123456789abcdef', host_user_id: null,
-      player_count: 6, card_removal_variant: 'remove_7s', status: 'in_progress',
-    } } });
-    if (path === '/api/auth/me') return route.fulfill({ json: {
-      isGuest: true, sessionId: 'player-0', displayName: 'Vivek', avatarId: 'avatar-4',
-    } });
-    return route.fulfill({ json: {} });
-  });
-  await page.routeWebSocket(/\/ws\/game\//, socket => {
-    socket.onMessage(message => {
-      const action = JSON.parse(String(message));
-      if (action.type === 'ping') socket.send(JSON.stringify({ type: 'pong' }));
-      if (action.type === 'declare_suit') {
-        const result = {
-          declarerId: 'player-0', halfSuitId: action.halfSuitId, assignment: action.assignment,
-          winningTeam: 2, lastMove: 'Vivek declared Low Spades — incorrect! Team 2 scores',
-        };
-        const actualHolders = {
-          '1_s': 'player-0', '2_s': 'player-2', '3_s': 'player-5',
-          '4_s': 'player-1', '5_s': 'player-1', '6_s': 'player-3',
-        };
-        socket.send(JSON.stringify({ type: 'declaration_result', ...result, correct: false, newTurnPlayerId: 'player-1' }));
-        socket.send(JSON.stringify({ type: 'declarationFailed', ...result, actualHolders,
-          wrongAssignmentDiffs: Object.entries(actualHolders)
-            .filter(([card, holder]) => action.assignment[card] !== holder)
-            .map(([card, actualPlayerId]) => ({ card, actualPlayerId, claimedPlayerId: action.assignment[card] })),
-        }));
-      }
-    });
-    socket.send(JSON.stringify({
-      type: 'game_init', myPlayerId: 'player-0', myHand: ['1_s', '3_h', '5_d', '6_c'],
-      players: ['Vivek', 'Ziggy', 'Pebble', 'Echo', 'Tango', 'Vega'].map((displayName, seatIndex) => ({
-        playerId: `player-${seatIndex}`, displayName, avatarId: `avatar-${[4, 10, 6, 5, 2, 9][seatIndex]}`,
-        teamId: seatIndex % 2 + 1, seatIndex, cardCount: seatIndex === 4 ? 0 : 4, isBot: seatIndex !== 0, isGuest: true,
-      })),
-      gameState: { status: 'active', currentTurnPlayerId: 'player-0', scores: { team1: 0, team2: 0 },
-        lastMove: null, winner: null, tiebreakerWinner: null, declaredSuits: [] },
-      variant: 'remove_7s', playerCount: 6,
-    }));
-  });
-  await page.goto('/game/DRAG01');
+  await openFakeGame(page);
   await page.getByTestId('toggle-declare').click();
   await page.getByRole('button', { name: 'Low Spades', exact: true }).click();
 }

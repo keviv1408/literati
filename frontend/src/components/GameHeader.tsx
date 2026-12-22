@@ -7,7 +7,7 @@ import { useVoice } from '@/contexts/VoiceContext';
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { GameWsStatus } from '@/hooks/useGameSocket';
-import { DEFAULT_BOT_DELAY_MS, MAX_BOT_DELAY_MS, MIN_BOT_DELAY_MS, type PublicGameState } from '@/types/game';
+import { DEFAULT_BOT_DELAY_MS, MAX_BOT_DELAY_MS, MIN_BOT_DELAY_MS, TIEBREAKER_HALF_SUIT, type PublicGameState } from '@/types/game';
 import VolumeSlider from './VolumeSlider';
 import LanguageControl from './LanguageControl';
 import GuestVoiceSignIn from './GuestVoiceSignIn';
@@ -26,18 +26,32 @@ interface GameHeaderProps {
   voiceToken: string | null;
 }
 
-export function TableScore({ scores, myTeamId }: {
+function _clinched({ scores, declaredSuits }: PublicGameState) {
+  const left = 8 - declaredSuits.length;
+  if (!left) return null;
+  const highDiamonds = declaredSuits.find(suit => suit.halfSuitId === TIEBREAKER_HALF_SUIT)?.teamId;
+  for (const [team, own, other] of [[1, scores.team1, scores.team2], [2, scores.team2, scores.team1]] as const) {
+    const best = other + left;
+    if (own > best || (own === best && highDiamonds === team)) return { team, left };
+  }
+  return null;
+}
+
+export function TableScore({ scores, myTeamId, tiebreakerWinner }: {
   scores?: PublicGameState['scores'];
   myTeamId: 1 | 2 | null;
+  tiebreakerWinner?: PublicGameState['tiebreakerWinner'];
 }) {
   const visible = myTeamId ? scores : undefined;
   const ours = myTeamId === 2 ? visible?.team2 : visible?.team1;
   const theirs = myTeamId === 2 ? visible?.team1 : visible?.team2;
+  const tied = ours === 4 && theirs === 4 && tiebreakerWinner;
+  const mark = <span className="score-tiebreak" role="img" aria-label={t('results.tiebreaker')} title={t('results.tiebreaker')}>♦</span>;
   return (
     <div className="header-score" role="status" aria-label={t('game.GameHeader.score')} data-testid="game-score" data-team={myTeamId}>
-      <span>{t('game.GameHeader.us')}</span> <strong>{ours ?? '–'}</strong>
+      <span>{t('game.GameHeader.us')}</span> <strong>{ours ?? '–'}</strong>{tied && tiebreakerWinner === myTeamId && mark}
       <span className="score-divider" aria-hidden="true">·</span>
-      <strong>{theirs ?? '–'}</strong> <span>{t('game.GameHeader.them')}</span>
+      {tied && tiebreakerWinner !== myTeamId && mark}<strong>{theirs ?? '–'}</strong> <span>{t('game.GameHeader.them')}</span>
     </div>
   );
 }
@@ -89,6 +103,7 @@ export default function GameHeader({
   const connected = wsStatus === 'connected';
   const status = t('game.connection.' + wsStatus);
   const delay = gameState?.botDelayMs ?? DEFAULT_BOT_DELAY_MS;
+  const clinched = gameState?.status === 'active' && myTeamId ? _clinched(gameState) : null;
   function closePanel() {
     setPanel(false);
     trigger.current?.focus();
@@ -113,7 +128,7 @@ export default function GameHeader({
   return (
     <header className="player-header">
       <button type="button" onClick={onGoHome} aria-label={t('game.GameHeader.home')} className="header-button">←</button>
-      <TableScore scores={gameState?.scores} myTeamId={myTeamId} />
+      <TableScore scores={gameState?.scores} myTeamId={myTeamId} tiebreakerWinner={gameState?.tiebreakerWinner} />
       <div className="header-actions">
         {guestVoiceSeat && <GuestVoiceSignIn />}
         {voice.canJoin && voiceToken && <VoiceButtons voice={voice} token={voiceToken} />}
@@ -174,6 +189,11 @@ export default function GameHeader({
         </div>
       </dialog>
       {voice.canJoin && voice.error && <p className="header-voice-error" role="alert">{voice.error}</p>}
+      {clinched && (
+        <p className="header-clinch" role="status" data-testid="clinch-notice">
+          {t(clinched.team === myTeamId ? 'game.GameHeader.clinchedUs' : 'game.GameHeader.clinchedThem', { count: clinched.left })}
+        </p>
+      )}
     </header>
   );
 }

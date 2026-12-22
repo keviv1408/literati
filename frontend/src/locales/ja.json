@@ -751,7 +751,13 @@
       "them": "相手チーム",
       "home": "ホーム",
       "gameControls": "対局の操作",
-      "botSpeed": "ボットの速さ"
+      "botSpeed": "ボットの速さ",
+      "clinchedUs": "自分のチームの勝利が決まりました。残り{{count}}組です。",
+      "clinchedUs_one": "自分のチームの勝利が決まりました。残り{{count}}組です。",
+      "clinchedUs_other": "自分のチームの勝利が決まりました。残り{{count}}組です。",
+      "clinchedThem": "相手チームの勝利が決まりました。残り{{count}}組です。",
+      "clinchedThem_one": "相手チームの勝利が決まりました。残り{{count}}組です。",
+      "clinchedThem_other": "相手チームの勝利が決まりました。残り{{count}}組です。"
     },
     "GamePlayerSeat": {
       "waiting": "待機中…",
@@ -871,7 +877,8 @@
       },
       "label": "{{name}}{{bot}}{{statuses}}",
       "botSuffix": "（ボット）",
-      "statusSuffix": "、{{statuses}}"
+      "statusSuffix": "、{{statuses}}",
+      "turn": "手番"
     },
     "botTakeover": "{{name}}の手番は時間切れです。ボットが代わりにプレイしています…",
     "playerTurn": "{{name}}の手番",
@@ -1005,7 +1012,10 @@
     "suitCount_other": "{{suit}}、{{count}}枚",
     "label": "{{suit}}の{{rank}}",
     "selectedLabel": "{{suit}}の{{rank}}（選択中）",
-    "compactHalfSuit": "<suit>{{symbol}}</suit>{{tier}}"
+    "compactHalfSuit": "<suit>{{symbol}}</suit>{{tier}}",
+    "moreHalfSuits": "ほかのハーフスートを{{count}}組表示",
+    "moreHalfSuits_one": "ほかのハーフスートを{{count}}組表示",
+    "moreHalfSuits_other": "ほかのハーフスートを{{count}}組表示"
   },
   "declarations": {
     "tapOutsideToCancel": "枠の外をタップするとキャンセルできます。",
@@ -1188,7 +1198,6 @@
     "baseCard": "要求するには、同じハーフスートのカードを1枚以上持っている必要があります。ダイヤのハイを持っていないので、10♦は要求できません。",
     "correct": "正解です。",
     "incorrect": "不正解です。",
-    "winFive": "8組のハーフスートのうち5組を獲得すれば勝利です。",
     "teammateFeedback": "あなたとRaj、Anaは同じチームです。協力してハーフスートを集めましょう。味方にはカードを要求できません。",
     "low": "ロー",
     "high": "ハイ",
@@ -1210,7 +1219,8 @@
     "introduction": "手札にないカードを相手に要求しましょう。同じスートの<strong>A〜6</strong>か<strong>8〜K</strong>の6枚がチームにそろったら、それぞれの持ち主を言い当てると得点できます。",
     "opponentFeedback": "{{player}}は相手チームのプレイヤーです。手札にないカードを相手に要求し、味方と協力してハーフスートをそろえましょう。",
     "askFor": "{{card}}を要求",
-    "compactHalfSuit": "<suit/><tier/>"
+    "compactHalfSuit": "<suit/><tier/>",
+    "goalDetail": "8組のハーフスートをすべて争い、多く獲得したチームが勝ちます。4対4なら、ダイヤのハイを獲得したチームの勝利です。"
   },
   "rematch": {
     "timeout": "投票が時間切れになりました",

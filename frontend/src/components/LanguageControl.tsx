@@ -10,7 +10,7 @@ export default function LanguageControl({ value, label, onChange = selectLanguag
   return (
     <label className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="wrap-normal">{label ?? t('shared.language')}</span>
-      <select className="min-h-11 max-w-full grow rounded-md border border-sage bg-felt px-3 py-2 text-paper"
+      <select className="min-h-11 max-w-full grow rounded-md border border-sage bg-felt px-3 py-2 text-base text-paper"
         value={value ?? language} onChange={event => onChange(resolveLanguage(event.target.value))}>
         <option lang="en" value="en">{t('shared.english')}</option>
         <option lang="ja" value="ja">{t('shared.japanese')}</option>

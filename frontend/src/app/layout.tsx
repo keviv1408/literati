@@ -65,7 +65,6 @@ export const viewport: Viewport = {
   themeColor: '#064e3b', // emerald-950
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
 };
 
 export default function RootLayout({

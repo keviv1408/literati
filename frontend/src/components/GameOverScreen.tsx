@@ -26,7 +26,7 @@
 import { t } from '@/lib/i18n';
 import React from 'react';
 import type { DeclaredSuit, GamePlayer, GameSummaryPlayer, HalfSuitId } from '@/types/game';
-import { halfSuitLabel, SUIT_SYMBOLS } from '@/types/game';
+import { halfSuitLabel, SUIT_SYMBOLS, TIEBREAKER_HALF_SUIT } from '@/types/game';
 
 // ── Canonical half-suit order ─────────────────────────────────────────────────
 //
@@ -40,7 +40,6 @@ const SUITS: Array<{ id: 's' | 'h' | 'd' | 'c'; labelKey: string }> = [
   { id: 'c', labelKey: 'results.clubs' },
 ];
 
-const TIEBREAKER_HALF_SUIT: HalfSuitId = 'high_d';
 
 // ── Helper ────────────────────────────────────────────────────────────────────
 

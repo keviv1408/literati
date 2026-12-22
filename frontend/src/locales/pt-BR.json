@@ -790,7 +790,17 @@
       "them": "Eles",
       "home": "Início",
       "gameControls": "Controles do jogo",
-      "botSpeed": "Velocidade dos bots"
+      "botSpeed": "Velocidade dos bots",
+      "clinchedUs": "Sua equipe já venceu. Faltam {{count}} meios naipes.",
+      "clinchedUs_one": "Sua equipe já venceu. Falta {{count}} meio naipe.",
+      "clinchedUs_other": "Sua equipe já venceu. Faltam {{count}} meios naipes.",
+      "clinchedUs_many": "Sua equipe já venceu. Faltam {{count}} meios naipes.",
+      "clinchedUs_zero": "Sua equipe já venceu. Faltam {{count}} meios naipes.",
+      "clinchedThem": "A outra equipe já venceu. Faltam {{count}} meios naipes.",
+      "clinchedThem_one": "A outra equipe já venceu. Falta {{count}} meio naipe.",
+      "clinchedThem_other": "A outra equipe já venceu. Faltam {{count}} meios naipes.",
+      "clinchedThem_many": "A outra equipe já venceu. Faltam {{count}} meios naipes.",
+      "clinchedThem_zero": "A outra equipe já venceu. Faltam {{count}} meios naipes."
     },
     "GamePlayerSeat": {
       "waiting": "Aguardando…",
@@ -912,7 +922,8 @@
       },
       "label": "{{name}}{{bot}}{{statuses}}",
       "botSuffix": " (bot)",
-      "statusSuffix": ", {{statuses}}"
+      "statusSuffix": ", {{statuses}}",
+      "turn": "Vez"
     },
     "botTakeover": "O tempo de {{name}} acabou. Um bot está fazendo a jogada…",
     "playerTurn": "Vez de {{name}}",
@@ -1060,7 +1071,12 @@
     "suitGroups_zero": "{{count}} grupos de naipe",
     "suitGroups_many": "{{count}} grupos de naipe",
     "suitCount_zero": "{{suit}} - {{count}} cartas",
-    "suitCount_many": "{{suit}} - {{count}} cartas"
+    "suitCount_many": "{{suit}} - {{count}} cartas",
+    "moreHalfSuits": "Mostrar mais {{count}} meios naipes",
+    "moreHalfSuits_one": "Mostrar mais {{count}} meio naipe",
+    "moreHalfSuits_other": "Mostrar mais {{count}} meios naipes",
+    "moreHalfSuits_many": "Mostrar mais {{count}} meios naipes",
+    "moreHalfSuits_zero": "Mostrar mais {{count}} meios naipes"
   },
   "declarations": {
     "tapOutsideToCancel": "Toque fora do painel para cancelar.",
@@ -1251,7 +1267,6 @@
     "baseCard": "Uma carta-base é uma carta que você tem no mesmo meio naipe. Você não tem cartas do grupo alto de ouros, então não pode pedir 10♦.",
     "correct": "Correto.",
     "incorrect": "Incorreto.",
-    "winFive": "Ganhe cinco dos oito meios naipes para vencer a partida.",
     "teammateFeedback": "Você, Raj e Ana reúnem meios naipes em equipe. Você não pode pedir cartas a quem é da sua equipe.",
     "low": "Baixo",
     "high": "Alto",
@@ -1273,7 +1288,8 @@
     "introduction": "Peça aos adversários as cartas que faltam. Quando sua equipe tiver <strong>A–6</strong> ou <strong>8–K</strong> de um mesmo naipe, diga quem tem cada carta para pontuar.",
     "opponentFeedback": "{{player}} está na outra equipe. Peça aos adversários cartas que você não tem para ajudar sua equipe a completar um meio naipe.",
     "askFor": "Pedir {{card}}",
-    "compactHalfSuit": "<suit/> (<tier/>)"
+    "compactHalfSuit": "<suit/> (<tier/>)",
+    "goalDetail": "Os oito meios naipes são jogados. Vence a equipe que ganhar mais, e o grupo alto de ouros desempata um 4 a 4."
   },
   "rematch": {
     "timeout": "O tempo da votação acabou",

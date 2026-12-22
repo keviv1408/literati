@@ -29,3 +29,41 @@ it('offers one keyboard stop per available half-suit', async () => {
   await user.keyboard(' ');
   expect(onSelect).toHaveBeenLastCalledWith('high_d');
 });
+
+describe('a hand wider than the screen', () => {
+  const _GROUP_PX = 72;
+  const hand = ['3_h', '9_h', '3_c', '9_c', '3_d'];
+  let scrolled: number;
+
+  beforeEach(() => {
+    scrolled = 0;
+    jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(3 * _GROUP_PX);
+    jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(5 * _GROUP_PX);
+    jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (!this.classList.contains('hand-half-suit')) return new DOMRect(0, 0, 3 * _GROUP_PX, 90);
+      return new DOMRect(Array.from(this.parentElement!.children).indexOf(this) * _GROUP_PX - scrolled, 0, _GROUP_PX, 90);
+    });
+    Element.prototype.scrollBy = jest.fn();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Reflect.deleteProperty(Element.prototype, 'scrollBy');
+  });
+
+  it('counts the groups past the edge and moves on to them', async () => {
+    render(<HalfSuitHand hand={hand} variant="remove_7s" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show 2 more half-suits' }));
+    expect(Element.prototype.scrollBy).toHaveBeenCalledWith({ left: 3 * _GROUP_PX - 24 });
+  });
+
+  it('brings a card that lands past the edge into view and leaves focus alone', () => {
+    const { rerender } = render(<HalfSuitHand hand={hand} variant="remove_7s" />);
+    screen.getByRole('button', { name: 'Show 2 more half-suits' }).focus();
+    rerender(<HalfSuitHand hand={[...hand, '4_h']} newlyArrivedCardId="4_h" variant="remove_7s" />);
+    expect(Element.prototype.scrollBy).not.toHaveBeenCalled();
+    rerender(<HalfSuitHand hand={[...hand, '4_h', '4_d']} newlyArrivedCardId="4_d" variant="remove_7s" />);
+    expect(Element.prototype.scrollBy).toHaveBeenCalledWith({ left: 2 * _GROUP_PX + 24 });
+    expect(screen.getByRole('button', { name: 'Show 2 more half-suits' })).toHaveFocus();
+  });
+});

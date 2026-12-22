@@ -107,7 +107,7 @@ export default function LobbyInviteButton({ roomCode, inviteLink }: { roomCode: 
               }
             }}
             onFocus={(event) => event.currentTarget.select()}
-            className="mt-1 w-full rounded border border-sage bg-felt-inset p-2 text-paper"
+            className="mt-1 w-full rounded border border-sage bg-felt-inset p-2 text-base text-paper"
           />
         </label>
       )}
