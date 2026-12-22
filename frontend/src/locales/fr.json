@@ -659,7 +659,7 @@
     "confirmAbandon": "Confirmer la fermeture",
     "roomHost": "Hôte du salon",
     "you": "Toi",
-    "dragToReassign": "⠿ maintenir et glisser",
+    "dragToReassign": "⠿ appui long puis glisser",
     "waiting": "En attente…",
     "lobbyTeams": "Équipes du salon",
     "copied": "Copié",
@@ -679,10 +679,10 @@
     "backToHome": "Retour à l’accueil",
     "moveHelp": {
       "chooseOpponent": "Choisis un adversaire à échanger avec {{name}}, ou appuie sur Échap pour annuler.<keyboard> Utilise Tab et Entrée pour choisir chaque joueur.</keyboard>",
-      "swapPlayers": "Maintiens un joueur et fais-le glisser sur un adversaire pour échanger leurs équipes.<keyboard> Utilise Tab et Entrée pour choisir chaque joueur.</keyboard>",
+      "swapPlayers": "Appuie longuement sur un joueur, puis fais-le glisser sur un adversaire pour échanger leurs équipes.<keyboard> Utilise Tab et Entrée pour choisir chaque joueur.</keyboard>",
       "teamsFull": "Les deux équipes sont complètes. L’hôte peut échanger des joueurs.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>",
-      "movePlayers": "Maintiens la fiche d’un joueur et fais-la glisser vers l’autre colonne pour changer les équipes.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>",
-      "moveSelf": "Maintiens ta fiche et fais-la glisser vers l’autre équipe pour la rejoindre.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>"
+      "movePlayers": "Appuie longuement sur la fiche d’un joueur, puis fais-la glisser vers l’autre colonne pour changer les équipes.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>",
+      "moveSelf": "Appuie longuement sur ta fiche, puis fais-la glisser vers l’autre équipe pour la rejoindre.<keyboard> Appuie sur Entrée sur un joueur déplaçable pour changer d’équipe.</keyboard>"
     },
     "connectionClosed": "Connexion fermée ({{code}})"
   },
