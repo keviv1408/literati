@@ -9,7 +9,6 @@ import type { Session } from '@supabase/supabase-js';
 import Home from '@/app/page';
 import { ApiError } from '@/lib/api';
 import guideStyles from '@/components/home/Guide.module.css';
-import * as cardDeck from '@/lib/cardDeck';
 
 const mockPush = jest.fn();
 const mockEnsureGuestName = jest.fn();
@@ -243,27 +242,13 @@ describe('Home entry points', () => {
     }
   });
 
-  it('uses Impossible Hotel for the home fan and the animated guide', () => {
-    const faces = jest.spyOn(cardDeck, 'cardBackground');
-    try {
-      render(<Home />);
-      expect(faces).toHaveBeenCalledWith(13, 's', 'impossible-hotel');
-      expect(faces).toHaveBeenCalledWith(12, 'h', 'impossible-hotel');
-      for (const rank of [1, 2, 3, 4, 5, 6]) {
-        expect(faces).toHaveBeenCalledWith(rank, 'd', 'impossible-hotel');
-      }
-    } finally {
-      faces.mockRestore();
-    }
-  });
-
-  it('paints the artwork directly on each rounded card front', () => {
+  it('paints the home fan and the guide from the small sheet, not the whole deck', () => {
     const { container } = render(<Home />);
-    const fronts = container.querySelectorAll<HTMLElement>(`.${guideStyles.front}`);
-    expect(fronts).toHaveLength(9);
-    for (const front of fronts) {
-      expect(front.style.backgroundImage).toContain(cardDeck.deckUrl);
-    }
+    const fronts = Array.from(container.querySelectorAll<HTMLElement>(`.${guideStyles.front}`));
+    expect(fronts.map(front => front.style.backgroundSize)).toEqual(Array(9).fill('400% 200%'));
+    const [king, queen, ace, ...lesson] = fronts.map(front => front.style.backgroundPosition);
+    expect([king, queen, ace]).toEqual(['100% 100%', `${200 / 3}% 100%`, '0% 0%']);
+    expect(lesson).toEqual(['0% 0%', `${100 / 3}% 0%`, `${200 / 3}% 0%`, '100% 0%', '0% 100%', `${100 / 3}% 100%`]);
   });
 
   it('offers a clear way to create a private room', () => {

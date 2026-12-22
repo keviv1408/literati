@@ -3,7 +3,7 @@ import { i18n, resolveLanguage } from '@/lib/i18n';
 import { AUDIO_SETTINGS_CHANGED, isMuted } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
 import type { StoryIntroduction as RewardClip } from './storyPortraits';
-import { hasLegendaryVoice, tableVoiceUrl, voiceFolder, type LegendaryVoice } from './tableVoice';
+import { hasLegendaryVoice, tableVoiceUrl, voiceFolder, type LegendaryVoice } from './voiceFiles';
 
 let playing: { clip: RewardClip; stop: () => void } | undefined;
 

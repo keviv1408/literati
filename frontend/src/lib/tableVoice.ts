@@ -8,16 +8,11 @@ import recordedVariants from './en-ask-recordings.json';
 import type { Language } from '@/lib/i18n';
 import type { GamePlayer } from '@/types/game';
 import { getAvatarCreature, hashString } from '@/utils/avatar';
+import { hasLegendaryVoice, voiceFolder, type LegendaryVoice, type TableVoiceLanguage } from './voiceFiles';
 
-type TableVoiceLanguage = 'en' | 'ja' | 'es' | 'fr' | 'pt-BR';
+export { hasLegendaryVoice, tableVoiceUrl, voiceFolder } from './voiceFiles';
 
 const legendaryWords: Record<string, string> = { ...slyWords, ...mangoWords, ...hueWords, ...stretchalotWords };
-
-export type LegendaryVoice = 'sly' | 'mango' | 'agent-hue' | 'sir-stretchalot';
-
-export function hasLegendaryVoice(creature: CreatureKind): creature is LegendaryVoice {
-  return creature === 'sly' || creature === 'mango' || creature === 'agent-hue' || creature === 'sir-stretchalot';
-}
 
 export function legendaryCaption(clip: string) {
   return legendaryWords[clip];
@@ -36,14 +31,6 @@ export function slyAskClip(bubble: Extract<AskSpeechBubbleState, { variant: 'ask
 
 export function hasTableVoice(language: Language): language is TableVoiceLanguage {
   return language === 'en' || language === 'ja' || language === 'es' || language === 'fr' || language === 'pt-BR';
-}
-
-export function tableVoiceUrl(language: TableVoiceLanguage, clip: string) {
-  return `/sounds/table/${language}/${clip}.mp3`;
-}
-
-export function voiceFolder(language: TableVoiceLanguage, creature: CreatureKind) {
-  return language === 'en' && creature === 'raccoon' ? 'amuro' : creature;
 }
 
 export function englishAskVariant(bubble: Extract<AskSpeechBubbleState, { variant: 'ask' }>, creature: CreatureKind) {
