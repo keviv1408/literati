@@ -9,7 +9,8 @@ import {
   DragOverlay,
   type CollisionDetection,
   pointerWithin,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   useDroppable,
@@ -101,7 +102,7 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
     "min-h-[4.5rem] px-3 py-3 rounded-xl",
     // Drag affordance
     isDragEnabled && isOccupied
-      ? "touch-none cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-sage"
+      ? "touch-manipulation [-webkit-touch-callout:none] cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-sage"
       : "cursor-default",
     isDragging ? "opacity-40" : "",
     drop.isOver || picked ? "ring-2 ring-sage" : "",
@@ -373,7 +374,9 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
   const [keyboardSource, setKeyboardSource] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    // A swipe that starts on a player must scroll the page, so a finger has to rest first.
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
   );
   const normalizedSeats = Array.from({ length: playerCount }, (_, i) => seats[i] ?? null);
   const { team1, team2 } = splitSeatsByTeam(normalizedSeats);

@@ -74,6 +74,8 @@ import DraggableLobbyTeamColumns from '@/components/DraggableLobbyTeamColumns';
 import { LobbyStartControl } from '@/components/LobbyStartControl';
 import RewardCollection from '@/components/RewardCollection';
 import AvatarPicker from '@/components/AvatarPicker';
+import KickPlayerButton from '@/components/KickPlayerButton';
+import LanguageControl from '@/components/LanguageControl';
 import LobbyHeading from '@/components/LobbyHeading';
 import LobbyInviteButton from '@/components/LobbyInviteButton';
 import LobbyTutorial from '@/components/LobbyTutorial';
@@ -666,6 +668,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
             {t('lobby.joinRoom')}
           </button>
           <LegalNote />
+          <LanguageControl />
           <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
         </form>
       </div>
@@ -793,6 +796,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
 
         <header className="flex flex-col gap-4">
           <LobbyHeading roomCode={room.code} />
+          {myWsPlayer?.isGuest && <LanguageControl />}
           {lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
             <LobbyGuestBanner key={room.code} />
           )}
@@ -866,7 +870,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
               at least one player is connected via WebSocket.
               Kick button is rendered next to every non-host player.
               ────────────────────────────────────────────────────── */}
-          {amIHostLive && wsPlayers.length > 0 && (
+          {amIHostLive && !passingThrough && wsPlayers.length > 0 && (
             <div
               className="mt-4 pt-4 border-t border-sage/30"
               data-testid="host-kick-panel"
@@ -889,8 +893,8 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
                       data-testid={`player-row-${player.playerId}`}
                     >
                       <span className="flex items-center gap-2 text-sm text-paper min-w-0">
-                        <span aria-hidden="true" className="shrink-0">
-                          {player.isHost ? '👑' : '👤'}
+                        <span aria-hidden="true" className="flex shrink-0">
+                          <Avatar displayName={player.displayName} avatarId={player.avatarId} size="sm" />
                         </span>
                         <span className="truncate">{player.displayName}</span>
                         {isMe && (
@@ -921,24 +925,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
                           >
                             {t('lobby.makeHost')}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => kickPlayer(player.playerId)}
-                            aria-label={t('lobby.kickPlayer', { name: player.displayName })}
-                            data-testid={`kick-btn-${player.playerId}`}
-                            className="
-                              px-2 py-1 rounded-lg
-                              text-xs font-semibold
-                              bg-red-900/60 hover:bg-red-700/80
-                              text-red-300 hover:text-white
-                              border border-red-700/50 hover:border-red-500
-                              transition-all duration-150
-                              focus:outline-none focus:ring-2 focus:ring-red-500
-                              active:scale-95
-                            "
-                          >
-                            {t('lobby.kick')}
-                          </button>
+                          <KickPlayerButton playerId={player.playerId} name={player.displayName} onKick={kickPlayer} />
                         </span>
                       )}
                     </li>
@@ -949,30 +936,15 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           )}
         </div>
 
-
-        {/* ── "Game is starting" overlay for non-host players ──────────────
-            Once the host starts, non-host connected players also see a
-            transitioning message before the redirect fires.
-            ─────────────────────────────────────────────────────────────── */}
-        {lobbyStarting && !amIHostLive && (
-          <div
-            className="
-              bg-emerald-900/30 border border-emerald-700/40
-              rounded-2xl p-5 text-center
-              flex flex-col items-center gap-3
-            "
-            role="status"
-            data-testid="game-starting-notice"
-          >
-            <CardFan />
-            <p className="text-sm font-semibold text-emerald-300">
-              {t('lobby.gameIsStarting')}
-            </p>
-            <p className="text-xs text-paper-muted">{t('lobby.theHostHasStartedTheGameRedirecting')}</p>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2 empty:hidden" data-testid="start-game-panel">
+        {/* Stays on screen while the settings and seats scroll past. */}
+        <div className="lobby-start-bar sticky bottom-0 z-20 -mx-4 flex flex-col gap-2 border-t border-sage/30 bg-felt px-4 py-3 empty:hidden" data-testid="start-game-panel">
+          {lobbyStarting && !amIHostLive && (
+            <div className="flex flex-col items-center gap-2 text-center" role="status" data-testid="game-starting-notice">
+              <CardFan />
+              <p className="text-sm font-semibold text-emerald-300">{t('lobby.gameIsStarting')}</p>
+              <p className="text-xs text-paper-muted">{t('lobby.theHostHasStartedTheGameRedirecting')}</p>
+            </div>
+          )}
           {myWsPlayer && (amIHostLive || !lobbyStarting) && (
             <LobbyStartControl isHost={amIHostLive} hostName={wsPlayers.find((player) => player.isHost)?.displayName ?? null}>
               <button

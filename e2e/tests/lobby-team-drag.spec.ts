@@ -100,3 +100,45 @@ test('only the host can swap two chosen players in a full lobby', async ({ page:
     await Promise.all(guests.map(guest => guest.close()));
   }
 });
+
+/** A real touch: `hold` ms on the spot, then a move in small steps. */
+async function _touch(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, hold: number) {
+  const session = await page.context().newCDPSession(page);
+  const send = (type: string, points: { x: number; y: number }[]) => session.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points });
+  await send('touchStart', [from]);
+  await page.waitForTimeout(hold);
+  for (let step = 1; step <= 12; step++) {
+    await send('touchMove', [{ x: from.x + (to.x - from.x) * step / 12, y: from.y + (to.y - from.y) * step / 12 }]);
+    await page.waitForTimeout(16);
+  }
+  await send('touchEnd', []);
+  await session.detach();
+}
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+
+  test('Start is on the first screen, a swipe on a player scrolls and a hold moves the player', async ({ page: host }) => {
+    await _createRoom(host);
+    await expect(host.getByTestId('start-game-btn')).toBeInViewport({ ratio: 1 });
+
+    const card = host.getByRole('button', { name: /^Robin, host, you$/ });
+    const centre = async () => {
+      await card.evaluate(element => element.scrollIntoView({ block: 'center' }));
+      await host.waitForTimeout(200);
+      const box = (await card.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const team = async () => (await _team(host, 1).getByText('Robin', { exact: true }).count()) ? 1 : 2;
+    const seated = await team();
+    const start = await centre();
+    const before = await host.evaluate(() => window.scrollY);
+    await _touch(host, start, { x: 390 - start.x, y: start.y - 160 }, 0);
+    await expect.poll(() => host.evaluate(() => window.scrollY)).toBeGreaterThan(before + 80);
+    expect(await team()).toBe(seated);
+
+    const held = await centre();
+    await _touch(host, held, { x: 390 - held.x, y: held.y }, 350);
+    await expect.poll(team).toBe(3 - seated);
+  });
+});
