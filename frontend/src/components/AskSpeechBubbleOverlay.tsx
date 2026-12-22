@@ -99,7 +99,8 @@ export default function AskSpeechBubbleOverlay({ bubble, players }: { bubble: As
       const side = getComputedStyle(seat).getPropertyValue('--speech-side').trim();
       if (side === 'left' || side === 'right') {
         const right = side === 'right';
-        const neighbors = space.querySelectorAll(`.game-table-seat[data-seat-side="${side}"] [data-seat-index]`);
+        // A long name stands out past its tile.
+        const neighbors = space.querySelectorAll(`.game-table-seat[data-seat-side="${side}"] :is([data-seat-index], .seat-name)`);
         const edges = Array.from(neighbors, tile => tile.getBoundingClientRect());
         const room = right ? Math.min(bounds.right, ...edges.map(edge => edge.left)) - seatBox.right
           : seatBox.left - Math.max(bounds.left, ...edges.map(edge => edge.right));

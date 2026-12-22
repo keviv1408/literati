@@ -92,8 +92,9 @@
   font-size: max(var(--name-size), 11px / var(--seat-zoom));
   line-height: 1.1;
 }
-/* On a small seat the name stands out past the tile instead of being cut. */
+/* On a small seat the name stands out past the tile, over its rings, instead of being cut. */
 .seat-name {
+  position: relative;
   max-width: max(100% + .5rem, var(--seat-name-width) / var(--seat-zoom));
   padding-inline: .2rem;
   border-radius: .35rem;
