@@ -17,6 +17,9 @@ test('a delayed room check offers Resume without changing the selected player co
     await page.goto('/');
     await requested;
     await page.getByRole('button', { name: /Play now!/ }).click();
+    // Somebody who only played with bots has no name of their own yet.
+    await page.getByPlaceholder('e.g. CardShark99').fill('Home Host');
+    await page.getByRole('button', { name: 'Continue as Guest' }).click();
     const picker = page.getByRole('dialog', { name: 'Create Private Room' });
     const eightPlayers = picker.getByRole('radio', { name: '8 players' });
     await picker.locator('label').filter({ has: page.getByRole('radio', { name: '8 players' }) }).click();

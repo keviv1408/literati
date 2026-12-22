@@ -117,6 +117,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   useLanguage();
   useCardDeck();
   const router = useRouter();
+  const [previousSeat] = useState(() => loadRoomMembership(roomCode)?.playerId);
 
   const {
     status: reconnectStatus,
@@ -124,7 +125,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     bearerToken: baseToken,
     errorMessage: reconnectError,
     retry: retryReconnect,
-  } = useReconnect(hostSession);
+  } = useReconnect(hostSession, !hostSession && !previousSeat);
 
   const { setGuestName } = useGuest();
   const abandonDialog = useRef<HTMLDialogElement>(null);
@@ -133,7 +134,6 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   const [joinName, setJoinName] = useState('');
   const [joinAttempted, setJoinAttempted] = useState(false);
   const sharedInvite = useSearchParams().get('invite') === '1';
-  const [previousSeat] = useState(() => loadRoomMembership(roomCode)?.playerId);
   const inviteCounted = useRef(false);
   const joinError = joinAttempted ? validateDisplayName(joinName) : null;
 
@@ -174,6 +174,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     kickReason,
     emit: socketEmit,
     players: wsPlayers,
+    reconnectingPlayers,
     myPlayerId,
     kickPlayer,
     changeTeam,
@@ -332,16 +333,13 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
       return;
     }
 
-    // Split players by their server-assigned teamId
-    const t1 = wsPlayers.filter((p) => p.teamId === 1);
-    const t2 = wsPlayers.filter((p) => p.teamId === 2);
-
     const newSeats = buildEmptySeats(room.player_count);
 
-    // T1 players occupy even seats (0, 2, 4, 6 …)
-    t1.forEach((p, i) => {
-      const idx = i * 2;
-      if (idx < room.player_count) {
+    // Team 1 sits on the even seats, team 2 on the odd ones. A held seat stays taken in its team.
+    for (const team of [1, 2]) {
+      [...wsPlayers, ...reconnectingPlayers].filter((p) => p.teamId === team).forEach((p, i) => {
+        const idx = i * 2 + team - 1;
+        if (idx >= room.player_count) return;
         newSeats[idx] = {
           seatIndex: idx,
           playerId: p.playerId,
@@ -352,30 +350,13 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           isHost: p.isHost,
           isCurrentUser: p.playerId === myPlayerId,
           avatarId: p.avatarId ?? null,
+          isReconnecting: p.isReconnecting,
         };
-      }
-    });
-
-    // T2 players occupy odd seats (1, 3, 5, 7 …)
-    t2.forEach((p, i) => {
-      const idx = i * 2 + 1;
-      if (idx < room.player_count) {
-        newSeats[idx] = {
-          seatIndex: idx,
-          playerId: p.playerId,
-          displayName: p.displayName,
-          // read isBot from the server snapshot so bot seats
-          // correctly render BotBadge indicators (e.g. after lobby-starting).
-          isBot: p.isBot ?? false,
-          isHost: p.isHost,
-          isCurrentUser: p.playerId === myPlayerId,
-          avatarId: p.avatarId ?? null,
-        };
-      }
-    });
+      });
+    }
 
     setSeats(newSeats);
-  }, [wsPlayers, room, myPlayerId, startedFromHome, lobbyStarting]);
+  }, [wsPlayers, reconnectingPlayers, room, myPlayerId, startedFromHome, lobbyStarting]);
 
   const createdRoom = useRef<ReturnType<typeof consumeCreatedRoom> | undefined>(undefined);
   useEffect(() => {
@@ -479,6 +460,10 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   // These are evaluated AFTER the kicked check (handled below) to avoid
   // delaying the kicked notice with a session-validation spinner.
 
+  function _lookUpAgain() {
+    setLookup('loading');
+    setLookupAttempt(attempt => attempt + 1);
+  }
   const roomFull = stopCode === 4009 || (reconnectStatus === 'no_session' && room && (room.players?.length ?? 0) >= room.player_count);
   if (!kickedOnEntry && !isKicked && (invalidCode || lookup === 'missing' || stopCode === 4004 || roomFull)) {
     const title = invalidCode ? t('game.page.invalidRoomCode') : roomFull ? t('lobby.roomFull') : t('lobby.roomNotFound');
@@ -487,6 +472,12 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper">
         <h1 className="text-2xl font-bold">{title}</h1>
         <p className="text-paper-muted text-sm">{body}</p>
+        {roomFull && (
+          <button type="button" onClick={stopCode ? retryReconnect : _lookUpAgain} disabled={lookup === 'loading' || lookup === 'retrying'}
+            className="min-h-11 rounded-xl bg-copper px-6 py-3 font-semibold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-sage disabled:opacity-60">
+            {t('lobby.tryAgain')}
+          </button>
+        )}
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
         {report}
       </main>
@@ -542,9 +533,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     !kickedOnEntry && !isKicked && !recovering &&
     (lookup === 'error' || reconnectStatus === 'error' || wsStatus === 'error')
   ) {
-    const retry = lookup === 'error'
-      ? () => { setLookup('loading'); setLookupAttempt(attempt => attempt + 1); }
-      : retryReconnect;
+    const retry = lookup === 'error' ? _lookUpAgain : retryReconnect;
     return (
       <div
         className="flex min-h-screen flex-col items-center justify-center bg-felt-glow text-paper px-4 gap-6"
@@ -724,7 +713,9 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   // ── Room lobby ───────────────────────────────────────────────────────────
   const savingSetting = hintsSaving || voiceSaving;
   const passingThrough = botStartRoom === room.code || (startedFromHome && (isStarting || lobbyStarting));
-  const openSeats = Math.max(0, room.player_count - wsPlayers.length);
+  const seatedCount = wsPlayers.length + reconnectingPlayers.length;
+  const takenAvatars = [...wsPlayers, ...reconnectingPlayers].filter(p => p.playerId !== myPlayerId).map(p => p.avatarId);
+  const openSeats = Math.max(0, room.player_count - seatedCount);
   const startLabel = openSeats === 0
     ? t('lobby.startGame')
     : t('lobby.startWithBots', { count: openSeats });
@@ -845,7 +836,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           <h2 className="mb-3 text-sm font-semibold text-paper uppercase tracking-widest">
             {t('lobby.players')}
             <span className="sr-only" data-testid="lobby-player-count">
-              {t('lobby.seatedCount', { joined: wsPlayers.length, total: room.player_count })}
+              {t('lobby.seatedCount', { joined: seatedCount, total: room.player_count })}
             </span>
           </h2>
 
@@ -864,9 +855,8 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
               <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
                 {t('lobby.yourAvatar')}
               </span>
-              <RewardCollection roomAvatar={myWsPlayer.avatarId} onAvatar={_selectAvatar} taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)}/>
-              <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={_selectAvatar}
-                taken={wsPlayers.filter(p => p.playerId !== myPlayerId).map(p => p.avatarId)} />
+              <RewardCollection roomAvatar={myWsPlayer.avatarId} onAvatar={_selectAvatar} taken={takenAvatars}/>
+              <AvatarPicker value={myWsPlayer.avatarId ?? null} onChange={_selectAvatar} taken={takenAvatars} />
             </div>
           )}
 
@@ -1011,7 +1001,11 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
         )}
 
         {/* ── Back button ──────────────────────────────────────────────────── */}
-        <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
+        <BackToHomeButton variant="felt" onClick={() => {
+          // Saying goodbye frees the seat at once; a dropped connection keeps it for a minute.
+          socketEmit('leave');
+          router.push('/');
+        }} />
         {report}
       </main>
     </div>

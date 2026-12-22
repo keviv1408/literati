@@ -477,6 +477,21 @@ export function useGameSocket({
       trackSocketRecovered((Date.now() - at) / 1000, drop.detectedBy);
     }
 
+    /** Mark the teammates who can take the turn. A functional update reads the latest players. */
+    const _offerTurnChoice = (declarerId: string, eligiblePlayerIds: string[]) => {
+      setPlayers((currentPlayers) => {
+        const declarant = currentPlayers.find((p) => p.playerId === declarerId);
+        if (declarant) {
+          const eligibleSameTeamIds = eligiblePlayerIds.filter((id) =>
+            currentPlayers.some((p) => p.playerId === id && p.teamId === declarant.teamId));
+          setPostDeclarationHighlight(eligibleSameTeamIds.length > 1
+            ? { declarerId, declarerTeamId: declarant.teamId, eligibleSameTeamIds }
+            : null);
+        }
+        return currentPlayers; // no change to players
+      });
+    };
+
     const onMessage = (msg: Record<string, unknown>) => {
       switch (msg.type) {
         case 'game_init': {
@@ -628,34 +643,7 @@ export function useGameSocket({
           // Skip for timed-out forced failures (timedOut: true) and incorrect
           // declarations — in those cases we clear any stale highlight instead.
           if (payload.correct && !payload.timedOut && Array.isArray(payload.eligibleNextTurnPlayerIds)) {
-            // We need the declarant's team to filter eligible IDs.
-            // Defer the update so `players` state is current (React batching
-            // ensures this runs in the same flush, after setPlayers if it was
-            // co-batched, but we resolve from the already-settled players ref).
-            // Use a functional update to access the latest players snapshot.
-            setPlayers((currentPlayers) => {
-              const declarant = currentPlayers.find((p) => p.playerId === payload.declarerId);
-              if (declarant) {
-                const sameTeamIds = new Set(
-                  currentPlayers
-                    .filter((p) => p.teamId === declarant.teamId)
-                    .map((p) => p.playerId)
-                );
-                const eligibleSameTeam = (payload.eligibleNextTurnPlayerIds ?? []).filter(
-                  (id) => sameTeamIds.has(id)
-                );
-                if (eligibleSameTeam.length > 1) {
-                  setPostDeclarationHighlight({
-                    declarerId:          payload.declarerId,
-                    declarerTeamId:      declarant.teamId,
-                    eligibleSameTeamIds: eligibleSameTeam,
-                  });
-                } else {
-                  setPostDeclarationHighlight(null);
-                }
-              }
-              return currentPlayers; // no change to players
-            });
+            _offerTurnChoice(payload.declarerId, payload.eligibleNextTurnPlayerIds);
           } else {
             // Incorrect or timed-out declaration: clear any stale highlight
             setPostDeclarationHighlight(null);
@@ -854,8 +842,10 @@ export function useGameSocket({
         case 'post_declaration_timer': {
           // Broadcast to ALL after a human makes a correct declaration.
           // Gives the declaring team 30 seconds to choose who takes the next turn.
+          // After a reconnect this is the only message about an open choice.
           const payload = msg as unknown as PostDeclarationTimerPayload;
           setPostDeclarationTimer(payload);
+          _offerTurnChoice(payload.declarerId, payload.eligiblePlayers);
           break;
         }
 

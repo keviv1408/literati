@@ -671,14 +671,16 @@ router.post('/:code/start', requireAuth, async (req, res) => {
     roomClients,
     validateStartGame,
     buildSeatsFromClients,
+    seatedPlayers,
     broadcast: broadcastToRoomClients,
     _seatedHost,
   } = require('../ws/roomSocketServer');
 
   const clients = roomClients.get(roomCode) || new Map();
+  const seated = seatedPlayers(roomCode, clients);
 
   // ── Validate player count and team balance ───────────────────
-  const validation = validateStartGame(clients, playerCount);
+  const validation = validateStartGame(seated, playerCount);
   if (!validation.valid) {
     return res.status(400).json({ error: validation.error, code: validation.errorCode });
   }
@@ -686,7 +688,7 @@ router.post('/:code/start', requireAuth, async (req, res) => {
   if (!hostSeated()) return res.status(409).json({ error: 'Join the lobby as its host before starting the game.' });
 
   // ── Build human seat descriptors ──────────────────────────────────────────
-  const humanSeats  = buildSeatsFromClients(clients, playerCount);
+  const humanSeats  = buildSeatsFromClients(seated, playerCount);
   const occupiedMap = new Map(humanSeats.map((s) => [s.seatIndex, s]));
 
   // ── Detect empty seats and auto-fill with bots (gameInitService) ──────────

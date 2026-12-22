@@ -15,7 +15,8 @@ const mockEnsureGuestName = jest.fn();
 const mockGetReturningRoom = jest.fn();
 const mockCreatePrivateLobby = jest.fn();
 const mockCreateRoom = jest.fn();
-let mockGuest: { displayName: string; sessionId: string } | null = null;
+let mockGuest: { displayName: string; sessionId: string; placeholder?: boolean } | null = null;
+const mockSetGuestName = jest.fn();
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
 
@@ -28,7 +29,7 @@ jest.mock('@/hooks/useGuestSession', () => ({
 }));
 
 jest.mock('@/contexts/GuestContext', () => ({
-  useGuest: () => ({ clearGuest: jest.fn() }),
+  useGuest: () => ({ clearGuest: jest.fn(), setGuestName: mockSetGuestName }),
 }));
 
 jest.mock('@/lib/api', () => ({
@@ -267,6 +268,32 @@ describe('Home entry points', () => {
     expect(screen.getByRole('link', { name: 'Scroll to learn the game' })).toHaveAttribute('href', '#lesson-1');
     expect(screen.queryByTitle(/tutorial video/i)).toBeNull();
     expect(screen.getByRole('link', { name: /start the tutorial/i })).toHaveAttribute('href', '/tutorial');
+  });
+
+  it('asks a guest who only played with bots for a name before they host friends', async () => {
+    mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
+    mockCreatePrivateLobby.mockResolvedValue({ code: 'ABC123' });
+    const guest = { displayName: 'Guest', sessionId: 'guest-1', placeholder: true };
+    mockSetGuestName.mockReturnValueOnce(guest);
+    window.localStorage.clear();
+    const { rerender } = render(<Home />);
+    try {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play with bots' })); });
+      expect(mockSetGuestName).toHaveBeenCalledWith('Guest', true);
+      expect(mockEnsureGuestName).not.toHaveBeenCalled();
+
+      mockGuest = guest;
+      await act(async () => { rerender(<Home />); });
+      let name!: (session: typeof guest) => void;
+      mockEnsureGuestName.mockReturnValueOnce(new Promise(resolve => { name = resolve; }));
+      fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
+      expect(mockEnsureGuestName).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await act(async () => { name(guest); });
+      expect(screen.getByRole('dialog')).toBeVisible();
+    } finally {
+      mockGuest = null;
+    }
   });
 
   it.each([

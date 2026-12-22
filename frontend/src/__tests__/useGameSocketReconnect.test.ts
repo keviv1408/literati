@@ -207,6 +207,25 @@ describe('useGameSocket reconnect', () => {
   });
 
 
+  it('lets a player who comes back during the turn choice still pick a teammate', () => {
+    const { result } = _renderPlayer();
+    const players = ['p1', 'p2', 'p3', 'p4'].map((playerId, i) => ({ playerId, teamId: i % 2 + 1 }));
+    const init = { ...GAME_INIT, players };
+    const choice = { declarerId: 'p1', declarerTeamId: 1, eligibleSameTeamIds: ['p1', 'p3'] };
+    _confirm(_latestWs(), init);
+    _message(_latestWs(), { type: 'declaration_result', declarerId: 'p1', correct: true, eligibleNextTurnPlayerIds: ['p1', 'p3'] });
+    expect(result.current.postDeclarationHighlight).toEqual(choice);
+
+    _serverClose(_latestWs(), 1006);
+    _advance(1000);
+    _confirm(_latestWs(), init);
+    expect(result.current.postDeclarationHighlight).toBeNull();
+    _message(_latestWs(), { type: 'post_declaration_timer', declarerId: 'p1', eligiblePlayers: ['p1', 'p3'], durationMs: 30_000, expiresAt: Date.now() + 20_000 });
+    expect(result.current.postDeclarationHighlight).toEqual(choice);
+    _message(_latestWs(), { type: 'post_declaration_turn_selected' });
+    expect(result.current.postDeclarationHighlight).toBeNull();
+  });
+
   it('keeps the game connected on token refresh and uses the new token for the next handshake', () => {
     const { rerender } = renderHook(
       ({ bearerToken }) => useGameSocket({ roomCode: 'ABCDEF', sessionId: 'player', bearerToken }),

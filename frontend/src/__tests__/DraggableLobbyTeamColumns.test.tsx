@@ -427,6 +427,25 @@ describe('DraggableLobbyTeamColumns — accessible labels', () => {
     expect(screen.getByLabelText('TestPlayer')).toBeDefined();
   });
 
+  it('shows a held seat as reconnecting and leaves it where it is', () => {
+    render(
+      <DraggableLobbyTeamColumns
+        playerCount={6}
+        seats={[
+          makePlayer(0, { playerId: 'me', displayName: 'Alice', isCurrentUser: true }),
+          makePlayer(1, { playerId: 'away', displayName: 'Bob', isReconnecting: true }),
+          makePlayer(2, { playerId: 'here', displayName: 'Cleo' }),
+          null, null, null,
+        ]}
+        isHost={true}
+      />
+    );
+    expect(screen.getByText('Reconnecting…')).toBeInTheDocument();
+    expect(screen.getByLabelText('Bob, reconnecting')).not.toHaveAttribute('role', 'button');
+    expect(screen.getByRole('button', { name: 'Cleo' })).toBeInTheDocument();
+    expect(screen.getByLabelText('1 of 3 seats filled')).toBeInTheDocument();
+  });
+
   it('announces who is the host, the player and a bot, and marks nobody else', () => {
     render(
       <DraggableLobbyTeamColumns

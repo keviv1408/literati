@@ -531,6 +531,7 @@
     "playerLabel_host_bot": "{{name}}、ホスト、ボット",
     "playerLabel_you_bot": "{{name}}、自分、ボット",
     "playerLabel_host_you_bot": "{{name}}、ホスト、自分、ボット",
+    "playerLabel_reconnecting": "{{name}}、再接続中",
     "waitingSeat": "{{seat}}番席、プレイヤーを待っています",
     "seatLabel": "{{name}}",
     "seatLabel_host": "{{name}}、ホスト",

@@ -32,9 +32,10 @@ interface GuestContextValue {
   isModalOpen: boolean;
   /**
    * Set the display name and persist the guest session.
+   * `placeholder` marks a name the player did not choose.
    * Returns the created session.
    */
-  setGuestName: (name: string) => GuestSession;
+  setGuestName: (name: string, placeholder?: boolean) => GuestSession;
   /** Clear the guest session (e.g. when user logs in) */
   clearGuest: () => void;
   /** Open the guest name modal */
@@ -60,8 +61,8 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
     for (const resolve of pendingResolvers.current.splice(0)) resolve(session);
   }, []);
 
-  const setGuestName = useCallback((name: string): GuestSession => {
-    const session = saveGuestSession(name);
+  const setGuestName = useCallback((name: string, placeholder = false): GuestSession => {
+    const session = saveGuestSession(name, placeholder);
     setGuestSession(session);
     setIsModalOpen(false);
     _resolvePending(session);
@@ -84,8 +85,8 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
   }, [_resolvePending]);
 
   const requireGuestName = useCallback((): Promise<GuestSession | null> => {
-    // If already have a session, resolve immediately
-    if (guestSession) {
+    // If the player already chose a name, resolve immediately
+    if (guestSession && !guestSession.placeholder) {
       return Promise.resolve(guestSession);
     }
     // Otherwise open modal and return a promise that resolves when submitted

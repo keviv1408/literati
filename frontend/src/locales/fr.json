@@ -536,6 +536,7 @@
     "playerLabel_host_bot": "{{name}}, hôte (robot)",
     "playerLabel_you_bot": "{{name}}, toi (robot)",
     "playerLabel_host_you_bot": "{{name}}, hôte, toi (robot)",
+    "playerLabel_reconnecting": "{{name}}, reconnexion en cours",
     "waitingSeat": "Place {{seat}} : en attente d’un joueur",
     "seatLabel": "{{name}}",
     "seatLabel_host": "{{name}}, hôte",

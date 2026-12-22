@@ -143,6 +143,11 @@ interface GuestAuthResponse {
   sessionTtlMs: number;
 }
 
+// Without a limit, a request that never answers leaves the player on "Reconnecting…" with no button.
+const _SESSION_TIMEOUT_MS = 15_000;
+// Registering is often the first request a sleeping server gets, and it needs up to a minute to wake.
+const _REGISTRATION_TIMEOUT_MS = 60_000;
+
 let _inflightGuestAuth: { key: string; promise: Promise<string>; reports: Set<ApiErrorSink> } | null = null;
 
 /**
@@ -173,6 +178,7 @@ export function getGuestBearerToken(
   const reports = new Set([report]);
   const promise = apiFetch<GuestAuthResponse>('/api/auth/guest', {
     report: failure => reports.forEach(notify => notify(failure)),
+    signal: AbortSignal.timeout(_REGISTRATION_TIMEOUT_MS),
     method: 'POST',
     body: JSON.stringify({
       displayName,
@@ -489,6 +495,7 @@ export async function validateSession(token: string, report?: ApiErrorSink): Pro
   return apiFetch<MeResponse>('/api/auth/me', {
     method: 'GET',
     token, report,
+    signal: AbortSignal.timeout(_SESSION_TIMEOUT_MS),
   });
 }
 

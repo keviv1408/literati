@@ -24,6 +24,7 @@ const guests = require('../sessions/guestSessionStore');
 const room = require('../ws/roomSocketServer');
 const rateLimiter = require('../ws/rateLimiter');
 const rematches = require('../game/pendingRematchStore');
+const gameServer = require('../game/gameSocketServer');
 const app = require('../index');
 
 const ROOM_CODE = 'LOBBY1';
@@ -78,6 +79,7 @@ describe('lobby socket lifecycle', () => {
     const snapshots = client.messages.filter((m) => m.type === 'room_players');
     return snapshots.length ? snapshots[snapshots.length - 1].players : [];
   };
+  const reconnecting = (client) => client.messages.filter((m) => m.type === 'room_players').pop()?.reconnecting;
   const hostFlags = (client) => Object.fromEntries(players(client).map((p) => [p.displayName, p.isHost]));
   const serveRow = (row) => { nextLookup = () => Promise.resolve({ data: row, error: null }); };
   const roster = (client) => {
@@ -333,7 +335,9 @@ describe('lobby socket lifecycle', () => {
     expect(await until(() => room.recentlyLeftLobby(MEMBER_ID, otherCode))).toBe(true);
     expect((await join(friendToken)).status).toBe(409);
 
+    expect(reconnecting(host)).toEqual([expect.objectContaining({ userId: MEMBER_ID })]);
     await jest.advanceTimersByTimeAsync(room.HOST_RECONNECT_WINDOW_MS);
+    expect(await until(() => reconnecting(host).length === 0)).toBe(true);
     expect((await join(friendToken)).status).toBe(200);
     const friend = connect(friendToken);
     expect(await received(friend, 'connected')).toBe(true);
@@ -358,6 +362,104 @@ describe('lobby socket lifecycle', () => {
     room.closeCancelledLobby(ROOM_CODE);
     expect(room.recentlyLeftLobby(MEMBER_ID, ROOM_CODE)).toBe(false);
     expect(room.recentlyLeftLobby(MEMBER_ID, otherCode)).toBe(true);
+  });
+
+  describe('a friend whose connection drops just before Start', () => {
+    const recoveryKey = 'gita-'.repeat(8);
+    const gita = guests.createGuestSession('Gita', 'avatar-3', recoveryKey);
+    const seat = { userId: gita.session.sessionId, displayName: 'Gita', avatarId: 'avatar-3', isGuest: true, isHost: false, teamId: 2 };
+
+    async function _dropGita(token) {
+      // A host without a saved avatar gets a random free one, and it must not be Gita's.
+      const random = jest.spyOn(Math, 'random').mockReturnValue(0);
+      const host = connect(token);
+      expect(await received(host, 'connected')).toBe(true);
+      random.mockRestore();
+      const friend = connect(gita.token);
+      expect(await received(friend, 'connected')).toBe(true);
+      friend.ws.terminate();
+      expect(await until(() => players(host).length === 1)).toBe(true);
+      expect(reconnecting(host)).toEqual([seat]);
+      return host;
+    }
+
+    function _expectSeats({ seats }, playerId) {
+      expect(seats).toHaveLength(6);
+      expect(seats.filter(({ isBot }) => !isBot)).toEqual([
+        expect.objectContaining({ playerId, seatIndex: 0, isHost: true }),
+        {
+          playerId: seat.userId, displayName: 'Gita', avatarId: 'avatar-3', teamId: 2, seatIndex: 1,
+          isBot: false, isGuest: true, isHost: false, guestRecoveryKey: recoveryKey,
+        },
+      ]);
+    }
+
+    it('keeps their seat in the game', async () => {
+      const host = await _dropGita(hostToken);
+      const startGame = jest.fn();
+      room._setGameServer({ startGame });
+      host.ws.send(JSON.stringify({ type: 'start_game' }));
+      expect(await received(host, 'lobby-starting')).toBe(true);
+      _expectSeats(startGame.mock.calls[0][0], hostId);
+      expect(JSON.stringify(host.messages)).not.toContain(recoveryKey);
+    });
+
+    it('keeps their seat when the game is started over HTTP', async () => {
+      serveRow({ ...ROOM_ROW, host_user_id: MEMBER_ID, host_guest_id: null });
+      await _dropGita(MEMBER_TOKEN);
+      const startGame = jest.spyOn(gameServer, 'startGame').mockResolvedValue(null);
+      const res = await request(httpServer).post(`/api/rooms/${ROOM_CODE}/start`).set('Authorization', `Bearer ${MEMBER_TOKEN}`);
+      expect(res.status).toBe(200);
+      _expectSeats(startGame.mock.calls[0][0], MEMBER_ID);
+      startGame.mockRestore();
+    });
+  });
+
+  it('frees the seat of a player who says goodbye at once and still offers them the way back', async () => {
+    const [host, member] = await _fillLobby(6);
+    member.ws.send(JSON.stringify({ type: 'leave' }));
+    member.ws.close(1000);
+    expect(await until(() => players(host).length === 5)).toBe(true);
+    expect(reconnecting(host)).toEqual([]);
+    expect((await join(friendToken)).status).toBe(200);
+    expect(room.recentlyLeftLobby(MEMBER_ID, ROOM_CODE)).toBe(true);
+  });
+
+  it('keeps the seat of a host who says goodbye for as long as the crown waits for them', async () => {
+    const [host, member] = await _fillLobby(6);
+    host.ws.send(JSON.stringify({ type: 'leave' }));
+    host.ws.close(1000);
+    expect(await until(() => players(member).length === 5)).toBe(true);
+    expect(reconnecting(member)).toEqual([expect.objectContaining({ userId: hostId, isHost: false })]);
+    expect((await join(friendToken)).status).toBe(409);
+  });
+
+  it('lets the host swap two players while a third one reconnects', async () => {
+    const clients = await _fillLobby(6);
+    const [host, , , , , last] = clients;
+    const [, , teammate] = room.getRoomPlayers(ROOM_CODE);
+    last.ws.terminate();
+    expect(await until(() => players(host).length === 5)).toBe(true);
+    const [held] = reconnecting(host);
+    const swap = swapWithId => host.ws.send(JSON.stringify({ type: 'reassign_team', targetId: teammate.userId, teamId: 2, swapWithId }));
+    const teamOf = id => players(host).find(({ userId }) => userId === id).teamId;
+
+    swap(held.userId);
+    expect(await received(host, 'error')).toBe(true);
+    expect(teamOf(teammate.userId)).toBe(1);
+    swap(MEMBER_ID);
+    expect(await until(() => teamOf(teammate.userId) === 2)).toBe(true);
+    expect(teamOf(MEMBER_ID)).toBe(1);
+  });
+
+  it('keeps a lobby with players in it out of the clean-up of old rooms', async () => {
+    await room.refreshOpenLobbies();
+    expect(chain.update).not.toHaveBeenCalled();
+    expect(await received(connect(hostToken), 'connected')).toBe(true);
+    await room.refreshOpenLobbies();
+    expect(chain.update).toHaveBeenCalledWith({ updated_at: expect.any(String) });
+    expect(chain.in).toHaveBeenLastCalledWith('code', [ROOM_CODE]);
+    expect(chain.eq).toHaveBeenLastCalledWith('status', 'waiting');
   });
 
   it('holds pending rematch originals before any lobby socket connects', async () => {

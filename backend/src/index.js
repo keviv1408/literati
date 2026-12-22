@@ -18,7 +18,7 @@ const statsRouter = require('./routes/stats');
 const rewardsRouter = require('./routes/rewards');
 const tauntsRouter = require('./routes/taunts');
 const { startCleanupTimer, stopCleanupTimer } = require('./sessions/guestSessionStore');
-const { attachRoomSocketServer, ROOM_SOCKET_PATH } = require('./ws/roomSocketServer');
+const { attachRoomSocketServer, refreshOpenLobbies, ROOM_SOCKET_PATH } = require('./ws/roomSocketServer');
 const { attachGameSocketServer, GAME_SOCKET_PATH } = require('./game/gameSocketServer');
 const { probeGameWriter, probeGameSavePool, closeGameSavePool } = require('./game/gameSaveTransport');
 const { markStaleGamesAbandoned } = require('./game/gameState');
@@ -223,7 +223,7 @@ if (require.main === module) {
   const SWEEP_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
   const sweepTimer = setInterval(() => {
     const supabase = getSupabaseClient();
-    markStaleGamesAbandoned(supabase).catch((err) => {
+    refreshOpenLobbies().then(() => markStaleGamesAbandoned(supabase)).catch((err) => {
       console.error('[sweep] markStaleGamesAbandoned failed:', err.message);
     });
 

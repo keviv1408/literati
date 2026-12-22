@@ -536,6 +536,7 @@
     "playerLabel_host_bot": "{{name}}, organiza a sala (bot)",
     "playerLabel_you_bot": "{{name}}, você (bot)",
     "playerLabel_host_you_bot": "{{name}}, organiza a sala, você (bot)",
+    "playerLabel_reconnecting": "{{name}}, reconectando",
     "waitingSeat": "Lugar {{seat}} - aguardando jogador",
     "seatLabel": "{{name}}",
     "seatLabel_host": "{{name}}, organiza a sala",
