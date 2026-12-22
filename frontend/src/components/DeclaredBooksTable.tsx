@@ -45,11 +45,12 @@ function BookZone({
   return (
     <div
       className="book-zone"
+      data-team={teamId}
       data-testid={`table-books-team${teamId}`}
       aria-label={t('declarations.booksLabel', { team: teamId })}
     >
       <div
-        className={`book-team-label font-semibold uppercase tracking-[0.18em] sm:tracking-[0.28em] ${teamId === 2 ? 'top-0 text-violet-200/60' : 'bottom-0 text-emerald-200/60'}`}
+        className={`book-team-label font-semibold uppercase tracking-[0.18em] sm:tracking-[0.28em] ${teamId === 2 ? 'top-0 text-violet-200' : 'bottom-0 text-emerald-200'}`}
         aria-hidden="true"
       >
         <span className="sm:hidden">{t('declarations.teamShort', { team: teamId })}</span>
@@ -70,20 +71,11 @@ function BookZone({
             >
               {/* Mobile: suit pip — fits inside the tiny mobile felt */}
               <div
-                className="sm:hidden flex aspect-[4/5] flex-col items-center justify-center rounded-[3px] bg-white/10 shadow-sm"
+                className="book-mark sm:hidden flex flex-col items-center justify-center rounded-[3px] bg-white/10 shadow-sm leading-none font-bold"
                 aria-hidden="true"
               >
-                <span
-                  className={[
-                    'text-[min(0.65rem,72cqw)] leading-none font-bold',
-                    pip.isRed ? 'text-red-400' : 'text-slate-200',
-                  ].join(' ')}
-                >
-                  {pip.symbol}
-                </span>
-                <span className="text-[min(0.4rem,44cqw)] leading-none text-white/60 font-semibold">
-                  {pip.tier}
-                </span>
+                <span className={pip.isRed ? 'text-[#ff9b96]' : 'text-slate-200'}>{pip.symbol}</span>
+                <span className="text-white">{pip.tier}</span>
               </div>
 
               {/* Desktop: full playing card */}

@@ -402,8 +402,8 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
         <span
           className={[
             'absolute -bottom-1 -right-1',
-            'w-4 h-4 lg:w-[1.15rem] lg:h-[1.15rem] rounded-full flex items-center justify-center',
-            'text-[9px] lg:text-[10px] font-bold leading-none select-none',
+            'rounded-full flex items-center justify-center',
+            'font-bold leading-none select-none',
             'border border-slate-700',
             cardCount === 0 ? 'bg-slate-800 text-slate-500' : 'bg-slate-900 text-slate-200',
           ].join(' ')}
@@ -420,14 +420,11 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
           displayName={displayName}
           size="md"
           showName={true}
-          className="max-w-full"
+          className="seat-name"
         />
       ) : (
         <span
-          className={[
-            'text-[0.65rem] lg:text-[0.92rem] xl:text-[1rem] font-semibold truncate w-full text-center leading-tight',
-            'text-slate-100',
-          ].join(' ')}
+          className="seat-name font-semibold truncate text-center text-slate-100"
           title={displayName}
           data-testid="player-display-name"
         >
@@ -440,7 +437,7 @@ const GamePlayerSeat: React.FC<GamePlayerSeatProps> = ({
         <div className="flex items-center justify-center min-h-[1rem]">
           <span
             className="
-              text-[0.55rem] lg:text-[0.72rem] font-semibold uppercase tracking-wider
+              font-semibold uppercase tracking-wider
               bg-slate-950/40 text-slate-100
               px-1 py-0.5 rounded-full leading-none
             "
