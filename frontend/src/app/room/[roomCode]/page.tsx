@@ -265,22 +265,21 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     if (rematchBotDifficulty !== undefined) changeRematchBotDifficulty(mode);
     else setSelectedDifficulty(mode);
   }
-  const botStartRoom = useRef<string | null>(null);
-
-  const startedFromHome = useRef(false);
+  const [botStartRoom, setBotStartRoom] = useState<string | null>(null);
+  const [startedFromHome, setStartedFromHome] = useState(false);
   const countedStart = useRef(false);
 
   const _startLobbyGame = useCallback((fromHome = false) => {
     if (!room || !startGame(rematchBotDifficulty === undefined ? botDifficulty : undefined)) return;
-    startedFromHome.current = fromHome;
+    setStartedFromHome(fromHome);
     setIsStarting(true);
   }, [room, startGame, rematchBotDifficulty, botDifficulty]);
 
   useEffect(() => {
-    if (!room || botStartRoom.current !== room.code || !myWsPlayer || wsStatus !== 'connected') return;
-    botStartRoom.current = null;
+    if (!room || botStartRoom !== room.code || !myWsPlayer || wsStatus !== 'connected') return;
+    setBotStartRoom(null);
     if (amIHostLive && wsPlayers.length === 1 && lobbyWaiting && !lobbyStarting) _startLobbyGame(true);
-  }, [room, myWsPlayer, wsStatus, lobbyWaiting, amIHostLive, wsPlayers.length, lobbyStarting, _startLobbyGame]);
+  }, [room, botStartRoom, myWsPlayer, wsStatus, lobbyWaiting, amIHostLive, wsPlayers.length, lobbyStarting, _startLobbyGame]);
 
   // Reset isStarting on every server error frame (e.g. start_game rejected),
   // including a repeat of the same message.
@@ -296,8 +295,8 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   useEffect(() => {
     if (!lobbyStarting || !amIHostLive || countedStart.current) return;
     countedStart.current = true;
-    trackLobbyGameStarted(wsPlayers, startedFromHome.current);
-  }, [lobbyStarting, amIHostLive, wsPlayers]);
+    trackLobbyGameStarted(wsPlayers, startedFromHome);
+  }, [lobbyStarting, amIHostLive, wsPlayers, startedFromHome]);
 
   const navigatingToGame = useRef(false);
   const enterGame = useCallback((startedRoom?: Room) => {
@@ -385,7 +384,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     if (createdRoom.current === undefined) createdRoom.current = consumeCreatedRoom(roomCode);
     const cached = createdRoom.current;
     if (cached) {
-      botStartRoom.current = cached.startWithBots ? cached.code : null;
+      setBotStartRoom(cached.startWithBots ? cached.code : null);
       if (cached.startWithBots) setSelectedDifficulty(cached.botDifficulty);
       setRoom(cached);
       setInviteLink(undefined);
@@ -722,6 +721,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
 
   // ── Room lobby ───────────────────────────────────────────────────────────
   const savingSetting = hintsSaving || voiceSaving;
+  const passingThrough = botStartRoom === room.code || (startedFromHome && (isStarting || lobbyStarting));
   const openSeats = Math.max(0, room.player_count - wsPlayers.length);
   const startLabel = openSeats === 0
     ? t('lobby.startGame')
@@ -856,7 +856,8 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
             onReassign={handleReassign}
           />
 
-          {myWsPlayer && (
+          {/* The avatar pictures weigh over 1 MB and would hold up the game page on a slow line. */}
+          {myWsPlayer && !passingThrough && (
             <div className="mt-4 flex flex-col items-center gap-2">
               <span className="text-[0.65rem] font-semibold uppercase tracking-widest text-paper-muted">
                 {t('lobby.yourAvatar')}
