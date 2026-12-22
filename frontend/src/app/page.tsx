@@ -123,15 +123,23 @@ export default function Home() {
       if (document.visibilityState === 'visible') refresh();
     }
 
+    function restartWhenVisible() {
+      if (document.visibilityState !== 'visible') return;
+      // A phone often drops the connection while the page is in the background.
+      cancelLookup?.();
+      cancelLookup = null;
+      refresh();
+    }
+
     refresh();
     window.addEventListener('focus', refreshWhenVisible);
-    document.addEventListener('visibilitychange', refreshWhenVisible);
+    document.addEventListener('visibilitychange', restartWhenVisible);
     return () => {
       cancelLookup?.();
       recordHostConflict.current = null;
       clearTimeout(timer);
       window.removeEventListener('focus', refreshWhenVisible);
-      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', restartWhenVisible);
     };
   }, [identity, displayName, attempt, account?.access_token]);
 

@@ -273,10 +273,11 @@ describe('getReturningRoom', () => {
     lookup.abort();
     await expect(cancelled).rejects.toBe(lookup.signal.reason);
 
-    const joined = getGuestBearerToken('Viv', 'shared-key');
+    fetchMock.mockResolvedValueOnce(answered());
+    const restarted = getReturningRoom('Viv', 'shared-key', [], undefined, new AbortController().signal);
     register(registered('guest-token'));
-    await expect(Promise.all([other, joined])).resolves.toEqual(['guest-token', 'guest-token']);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(Promise.all([other, restarted])).resolves.toEqual(['guest-token', noRoom]);
+    expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/api/auth/guest', '/api/rooms/return']);
     expect(trackEvent).not.toHaveBeenCalled();
   });
 

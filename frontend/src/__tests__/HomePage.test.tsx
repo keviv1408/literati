@@ -568,18 +568,53 @@ describe('Home room recovery', () => {
       expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
     });
 
-    it('sends one request when focus and visibility change together', async () => {
-      let resolve!: (value: unknown) => void;
-      mockGetReturningRoom.mockReturnValueOnce(new Promise(done => { resolve = done; }))
-        .mockReturnValue(new Promise(() => {}));
+    it('joins a running lookup when the window only regains focus', async () => {
+      mockGetReturningRoom.mockReturnValue(new Promise(() => {}));
       render(<Home />);
-      await _returnToTab();
+      await act(async () => { window.dispatchEvent(new Event('focus')); });
       expect(mockGetReturningRoom).toHaveBeenCalledTimes(1);
+      expect(_signal(0).aborted).toBe(false);
+    });
 
-      await act(async () => resolve({ room, hosting: false }));
-      await _returnToTab();
+    it.each([
+      ['visibility first', ['visibilitychange', 'focus']],
+      ['focus first', ['focus', 'visibilitychange']],
+    ])('replaces a running lookup once on return from the background: %s', async (_order, events) => {
+      mockGetReturningRoom.mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValueOnce({ room, hosting: false })
+        .mockReturnValue(new Promise(() => {}));
+      async function _return() {
+        await act(async () => {
+          for (const name of events) (name === 'focus' ? window : document).dispatchEvent(new Event(name));
+        });
+      }
+      render(<Home />);
+      visibility.mockReturnValue('hidden');
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(_signal(0).aborted).toBe(false);
+
+      visibility.mockReturnValue('visible');
+      await _return();
       expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole('button', { name: /Return to lobby/ })).toBeEnabled();
+      expect(_signal(0).reason.name).toBe('AbortError');
+      expect(screen.getByRole('button', { name: /Return to lobby · ABC123/ })).toBeEnabled();
+
+      await _return();
+      const live = mockGetReturningRoom.mock.calls.slice(2).filter(call => !call[4].aborted);
+      expect(live).toHaveLength(1);
+      expect(screen.getByRole('button', { name: /Return to lobby · ABC123/ })).toBeEnabled();
+    });
+
+    it('gives the restarted lookup its own 60 seconds', async () => {
+      mockGetReturningRoom.mockReturnValue(new Promise(() => {}));
+      render(<Home />);
+      await _wait(50_000);
+      await _returnToTab();
+      await _wait(59_999);
+      expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+      await _wait(1);
+      expect(screen.getByRole('button', { name: /Retry/ })).toBeEnabled();
+      expect(mockGetReturningRoom).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the known room through a hung refresh and checks again later', async () => {
