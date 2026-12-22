@@ -50,6 +50,9 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () { this.open = false; };
 });
 
+// "Play with bots" is on the page twice: at the top and under the guide.
+const _hero = () => within(screen.getByRole('heading', { level: 1 }).closest('section')!);
+
 describe('Home wake-up notice', () => {
   const originalFetch = global.fetch;
   let resolveHealth: () => void;
@@ -231,7 +234,7 @@ describe('Home entry points', () => {
       fireEvent.keyDown(trigger, { key: 'Escape' });
       expect(trigger).toHaveFocus();
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play with bots' })); });
+      await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Play with bots' }).at(-1)!); });
       expect(mockCreatePrivateLobby).toHaveBeenCalledWith(6, 'Ada', {
         bearerToken: 'account-token', recoveryKey: null, startWithBots: true, botDifficulty: 'hard',
       });
@@ -270,6 +273,30 @@ describe('Home entry points', () => {
     expect(screen.getByRole('link', { name: /start the tutorial/i })).toHaveAttribute('href', '/tutorial');
   });
 
+  it('starts a game with bots from the first screen', async () => {
+    mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
+    mockCreatePrivateLobby.mockResolvedValue({ code: 'ABC123' });
+    mockSetGuestName.mockReturnValueOnce({ displayName: 'Guest', sessionId: 'guest-1', placeholder: true });
+    render(<Home />);
+    const hero = _hero();
+    expect(hero.getAllByRole('button').slice(0, 2).map(button => button.textContent)).toEqual(['Play now!', 'Play with bots']);
+    await act(async () => { fireEvent.click(hero.getByRole('button', { name: 'Play with bots' })); });
+    expect(mockCreatePrivateLobby).toHaveBeenCalledWith(6, 'Guest', expect.objectContaining({ startWithBots: true, botDifficulty: 'hard' }));
+    expect(mockPush).toHaveBeenCalledWith('/room/ABC123');
+  });
+
+  it('says once, and where the button is, that the game with bots did not start', async () => {
+    mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
+    mockCreatePrivateLobby.mockRejectedValueOnce(new Error('offline'));
+    mockSetGuestName.mockReturnValueOnce({ displayName: 'Guest', sessionId: 'guest-1', placeholder: true });
+    render(<Home />);
+    await act(async () => { fireEvent.click(_hero().getByRole('button', { name: 'Play with bots' })); });
+    expect(_hero().getByRole('alert')).toHaveTextContent('Could not start the game. Try again.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getAllByText('Could not start the game. Try again.')).toHaveLength(2);
+    expect(_hero().getByRole('button', { name: 'Play with bots' })).toBeEnabled();
+  });
+
   it('asks a guest who only played with bots for a name before they host friends', async () => {
     mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
     mockCreatePrivateLobby.mockResolvedValue({ code: 'ABC123' });
@@ -278,7 +305,7 @@ describe('Home entry points', () => {
     window.localStorage.clear();
     const { rerender } = render(<Home />);
     try {
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Play with bots' })); });
+      await act(async () => { fireEvent.click(_hero().getByRole('button', { name: 'Play with bots' })); });
       expect(mockSetGuestName).toHaveBeenCalledWith('Guest', true);
       expect(mockEnsureGuestName).not.toHaveBeenCalled();
 
@@ -567,12 +594,12 @@ describe('Home room recovery', () => {
       await _wait(59_999);
       expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
       expect(screen.getByRole('button', { name: 'Join room' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Play with bots' })).toBeDisabled();
+      expect(_hero().getByRole('button', { name: 'Play with bots' })).toBeDisabled();
 
       await _wait(1);
       const retry = screen.getByRole('button', { name: /Retry/ });
       expect(_signal(0).reason.name).toBe('TimeoutError');
-      expect(screen.getByRole('button', { name: 'Play with bots' })).toBeEnabled();
+      expect(_hero().getByRole('button', { name: 'Play with bots' })).toBeEnabled();
       await act(async () => { fireEvent.click(retry); });
       expect(screen.getByRole('button', { name: /Return to lobby · ABC123/ })).toBeEnabled();
       expect(screen.getByRole('button', { name: 'Join room' })).toBeEnabled();
@@ -719,7 +746,7 @@ describe('Home room recovery', () => {
       mockCreateRoom.mockReturnValue(new Promise(() => {}));
       render(<Home />);
       await _wait(0);
-      fireEvent.click(screen.getByRole('button', { name: 'Play with bots' }));
+      fireEvent.click(_hero().getByRole('button', { name: 'Play with bots' }));
       fireEvent.click(screen.getByRole('button', { name: /Play now!/ }));
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create Room' }));
       await _returnToTab();

@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('a delayed room check offers Resume without changing the selected player count', async ({ page }) => {
-  await page.goto('/#full-tutorial');
-  await page.getByRole('button', { name: 'Play with bots' }).click();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play with bots' }).first().click();
   await expect(page.getByTestId('player-hand-area')).toBeVisible({ timeout: 30_000 });
   const gameUrl = page.url();
   const roomCode = new URL(gameUrl).pathname.split('/').pop();

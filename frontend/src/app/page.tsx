@@ -59,6 +59,7 @@ export default function Home() {
   const checking = Boolean(identity && (!current || current.status === 'checking'));
   const checkFailed = current?.status === 'failed';
   const hostedLobby = current?.hostedLobby;
+  const botsDisabled = !mounted || accountLoading || startingBots || checking;
 
   useEffect(() => {
     if (!identity || !displayName) return;
@@ -279,18 +280,24 @@ export default function Home() {
           {/* Action buttons */}
           <div className={styles.actions}>
             {!isCreateRoomOpen && roomActions}
-            {!current?.hosting && <button
-              disabled={accountLoading}
-              onClick={_createPrivateRoom}
-              className={styles.play}
-            >
-              <span className="flex flex-col items-start leading-tight">
-                <span>{t('home.playNow')}</span>
-                {!isPublicHome && <span className="text-xs font-medium mt-1">
-                  {t('home.playWithFriendsOrBotsInA')}
-                </span>}
-              </span>
-            </button>}
+            {!current?.hosting && <div className={styles.choices}>
+              <button
+                disabled={accountLoading}
+                onClick={_createPrivateRoom}
+                className={styles.play}
+              >
+                <span className="flex flex-col items-start leading-tight">
+                  <span>{t('home.playNow')}</span>
+                  {!isPublicHome && <span className="text-xs font-medium mt-1">
+                    {t('home.playWithFriendsOrBotsInA')}
+                  </span>}
+                </span>
+              </button>
+              <button type="button" disabled={botsDisabled} onClick={_playWithBots} className={styles.bots}>
+                {t(startingBots ? 'home.startingYourGame' : 'home.playWithBots')}
+              </button>
+            </div>}
+            {botError && <p role="alert" className="text-sm text-rose-200">{botError}</p>}
             <form
               onSubmit={_joinPrivateRoom}
               className="rounded-xl border border-emerald-800/70 bg-emerald-950/40 p-3 text-left sm:p-4"
@@ -352,7 +359,7 @@ export default function Home() {
       <TableGuide
         onPlay={_playWithBots}
         playLabel={startingBots ? <span className="inline-flex items-center gap-2"><CardFan compact />{t('home.startingYourGame')}</span> : current?.hosting ? t('home.returnToYourRoom') : t('home.playWithBots')}
-        playDisabled={!mounted || accountLoading || startingBots || checking}
+        playDisabled={botsDisabled}
         playError={botError ?? ''}
       />
 

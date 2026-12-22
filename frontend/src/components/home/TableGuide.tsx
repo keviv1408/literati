@@ -144,7 +144,8 @@ export default function TableGuide({ onPlay, playLabel, playDisabled, playError 
           <h2>{t('guide.theEasiestWayToLearnIsTo')}</h2>
           <button type="button" disabled={playDisabled} onClick={onPlay}>{playLabel}</button>
           <small>{t('guide.youAndFiveBotsAtAPrivate')}</small>
-          {playError && <p role="alert">{playError}</p>}
+          {/* The alert is at the top of the page. */}
+          {playError && <p>{playError}</p>}
         </div>
         <p className={styles.policyLinks}>
           <ReportProblem path="/" />
