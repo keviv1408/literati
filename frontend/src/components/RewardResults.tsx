@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useState } from 'react';
+import { useAccount } from '@/contexts/AccountContext';
 import { useRewards } from '@/contexts/RewardsContext';
 import { rewardRequest } from '@/lib/api';
 import { ignoreRetryFailure } from '@/lib/apiErrorReport';
@@ -24,6 +25,7 @@ type Props = {
 
 export default function RewardResults({ token, guest, rewardReceipt, rematchRoundId, rewardRevision }: Props) {
   const { catalog, total, progress, refresh, equip, loadedRevision } = useRewards();
+  const { keepsGuestSeat } = useAccount();
   const [failed, setFailed] = useState(false);
   const [guestResult, setGuestResult] = useState<{ total: number; receipt?: string }>();
   const [collectionReward, setCollectionReward] = useState<Reward>();
@@ -82,6 +84,8 @@ export default function RewardResults({ token, guest, rewardReceipt, rematchRoun
       count: total, goal: featured.games,
     });
   }
+  // The account has the rewards now, so a guest's count of zero would look like a loss.
+  if (keepsGuestSeat) return <section className="w-full rounded-xl bg-emerald-950 p-4"><AccountControls signInOnly /></section>;
   return (
     <section className="grid w-full gap-2 rounded-xl bg-emerald-950 p-4 text-paper">
       {resultReady && catalog.length > 0 &&

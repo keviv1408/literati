@@ -875,7 +875,8 @@ describe('GamePage — in_progress game view', () => {
   it('lets an eligible guest keep playing or start Google sign-in for voice', async () => {
     HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     HTMLDialogElement.prototype.close = function () { this.open = false; };
-    mockSignInWithOAuth.mockResolvedValue({ error: null });
+    window.history.replaceState(null, '', '/game/ABC123');
+    mockSignInWithOAuth.mockResolvedValue({ data: {}, error: null });
     mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'guest', isGuest: true, displayName: 'Me', errorMessage: null, retry: jest.fn() };
     const guest = makePlayer('me', 'Me', 1, 0);
     const member = { ...makePlayer('other', 'Ada', 2, 1), isGuest: false };
@@ -891,16 +892,22 @@ describe('GamePage — in_progress game view', () => {
     const signIn = screen.getByRole('button', { name: 'Sign in for voice' });
     fireEvent.click(signIn);
     const dialog = screen.getByRole('dialog', { name: 'Voice chat' });
-    expect(dialog).toHaveAccessibleDescription(/Signing in leaves this game/);
+    expect(dialog).toHaveAccessibleDescription(/talk in the next room you join/);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep playing' }));
     expect(dialog).not.toBeVisible();
     expect(mockSignInWithOAuth).not.toHaveBeenCalled();
     fireEvent.click(signIn);
+    const open = jest.spyOn(window, 'open').mockReturnValue(null);
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in with Google' })));
+    expect(mockSignInWithOAuth).not.toHaveBeenCalled();
+    open.mockReturnValue({ close: jest.fn() } as unknown as Window);
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in with Google' })));
     expect(mockSignInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
-      options: { redirectTo: new URL('/auth/callback', window.location.origin).href },
+      options: { redirectTo: new URL('/auth/callback', window.location.origin).href, skipBrowserRedirect: true },
     });
+    open.mockRestore();
+    window.history.replaceState(null, '', '/');
     expect(screen.queryByRole('button', { name: /join voice/i })).toBeNull();
     expect(mockJoinRoomVoice).not.toHaveBeenCalled();
   });

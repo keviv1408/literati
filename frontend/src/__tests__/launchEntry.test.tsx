@@ -16,7 +16,7 @@ const mockVerifyOtp = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignIn, signOut: mockSignOut, signInWithOtp: mockSendLink, verifyOtp: mockVerifyOtp } }),
 }));
-const mockAccount: { session: object | null; loading: boolean } = { session: null, loading: false };
+const mockAccount: { session: object | null; loading: boolean; keepsGuestSeat?: boolean } = { session: null, loading: false };
 jest.mock('@/contexts/AccountContext', () => ({ useAccount: () => mockAccount }));
 jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 jest.mock('@/lib/androidGoogleAuth', () => ({ clearGoogleCredential: jest.fn(), signInWithGoogle: jest.fn() }));
@@ -29,6 +29,8 @@ const safari = ios + ' Version/17.5 Mobile/15E148 Safari/604.1';
 afterEach(() => {
   mockAccount.session = null;
   mockAccount.loading = false;
+  mockAccount.keepsGuestSeat = false;
+  window.sessionStorage.clear();
   jest.restoreAllMocks();
   jest.clearAllMocks();
   delete process.env.NEXT_PUBLIC_BUILD_TARGET;
@@ -148,6 +150,47 @@ it('lets the original tab retry a used email code or request another email', asy
   expect(await screen.findByRole('alert')).toHaveTextContent(/request a new email/i);
   await user.click(screen.getByRole('button', { name: 'Try another email or resend' }));
   expect(screen.getByLabelText('Email address')).toHaveValue('code@example.test');
+});
+
+it('signs in beside the game, so the guest keeps the seat in this tab', async () => {
+  const user = userEvent.setup();
+  window.history.replaceState({}, '', '/game/ABC123');
+  const tab = { opener: window, location: { replace: jest.fn() }, close: jest.fn() };
+  const open = jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+  mockSignIn.mockResolvedValue({ data: { url: 'https://accounts.example.test/' }, error: null });
+  mockSendLink.mockResolvedValue({ error: null });
+  mockVerifyOtp.mockResolvedValue({ data: { session: {} }, error: null });
+  const view = render(<AccountControls signInOnly />);
+  expect(screen.getByText(/keep your seat in this tab/i)).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+  expect(mockSignIn).toHaveBeenCalledWith({
+    provider: 'google', options: { redirectTo: window.location.origin + '/auth/callback', skipBrowserRedirect: true },
+  });
+  expect(tab.location.replace).toHaveBeenCalledWith('https://accounts.example.test/');
+  // An account has no seat at this table, so the new tab opens Home.
+  expect(document.cookie).not.toContain('literati_signin_room=ABC123');
+
+  const link = new URL('/auth/v1/verify?token=test&type=magiclink', supabaseUrl).href;
+  await user.click(screen.getByRole('button', { name: 'Sign in with email' }));
+  await user.type(screen.getByLabelText('Email address'), 'player@example.test');
+  await user.click(screen.getByRole('button', { name: 'Send sign-in link' }));
+  await user.type(screen.getByLabelText('Code or sign-in link'), link);
+  await user.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+  expect(open).toHaveBeenLastCalledWith(expect.stringContaining('/auth/v1/verify?token=test'), '_blank', 'noopener');
+
+  const navigation = jest.spyOn(console, 'error').mockImplementation(() => {});
+  await user.clear(screen.getByLabelText('Code or sign-in link'));
+  await user.type(screen.getByLabelText('Code or sign-in link'), '123456');
+  await user.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+  expect(mockVerifyOtp).toHaveBeenCalledTimes(1);
+  // jsdom reports a page change as an error.
+  expect(navigation).not.toHaveBeenCalled();
+
+  mockAccount.keepsGuestSeat = true;
+  view.rerender(<AccountControls signInOnly />);
+  expect(screen.getByRole('status')).toHaveTextContent('Stay in this tab to keep playing.');
+  expect(screen.queryByRole('button')).toBeNull();
 });
 
 it('accepts a copied email sign-in link and sets its return address to this browser', () => {

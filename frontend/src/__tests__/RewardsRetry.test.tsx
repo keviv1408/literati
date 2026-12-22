@@ -12,13 +12,16 @@ import { rewardRequest } from '@/lib/api';
 import { receiptKeyPrefix } from '@/lib/rewardReceipts';
 
 let mockGuest = false;
+let mockKeepsGuestSeat = false;
 let mockAccountId = 'owner';
 let mockProfile: { profile: { default_language: string } | null; failed: boolean } | null = null;
 jest.mock('next/navigation', () => ({ useSelectedLayoutSegment: () => 'settings' }));
 
 jest.mock('@/lib/api', () => ({ rewardRequest: jest.fn() }));
 jest.mock('@/contexts/AccountContext', () => ({
-  useAccount: () => ({ session: mockGuest ? null : { user: { id: mockAccountId }, access_token: 'token' } }),
+  useAccount: () => ({
+    session: mockGuest ? null : { user: { id: mockAccountId }, access_token: 'token' }, keepsGuestSeat: mockKeepsGuestSeat,
+  }),
   useAccountProfile: () => mockProfile,
 }));
 
@@ -27,6 +30,7 @@ const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   mockGuest = false;
+  mockKeepsGuestSeat = false;
   mockAccountId = 'owner';
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
@@ -241,6 +245,16 @@ it('lets a guest preview a reached avatar and sign in to claim it while the next
   expect(screen.getByRole('button', { name: /Mystery avatar/ })).toBeDisabled();
   expect(screen.queryByText('Mango')).toBeNull();
   expect(select).not.toHaveBeenCalled();
+});
+
+it('shows no empty trail to a guest whose rewards went to the account they signed in to', async () => {
+  mockGuest = true;
+  mockKeepsGuestSeat = true;
+  request.mockImplementation(async path => (path === 'catalog' ? [{ id: 'impossible-hotel', kind: 'deck', games: 1 }] : []) as never);
+  render(<RewardsProvider><RewardResults guest token="guest-token" rewardRevision={0} /></RewardsProvider>);
+  await advance(0);
+  expect(screen.getByRole('status')).toHaveTextContent('Your rewards are on the home page.');
+  expect(screen.queryByText('Reward trail')).toBeNull();
 });
 
 it('retains a pending receipt during backoff and settles it when the backend recovers', async () => {

@@ -1,6 +1,7 @@
 import { supabaseUrl } from './supabase/config';
 
 export const SIGN_IN_ROOM_COOKIE = 'literati_signin_room';
+const GUEST_GAME_KEY = 'literati_guest_game';
 
 let guestLobbyPath: string | null = null;
 
@@ -10,6 +11,19 @@ export function isLobbySignInSource(path: string | null) {
 
 export function clearLobbySignInSource() {
   guestLobbyPath = null;
+}
+
+export function isGamePage() {
+  return /^\/game\/[a-z0-9]{6}\/?$/i.test(window.location.pathname);
+}
+
+/** A game cannot move a seat to an account, so the tab that signs in stays a guest there, also after a reload. */
+export function isGameSignInSource(path: string | null) {
+  try {
+    return path !== null && window.sessionStorage.getItem(GUEST_GAME_KEY) === path;
+  } catch {
+    return false;
+  }
 }
 
 export function currentLobbyCode(): string | undefined {
@@ -23,6 +37,7 @@ export function currentLobbyCode(): string | undefined {
 export function signInCallbackUrl(): string {
   const code = currentLobbyCode();
   if (code && window.location.pathname !== '/settings') guestLobbyPath = window.location.pathname;
+  if (isGamePage()) window.sessionStorage.setItem(GUEST_GAME_KEY, window.location.pathname);
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
   // Keep the allowlisted callback fixed even when the email opens in another tab.
   document.cookie = `${SIGN_IN_ROOM_COOKIE}=${code?.toUpperCase() ?? ''}; Path=/; Max-Age=${code ? 3600 : 0}; SameSite=Lax${secure}`;
