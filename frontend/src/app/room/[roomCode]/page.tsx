@@ -323,7 +323,8 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   // Runs whenever the server broadcasts a room_players snapshot, keeping the
   // displayed seat columns in sync with the authoritative server state.
   useEffect(() => {
-    if (!room) return;
+    // The table draws the bots of a game started from home. Their pictures here would hold it up on a slow line.
+    if (!room || (startedFromHome && lobbyStarting)) return;
 
     if (wsPlayers.length === 0) {
       // No live data yet — show empty seats so the UI renders "Waiting…"
@@ -374,7 +375,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     });
 
     setSeats(newSeats);
-  }, [wsPlayers, room, myPlayerId]);
+  }, [wsPlayers, room, myPlayerId, startedFromHome, lobbyStarting]);
 
   const createdRoom = useRef<ReturnType<typeof consumeCreatedRoom> | undefined>(undefined);
   useEffect(() => {
