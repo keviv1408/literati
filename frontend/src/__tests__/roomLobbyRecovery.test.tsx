@@ -45,6 +45,7 @@ const mockGetGuestBearerToken = jest.fn();
 const mockValidateSession = jest.fn();
 const mockSignInWithOAuth = jest.fn();
 const mockStartGame = jest.fn();
+const mockMakeHost = jest.fn();
 const mockEmit = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
@@ -88,6 +89,7 @@ jest.mock('@/hooks/useRoomSocket', () => {
     isKicked: false,
     kickReason: null,
     kickPlayer: jest.fn(),
+    makeHost: (id: string) => mockMakeHost(id),
     changeTeam: jest.fn(),
     setAvatar: jest.fn(),
     emit: (type: string) => mockEmit(type),
@@ -1000,6 +1002,18 @@ describe('room lobby controls', () => {
 
     expect(await screen.findByTestId('waiting-for-host')).toHaveTextContent(/^Waiting for a host\u2026$/);
     expect(screen.queryByTestId('start-game-btn')).not.toBeInTheDocument();
+  });
+
+  it('lets only the host hand the lobby to another player', async () => {
+    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Make Asha the host' }));
+    expect(mockMakeHost.mock.calls).toEqual([['p-asha']]);
+    expect(screen.queryByRole('button', { name: 'Make Ada the host' })).not.toBeInTheDocument();
+
+    mockRoster = { players: [_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)], myPlayerId: 'p-ada' };
+    _drive({ wsStatus: 'connected', stopCode: null });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Make / })).not.toBeInTheDocument());
   });
 
   it('shows no host line and no button until the roster holds this player', async () => {

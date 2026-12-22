@@ -177,6 +177,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     reconnectingPlayers,
     myPlayerId,
     kickPlayer,
+    makeHost,
     changeTeam,
     setAvatar,
     memoryHintsEnabled,
@@ -884,7 +885,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
                   return (
                     <li
                       key={player.playerId}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-felt-inset border border-sage/20"
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 rounded-xl bg-felt-inset border border-sage/20"
                       data-testid={`player-row-${player.playerId}`}
                     >
                       <span className="flex items-center gap-2 text-sm text-paper min-w-0">
@@ -901,24 +902,44 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
                       </span>
 
                       {canKick && (
-                        <button
-                          type="button"
-                          onClick={() => kickPlayer(player.playerId)}
-                          aria-label={t('lobby.kickPlayer', { name: player.displayName })}
-                          data-testid={`kick-btn-${player.playerId}`}
-                          className="
-                            ml-3 shrink-0 px-2 py-1 rounded-lg
-                            text-xs font-semibold
-                            bg-red-900/60 hover:bg-red-700/80
-                            text-red-300 hover:text-white
-                            border border-red-700/50 hover:border-red-500
-                            transition-all duration-150
-                            focus:outline-none focus:ring-2 focus:ring-red-500
-                            active:scale-95
-                          "
-                        >
-                          {t('lobby.kick')}
-                        </button>
+                        <span className="ml-auto flex shrink-0 gap-3">
+                          <button
+                            type="button"
+                            onClick={() => makeHost(player.playerId)}
+                            aria-label={t('lobby.makePlayerHost', { name: player.displayName })}
+                            data-testid={`make-host-btn-${player.playerId}`}
+                            className="
+                              px-2 py-1 rounded-lg
+                              text-xs font-semibold
+                              bg-felt-hover hover:bg-felt-glow
+                              text-paper
+                              border border-sage/40 hover:border-sage
+                              transition-all duration-150
+                              focus:outline-none focus:ring-2 focus:ring-gold
+                              active:scale-95
+                            "
+                          >
+                            {t('lobby.makeHost')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => kickPlayer(player.playerId)}
+                            aria-label={t('lobby.kickPlayer', { name: player.displayName })}
+                            data-testid={`kick-btn-${player.playerId}`}
+                            className="
+                              px-2 py-1 rounded-lg
+                              text-xs font-semibold
+                              bg-red-900/60 hover:bg-red-700/80
+                              text-red-300 hover:text-white
+                              border border-red-700/50 hover:border-red-500
+                              transition-all duration-150
+                              focus:outline-none focus:ring-2 focus:ring-red-500
+                              active:scale-95
+                            "
+                          >
+                            {t('lobby.kick')}
+                          </button>
+                        </span>
                       )}
                     </li>
                   );

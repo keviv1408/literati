@@ -104,6 +104,7 @@ const _legacyKeys: Record<string, string> = {
   "Player not found in room": "errors.legacy.playerNotFoundInRoom",
   "Rate limit exceeded": "errors.legacy.rateLimitExceeded",
   "Could not change memory hints. Check that the lobby is still open.": "errors.legacy.couldNotChangeMemoryHintsCheckThatTheLobby",
+  "Could not change the host. Check that the lobby is still open.": "lobby.changeHostFailed",
   "Only the host can kick players": "errors.legacy.onlyTheHostCanKickPlayers",
   "targetId is required": "errors.legacy.targetidIsRequired",
   "Cannot kick yourself": "errors.legacy.cannotKickYourself",

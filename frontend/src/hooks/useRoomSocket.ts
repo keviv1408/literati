@@ -172,6 +172,8 @@ export interface UseRoomSocketResult {
    * @param targetPlayerId The playerId of the player to kick.
    */
   kickPlayer: (targetPlayerId: string) => void;
+  /** Hand the lobby to another connected player (host only, checked by the server). */
+  makeHost: (targetPlayerId: string) => void;
   /**
    * Request a team switch for the current player.
    * Sends `{ type: 'change_team', teamId }` to the room WS server.
@@ -576,6 +578,10 @@ export function useRoomSocket({
     [roomCode]
   );
 
+  const makeHost = useCallback((targetPlayerId: string): void => {
+    socketRef.current?.send({ type: 'make_host', targetId: targetPlayerId });
+  }, []);
+
   /**
    * Generic escape-hatch for sending any JSON event to the server.
    * Silently no-ops when the socket is not OPEN.
@@ -627,6 +633,7 @@ export function useRoomSocket({
     isKicked,
     kickReason: isKicked ? t('lobby.youHaveBeenRemovedFromThisRoom') : null,
     kickPlayer,
+    makeHost,
     changeTeam,
     setAvatar,
     emit,

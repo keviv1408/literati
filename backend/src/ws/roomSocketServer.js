@@ -302,9 +302,9 @@ function _clearDepartures(roomCode) {
   for (const userId of [...departedLobbies.get(roomCode)?.keys() ?? []]) _forgetDeparture(roomCode, userId);
 }
 
-function _rememberDeparture(roomCode, { userId, displayName, avatarId, isGuest, guestRecoveryKey, teamId }, left) {
+function _rememberDeparture(roomCode, { userId, displayName, avatarId, isGuest, isHost: wasHost, guestRecoveryKey, teamId }, left) {
   if (!departedLobbies.has(roomCode)) departedLobbies.set(roomCode, new Map());
-  const departure = { userId, displayName, avatarId, isGuest, isHost: false, guestRecoveryKey, teamId, reservedUntil: 0 };
+  const departure = { userId, displayName, avatarId, isGuest, isHost: false, wasHost, guestRecoveryKey, teamId, reservedUntil: 0 };
   // Home can offer a return for twelve hours, but the seat is exclusive only during the reconnect window.
   departure.timer = setTimeout(() => _forgetDeparture(roomCode, userId), 12 * 60 * 60 * 1000);
   departure.timer.unref?.();
@@ -439,10 +439,11 @@ function _updateWaitingHost(roomCode, previousHostId, previousHostIsGuest, colum
   return query.select('code').maybeSingle();
 }
 
-async function _executeHostTransfer(roomCode, previousHostId = null, previousHostIsGuest = false) {
+async function _executeHostTransfer(roomCode, previousHostId = null, previousHostIsGuest = false, chosenId = null) {
   const clients = roomClients.get(roomCode);
   if (!clients?.size) return;
-  const [candidateId, candidate] = clients.entries().next().value;
+  const candidateId = chosenId ?? clients.keys().next().value;
+  const candidate = clients.get(candidateId);
   let newHostId = candidateId;
   let newHostIsGuest = candidate.isGuest;
   try {
@@ -466,6 +467,11 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
   }
 
   _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest);
+  return true;
+}
+
+function _hostChanged({ userId, displayName }) {
+  return { type: 'host_changed', newHostId: userId, newHostName: displayName };
 }
 
 function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
@@ -483,11 +489,7 @@ function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
   _cancelHostTransferTimer(roomCode);
 
   // Notify all connected clients of the authority change.
-  broadcast(roomCode, {
-    type:        'host_changed',
-    newHostId,
-    newHostName: newHostEntry.displayName,
-  });
+  broadcast(roomCode, _hostChanged(newHostEntry));
 
   // Broadcast the updated player list so all isHost crown icons refresh.
   _broadcastRoster(roomCode);
@@ -740,6 +742,13 @@ function handleKickPlayer(ctx, message) {
 
   // Broadcast updated player list
   _broadcastRoster(roomCode);
+}
+
+/** Hands the lobby to another connected player. */
+async function _handleMakeHost({ ws, userId, isGuest, isHost, roomCode, clients }, { targetId }) {
+  const allowed = isHost && targetId !== userId && clients.has(targetId);
+  if (allowed && await _executeHostTransfer(roomCode, userId, isGuest, targetId)) return;
+  if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'error', message: 'Could not change the host. Check that the lobby is still open.' }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1720,6 +1729,8 @@ function attachRoomSocketServer(httpServer) {
     }
 
     const clients = getRoomClientMap(roomCode);
+    const departures = departedLobbies.get(roomCode);
+    const wasHost = (departures?.get(userId) ?? departures?.get(previousGuestId))?.wasHost;
     const existingEntry = clients.get(userId);
     // A delayed account lookup can finish after a newer tab already owns this seat.
     if (existingEntry && existingEntry.admissionOrder > admissionOrder) {
@@ -1792,8 +1803,11 @@ function attachRoomSocketServer(httpServer) {
     _broadcastRoster(roomCode);
 
     // A restart drops every socket without a close, so a lobby can come back with no host and no timer.
-    if (!_hasConnectedHost(clients)) {
+    const host = [...clients.values()].find(entry => entry.isHost);
+    if (!host) {
       _startHostTransferTimer(roomCode, storedHostId(dbRoom), Boolean(dbRoom.host_guest_id));
+    } else if (wasHost && !isHost) {
+      ws.send(JSON.stringify(_hostChanged(host)));
     }
 
     // ── Notify rematch gathering countdown ─────────────────────
@@ -1887,6 +1901,8 @@ function attachRoomSocketServer(httpServer) {
           { ws, userId, displayName, isHost: liveIsHost, roomCode, clients },
           message,
         );
+      } else if (message.type === 'make_host') {
+        void _handleMakeHost({ ws, userId, isGuest, isHost: liveIsHost, roomCode, clients }, message);
       } else if (message.type === 'change_team') {
         handleChangeTeam({ ws, userId, roomCode, clients }, message);
       } else if (message.type === 'set_rematch_bot_difficulty') {
