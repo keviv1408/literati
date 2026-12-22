@@ -133,7 +133,7 @@ const { checkpointRecoveredGame, gameGeneration } = require('./gameJournal');
 const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
 const { loadGameTaunts } = require('../services/customTaunts');
 const { getSupabaseClient } = require('../db/supabase');
-const { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _claimRoomStart, _releaseFailedStart } = require('../rooms/roomHost');
+const { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _claimRoomStart, _releaseFailedStart, hostColumns } = require('../rooms/roomHost');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const {
   setGame,
@@ -193,6 +193,7 @@ const {
   REMATCH_VOTE_TIMEOUT_MS,
   castVote,
   getVoteSummary,
+  setRematchHost,
   getRematchGameConfig,
   hasRematch,
   clearRematch,
@@ -2502,6 +2503,31 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
 // ---------------------------------------------------------------------------
 
 const _closingVote = new WeakSet();
+const _rematchHostTimers = new WeakMap();
+/** A host who reloads the results keeps the start button. */
+const REMATCH_HOST_GRACE_MS = 10_000;
+
+/** Gives the start of an approved rematch to a player at the table when the host stays away. */
+function _watchRematchHost(gs) {
+  const { roomCode } = gs;
+  const hostAway = () => getGame(roomCode) === gs && getVoteSummary(roomCode)?.majorityReached && !getConnection(roomCode, gs.hostPlayerId);
+  if (!hostAway()) {
+    clearTimeout(_rematchHostTimers.get(gs));
+    _rematchHostTimers.delete(gs);
+    return;
+  }
+  if (_rematchHostTimers.has(gs)) return;
+  _rematchHostTimers.set(gs, setTimeout(() => {
+    _rematchHostTimers.delete(gs);
+    if (!hostAway() || _startingRooms.has(roomCode)) return;
+    const { votes } = getVoteSummary(roomCode);
+    const present = gs.players.filter(player => getConnection(roomCode, player.playerId)?.readyState === 1);
+    const next = present.find(player => votes[player.playerId]) ?? present[0];
+    if (!next) return;
+    gs.hostPlayerId = next.playerId;
+    broadcastToGame(roomCode, { type: 'rematch_vote_update', ...setRematchHost(roomCode, next.playerId) });
+  }, REMATCH_HOST_GRACE_MS).unref());
+}
 
 /** Drops a finished game nobody is reading; the next visitor reloads it from its saved snapshot. */
 function _releaseIdleResults(gs) {
@@ -2799,7 +2825,10 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
     ...summary,
   });
 
-  if (summary.majorityReached) _releaseIdleResults(gs);
+  if (summary.majorityReached && gs) {
+    _watchRematchHost(gs);
+    _releaseIdleResults(gs);
+  }
   if (summary.majorityDeclined) {
     clearRematch(roomCode);
     clearPendingRematchSettings(roomCode);
@@ -2863,7 +2892,8 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
   const supabase = getSupabaseClient();
   let claimed = false;
   try {
-    claimed = await _claimRoomStart(supabase, roomCode, 'completed', 'game_generation', gameGeneration(finishedGs));
+    const host = finishedGs.players.find(player => player.playerId === playerId);
+    claimed = await _claimRoomStart(supabase, roomCode, 'completed', 'game_generation', gameGeneration(finishedGs), hostColumns(playerId, host.isGuest));
     if (getGame(roomCode) !== finishedGs) {
       if (claimed) await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
       return;
@@ -3066,6 +3096,10 @@ async function _readOpeningDeal(roomId, generation, db) {
 function _registerGame(options, gs) {
   _cancelRoomReconnectTimers(options.roomCode);
   setGame(options.roomCode, gs);
+  for (const player of gs.players) {
+    // Saved with the game, so stats can leave out a player who never came to it.
+    if (!player.isBot && !getConnection(options.roomCode, player.playerId)) player.neverJoined = true;
+  }
   _holdAbsentSeats(gs);
 
   const humanCount = Array.isArray(options.seats)
@@ -3372,7 +3406,8 @@ function attachGameSocketServer(httpServer) {
       closeWithNotice(ws, 1011, 'Seat change in progress');
       return;
     }
-    if (!_admitReturningSeat(ws, gs.players, playerId)) return;
+    const seat = _admitReturningSeat(ws, gs.players, playerId);
+    if (!seat) return;
     // Register the connection
     if (superseded()) {
       closeWithNotice(ws, 4006, 'This game was opened in another tab or window');
@@ -3383,6 +3418,7 @@ function attachGameSocketServer(httpServer) {
     if (compact) enableCompactUpdates(ws);
     admissionOrders.set(ws, admissionOrder);
     registerConnection(roomCode, playerId, ws);
+    delete seat.neverJoined;
     ws.once('close', _onClose);
     // The new page shows no selection until it sends one, so an older draft must not run.
     _replaceDraft(roomCode, playerId, null);
@@ -3407,6 +3443,7 @@ function attachGameSocketServer(httpServer) {
           _openRematchVote(gs);
         }
       }
+      _watchRematchHost(gs);
     }
 
     // ── Notify a reclaim-queued player that they are waiting ──────
@@ -3652,6 +3689,7 @@ function attachGameSocketServer(httpServer) {
       // Only human players in active games get a seat hold.
 
       const currentGs = getGame(roomCode);
+      if (currentGs?.status === 'completed') _watchRematchHost(currentGs);
       _releaseIdleResults(currentGs);
       if (currentGs && currentGs.status === 'active') {
         const player = currentGs.players.find((p) => p.playerId === playerId);

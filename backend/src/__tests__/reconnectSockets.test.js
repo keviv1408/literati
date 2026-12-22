@@ -214,6 +214,45 @@ describe('reconnect sockets', () => {
     expect(gameSocketServer._seatHolds.size).toBe(0);
     expect(player(p1Id).isBot).toBe(false);
   });
+  test('an approved rematch looks for a new host when the host closes the results or never comes back to them', async () => {
+    const delays = jest.spyOn(global, 'setTimeout');
+    const handOver = () => delays.mock.calls.filter(([, ms]) => ms === 10_000).at(-1)?.[0]();
+    const alice = await openPlayer(p1Token);
+    const bob = await openPlayer(p2Token);
+    Object.assign(gs, { status: 'completed', rematchWindow: { roundId: 'round', expiresAt: Date.now() + 60_000 } });
+    gameSocketServer._openRematchVote(gs);
+    db.rpc.mockResolvedValueOnce({ data: true });
+    await gameSocketServer.handleRematchVote(ROOM_CODE, p2Id, true, bob.ws);
+    expect(handOver()).toBeUndefined();
+    await _disconnect(alice, p1Id);
+    handOver();
+    await sleep(50);
+    expect(bob.messages.at(-1)).toMatchObject({ type: 'rematch_vote_update', hostPlayerId: p2Id });
+
+    // After a restart the saved results still name the old host.
+    await _disconnect(bob, p2Id);
+    delays.mockClear();
+    gameStore.setGame(ROOM_CODE, { ...gs, hostPlayerId: p1Id });
+    const back = await openPlayer(p2Token);
+    await sleep(50);
+    expect(back.messages.at(-1)).toMatchObject({ type: 'rematch_vote_update', hostPlayerId: p1Id });
+    handOver();
+    await sleep(50);
+    expect(back.messages.at(-1)).toMatchObject({ type: 'rematch_vote_update', hostPlayerId: p2Id });
+    delays.mockRestore();
+  });
+
+  test('a seat stays marked until its player comes to the game', async () => {
+    expect(player(p1Id).neverJoined).toBe(true);
+    expect(player('bot-1')).not.toHaveProperty('neverJoined');
+    const alice = await openPlayer(p1Token);
+    expect(player(p1Id)).not.toHaveProperty('neverJoined');
+    await _disconnect(alice, p1Id);
+    expect(player(p1Id)).not.toHaveProperty('neverJoined');
+    expect(player(p2Id).neverJoined).toBe(true);
+    expect(JSON.stringify(alice.messages)).not.toContain('neverJoined');
+  });
+
   test('abandoning the active host seat keeps its hand, changes host and blocks guest recovery', async () => {
     const first = await openPlayer(p1Token);
     const other = await openPlayer(p2Token);

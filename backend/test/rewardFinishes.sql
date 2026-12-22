@@ -35,7 +35,7 @@ begin
 
   begin
     perform public.complete_game_update(room, generation, 1, last_write, null,
-      jsonb_set(checkpoint, '{players,0,playerId}', '"malformed"'), 'completed');
+      jsonb_set(checkpoint, '{players,0,teamId}', '"malformed"'), 'completed');
     assert false, 'partial final save accepted';
   exception when invalid_text_representation then null;
   end;
@@ -82,6 +82,7 @@ declare
   window_open uuid := gen_random_uuid();
   expired uuid := gen_random_uuid();
   leaver uuid := gen_random_uuid();
+  absent uuid := gen_random_uuid();
   guest_in_hold uuid := gen_random_uuid();
   guest_window_open uuid := gen_random_uuid();
   guest_expired uuid := gen_random_uuid();
@@ -92,7 +93,7 @@ declare
   checkpoint jsonb;
   receipt_of jsonb;
 begin
-  insert into auth.users (id) values (in_hold), (window_open), (expired), (leaver), (watcher), (viewer), (claimant);
+  insert into auth.users (id) values (in_hold), (window_open), (expired), (leaver), (absent), (watcher), (viewer), (claimant);
   insert into public.rooms (id, code, invite_code, spectator_token, player_count, card_removal_variant, status, game_start_id)
     values (room, 'HELD01', 'invite-held01', 'spectate-held01', 8, 'remove_7s', 'starting', generation);
   perform public.save_game_update(room, generation, 0, gen_random_uuid(), null, '{"status":"active"}', 'in_progress');
@@ -107,6 +108,7 @@ begin
       jsonb_build_object('playerId', guest_expired, 'teamId', 1, 'isGuest', true, 'isBot', true, 'botReplacedAt', 1),
       jsonb_build_object('playerId', guest_leaver, 'teamId', 2, 'isGuest', true, 'isBot', true, 'abandoned', true,
         'movesBeforeAbandon', 0),
+      jsonb_build_object('playerId', absent, 'teamId', 1, 'isBot', true, 'botReplacedAt', 1, 'neverJoined', true),
       jsonb_build_object('playerId', 'bot_1700000000000_8', 'teamId', 1, 'isBot', true),
       jsonb_build_object('playerId', watcher, 'teamId', 0, 'role', 'spectator'),
       jsonb_build_object('playerId', viewer, 'teamId', 0, 'isSpectator', true)));
@@ -116,15 +118,16 @@ begin
   assert public.reward_total(in_hold) = 1 and public.reward_total(window_open) = 1;
   assert public.reward_total(expired) = 1 and public.reward_total(leaver) = 1;
   assert public.reward_total(watcher) = 0 and public.reward_total(viewer) = 0;
-  assert (select count(*) = 8 from public.reward_finishes where match_generation = generation);
+  assert (select count(*) = 9 from public.reward_finishes where match_generation = generation);
   assert (select count(*) = 4 from public.reward_finishes where match_generation = generation
           and receipt is not null and credited_account is null and redeemed_by is null
           and seat_player_id in (guest_in_hold, guest_window_open, guest_expired, guest_leaver));
-  -- Stats keep their own rule: abandoned accounts count, temporarily bot-held accounts do not.
-  assert (select games_completed = 1 from public.user_stats where user_id = in_hold);
-  assert (select games_completed = 1 from public.user_stats where user_id = leaver);
-  assert (select games_completed = 0 from public.user_stats where user_id = window_open);
-  assert (select games_completed = 0 from public.user_stats where user_id = expired);
+  -- Every account that came to the game gets its team's result, whoever controls the seat at the end.
+  assert (select bool_and((games_completed,wins,losses) = (1,1,0)) and count(*) = 2
+          from public.user_stats where user_id in (in_hold, expired));
+  assert (select bool_and((games_completed,wins,losses) = (1,0,1)) and count(*) = 2
+          from public.user_stats where user_id in (window_open, leaver));
+  assert (select sum(games_completed) = 0 from public.user_stats where user_id in (absent, watcher, viewer));
 
   select jsonb_object_agg(seat_player_id, receipt) into receipt_of
     from public.reward_finishes where match_generation = generation and receipt is not null;

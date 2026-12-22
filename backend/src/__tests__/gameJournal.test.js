@@ -189,6 +189,8 @@ describe('publishing a saved deal', () => {
       seatIndex, playerId: String(seatIndex), displayName: String(seatIndex), teamId: seatIndex % 2 + 1,
     })),
   };
+  // Nobody has come to the table yet, and only the live game notes that.
+  const live = deal => ({ ...deal, players: deal.players.map(seat => ({ ...seat, neverJoined: true })) });
   afterEach(() => deleteGame(options.roomCode));
 
   test('keeps the previous round visible until the deal has committed', async () => {
@@ -232,7 +234,7 @@ describe('publishing a saved deal', () => {
     }
     const published = await starting;
     expect(getGame(options.roomCode)).toBe(published);
-    expect(buildPersistedSnapshot(published)).toEqual(saved.p_checkpoint);
+    expect(buildPersistedSnapshot(published)).toEqual(live(saved.p_checkpoint));
   });
 
   test('uses the committed deal when both identical writes lose their replies', async () => {
@@ -248,7 +250,7 @@ describe('publishing a saved deal', () => {
     const gs = await startGame(options, db);
     expect(db.rpc).toHaveBeenCalledTimes(2);
     expect(db.rpc.mock.calls[0]).toEqual(db.rpc.mock.calls[1]);
-    expect(buildPersistedSnapshot(gs)).toEqual(committed.p_checkpoint);
+    expect(buildPersistedSnapshot(gs)).toEqual(live(committed.p_checkpoint));
     expect(getGame(options.roomCode)).toBe(gs);
   });
 
@@ -312,7 +314,7 @@ describe('publishing a saved deal', () => {
       await outcome;
       expect(db.rpc).toHaveBeenCalledTimes(2);
       expect(db.maybeSingle).toHaveBeenCalledTimes(3);
-      if (committed) expect(buildPersistedSnapshot(getGame(options.roomCode))).toEqual(write.p_checkpoint);
+      if (committed) expect(buildPersistedSnapshot(getGame(options.roomCode))).toEqual(live(write.p_checkpoint));
       else expect(getGame(options.roomCode)).toBe(previous);
     } finally {
       jest.useRealTimers();
