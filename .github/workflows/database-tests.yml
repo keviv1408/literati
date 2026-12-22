@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - backend/src/game/gameSaveTransport.js
       - backend/supabase/**
       - backend/test/**
       - .github/workflows/database-tests.yml
@@ -34,7 +35,7 @@ jobs:
             if files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
               count=$(printf '%s\n' "$files" | grep -c . || true)
               hits=$(printf '%s\n' "$files" \
-                | grep -E '^(backend/supabase/|backend/test/|\.github/workflows/database-tests\.yml$)' || true)
+                | grep -E '^(backend/src/game/gameSaveTransport\.js$|backend/supabase/|backend/test/|\.github/workflows/database-tests\.yml$)' || true)
               # The files API stops at 3000, so a full list may hide a database file.
               if [ -z "$hits" ] && [ "$count" -lt 3000 ]; then run=false; fi
             fi
