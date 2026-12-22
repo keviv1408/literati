@@ -11,9 +11,10 @@ interface DeclarationCardRevealProps {
   players: GamePlayer[];
   variant: CardRemovalVariant;
   viewerId?: string | null;
+  onClose?: () => void;
 }
 
-export default function DeclarationCardReveal({ reveal, players, variant, viewerId }: DeclarationCardRevealProps) {
+export default function DeclarationCardReveal({ reveal, players, variant, viewerId, onClose }: DeclarationCardRevealProps) {
   const { correct, total, missed, correctByHolder } = compareDeclaration(reveal, variant);
   const suit = reveal.halfSuitId.split('_')[1] as CardSuit;
   const isDeclarer = viewerId === reveal.declarerId;
@@ -28,7 +29,7 @@ export default function DeclarationCardReveal({ reveal, players, variant, viewer
     : t('declarations.result.playerDeclared', { name: _name(reveal.declarerId) });
 
   return (
-    <section className="declaration-reveal" style={{ '--gather-at': `${WON_SET_GATHER_MS}ms` } as CSSProperties} aria-label={t('declarations.DeclarationCardReveal.declaredCardsByActualHolder')}>
+    <section className="declaration-reveal" onClick={onClose} style={{ '--gather-at': `${WON_SET_GATHER_MS}ms` } as CSSProperties} aria-label={t('declarations.DeclarationCardReveal.declaredCardsByActualHolder')}>
       <header className="reveal-header" aria-live="polite">
         <h2>
           <span><span className="reveal-suit" aria-hidden="true">{SUIT_SYMBOLS[suit]}</span> {halfSuitLabel(reveal.halfSuitId)}</span>
@@ -36,6 +37,7 @@ export default function DeclarationCardReveal({ reveal, players, variant, viewer
         </h2>
         <p data-team={reveal.winningTeam}>
           {!isDeclarer && !missed.length && <span className="reveal-declarer">{declaredBy} · </span>}
+          {missed.length > 0 && <span className="reveal-declarer">{t('declarations.result.allMustBeRight')} · </span>}
           {t('declarations.result.point', { team: reveal.winningTeam })}
         </p>
       </header>

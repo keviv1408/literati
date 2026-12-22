@@ -131,6 +131,40 @@ describe('useTurnIndicator — turn start', () => {
 });
 
 // ---------------------------------------------------------------------------
+// The same player keeps the turn
+// ---------------------------------------------------------------------------
+
+describe('useTurnIndicator — the turn stays with the player after a declaration', () => {
+  it('comes back with one chime when the next clock starts', () => {
+    const { result, rerender } = renderHook(
+      ({ clock }: { clock: number | null }) => useTurnIndicator(true, clock),
+      { initialProps: { clock: 1_000 as number | null } },
+    );
+    act(() => result.current.clearIndicator());
+    mockPlayTurnChime.mockClear();
+
+    rerender({ clock: null });
+    expect(result.current.indicatorActive).toBe(false);
+    expect(mockPlayTurnChime).not.toHaveBeenCalled();
+
+    rerender({ clock: 2_000 });
+    expect(result.current.indicatorActive).toBe(true);
+    expect(mockPlayTurnChime).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not chime again when the clock follows a turn that is already shown', () => {
+    const { result, rerender } = renderHook(
+      ({ clock }: { clock: number | null }) => useTurnIndicator(true, clock),
+      { initialProps: { clock: null as number | null } },
+    );
+    expect(mockPlayTurnChime).toHaveBeenCalledTimes(1);
+    rerender({ clock: 1_000 });
+    expect(result.current.indicatorActive).toBe(true);
+    expect(mockPlayTurnChime).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // No periodic reminder chime
 // ---------------------------------------------------------------------------
 

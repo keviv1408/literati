@@ -18,10 +18,13 @@ import { t } from '@/lib/i18n';
  * 3. When `isMyTurn` transitions **true → false** (server confirmed the
  * action or enforced a timeout): remaining state is cleaned up so the hook
  * is ready for the next turn.
+ * 4. When `turnClock` changes while the turn stays with the player (they
+ * declared and kept it): a new turn began, so the indicator, the chime and
+ * the vibration come back.
  *
  * ### Usage in the game page
  * ```tsx
- * const { indicatorActive, clearIndicator } = useTurnIndicator(isMyTurn);
+ * const { indicatorActive, clearIndicator } = useTurnIndicator(isMyTurn, myTurnExpiresAt);
  *
  * function handleAsk(targetId, cardId) {
  * clearIndicator(); // <— immediate optimistic clear
@@ -36,7 +39,7 @@ import { t } from '@/lib/i18n';
  * ```
  */
 
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState } from 'react';
 import { playTurnChime } from '@/lib/audio';
 
 const TURN_VIBRATION_PATTERN = [200, 100, 200];
@@ -67,19 +70,23 @@ export interface UseTurnIndicatorReturn {
  * `useTurnIndicator`
  *
  * @param isMyTurn – Whether it is currently this client's turn.
+ * @param turnClock – When this client's running turn clock ends, or null while none runs.
  */
 export function useTurnIndicator(
   isMyTurn: boolean,
+  turnClock: number | null = null,
 ): UseTurnIndicatorReturn {
   const [cleared, setCleared] = useState(false);
+  const [lastClock, setLastClock] = useState(turnClock);
   const indicatorActive = isMyTurn && !cleared;
   if (!isMyTurn && cleared) {
     setCleared(false);
   }
-
-  // ── Refs ──────────────────────────────────────────────────────────────────
-  // Tracks the previous isMyTurn value to detect false → true transitions.
-  const prevTurnRef = useRef(false);
+  if (turnClock !== lastClock) {
+    setLastClock(turnClock);
+    // `isMyTurn` never turns false when a declarer keeps the turn, so only the new clock tells.
+    if (turnClock !== null) setCleared(false);
+  }
 
   // ── Public: clearIndicator ────────────────────────────────────────────────
 
@@ -90,16 +97,12 @@ export function useTurnIndicator(
   // ── Turn-change effect ────────────────────────────────────────────────────
 
   useEffect(() => {
-    const wasMine = prevTurnRef.current;
-    prevTurnRef.current = isMyTurn;
-
-    if (isMyTurn && !wasMine) {
-      playTurnChime();
-      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate(TURN_VIBRATION_PATTERN);
-      }
+    if (!indicatorActive) return;
+    playTurnChime();
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(TURN_VIBRATION_PATTERN);
     }
-  }, [isMyTurn]);
+  }, [indicatorActive]);
 
   // ── Tab title flash ───────────────────────────────────────────────────────
   // Only alternates while the tab is hidden, so a player looking at the

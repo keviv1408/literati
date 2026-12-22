@@ -308,7 +308,7 @@ describe('TurnPassInteraction — turn-pass mode after correct declaration', () 
     });
   });
 
-  it('action prompt text says to tap a highlighted teammate seat', async () => {
+  it('action prompt says that the player can go again or pass', async () => {
     await setupActiveGame();
     await waitFor(() => expect(screen.getByTestId('toggle-ask')).toBeTruthy());
 
@@ -316,7 +316,7 @@ describe('TurnPassInteraction — turn-pass mode after correct declaration', () 
 
     await waitFor(() => {
       const prompt = screen.getByTestId('turn-pass-action-prompt');
-      expect(prompt.textContent).toContain('Tap a highlighted teammate to play next.');
+      expect(prompt.textContent).toContain('Tap your seat to go again, or a teammate to pass.');
     });
   });
 

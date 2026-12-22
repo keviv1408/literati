@@ -25,6 +25,8 @@ function _renderTray(overrides: Partial<React.ComponentProps<typeof InlineDeclar
 }
 
 describe('InlineDeclareTray', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+
   it('keeps the six cards in rank order and shows their current holders', () => {
     const { props, rerender } = _renderTray();
     const tray = screen.getByTestId('inline-declare-tray');
@@ -85,5 +87,60 @@ describe('InlineDeclareTray', () => {
     expect(props.onCancel).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(props.onCancel).toHaveBeenCalledTimes(2);
+  });
+
+  it('says what one wrong card costs before the player confirms', () => {
+    const { rerender, props } = _renderTray();
+    expect(screen.getByTestId('declare-card-prompt')).toHaveTextContent('Drag or tap a card to assign.');
+    rerender(<InlineDeclareTray {...props} assignment={Object.fromEntries(props.cards.map(card => [card, 'me']))} />);
+    expect(screen.getByTestId('declare-card-prompt')).toHaveTextContent('One mistake and the other team scores.');
+  });
+
+  describe('with the table and the header around it', () => {
+    function _renderAtTable(overrides: Partial<React.ComponentProps<typeof InlineDeclareTray>> = {}) {
+      const result = _renderTray(overrides);
+      const around = document.createElement('div');
+      around.innerHTML = `
+        <header class="player-header"><button aria-expanded="false">menu</button><dialog><button>keep playing</button></dialog></header>
+        <div class="game-table-seat"><button>seat</button></div>
+        <main>felt</main>`;
+      document.body.append(around);
+      return { ...result, around };
+    }
+    function _tap(element: Element) {
+      fireEvent.pointerDown(element);
+      fireEvent.click(element, { detail: 1 });
+    }
+
+    it.each([['no card picked', null], ['a card picked', '2_s']])('keeps the draft when a seat is tapped with %s', (_name, selectedCard) => {
+      const { props, around } = _renderAtTable({ selectedCard });
+      _tap(around.querySelector('.game-table-seat button')!);
+      _tap(around.querySelector('.game-table-seat button')!);
+      expect(props.onCancel).not.toHaveBeenCalled();
+      _tap(around.querySelector('main')!);
+      expect(props.onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the draft while the menu opens and closes', () => {
+      const { props, around } = _renderAtTable();
+      const menu = around.querySelector('header button')!;
+      _tap(menu);
+      menu.setAttribute('aria-expanded', 'true');
+      fireEvent.keyDown(document, { key: 'Escape' });
+      _tap(around.querySelector('main')!);
+      expect(props.onCancel).not.toHaveBeenCalled();
+
+      menu.setAttribute('aria-expanded', 'false');
+      _tap(around.querySelector('main')!);
+      expect(props.onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the draft while a header dialog is open', () => {
+      const { props, around } = _renderAtTable();
+      around.querySelector('dialog')!.setAttribute('open', '');
+      fireEvent.keyDown(document, { key: 'Escape' });
+      _tap(around.querySelector('dialog button')!);
+      expect(props.onCancel).not.toHaveBeenCalled();
+    });
   });
 });

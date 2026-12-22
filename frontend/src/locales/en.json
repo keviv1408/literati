@@ -809,6 +809,7 @@
       "declarationTimer": "Declaration timer",
       "passingTheTurn": "Passing the turn…",
       "tapAHighlightedTeammateToPlayNext": "Tap a highlighted teammate to play next.",
+      "goAgainOrPass": "Tap your seat to go again, or a teammate to pass.",
       "yourCardsAreAutoAssignedDuringDeclaration": "Your cards are auto-assigned during declaration",
       "youHoldNoCardsFromThisHalfSuit": "You hold no cards from this half-suit",
       "tapATeammateAboveToAssignTheSelectedCard": "Tap a teammate above to assign the selected card:",
@@ -846,7 +847,7 @@
       "pickAHalfSuit": "Your turn. Tap a group of cards to ask for one.",
       "waitingForTheNextTurn": "Waiting for the next turn.",
       "pickAHalfSuitToDeclare": "Pick a half-suit to declare.",
-      "reviewAndConfirm": "Review and confirm.",
+      "oneWrongCard": "One mistake and the other team scores.",
       "tapATeammateToAssign": "Tap a teammate to assign.",
       "dragOrTapACardToAssign": "Drag or tap a card to assign.",
       "chooseNextTurn": "Choose next turn",
@@ -974,7 +975,7 @@
     "deselectCard": "Deselect {{card}}",
     "selectCard": "Select {{card}}",
     "allCardsHeld": "You already hold every card in {{halfSuit}}.",
-    "pickMissingCards": "Pick one or more missing cards from <halfSuit>{{halfSuit}}</halfSuit>. Click anywhere outside to cancel.",
+    "pickMissingCards": "Pick one or more missing cards from <halfSuit>{{halfSuit}}</halfSuit>. Click anywhere outside to cancel.<keyboard> Or press Escape.</keyboard>",
     "chooseOpponent": "Choose an opponent to ask for <card>{{card}}</card>",
     "chooseOpponentWithSuit": "Choose an opponent to ask for <card>{{card}}</card><halfSuit> ({{halfSuit}})</halfSuit>",
     "tapOpponentForCard": "Tap an opponent for {{card}}.",
@@ -1021,9 +1022,10 @@
     "moreHalfSuits_other": "Show {{count}} more half-suits"
   },
   "declarations": {
-    "tapOutsideToCancel": "Tap outside to cancel.",
+    "tapOutsideToCancel": "Tap outside to cancel.<keyboard> Or press Escape.</keyboard>",
     "result": {
       "countCorrect": "{{correct}} of {{total}} correct",
+      "allMustBeRight": "All six must be right",
       "point": "Team {{team}} scores 1 point",
       "missedCards": "Missed cards",
       "card": "Card",

@@ -852,6 +852,7 @@
       "declarationTimer": "Tempo da declaração",
       "passingTheTurn": "Passando a vez…",
       "tapAHighlightedTeammateToPlayNext": "Toque em alguém da sua equipe em destaque para passar a vez.",
+      "goAgainOrPass": "Toque no seu lugar para continuar ou em alguém da equipe para passar a vez.",
       "yourCardsAreAutoAssignedDuringDeclaration": "Suas cartas são atribuídas a você automaticamente durante a declaração",
       "youHoldNoCardsFromThisHalfSuit": "Você não tem cartas deste meio naipe",
       "tapATeammateAboveToAssignTheSelectedCard": "Toque em alguém da sua equipe acima para atribuir a carta selecionada:",
@@ -889,7 +890,7 @@
       "pickAHalfSuit": "Sua vez. Toque em um grupo e peça uma carta.",
       "waitingForTheNextTurn": "Aguardando a próxima vez.",
       "pickAHalfSuitToDeclare": "Escolha um meio naipe para declarar.",
-      "reviewAndConfirm": "Confira e confirme.",
+      "oneWrongCard": "Um erro e a outra equipe ganha o ponto.",
       "tapATeammateToAssign": "Toque em alguém da sua equipe para atribuir a carta.",
       "dragOrTapACardToAssign": "Arraste ou toque em uma carta para atribuí-la.",
       "chooseNextTurn": "Escolher quem joga a seguir",
@@ -1019,7 +1020,7 @@
     "deselectCard": "Desmarcar {{card}}",
     "selectCard": "Selecionar {{card}}",
     "allCardsHeld": "Você já tem todas as cartas do {{halfSuit}}.",
-    "pickMissingCards": "Escolha uma ou mais cartas que faltam do <halfSuit>{{halfSuit}}</halfSuit>. Clique fora para cancelar.",
+    "pickMissingCards": "Escolha uma ou mais cartas que faltam do <halfSuit>{{halfSuit}}</halfSuit>. Clique fora para cancelar.<keyboard> Ou pressione Escape.</keyboard>",
     "chooseOpponent": "Escolha um adversário para pedir <card>{{card}}</card>",
     "chooseOpponentWithSuit": "Escolha um adversário para pedir <card>{{card}}</card><halfSuit> ({{halfSuit}})</halfSuit>",
     "tapOpponentForCard": "Toque em um adversário para pedir {{card}}.",
@@ -1082,9 +1083,10 @@
     "moreHalfSuits_zero": "Mostrar mais {{count}} meios naipes"
   },
   "declarations": {
-    "tapOutsideToCancel": "Toque fora do painel para cancelar.",
+    "tapOutsideToCancel": "Toque fora do painel para cancelar.<keyboard> Ou pressione Escape.</keyboard>",
     "result": {
       "countCorrect": "{{correct}} de {{total}} acertos",
+      "allMustBeRight": "As seis precisam estar certas",
       "point": "A equipe {{team}} ganha 1 ponto",
       "missedCards": "Cartas erradas",
       "card": "Carta",
