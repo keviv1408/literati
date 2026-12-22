@@ -1057,7 +1057,7 @@
     "tapOutsideToCancel": "Touche en dehors du panneau pour annuler.<keyboard> Ou appuie sur Échap.</keyboard>",
     "result": {
       "countCorrect": "{{correct}} sur {{total}} correctes",
-      "allMustBeRight": "Les six doivent être justes",
+      "allMustBeRight": "Il faut les six",
       "point": "L’équipe {{team}} marque 1 point",
       "missedCards": "Cartes mal attribuées",
       "card": "Carte",

@@ -1057,7 +1057,7 @@
     "tapOutsideToCancel": "Toca fuera para cancelar.<keyboard> O presiona Escape.</keyboard>",
     "result": {
       "countCorrect": "{{correct}} de {{total}} aciertos",
-      "allMustBeRight": "Las seis deben ser correctas",
+      "allMustBeRight": "Deben ser las seis",
       "point": "El equipo {{team}} gana 1 punto",
       "missedCards": "Cartas falladas",
       "card": "Carta",
