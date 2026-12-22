@@ -180,13 +180,15 @@ The backend uses:
 
 ### Deleting an account
 
-When a player asks for deletion, in Supabase:
+First check that `20261222183000_keep_rooms_of_deleted_accounts.sql` is applied. Without it, step 3 fails for anyone who hosted a room, and the daily backup stops because the recordings from step 2 are gone but their rows are not.
+
+When a player asks for deletion, wait until they are not in a game. Then, in Supabase:
 
 1. Open **Authentication → Users** and copy the player's user ID.
 2. Open **Storage → custom-taunts** and delete the folder with that ID. Do this first: the rows that name the recordings go with the account.
-3. Delete the user in **Authentication → Users**. The profile, stats and rewards go too. Rooms the player hosted stay, without a host.
+3. Delete the user in **Authentication → Users**. The profile, stats and equipped rewards go too. Rooms the player hosted stay, without a host.
 
-Deleting anyone who hosted a room needs `20261222183000_keep_rooms_of_deleted_accounts.sql`.
+The user ID stays in `reward_finishes` and in this month's `voice_windows`. The nickname and taunt text stay inside saved games in `rooms.game_state`.
 
 ## Testing
 
