@@ -21,7 +21,7 @@ export default function KickPlayerButton({ playerId, name, avatarId, onKick }: K
       <button type="button" onClick={() => dialog.current?.showModal()}
         aria-label={t('lobby.kickPlayer', { name })} data-testid={`kick-btn-${playerId}`}
         className="
-          ml-3 shrink-0 min-h-11 px-3 rounded-lg
+          min-h-11 px-3 rounded-lg
           text-xs font-semibold
           bg-red-900/60 hover:bg-red-700/80
           text-red-300 hover:text-white

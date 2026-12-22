@@ -913,7 +913,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
                             aria-label={t('lobby.makePlayerHost', { name: player.displayName })}
                             data-testid={`make-host-btn-${player.playerId}`}
                             className="
-                              px-2 py-1 rounded-lg
+                              min-h-11 px-3 rounded-lg
                               text-xs font-semibold
                               bg-felt-hover hover:bg-felt-glow
                               text-paper
