@@ -879,6 +879,39 @@ describe('room lobby controls', () => {
     expect(screen.getByTestId('start-game-btn')).toBeEnabled();
   });
 
+  it('leaves the avatar pictures out while "Play with bots" passes through, and offers them if the game does not start', async () => {
+    cacheCreatedRoom(ROOM, true);
+    await _renderLobby([_player('p-ada', 'Ada', true)]);
+    expect(mockStartGame).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('avatar-picker')).not.toBeInTheDocument();
+
+    _drive({ wsStatus: 'disconnected', stopCode: null });
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(screen.getByTestId('avatar-picker')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('start-game-btn'));
+    expect(screen.getByTestId('avatar-picker')).toBeInTheDocument();
+  });
+
+  it('leaves the bots of a "Play with bots" game to the table', async () => {
+    cacheCreatedRoom(ROOM, true);
+    const host = { ..._player('p-ada', 'Ada', true), teamId: 1 as const };
+    await _renderLobby([host]);
+    const bots = Array.from({ length: 5 }, (_, i) => ({ ..._player('b' + i, 'Bot', false), isBot: true, teamId: i < 3 ? 2 as const : 1 as const }));
+    mockRoster.players = [host, ...bots];
+    mockLobbyStarting = true;
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(mockRouter.replace).toHaveBeenCalledWith('/game/ABC123');
+    expect(screen.getAllByLabelText(/^Avatar for/).map(seat => seat.getAttribute('aria-label'))).toEqual(['Avatar for Ada']);
+  });
+
+  it('offers the avatars when a friend is already in the room "Play with bots" opened', async () => {
+    cacheCreatedRoom(ROOM, true);
+    await _renderLobby([_player('p-ada', 'Ada', true), _player('p-asha', 'Asha', false)]);
+    expect(mockStartGame).not.toHaveBeenCalled();
+    expect(screen.getByTestId('avatar-picker')).toBeInTheDocument();
+  });
+
   it('tells a non-host which player they are waiting for', async () => {
     await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]);
 

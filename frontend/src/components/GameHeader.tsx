@@ -11,6 +11,7 @@ import { DEFAULT_BOT_DELAY_MS, MAX_BOT_DELAY_MS, MIN_BOT_DELAY_MS, TIEBREAKER_HA
 import VolumeSlider from './VolumeSlider';
 import LanguageControl from './LanguageControl';
 import GuestVoiceSignIn from './GuestVoiceSignIn';
+import TutorialIntro from './TutorialIntro';
 
 interface GameHeaderProps {
   gameState: PublicGameState | null;
@@ -99,6 +100,8 @@ export default function GameHeader({
   const [panel, setPanel] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const rules = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const connected = wsStatus === 'connected';
   const status = t('game.connection.' + wsStatus);
@@ -145,6 +148,10 @@ export default function GameHeader({
           {panel && (
             <div id="game-header-panel" className="header-panel" role="group" aria-label={t('game.GameHeader.gameControls')}>
               {hostName && <div className="header-menu-row">{t('lobby.host')} <span className="menu-value">{hostName}</span></div>}
+              <button type="button" className="header-menu-row" aria-haspopup="dialog"
+                onClick={() => { closePanel(); setRulesOpen(true); rules.current?.showModal(); }}>
+                {t('game.GameHeader.howToPlay')}
+              </button>
               <LanguageControl />
               <VolumeSlider className="header-slider header-volume" />
               {gameState?.botDifficulty && (
@@ -187,6 +194,11 @@ export default function GameHeader({
           <button type="button" className="rounded-lg bg-red-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
             aria-busy={abandonPending} disabled={abandonPending || !connected} onClick={onAbandon}>{t('game.GameHeader.abandon')}</button>
         </div>
+      </dialog>
+      <dialog ref={rules} aria-labelledby="intro-title"
+        className="m-auto max-h-dvh w-full max-w-lg overscroll-contain bg-transparent p-4 backdrop:bg-[#040e17b8]"
+        onClose={() => { setRulesOpen(false); trigger.current?.focus(); }}>
+        {rulesOpen && <TutorialIntro doneLabel={t('voice.keepPlaying')} onDone={() => rules.current?.close()} onExit={() => rules.current?.close()} />}
       </dialog>
       {voice.canJoin && voice.error && <p className="header-voice-error" role="alert">{voice.error}</p>}
       {clinched && (

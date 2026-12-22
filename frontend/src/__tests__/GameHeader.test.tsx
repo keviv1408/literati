@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import GameHeader from '@/components/GameHeader';
 import type { PublicGameState } from '@/types/game';
 
@@ -43,4 +43,25 @@ it.each([
 it('marks the High Diamonds winner on a 4–4 score', () => {
   _renderHeader(four, ['high_h', 'high_s', 'high_c', 'high_d']);
   expect(screen.getByTestId('game-score')).toHaveTextContent(/^Us 4·♦4 Them$/);
+});
+
+it('opens the rules from the game menu and gives the focus back on the way out', () => {
+  // jsdom has neither showModal nor close.
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; fireEvent(this, new Event('close')); };
+  _renderHeader([], []);
+  fireEvent.click(screen.getByTestId('game-menu-toggle'));
+  fireEvent.click(screen.getByRole('button', { name: 'How to play' }));
+
+  const rules = screen.getByRole('dialog', { name: 'Literature: a game of memory and fun' });
+  expect(screen.queryByRole('group', { name: 'Game controls' })).not.toBeInTheDocument();
+  expect(within(rules).getByRole('heading')).toHaveFocus();
+
+  fireEvent.click(within(rules).getByRole('button', { name: 'Lets Go!' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Raj' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Got it' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Understood!' }));
+  fireEvent.click(within(rules).getByRole('button', { name: 'Keep playing' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByTestId('game-menu-toggle')).toHaveFocus();
 });
