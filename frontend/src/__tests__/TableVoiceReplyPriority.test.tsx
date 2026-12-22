@@ -91,7 +91,7 @@ beforeEach(() => {
   jest.mocked(getTableAudioContext).mockReturnValue({
     currentTime: 0, destination: {},
     createGain: () => ({ gain: { value: 0 }, connect: jest.fn(), disconnect: jest.fn() }),
-    decodeAudioData: async (bytes: ArrayBuffer) => ({ label: Buffer.from(bytes).toString(), duration: 1 }),
+    decodeAudioData: async (bytes: ArrayBuffer) => ({ label: Buffer.from(bytes).toString(), duration: 1, numberOfChannels: 1, length: 48_000 }),
     createBufferSource: () => {
       const source = new MockSource();
       sources.push(source);

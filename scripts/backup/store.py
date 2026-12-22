@@ -175,15 +175,20 @@ def fetch(snapshot, directory):
         contents.replace(directory)
 
 
-def release(snapshot):
+def release(snapshot, today):
     if not _RELEASE.fullmatch(snapshot):
         raise BackupError("Only a release snapshot can be retired")
     key = _key(snapshot)
     if _s3("head-object", "--key", key, allowed_errors=("404", "NotFound", "NoSuchKey")) is None:
-        return
-    daily = _daily_snapshots()
+        return None
+    # A future date is a mistake, and refusing on it would leave no way past.
+    daily = [item for item in _daily_snapshots() if item <= "daily/" + today.isoformat()]
     if not daily:
-        raise BackupError("Retiring this release requires a verified daily snapshot")
+        raise BackupError("There is no daily snapshot to cover this release. Run a daily backup first")
+    newest = daily[0]
+    if newest < "daily/" + (today - timedelta(days=2)).isoformat():
+        raise BackupError(f"The newest daily snapshot is from {newest.removeprefix('daily/')}. Run a daily backup first")
     with TemporaryDirectory() as temp:
-        _download(daily[0], Path(temp) / "ciphertext")
+        _download(newest, Path(temp) / "ciphertext")
     _s3("delete-object", "--key", key)
+    return newest

@@ -31,10 +31,25 @@ jobs:
         working-directory: frontend
         env:
           NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.ANDROID_GOOGLE_WEB_CLIENT_ID }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
           : "${NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID:?Set the ANDROID_GOOGLE_WEB_CLIENT_ID repository variable before a Play build}"
+          : "${NEXT_PUBLIC_SUPABASE_URL:?Set the NEXT_PUBLIC_SUPABASE_URL repository variable before a Play build}"
+          : "${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Set the NEXT_PUBLIC_SUPABASE_ANON_KEY repository variable before a Play build}"
           npm ci
           npm run build:android -- --webpack
+          # The web code silently falls back to a built-in project if these do not reach the build.
+          if ! grep -rqF "$NEXT_PUBLIC_SUPABASE_URL" out; then
+            echo "::error::The app does not contain NEXT_PUBLIC_SUPABASE_URL"
+            exit 1
+          fi
+          project=${NEXT_PUBLIC_SUPABASE_URL#https://}
+          others=$(grep -rahoE '[a-z0-9-]+\.supabase\.co\b' out | sort -u | grep -vxF "${project%%/*}" || true)
+          if [ -n "$others" ]; then
+            echo "::error::The app also contains another Supabase project: ${others//$'\n'/, }"
+            exit 1
+          fi
           npx --no-install cap sync android
           android/gradlew -p android :app:bundleRelease "-PandroidReleaseVersion=${GITHUB_REF_NAME#android-v}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

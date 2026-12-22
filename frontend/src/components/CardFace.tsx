@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { cardBackground, deckSheet, trainCornerPaper } from '@/lib/cardDeck';
 import { cardRankLabel, SUIT_SYMBOLS, type CardRank, type CardSuit } from '@/types/game';
 
@@ -11,13 +12,14 @@ const pips: Record<CardSuit, string> = {
 // The alternate rules can deal sevens, which have no hotel illustration.
 const sevenPips = [[67,70], [133,70], [100,110], [67,150], [133,150], [67,230], [133,230]];
 
-export default function CardFace({ rank, suit, deckId, className = 'absolute inset-0 pointer-events-none' }: {
+export default function CardFace({ rank, suit, deckId, art, className = 'absolute inset-0 pointer-events-none' }: {
   rank: CardRank;
   suit: CardSuit;
   deckId?: string;
+  art?: CSSProperties;
   className?: string;
 }) {
-  const face = cardBackground(rank, suit, deckId);
+  const face = art ?? cardBackground(rank, suit, deckId);
   const classic = !deckSheet(deckId);
   return (
     <span className={className} style={classic ? undefined : face}>

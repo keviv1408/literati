@@ -1,4 +1,4 @@
-import { i18n, restoreLanguage, type Language } from './i18n';
+import { restoreLanguage, showLanguage, type Language } from './i18n';
 
 // The account provider restores the device language when the root error boundary unmounts it.
 let lastPageLanguage: Language | undefined;
@@ -9,8 +9,8 @@ export function rememberPageLanguage(language: Language) {
 
 export function restoreErrorLanguage() {
   if (lastPageLanguage) {
-    void i18n.changeLanguage(lastPageLanguage);
+    void showLanguage(lastPageLanguage);
   } else {
-    restoreLanguage();
+    void restoreLanguage();
   }
 }

@@ -30,6 +30,7 @@ class MockSource {
 }
 
 const sources: MockSource[] = [];
+let clipBytes = 0;
 
 function _props(roomCode: string): Props {
   return {
@@ -53,6 +54,7 @@ function _clipLabels() {
 
 beforeEach(() => {
   sources.length = 0;
+  clipBytes = 400_000;
   fetchMock.mockReset().mockImplementation(async (url: string) => ({
     ok: true, arrayBuffer: () => Uint8Array.from(Buffer.from(url)).buffer,
   }));
@@ -63,7 +65,9 @@ beforeEach(() => {
   jest.mocked(getTableAudioContext).mockReturnValue({
     currentTime: 0, destination: {},
     createGain: () => ({ gain: { value: 0 }, connect: jest.fn(), disconnect: jest.fn() }),
-    decodeAudioData: async (bytes: ArrayBuffer) => ({ label: Buffer.from(bytes).toString(), duration: 1 }),
+    decodeAudioData: async (bytes: ArrayBuffer) => ({
+      label: Buffer.from(bytes).toString(), duration: 1, numberOfChannels: 2, length: clipBytes / 8,
+    }),
     createBufferSource: () => {
       const source = new MockSource();
       sources.push(source);
@@ -359,4 +363,70 @@ it('updates a playing voice when the volume changes mid-line', async () => {
   window.dispatchEvent(new Event(AUDIO_SETTINGS_CHANGED));
   expect(gain.gain.value).toBe(0);
   expect(sources).toHaveLength(1);
+});
+
+describe('decoded clip memory', () => {
+  const MIB = 1024 * 1024;
+  const clipUrl = (card: string) => `/sounds/table/en/amuro/ask/${card}.mp3`;
+  const fetches = (card: string) => fetchMock.mock.calls.filter(([url]) => url === clipUrl(card)).length;
+
+  function _table() {
+    const props = _props('MEMORY');
+    const view = render(<TableVoiceControl {...props} />);
+    let turn = 0;
+    return {
+      async ask(card: string, reply?: string) {
+        await act(async () => { sources.forEach(source => source.onended?.()); });
+        const asked = { ...props, ..._ask(props.roomCode, `ask-${++turn}`, card) };
+        view.rerender(<TableVoiceControl {...asked} />);
+        await act(async () => {});
+        if (!reply) return;
+        view.rerender(<TableVoiceControl {...asked} bubble={{ seat, variant: 'given', text: '', replyClip: reply }} />);
+        await act(async () => {});
+      },
+    };
+  }
+
+  it('drops the line heard longest ago once the decoded clips pass the budget', async () => {
+    clipBytes = 2 * MIB;
+    const table = _table();
+    for (const card of ['1_s', '2_s', '3_s', '4_s']) await table.ask(card);
+    await table.ask('1_s');
+    expect(fetches('1_s')).toBe(1);
+
+    await table.ask('5_s');
+    await table.ask('1_s');
+    expect(fetches('1_s')).toBe(1);
+    await table.ask('2_s');
+    expect(fetches('2_s')).toBe(2);
+  });
+
+  it('keeps the playing question and the reply waiting behind it even when they pass the budget together', async () => {
+    clipBytes = 6 * MIB;
+    const table = _table();
+    await table.ask('1_s', 'amuro/given/given_lines1');
+    expect(_clipLabels()).toEqual([clipUrl('1_s')]);
+    await act(async () => { sources[0].onended?.(); });
+    expect(_clipLabels()).toEqual([clipUrl('1_s'), '/sounds/table/en/amuro/given/given_lines1.mp3']);
+    await table.ask('1_s', 'amuro/given/given_lines1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('never drops a clip that is still loading', async () => {
+    clipBytes = 6 * MIB;
+    const slow = Promise.withResolvers<void>();
+    const load = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === clipUrl('1_s')) await slow.promise;
+      return load(url);
+    });
+    const table = _table();
+    await table.ask('1_s');
+    await table.ask('2_s');
+    await table.ask('3_s');
+    await table.ask('1_s');
+    await act(async () => { slow.resolve(); });
+    expect(fetches('1_s')).toBe(1);
+    expect(_clipLabels().at(-1)).toBe(clipUrl('1_s'));
+  });
 });
