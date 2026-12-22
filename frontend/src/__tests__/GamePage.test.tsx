@@ -51,6 +51,7 @@ let mockSpectatorToken: string | null = null;
 // The real router is stable across renders; a new object each render would refetch the room.
 const mockRouter = { push: mockPush, replace: mockReplace };
 jest.mock('next/navigation', () => ({
+  usePathname: () => '/game/ABC123',
   useRouter: () => mockRouter,
   useSearchParams: () => new URLSearchParams(mockSpectatorToken ? { spectatorToken: mockSpectatorToken } : {}),
 }));
@@ -2290,7 +2291,7 @@ describe('GamePage — game controls always available', () => {
     it('rejects a retired spectator link without opening the room', async () => {
       mockSpectatorToken = 'old-token';
       render(<GamePage params={makeParams('ABC123')} />);
-      expect(await screen.findByText('404')).toBeInTheDocument();
+      expect(await screen.findByText('This page could not be found')).toBeInTheDocument();
       expect(mockGetRoomByCode).not.toHaveBeenCalled();
     });
 

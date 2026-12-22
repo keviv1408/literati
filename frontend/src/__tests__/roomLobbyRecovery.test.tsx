@@ -24,6 +24,7 @@ jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock('next/navigation', () => ({
+  usePathname: () => '/room/ABC123',
   useRouter: () => mockRouter,
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
@@ -1029,7 +1030,7 @@ describe('room lobby controls', () => {
     mockVoice.voiceEnabled = true;
     window.history.replaceState({}, '', '/room/ABC123?spectate=1');
     _renderPage();
-    expect(screen.getByText('404')).toBeInTheDocument();
+    expect(screen.getByText('This page could not be found')).toBeInTheDocument();
     expect(mockSocketCalls).toHaveLength(0);
     expect(mockGetRoomByCode).not.toHaveBeenCalled();
     expect(mockGetVoiceBalance).not.toHaveBeenCalled();
