@@ -772,7 +772,15 @@
       "them": "Ellos",
       "home": "Inicio",
       "gameControls": "Controles del juego",
-      "botSpeed": "Velocidad de los bots"
+      "botSpeed": "Velocidad de los bots",
+      "clinchedUs": "Tu equipo ya ganó. Quedan {{count}} medios palos por jugar.",
+      "clinchedUs_one": "Tu equipo ya ganó. Queda {{count}} medio palo por jugar.",
+      "clinchedUs_other": "Tu equipo ya ganó. Quedan {{count}} medios palos por jugar.",
+      "clinchedUs_many": "Tu equipo ya ganó. Quedan {{count}} medios palos por jugar.",
+      "clinchedThem": "El otro equipo ya ganó. Quedan {{count}} medios palos por jugar.",
+      "clinchedThem_one": "El otro equipo ya ganó. Queda {{count}} medio palo por jugar.",
+      "clinchedThem_other": "El otro equipo ya ganó. Quedan {{count}} medios palos por jugar.",
+      "clinchedThem_many": "El otro equipo ya ganó. Quedan {{count}} medios palos por jugar."
     },
     "GamePlayerSeat": {
       "waiting": "Esperando…",
@@ -893,7 +901,8 @@
       },
       "label": "{{name}}{{bot}}{{statuses}}",
       "botSuffix": " (bot)",
-      "statusSuffix": ", {{statuses}}"
+      "statusSuffix": ", {{statuses}}",
+      "turn": "Turno"
     },
     "botTakeover": "Se acabó el tiempo de {{name}}. Un bot está jugando en su lugar…",
     "playerTurn": "Turno de {{name}}",
@@ -1034,7 +1043,11 @@
     "count_many": "{{count}} cartas",
     "handLabel_many": "Tu mano: {{count}} cartas",
     "suitGroups_many": "{{count}} grupos de palo",
-    "suitCount_many": "{{suit}}: {{count}} cartas"
+    "suitCount_many": "{{suit}}: {{count}} cartas",
+    "moreHalfSuits": "Mostrar {{count}} medios palos más",
+    "moreHalfSuits_one": "Mostrar {{count}} medio palo más",
+    "moreHalfSuits_other": "Mostrar {{count}} medios palos más",
+    "moreHalfSuits_many": "Mostrar {{count}} medios palos más"
   },
   "declarations": {
     "tapOutsideToCancel": "Toca fuera para cancelar.",
@@ -1221,7 +1234,6 @@
     "baseCard": "Una carta base es una carta de tu mano que pertenece al mismo medio palo. No tienes diamantes altos, así que no puedes pedir el 10♦.",
     "correct": "Correcto.",
     "incorrect": "Incorrecto.",
-    "winFive": "Gana cinco de los ocho medios palos para ganar la partida.",
     "teammateFeedback": "Tú, Raj y Ana reúnen medios palos en equipo. No puedes pedirles cartas a tus compañeros.",
     "low": "Bajo",
     "high": "Alto",
@@ -1243,7 +1255,8 @@
     "introduction": "Pide a tus oponentes las cartas que te faltan. Cuando tu equipo tenga <strong>A–6</strong> u <strong>8–K</strong> de un mismo palo, indica quién tiene cada carta para sumar un punto.",
     "opponentFeedback": "{{player}} es un oponente. Pide a los oponentes cartas que te falten para ayudar a tu equipo a completar un medio palo.",
     "askFor": "Pedir {{card}}",
-    "compactHalfSuit": "<tier/><suit/>"
+    "compactHalfSuit": "<tier/><suit/>",
+    "goalDetail": "Se juegan los ocho medios palos. Gana el equipo que consiga más, y los diamantes altos desempatan un 4-4."
   },
   "rematch": {
     "timeout": "Se acabó el tiempo para votar",

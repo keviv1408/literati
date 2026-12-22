@@ -575,6 +575,9 @@ export function getCardHalfSuit(
   return idx < 6 ? `low_${suit}` : `high_${suit}`;
 }
 
+/** Breaks a 4–4 tie. */
+export const TIEBREAKER_HALF_SUIT: HalfSuitId = 'high_d';
+
 export function allHalfSuitIds(): HalfSuitId[] {
   const ids: HalfSuitId[] = [];
   for (const tier of ['low', 'high']) {
