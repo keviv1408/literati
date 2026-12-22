@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
+import { OPEN_MENU } from '@/components/InlineDeclareTray';
 import PlayingCard from '@/components/PlayingCard';
 import Translate from '@/components/Translate';
 import { compareDeclaration, WON_SET_GATHER_MS } from '@/lib/declarationSeatReveal';
@@ -18,6 +19,18 @@ export default function DeclarationCardReveal({ reveal, players, variant, viewer
   const { correct, total, missed, correctByHolder } = compareDeclaration(reveal, variant);
   const suit = reveal.halfSuitId.split('_')[1] as CardSuit;
   const isDeclarer = viewerId === reveal.declarerId;
+
+  useEffect(() => {
+    if (!onClose) return;
+    function _escape(event: KeyboardEvent) {
+      // A menu, dialog or tray that is open as well closes first.
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector(`${OPEN_MENU}, dialog[open], .action-tray`)) return;
+      event.preventDefault();
+      onClose?.();
+    }
+    document.addEventListener('keydown', _escape, true);
+    return () => document.removeEventListener('keydown', _escape, true);
+  }, [onClose]);
 
   function _name(id: string | undefined) {
     if (!id) return t('game.labels.unknown');

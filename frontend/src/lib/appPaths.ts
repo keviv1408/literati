@@ -13,3 +13,7 @@ export function gamePath(code: string): string {
 export function tutorialPath(): string {
   return isAndroidBuild() ? '/tutorial.html' : '/tutorial';
 }
+
+export function settingsPath(): string {
+  return isAndroidBuild() ? '/settings.html' : '/settings';
+}

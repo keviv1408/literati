@@ -82,7 +82,7 @@ test('an invited player returns to their own seat and hand after closing the gam
         const retired = new URL(url);
         retired.searchParams.set('spectate', '1');
         await viewer.goto(retired.href);
-        await expect(viewer.getByRole('heading', { name: '404', exact: true })).toBeVisible();
+        await expect(viewer.getByRole('heading', { name: 'This page could not be found' })).toBeVisible();
         await expect(viewer.getByTestId('card-hand')).toHaveCount(0);
       }
     } finally {
@@ -99,7 +99,7 @@ test('public discovery and matchmaking are unavailable on web and API routes', a
   for (const route of ['/live-games', '/matchmaking']) {
     const response = await page.goto(route);
     expect(response?.status()).toBe(404);
-    await expect(page.getByRole('heading', { name: '404', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This page could not be found' })).toBeVisible();
   }
   for (const route of ['/api/live-games', '/api/matchmaking/queues']) {
     const response = await request.get('http://localhost:3012' + route);

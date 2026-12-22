@@ -32,7 +32,7 @@
   height: 28%;
   display: grid;
   place-items: center;
-  font-size: min(.375rem, 14cqh);
+  font-size: min(.6875rem, 25cqh);
   line-height: 1;
 }
 
@@ -52,16 +52,60 @@
   flex: 0 1 min(1.1rem, 40cqh);
 }
 
+/* On a phone a won set is its suit over an H or an L, drawn near the middle line where the oval is widest. */
+.book-mark {
+  height: min(1.75rem, 68cqh);
+  font-size: min(.6875rem, 31cqh);
+}
+.book-mark > :first-child { font-size: min(1.2em, 100cqw); }
+@media (max-width: 39.999rem) {
+  .book-zone[data-team='2'] { align-items: end; padding-bottom: 2%; }
+  .book-zone[data-team='1'] { align-items: start; padding-top: 2%; }
+  .book-row { width: 70%; }
+  .book-row > div { flex-basis: min(1.5rem, 48cqh); }
+}
+
 .book-row [role='img'] {
   width: 100%;
   height: auto;
   aspect-ratio: 2 / 3;
 }
 
+/* Registered, so that text inside a scaled seat can divide by a plain number. */
+@property --seat-zoom { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --seat-name-width { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
 /* Keep tile centres fixed when a short window needs smaller seats. */
-.game-table-seat > * {
-  zoom: min(1, tan(atan2(100cqw, var(--seat-fit-width, 23.5rem))));
+.game-table-seat {
+  --seat-zoom: min(1, tan(atan2(100cqw, var(--seat-fit-width, 23.5rem))));
+  --seat-name-width: min(5.9rem, 38cqw);
 }
+.game-table-seat > * { zoom: var(--seat-zoom); }
+.seats-8 > .game-table-seat { --seat-name-width: min(4.5rem, 30cqw); }
+
+/* However small the seats get, a name and a card count paint at 11px or more. */
+.seat-name { --name-size: .75rem; }
+/* The padding keeps the tails of g and y without making the seat taller. */
+.seat-name, .seat-name > .truncate {
+  margin-block: -.08em;
+  padding-block: .08em;
+  font-size: max(var(--name-size), 11px / var(--seat-zoom));
+  line-height: 1.1;
+}
+/* On a small seat the name stands out past the tile, over its rings, instead of being cut. */
+.seat-name {
+  position: relative;
+  max-width: max(100% + .5rem, var(--seat-name-width) / var(--seat-zoom));
+  padding-inline: .2rem;
+  border-radius: .35rem;
+  background: inherit;
+}
+.game-table-seat [data-testid='card-count-badge'] {
+  width: 1.7em;
+  height: 1.7em;
+  font-size: calc(11px / var(--seat-zoom));
+}
+.game-table-seat [data-testid='you-pill'] { font-size: max(.72rem, 10px / var(--seat-zoom)); }
 
 .game-table[data-story-seats] { --seat-y-scale: .76; }
 .game-table[data-story-seats] .speech-avatar {
@@ -88,6 +132,13 @@
     aspect-ratio: 3.15;
   }
   .game-table[data-story-seats].seats-8 { --seat-y-scale: .8; }
+  .game-table.seats-8 > .game-table-seat { --seat-name-width: 11cqw; }
+  .game-table-seat [data-testid='you-pill'] { font-size: max(.72rem, 8px / var(--seat-zoom)); }
+  .game-table-seat [data-testid='card-count-badge'] {
+    width: 1.4em;
+    height: 1.4em;
+    font-size: calc(9px / var(--seat-zoom));
+  }
   .game-table[data-story-seats] .speech-avatar,
   .game-table[data-story-seats].seats-8 .speech-avatar {
     width: 3.4rem;
@@ -391,7 +442,7 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .game-table:has(.declare-seat) { --seat-y-scale: .82; }
 .declare-seat { position: relative; }
 /* The turn label hangs below the tile, where the assigned cards start. */
-.declare-seat[data-self]:has([data-active-turn]) .seat-assignment-cards { padding-top: .9rem; }
+.declare-seat[data-self]:has([data-active-turn]) .seat-assignment-cards { padding-top: calc(15px / var(--seat-zoom)); }
 .declare-seat-face { position: relative; border-radius: .75rem; }
 .declare-seat[data-eligible] .declare-seat-face { outline: 2px solid #b298d3; }
 .declare-seat-target { position: absolute; inset: 0; z-index: 20; border-radius: inherit; cursor: pointer; }
@@ -469,6 +520,8 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 @media (min-width: 40rem) {
   .seats-6 { --seat-y-scale: 0.83; }
 
+  .game-table > .game-table-seat { --seat-name-width: min(9rem, 21cqw); }
+
   .book-team-label { font-size: min(.5625rem, 14cqh); }
   .book-row > div { flex-basis: min(2.25rem, 33cqh); }
 
@@ -484,6 +537,8 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 }
 
 @media (min-width: 64rem) {
+  .seat-name { --name-size: .92rem; }
+
   .game-table-space {
     --seat-fit-width: 52rem;
   }
@@ -492,6 +547,7 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
     --seat-fit-width: 65rem;
   }
 }
+@media (min-width: 80rem) { .seat-name { --name-size: 1rem; } }
 
 @media (min-width: 40rem) and (height > 31rem) {
   .game-table[data-story-seats] {
@@ -501,8 +557,8 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   }
 
   @container seat-layout (max-height: 46rem) {
-    .game-table-seat > * {
-      zoom: min(1, tan(atan2(100cqh, 21rem)));
+    .game-table-seat {
+      --seat-zoom: min(1, tan(atan2(100cqh, 21rem)));
     }
 
     .game-table-seat [data-seat-index] {
@@ -531,7 +587,7 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
     height: 100cqh;
     --seat-fit-width: 48rem;
   }
-  .game-table-seat [data-seat-index] { padding-block: .2rem; gap: .125rem; }
+  .game-table-seat [data-seat-index] { padding-block: 0 .3rem; gap: .075rem; }
   .game-table[data-story-seats] .speech-avatar,
   .game-table[data-story-seats].seats-8 .speech-avatar {
     width: min(3.4rem, 20cqh);
@@ -872,14 +928,14 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   position: absolute;
   top: 100%;
   left: 50%;
-  transform: translate(-50%, -35%);
+  transform: translate(-50%, -.35rem);
   padding: 0 6px;
   border-radius: 6px;
   background: #fbbf24;
   color: #35240c;
-  font-size: 0.65rem;
+  font-size: calc(10px / var(--seat-zoom));
   font-weight: 700;
-  line-height: 1rem;
+  line-height: 1.5;
 }
 .animate-seat-glow.asked-seat {
   --seat-glow-rgb: 129 224 255;

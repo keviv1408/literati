@@ -159,6 +159,26 @@ for (const viewport of SCREENS) {
   });
 }
 
+for (const viewport of [{ width: 390, height: 664 }, { width: 360, height: 640 }]) {
+  test.describe(`in a phone browser at ${viewport.width} x ${viewport.height}`, () => {
+    test.use({ viewport, hasTouch: true });
+
+    for (const playerCount of [6, 8] as const) {
+      test(`names, card counts and won sets can be read with ${playerCount} players`, async ({ page }) => {
+        await openFakeGame(page, { playerCount, state: _won(['low_h', 'low_d'], ['high_s', 'high_c']) });
+        await expect(page.locator('.game-table-seat')).toHaveCount(playerCount);
+        const seat = '[data-testid="game-player-seat"]';
+        for (const text of [`${seat} .truncate`, `${seat} [data-testid="card-count-badge"]`, '.book-row span']) {
+          const sizes = await page.locator(text).evaluateAll(nodes => nodes.filter(node => node.getClientRects().length)
+            .map(node => parseFloat(getComputedStyle(node).fontSize) * node.currentCSSZoom));
+          expect(sizes.length, text).toBeGreaterThan(0);
+          expect(Math.min(...sizes), text).toBeGreaterThanOrEqual(10.99);
+        }
+      });
+    }
+  });
+}
+
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`a won set reaches the winner inside the usual result time with motion ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });

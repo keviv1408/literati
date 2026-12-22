@@ -36,6 +36,19 @@ test('a chosen target stays clear of the face-up hands beside it on a phone', as
   await expectSeatsToFit(page, 6);
 });
 
+test('Escape closes the cards to ask for, not the practice table', async ({ page }) => {
+  await page.goto('/tutorial');
+  for (const name of ['Lets Go!', 'Ana', 'Got it', 'Understood!', 'Try asking in a game', 'Low Diamonds']) {
+    await page.getByRole('button', { name, exact: true }).tap();
+  }
+  const card = page.getByRole('button', { name: 'Select 6♦', exact: true });
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Low Diamonds', exact: true })).toBeVisible();
+  await expectSeatsToFit(page, 6);
+});
+
 test('each half-suit button shows its six cards', async ({ page }) => {
   await page.goto('/tutorial');
   const intro = page.getByRole('dialog');

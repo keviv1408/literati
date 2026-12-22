@@ -728,9 +728,10 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   }, [canSend, selectedAskCardIds, selectedAskHalfSuit, sendPartialSelection, closeReveal]);
 
   useEffect(() => {
-    if (!canSend || !showAskInline || !selectedAskHalfSuit) return;
+    if (!showAskInline || !selectedAskHalfSuit) return;
 
     const handleOutsideClick = (event: MouseEvent) => {
+      if (!canSend) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (askTrayRef.current?.contains(target) || target.closest('[data-memory-hints]')) return;
