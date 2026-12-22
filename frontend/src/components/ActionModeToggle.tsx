@@ -8,7 +8,7 @@ interface ActionModeToggleProps {
 
 export default function ActionModeToggle({ declareMode, disabled, onChange }: ActionModeToggleProps) {
   return (
-    <div className="relative flex items-center rounded-full bg-slate-700/70 p-0.5"
+    <div className="relative z-1 flex items-center rounded-full bg-slate-700/70 p-0.5"
       role="radiogroup" aria-label={t('game.ActionModeToggle.actionMode')} data-testid="ask-declare-toggle">
       {([false, true] as const).map(declare => {
         const label = declare ? t('game.actions.declare') : t('game.actions.ask');

@@ -458,8 +458,7 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
   }
 }
 
-/* The mode buttons' tap area reaches over the hand below. */
-.hand-status { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.5rem; }
+.hand-status { display: flex; align-items: center; gap: 0.5rem; }
 .hand-status > [role="status"] { flex: 1; }
 .tray-timer { width: 2.4rem; }
 .tray-timer [data-testid="countdown-timer-seconds"] { margin-left: auto; }

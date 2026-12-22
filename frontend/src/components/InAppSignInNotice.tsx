@@ -48,7 +48,7 @@ export default function InAppSignInNotice({ visible }: { visible: boolean }) {
     </button>
     {manualLink && <label className="block text-xs">{t('embeddedSignIn.manual')}
       <input ref={input} readOnly value={manualLink} onFocus={event => event.currentTarget.select()}
-        className="block w-full rounded bg-felt-inset p-2 text-paper" />
+        className="block w-full rounded bg-felt-inset p-2 text-base text-paper" />
     </label>}
   </div>;
 }

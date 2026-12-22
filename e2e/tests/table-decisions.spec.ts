@@ -100,6 +100,25 @@ for (const viewport of SCREENS) {
       await expectSeatsToFit(page, 6);
     });
 
+    test('hints open above the hand and the language menu does not make an iPhone zoom', async ({ page }) => {
+      await openFakeGame(page);
+      await page.getByTestId('game-menu-toggle').click();
+      const languages = page.getByRole('combobox', { name: 'Language' });
+      // iPhones zoom the page when a field under 16 px takes focus.
+      expect(await languages.evaluate(menu => parseFloat(getComputedStyle(menu).fontSize))).toBeGreaterThanOrEqual(16);
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Low Hearts', exact: true }).click();
+      await page.getByRole('button', { name: 'Hints', exact: true }).click();
+      const panel = (await page.getByRole('region', { name: 'Memory hints' }).boundingBox())!;
+      const footer = (await page.getByTestId('player-hand-area').boundingBox())!;
+      const header = (await page.locator('.player-header').boundingBox())!;
+      expect(panel.y + panel.height).toBeLessThanOrEqual(footer.y + 1);
+      expect(panel.y).toBeGreaterThanOrEqual(header.y + header.height);
+      expect(panel.x).toBeGreaterThanOrEqual(0);
+      expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width);
+      await expect(page.getByRole('button', { name: 'Close hints' })).toBeInViewport();
+    });
+
     test('eight seats stay clear while declaring in a decided game', async ({ page }) => {
       await openFakeGame(page, { playerCount: 8, state: _won(['low_h', 'low_d', 'low_c', 'high_h', 'high_c'], ['high_s']) });
       await expect(page.getByTestId('clinch-notice')).toBeVisible();
