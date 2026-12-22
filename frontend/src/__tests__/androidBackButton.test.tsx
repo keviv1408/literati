@@ -86,6 +86,28 @@ it('closes the dialog on top first, one press at a time', () => {
   expect(historyBack).toHaveBeenCalledTimes(1);
 });
 
+it('closes the dialog that opened last, wherever it stands in the page', () => {
+  show('/', <><Dialog name="gift" /><Dialog name="create room" /></>);
+  // A browser moves the focus into the dialog it opens.
+  const gift = screen.getByRole('dialog', { name: 'gift' });
+  gift.tabIndex = -1;
+  gift.focus();
+  pressBack();
+  expect(screen.queryByRole('dialog', { name: 'gift' })).toBeNull();
+  expect(screen.getByRole('dialog', { name: 'create room' })).toBeVisible();
+  expectToStay();
+});
+
+it('lets go of a card that is being dragged', () => {
+  // The drag library reads the code of the key, not its name.
+  const drop = jest.fn((event: KeyboardEvent) => { if (event.code === 'Escape') event.preventDefault(); });
+  document.addEventListener('keydown', drop);
+  show('/?game=ABC123');
+  pressBack();
+  document.removeEventListener('keydown', drop);
+  expectToStay();
+});
+
 it('keeps a dialog that refuses to close while it is busy', () => {
   show('/?room=ABC123', <Dialog name="closing" onCancel={event => event.preventDefault()} />);
   pressBack();

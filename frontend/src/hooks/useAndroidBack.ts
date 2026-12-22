@@ -4,9 +4,11 @@ import { useEffect } from 'react';
 
 /** Closes what lies on top, as Escape does on a keyboard, and says whether there was anything. */
 function _closeTopLayer(): boolean {
-  const dialog = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop();
+  // The dialog that opened last holds the focus, wherever it stands in the page.
+  const dialog = document.activeElement?.closest<HTMLDialogElement>('dialog[open]')
+    ?? [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop();
   const menu = (dialog ?? document).querySelector('[aria-expanded="true"]');
-  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
   const untouched = (menu ?? document.activeElement ?? document).dispatchEvent(escape);
   if (menu || !untouched) return true;
   if (!dialog) return false;
