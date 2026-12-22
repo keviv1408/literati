@@ -1397,7 +1397,7 @@ describe('queued ask animations', () => {
     const start = jest.fn();
     jest.mocked(getTableAudioContext).mockReturnValue({
       currentTime: 0,
-      decodeAudioData: async () => ({ duration: 0.1 }),
+      decodeAudioData: async () => ({ duration: 0.1, numberOfChannels: 1, length: 4800 }),
       createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
       createBufferSource: () => ({
         onended: null as (() => void) | null,
