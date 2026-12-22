@@ -4,6 +4,7 @@ import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { renderToString } from 'react-dom/server';
 import GlobalError from '@/app/global-error';
+import AndroidGlobalError from '@/app/global-error.android';
 import NotFoundPage from '@/components/NotFoundPage';
 import nextConfig from '../../next.config';
 
@@ -19,6 +20,10 @@ it('offers a new try, the way home and a report when the page crashed', () => {
   expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
   expect(_reportLink()).toHaveAttribute('href', expect.stringMatching(/^mailto:/));
+});
+
+it('has the same crash page in the Android app', () => {
+  expect(AndroidGlobalError).toBe(GlobalError);
 });
 
 it('leads home from an address that does not exist, and reports that address', () => {
