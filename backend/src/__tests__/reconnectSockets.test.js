@@ -202,7 +202,7 @@ describe('reconnect sockets', () => {
     await p1.closed;
     await sleep(200);
 
-    expect(logSpy.mock.calls.some(([line]) => String(line).includes(`(${p1Id}) disconnected`) && String(line).includes('seat held'))).toBe(true);
+    expect(logSpy.mock.calls.some(([line]) => String(line).includes(`${p1Id} disconnected`) && String(line).includes('seat held'))).toBe(true);
     logSpy.mockRestore();
 
     expect(gameSocketServer._seatHolds.has(`${ROOM_CODE}:${p1Id}`)).toBe(true);

@@ -33,8 +33,6 @@ The [French cast](fr-cast.md) has 52 card questions, five gives, five denials an
 
 The [Brazilian Portuguese cast](pt-BR-cast.md) uses 756 MP3s under `frontend/public/sounds/table/pt-BR`. The original single-voice planning script is in `pt-BR.txt`. [Play the cast preview](pt-BR-cast-preview.mp3) · [Per-take credits](pt-BR-cast-credits.csv)
 
-## Following a turn in the logs
+## Following a turn in the browser console
 
-Filter Render logs for `[table-voice]` and the room code. Each accepted `ask-result` includes a UTC timestamp, event ID, asker and target IDs and display names, card, outcome and bot speed.
-
-In the browser console, enable debug messages and filter for the same event ID. The player logs the requested clips, their scheduled delays and durations, and the last server ask and visible phase when each clip ends.
+Enable debug messages and filter for `[table-voice]`. Each line carries the ask's event ID. The player logs the requested clips, their scheduled delays and durations, and the last server ask and visible phase when each clip ends.

@@ -1937,12 +1937,6 @@ async function _handleAskCard(
   const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success, botBatch);
   const voiceEventId = crypto.randomUUID();
   const serverTime = Date.now();
-  console.info('[table-voice]', JSON.stringify({
-    at: new Date(serverTime).toISOString(), event: 'ask-result',
-    roomCode, voiceEventId, serverTime, askerId, asker: gs.players.find(p => p.playerId === askerId)?.displayName,
-    targetId, target: gs.players.find(p => p.playerId === targetId)?.displayName, cardId, success, newTurnPlayerId,
-    botDelayMs: gs.botDelayMs, batchSize: publicBatchCardIds?.length ?? 1,
-  }));
   broadcastToGame(roomCode, {
     type:            'ask_result',
     voiceEventId, serverTime,
@@ -3197,7 +3191,7 @@ function attachGameSocketServer(httpServer) {
       return;
     }
 
-    let { playerId, displayName } = user;
+    let { playerId } = user;
 
     // Find game state — try in-memory first, then Supabase
     let gs = getGame(roomCode);
@@ -3288,7 +3282,6 @@ function attachGameSocketServer(httpServer) {
     const recoveredIdentity = playerInGame.playerId !== playerId;
     if (recoveredIdentity) {
       playerId = playerInGame.playerId;
-      displayName = playerInGame.displayName || displayName;
     }
 
     const superseded = () => admissionOrders.get(getConnection(roomCode, playerId)) > admissionOrder;
@@ -3389,7 +3382,7 @@ function attachGameSocketServer(httpServer) {
 
     const isReconnect = Boolean(reconnectEntry) || Boolean(playerInGame?.botReplacedAt);
     console.log(
-      `[game-ws] Player ${displayName} (${playerId}) connected to room ${roomCode}` +
+      `[game-ws] Player ${playerId} connected to room ${roomCode}` +
       (isReconnect ? ' (reconnect)' : '') +
       (user.isGuest ? ' [guest]' : '')
     );
@@ -3657,7 +3650,7 @@ function attachGameSocketServer(httpServer) {
         if (player && !player.isBot) {
           _startSeatHold(roomCode, playerId);
           console.log(
-            `[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode} — ` +
+            `[game-ws] Player ${playerId} disconnected from game ${roomCode} — ` +
             `seat held ${SEAT_HOLD_MS / 1000}s`
           );
           return;
@@ -3665,7 +3658,7 @@ function attachGameSocketServer(httpServer) {
         if (wasQueued) void _abandonGameIfAllBots(roomCode);
       }
 
-      console.log(`[game-ws] Player ${displayName} (${playerId}) disconnected from game ${roomCode}`);
+      console.log(`[game-ws] Player ${playerId} disconnected from game ${roomCode}`);
     }
 
     ws.on('error', (err) => {
