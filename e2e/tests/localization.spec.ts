@@ -22,6 +22,10 @@ test('English entry points hydrate without translation keys or render errors', a
   await page.goto('/missing-localization-page');
   await expect(page).toHaveTitle('404: This page could not be found.');
   await expect(page.getByRole('heading', { name: 'This page could not be found' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Report a problem' }))
+    .toHaveAttribute('href', new RegExp(encodeURIComponent('/missing-localization-page')));
+  await page.getByRole('button', { name: 'Back to Home' }).click();
+  await expect(page.getByRole('button', { name: 'Play now!' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

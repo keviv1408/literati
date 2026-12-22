@@ -2,15 +2,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { renderToString } from 'react-dom/server';
 import GlobalError from '@/app/global-error';
 import NotFoundPage from '@/components/NotFoundPage';
 import nextConfig from '../../next.config';
 
 const mockPush = jest.fn();
-jest.mock('next/navigation', () => ({
-  usePathname: () => '/leaderboard',
-  useRouter: () => ({ push: mockPush }),
-}));
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/lib/analytics', () => ({ trackException: jest.fn() }));
 
 const _reportLink = () => screen.getByRole('link', { name: 'Report a problem' });
@@ -23,10 +21,16 @@ it('offers a new try, the way home and a report when the page crashed', () => {
   expect(_reportLink()).toHaveAttribute('href', expect.stringMatching(/^mailto:/));
 });
 
-it('leads home from an address that does not exist', () => {
-  render(<NotFoundPage />);
+it('leads home from an address that does not exist, and reports that address', () => {
+  // One page is built for all of them.
+  const container = document.body.appendChild(document.createElement('div'));
+  container.innerHTML = renderToString(<NotFoundPage />);
+  window.history.replaceState(null, '', '/leaderboard');
+  const onRecoverableError = jest.fn();
+  render(<NotFoundPage />, { container, hydrate: true, onRecoverableError });
+  expect(onRecoverableError).not.toHaveBeenCalled();
   expect(screen.getByRole('heading', { name: 'This page could not be found' })).toBeInTheDocument();
-  expect(_reportLink()).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('/leaderboard')));
+  expect(_reportLink()).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('Page: /leaderboard')));
   fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
   expect(mockPush).toHaveBeenCalledWith('/');
 });

@@ -2,6 +2,7 @@
 
 import { restoreErrorLanguage } from '@/lib/errorLanguage';
 import { t } from '@/lib/i18n';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useEffect, useLayoutEffect, type CSSProperties } from 'react';
 import { trackException } from '@/lib/analytics';
@@ -22,6 +23,7 @@ const _ACTION: CSSProperties = {
 
 export default function GlobalError({ error }: Readonly<{ error: Error & { digest?: string } }>) {
   const language = useLanguage();
+  const path = useHydrated() ? window.location.pathname : '';
   useLayoutEffect(restoreErrorLanguage, []);
   // The root boundary swallows render errors, so exception autocapture never sees them.
   useEffect(() => {
@@ -37,7 +39,7 @@ export default function GlobalError({ error }: Readonly<{ error: Error & { diges
         <button type="button" style={_ACTION} onClick={() => window.location.reload()}>{t('app.offlineRetry')}</button>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" style={_ACTION}>{t('lobby.backToHome')}</a>
-        <a href={supportMail(typeof window === 'undefined' ? '/' : window.location.pathname)} style={{ padding: '.75rem', color: 'inherit' }}>{t('support.report')}</a>
+        <a href={supportMail(path)} style={{ padding: '.75rem', color: 'inherit' }}>{t('support.report')}</a>
       </body>
     </html>
   );
