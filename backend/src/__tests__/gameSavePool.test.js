@@ -2,11 +2,11 @@
 
 const { EventEmitter } = require('node:events');
 const { randomUUID, X509Certificate } = require('node:crypto');
-const { Pool } = require('pg');
+const { DatabaseError, Pool } = require('pg');
 const { saveGameSnapshot, startGameJournal } = require('../game/gameJournal');
 const { closeGameSavePool, probeGameSavePool, saveGameUpdate } = require('../game/gameSaveTransport');
 
-jest.mock('pg', () => ({ Pool: jest.fn() }));
+jest.mock('pg', () => ({ DatabaseError: jest.requireActual('pg').DatabaseError, Pool: jest.fn() }));
 
 const previousUrl = process.env.GAME_SAVE_DATABASE_URL;
 const connection = Object.assign(new EventEmitter(), { query: jest.fn(), release: jest.fn() });
@@ -41,10 +41,11 @@ test.each([
   }
 });
 
-test('a retry uses the original write ID before the next move and terminal checkpoint', async () => {
+test('a save that failed twice keeps its write ID before the next move and terminal checkpoint', async () => {
   const game = { roomId: randomUUID() };
   startGameJournal(game, randomUUID());
-  connection.query.mockRejectedValueOnce(new Error('lost acknowledgement')).mockResolvedValue({});
+  const lost = new Error('lost acknowledgement');
+  connection.query.mockRejectedValueOnce(lost).mockRejectedValueOnce(lost).mockResolvedValue({});
   const active = { status: 'active', moveHistory: [] };
   await expect(saveGameSnapshot(game, db, active)).rejects.toThrow('lost acknowledgement');
   expect(connection.release).toHaveBeenLastCalledWith(true);
@@ -53,16 +54,17 @@ test('a retry uses the original write ID before the next move and terminal check
   await saveGameSnapshot(game, db, { ...active, moveHistory: [move] });
   await saveGameSnapshot(game, db, { status: 'completed', moveHistory: [move] });
   const queries = connection.query.mock.calls.map(([query]) => query);
-  expect(queries[0].values).toEqual(queries[1].values);
-  expect(queries.map(query => query.values[2])).toEqual([0, 0, 1, 2]);
-  expect(queries[2].text).toContain('public.save_game_update(');
-  expect(queries[2].values[4].moves).toEqual([move]);
-  expect(queries[3].text).toContain('public.complete_game_update(');
-  expect(queries[3].values[5].moveHistory).toEqual([move]);
+  expect(queries[1].values).toEqual(queries[0].values);
+  expect(queries[2].values).toEqual(queries[0].values);
+  expect(queries.map(query => query.values[2])).toEqual([0, 0, 0, 1, 2]);
+  expect(queries[3].text).toContain('public.save_game_update(');
+  expect(queries[3].values[4].moves).toEqual([move]);
+  expect(queries[4].text).toContain('public.complete_game_update(');
+  expect(queries[4].values[5].moveHistory).toEqual([move]);
   expect(connection.release).toHaveBeenLastCalledWith(false);
   expect(connection.listenerCount('error')).toBe(0);
-  expect(Pool).toHaveBeenCalledTimes(1);
-  expect(Pool).toHaveBeenCalledWith(expect.objectContaining({
+  expect(Pool.mock.calls.map(([{ max }]) => max)).toEqual([4, 1]);
+  expect(Pool).toHaveBeenNthCalledWith(1, expect.objectContaining({
     keepAlive: true, keepAliveInitialDelayMillis: 30_000,
     min: 1, max: 4, ssl: { rejectUnauthorized: true, ca: expect.any(String) }, connectionTimeoutMillis: 10_000,
   }));
@@ -78,7 +80,7 @@ test('room saves use the configured transport and log failures on both paths', a
   const update = { p_room_id: randomUUID(), p_sequence: 2, p_write_id: randomUUID() };
   try {
     await saveGameUpdate(db, update);
-    connection.query.mockRejectedValueOnce(new Error('query failed'));
+    connection.query.mockRejectedValueOnce(new DatabaseError('query failed', 0, 'error'));
     await expect(saveGameUpdate(db, update)).rejects.toThrow('query failed');
     delete process.env.GAME_SAVE_DATABASE_URL;
     db.rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: new Error('HTTP failed') });
