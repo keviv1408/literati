@@ -96,6 +96,30 @@ describe('POST /api/auth/guest', () => {
     }
   });
 
+  it('answers 400 to a name or a key that is not plain text', async () => {
+    for (const body of [{ displayName: 'An\u0007a' }, { displayName: 'Ana', recoveryKey: `${'k'.repeat(32)}\u0007k` }]) {
+      const res = await request(app).post('/api/auth/guest').send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.details).toEqual([expect.stringMatching(/plain text/)]);
+    }
+  });
+
+  it.each([
+    ['too large', 413, req => req.send({ displayName: 'x'.repeat(11_000) })],
+    ['not the encoding it names', 400, req => req.set('Content-Encoding', 'gzip').send('{"displayName":"Ana"}')],
+    ['in an unknown charset', 415, req => req.set('Content-Type', 'application/json; charset=nope').send('{"displayName":"Ana"}')],
+  ])('answers a body that is %s with %i and one line in the log', async (_case, status, send) => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await send(request(app).post('/api/auth/guest').set('Content-Type', 'application/json'));
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual({ error: 'Invalid request body' });
+      expect(log.mock.calls).toEqual([['Rejected request body:', expect.any(String)]]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('accepts a valid avatarId and reflects it in the session', async () => {
     const res = await request(app)
       .post('/api/auth/guest')

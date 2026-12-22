@@ -18,7 +18,7 @@ const statsRouter = require('./routes/stats');
 const rewardsRouter = require('./routes/rewards');
 const tauntsRouter = require('./routes/taunts');
 const { startCleanupTimer, stopCleanupTimer } = require('./sessions/guestSessionStore');
-const { attachRoomSocketServer, ROOM_SOCKET_PATH } = require('./ws/roomSocketServer');
+const { attachRoomSocketServer, refreshOpenLobbies, ROOM_SOCKET_PATH } = require('./ws/roomSocketServer');
 const { attachGameSocketServer, GAME_SOCKET_PATH } = require('./game/gameSocketServer');
 const { probeGameWriter, probeGameSavePool, closeGameSavePool } = require('./game/gameSaveTransport');
 const { markStaleGamesAbandoned } = require('./game/gameState');
@@ -166,10 +166,10 @@ app.use((_req, res) => {
 // ── Global error handler ──────────────────────────────────────────────────────
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
-  // The parse error carries the raw body, which can hold a guest's recovery key.
-  if (err.type === 'entity.parse.failed') {
-    console.error('Rejected request body:', err.type);
-    return res.status(400).json({ error: 'Invalid JSON' });
+  // An unreadable body: the error can carry it raw, with a guest's recovery key inside.
+  if (err.expose && err.status < 500) {
+    console.error('Rejected request body:', err.type ?? err.code);
+    return res.status(err.status).json({ error: err.type === 'entity.parse.failed' ? 'Invalid JSON' : 'Invalid request body' });
   }
   console.error('Unhandled error:', err);
   res.status(500).json({ error: 'Internal server error' });
@@ -223,7 +223,7 @@ if (require.main === module) {
   const SWEEP_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
   const sweepTimer = setInterval(() => {
     const supabase = getSupabaseClient();
-    markStaleGamesAbandoned(supabase).catch((err) => {
+    refreshOpenLobbies().then(() => markStaleGamesAbandoned(supabase)).catch((err) => {
       console.error('[sweep] markStaleGamesAbandoned failed:', err.message);
     });
 

@@ -30,6 +30,7 @@ import {
   getRoomByCode,
   joinRoomVoice,
   saveMyTaunt,
+  validateSession,
 } from '@/lib/api';
 
 const payload: CreateRoomPayload = {
@@ -260,7 +261,7 @@ describe('getReturningRoom', () => {
     fetchMock.mockResolvedValueOnce(registered('guest-token')).mockResolvedValueOnce(answered());
     const { signal } = new AbortController();
     await expect(getReturningRoom('Viv', 'lookup-key', [], undefined, signal)).resolves.toEqual(noRoom);
-    expect(fetchMock.mock.calls[0][1]?.signal).toBeUndefined();
+    expect(fetchMock.mock.calls[0][1]?.signal).not.toBe(signal);
     expect(fetchMock.mock.calls[1][1]?.signal).toBe(signal);
   });
 
@@ -479,6 +480,21 @@ it('reports exhausted operations independently and stays silent for recovered re
     expect(jest.mocked(trackEvent).mock.calls.map(([, props]) => props?.status)).toEqual([503, 503, 405]);
   } finally {
     global.fetch = original;
+  }
+});
+
+it('gives up on a session check or a guest registration that never answers', async () => {
+  const fetch = global.fetch;
+  const deadline = jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new DOMException('Request timed out', 'TimeoutError')));
+  mockGetCachedToken.mockReset().mockReturnValue(null);
+  try {
+    global.fetch = jest.fn((_url, init) => init?.signal?.aborted ? Promise.reject(init.signal.reason) : new Promise(() => {})) as typeof fetch;
+    await expect(validateSession('token', () => {})).rejects.toHaveProperty('name', 'TimeoutError');
+    await expect(getGuestBearerToken('Viv', 'silent-key', () => {})).rejects.toHaveProperty('name', 'TimeoutError');
+    expect(deadline.mock.calls).toEqual([[15_000], [60_000]]);
+  } finally {
+    global.fetch = fetch;
+    deadline.mockRestore();
   }
 });
 

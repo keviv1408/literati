@@ -111,12 +111,14 @@ const _EMPTY_SESSION = {
   errorMessage: null,
 };
 
-export function useReconnect(createdHost: CreatedRoomSession | null = null): ReconnectResult {
+/** With `needsName`, a guest who never chose a name counts as having no session. */
+export function useReconnect(createdHost: CreatedRoomSession | null = null, needsName = false): ReconnectResult {
   useLanguage();
   const { session: account, loading: accountLoading } = useAccount();
   const { guestSession } = useGuest();
   const accountToken = account?.access_token;
-  const identity = accountToken && account?.user.id ? account.user.id : guestSession;
+  const guest = needsName && guestSession?.placeholder ? null : guestSession;
+  const identity = accountToken && account?.user.id ? account.user.id : guest;
   const [source, setSource] = useState(() => ({
     identity,
     accountToken,

@@ -18,6 +18,19 @@ it.each(['', '  '])('keeps the recovery key when repairing a blank guest name %j
   expect(result.current.guestSession?.sessionId).not.toBe(original.sessionId);
 });
 
+it('asks a guest who only played with bots for a name and keeps their key', async () => {
+  const { result } = renderHook(useGuest, { wrapper: GuestProvider });
+  act(() => { result.current.setGuestName('Guest', true); });
+  const unnamed = result.current.guestSession!;
+  expect(unnamed).toMatchObject({ displayName: 'Guest', placeholder: true });
+
+  let named!: Promise<GuestSession | null>;
+  act(() => { named = result.current.requireGuestName(); });
+  expect(result.current.isModalOpen).toBe(true);
+  act(() => { result.current.setGuestName('Ada'); });
+  await expect(named).resolves.toEqual({ type: 'guest', displayName: 'Ada', sessionId: unnamed.sessionId, createdAt: unnamed.createdAt });
+});
+
 it('restores a saved guest after hydration without replacing the server markup', () => {
   function GuestName() {
     return <span>{useGuest().guestSession?.displayName ?? 'No guest'}</span>;

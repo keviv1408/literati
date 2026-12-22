@@ -531,6 +531,7 @@
     "playerLabel_host_bot": "{{name}}, host (bot)",
     "playerLabel_you_bot": "{{name}}, you (bot)",
     "playerLabel_host_you_bot": "{{name}}, host, you (bot)",
+    "playerLabel_reconnecting": "{{name}}, reconnecting",
     "waitingSeat": "Seat {{seat}} — waiting for player",
     "seatLabel": "{{name}}",
     "seatLabel_host": "{{name}}, host",

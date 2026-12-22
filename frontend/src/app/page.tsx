@@ -165,7 +165,8 @@ export default function Home() {
   }, []);
 
   async function _createPrivateRoom() {
-    const hostIdentity = identity ?? (await ensureGuestName())?.sessionId;
+    const named = account || !guestSession?.placeholder ? identity : undefined;
+    const hostIdentity = named ?? (await ensureGuestName())?.sessionId;
     if (hostIdentity) setPickerIdentity(hostIdentity);
   }
 
@@ -181,7 +182,7 @@ export default function Home() {
     setStartingBots(true);
     setBotError(null);
     try {
-      const guest = account ? null : guestSession ?? loadGuestSession() ?? setGuestName(t('home.guest'));
+      const guest = account ? null : guestSession ?? loadGuestSession() ?? setGuestName(t('home.guest'), true);
       const room = await createPrivateLobby(6, accountName ?? guest!.displayName, {
         bearerToken: account?.access_token,
         recoveryKey: guest?.sessionId ?? null,

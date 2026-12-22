@@ -19,6 +19,7 @@ afterEach(() => {
 
 test('every other seat receives only start and cancellation, including compact and legacy connections', () => {
   const gs = createGameState({ roomCode, roomId: 'room-1', variant: 'remove_7s', playerCount: 6, seats });
+  gs.hands.set('p1', new Set(['1_s', '8_h']));
   setGame(roomCode, gs);
   const sockets = seats.map(({ playerId, seatIndex }) => {
     const ws = { readyState: 1, send: jest.fn() };

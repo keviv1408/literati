@@ -1089,6 +1089,30 @@ describe('useRoomSocket', () => {
       expect(bot?.isBot).toBe(true);
     });
 
+    it('lists the players whose seat is held apart from the connected ones', () => {
+      const { result } = renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'session-1', bearerToken: 'token' }));
+      const ws = wsInstances[0];
+      const host = { userId: 'host', displayName: 'Hana', avatarId: null, isGuest: true, isHost: true, teamId: 1 };
+      const friend = { userId: 'friend', displayName: 'Gita', avatarId: 'avatar-3', isGuest: true, isHost: false, teamId: 2 };
+      const roster = (message: object) => act(() => {
+        ws.onmessage?.({ data: JSON.stringify({ type: 'room_players', ...message }) } as MessageEvent);
+      });
+      roster({ players: [host], reconnecting: [friend] });
+      expect(result.current.players).toEqual([expect.objectContaining({ playerId: 'host' })]);
+      expect(result.current.reconnectingPlayers).toEqual([{ ...friend, playerId: 'friend', isReconnecting: true }]);
+      roster({ players: [host, friend] });
+      expect(result.current.reconnectingPlayers).toEqual([]);
+
+      roster({ players: [host], reconnecting: [friend] });
+      act(() => {
+        ws.onmessage?.({ data: JSON.stringify({ type: 'lobby-starting', seats: [
+          { playerId: 'host', displayName: 'Hana', teamId: 1 }, { playerId: 'friend', displayName: 'Gita', teamId: 2 },
+        ] }) } as MessageEvent);
+      });
+      expect(result.current.players).toHaveLength(2);
+      expect(result.current.reconnectingPlayers).toEqual([]);
+    });
+
     it('propagates isBot from room_players snapshot', () => {
       // room_players atomically replaces the player list; isBot must be passed
       // through transparently so the seats effect in the room page sees it.

@@ -40,15 +40,16 @@ export function loadGuestSession(): GuestSession | null {
   return saved?.displayName.trim() ? saved : null;
 }
 
-export function saveGuestSession(displayName: string): GuestSession {
+export function saveGuestSession(displayName: string, placeholder = false): GuestSession {
   const saved = _readStoredGuest();
-  // A guest who lost only their display name can still recover their seat.
-  const namelessGuest = saved && !saved.displayName.trim() ? saved : null;
+  // A guest who lost their display name or never chose one keeps their seat and progress.
+  const namelessGuest = saved && (saved.placeholder || !saved.displayName.trim()) ? saved : null;
   const session: GuestSession = {
     type: 'guest',
     displayName: displayName.trim(),
     sessionId: namelessGuest?.sessionId ?? generateSessionId(),
     createdAt: namelessGuest?.createdAt ?? Date.now(),
+    ...(placeholder && { placeholder }),
   };
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));

@@ -118,7 +118,7 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
     .join(" ");
 
   const ariaLabel = isOccupied
-    ? t('lobby.playerLabel', { name: player.displayName, context: [player.isHost && 'host', player.isCurrentUser && 'you', player.isBot && 'bot'].filter(Boolean).join('_') || undefined })
+    ? t('lobby.playerLabel', { name: player.displayName, context: [player.isHost && 'host', player.isCurrentUser && 'you', player.isBot && 'bot', player.isReconnecting && 'reconnecting'].filter(Boolean).join('_') || undefined })
     : t('lobby.waitingSeat', { seat: seatIndex + 1 });
 
   return (
@@ -144,7 +144,7 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
       {isOccupied ? (
         <>
           {/* Avatar with optional host crown */}
-          <div className="relative size-20 max-w-full sm:size-24">
+          <div className={`relative size-20 max-w-full sm:size-24${player.isReconnecting ? ' opacity-40' : ''}`}>
             <LobbySeatPortrait player={player} replay={avatarReplay} />
             {player.isHost && (
               <span
@@ -190,6 +190,10 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
             >
               {t('lobby.you')}
             </span>
+          )}
+
+          {player.isReconnecting && (
+            <span className="text-xs text-paper-muted" aria-hidden="true">{t('lobby.reconnecting')}</span>
           )}
 
           {isDragEnabled && (
@@ -317,20 +321,24 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
         className="flex flex-col gap-2 list-none m-0 p-0"
         aria-label={t('lobby.teamSeats', { team: style.label })}
       >
-        {entries.map(({ seatIndex, player }) => (
-          <li key={player?.playerId ?? seatIndex} className={player ? "list-none animate-player-join" : "list-none"}>
-            <DraggablePlayerCard
-              avatarReplay={player?.isCurrentUser ? avatarReplay : 0}
-              seatIndex={seatIndex}
-              player={player}
-              isDragEnabled={!readOnly && !!player && (isHost || (!full && player.isCurrentUser))}
-              swapTarget={full && isHost && !readOnly && !!player && !!active && active.data.current?.team !== team}
-              picked={!!player && keyboardSource === player.playerId}
-              onActivate={!readOnly && player && (isHost || (!full && player.isCurrentUser)) ? () => onActivate(player) : undefined}
-              team={team}
-            />
-          </li>
-        ))}
+        {entries.map(({ seatIndex, player }) => {
+          const present = !readOnly && player && !player.isReconnecting ? player : null;
+          const movable = present && (isHost || (!full && present.isCurrentUser)) ? present : null;
+          return (
+            <li key={player?.playerId ?? seatIndex} className={player ? "list-none animate-player-join" : "list-none"}>
+              <DraggablePlayerCard
+                avatarReplay={player?.isCurrentUser ? avatarReplay : 0}
+                seatIndex={seatIndex}
+                player={player}
+                isDragEnabled={!!movable}
+                swapTarget={full && isHost && !!present && !!active && active.data.current?.team !== team}
+                picked={!!player && keyboardSource === player.playerId}
+                onActivate={movable ? () => onActivate(movable) : undefined}
+                team={team}
+              />
+            </li>
+          );
+        })}
       </ol>
 
       {/* Drop cue when dragging over */}
