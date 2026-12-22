@@ -3749,6 +3749,16 @@ describe('GamePage — while the game socket reconnects', () => {
       expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
     });
 
+    it('closes the ask tray while the connection is gone too, but a stray tap does not', async () => {
+      const update = await renderWithFake(fakeGameSocket(), 'game-view');
+      openAskTray([]);
+      update({ wsStatus: 'reconnecting' });
+      fireEvent.click(document.body);
+      expect(screen.getByTestId('inline-ask-tray')).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByTestId('inline-ask-tray')).toBeNull();
+    });
+
     it('goes back to the half-suit after a cancelled declaration too', async () => {
       await renderWithFake(fakeGameSocket(), 'game-view');
       fireEvent.click(screen.getByTestId('toggle-declare'));

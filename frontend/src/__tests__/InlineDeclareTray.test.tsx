@@ -64,7 +64,8 @@ describe('InlineDeclareTray', () => {
     expect(confirm).toHaveTextContent('Declaring...');
     fireEvent.click(confirm);
     fireEvent.click(document.body);
-    fireEvent.keyDown(document, { key: 'Escape' });
+    // Taken, so that Back in the Android app does not leave the game either.
+    expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(false);
     for (const card of screen.getAllByTestId('declare-draggable-card')) fireEvent.click(card);
     expect(props.onConfirm).not.toHaveBeenCalled();
     expect(props.onCancel).not.toHaveBeenCalled();
@@ -87,6 +88,14 @@ describe('InlineDeclareTray', () => {
     expect(props.onCancel).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(props.onCancel).toHaveBeenCalledTimes(2);
+  });
+
+  it('can be closed while the connection is gone, but not by a stray tap', () => {
+    const { props } = _renderTray({ disabled: true });
+    fireEvent.click(document.body);
+    expect(props.onCancel).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(props.onCancel).toHaveBeenCalledWith(true);
   });
 
   it('says what one wrong card costs before the player confirms', () => {
