@@ -33,7 +33,7 @@ export default function GlobalError({ error }: Readonly<{ error: Error & { diges
     <html lang={language}>
       <body style={_PAGE}>
         <title>{t('app.title')}</title>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{t('game.page.somethingWentWrong')}</h1>
+        <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700 }}>{t('game.page.somethingWentWrong')}</h1>
         <button type="button" style={_ACTION} onClick={() => window.location.reload()}>{t('app.offlineRetry')}</button>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" style={_ACTION}>{t('lobby.backToHome')}</a>

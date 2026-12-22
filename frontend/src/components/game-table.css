@@ -85,9 +85,12 @@
 
 /* However small the seats get, a name and a card count paint at 11px or more. */
 .seat-name { --name-size: .75rem; }
+/* The padding keeps the tails of g and y without making the seat taller. */
 .seat-name, .seat-name > .truncate {
+  margin-block: -.08em;
+  padding-block: .08em;
   font-size: max(var(--name-size), 11px / var(--seat-zoom));
-  line-height: 1.25;
+  line-height: 1.1;
 }
 /* On a small seat the name stands out past the tile instead of being cut. */
 .seat-name {
@@ -129,7 +132,6 @@
   }
   .game-table[data-story-seats].seats-8 { --seat-y-scale: .8; }
   .game-table.seats-8 > .game-table-seat { --seat-name-width: 11cqw; }
-  .seat-name, .seat-name > .truncate { line-height: 1.1; }
   .game-table-seat [data-testid='you-pill'] { font-size: max(.72rem, 8px / var(--seat-zoom)); }
   .game-table-seat [data-testid='card-count-badge'] {
     width: 1.4em;
@@ -439,7 +441,7 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
 .game-table:has(.declare-seat) { --seat-y-scale: .82; }
 .declare-seat { position: relative; }
 /* The turn label hangs below the tile, where the assigned cards start. */
-.declare-seat[data-self]:has([data-active-turn]) .seat-assignment-cards { padding-top: calc(15px / var(--seat-zoom) - .1rem); }
+.declare-seat[data-self]:has([data-active-turn]) .seat-assignment-cards { padding-top: calc(15px / var(--seat-zoom)); }
 .declare-seat-face { position: relative; border-radius: .75rem; }
 .declare-seat[data-eligible] .declare-seat-face { outline: 2px solid #b298d3; }
 .declare-seat-target { position: absolute; inset: 0; z-index: 20; border-radius: inherit; cursor: pointer; }
@@ -584,7 +586,7 @@ button.declare-card:active, button.declare-chip:active { cursor: grabbing; }
     height: 100cqh;
     --seat-fit-width: 48rem;
   }
-  .game-table-seat [data-seat-index] { padding-block: .05rem .2rem; gap: .075rem; }
+  .game-table-seat [data-seat-index] { padding-block: 0 .3rem; gap: .075rem; }
   .game-table[data-story-seats] .speech-avatar,
   .game-table[data-story-seats].seats-8 .speech-avatar {
     width: min(3.4rem, 20cqh);
