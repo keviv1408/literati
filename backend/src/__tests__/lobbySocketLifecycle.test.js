@@ -417,18 +417,24 @@ describe('lobby socket lifecycle', () => {
 
   it('frees the seat of a player who says goodbye at once and still offers them the way back', async () => {
     const [host, member] = await _fillLobby(6);
+    // The proxy in front of the live server passes on a closed connection only seconds later.
     member.ws.send(JSON.stringify({ type: 'leave' }));
-    member.ws.close(1000);
     expect(await until(() => players(host).length === 5)).toBe(true);
     expect(reconnecting(host)).toEqual([]);
     expect((await join(friendToken)).status).toBe(200);
     expect(room.recentlyLeftLobby(MEMBER_ID, ROOM_CODE)).toBe(true);
+
+    const back = connect(MEMBER_TOKEN);
+    expect(await received(back, 'connected')).toBe(true);
+    member.ws.close(1000);
+    await once(member.ws, 'close');
+    expect(await until(() => players(host).length === 6)).toBe(true);
+    expect(room.getRoomPlayers(ROOM_CODE)).toHaveLength(6);
   });
 
   it('keeps the seat of a host who says goodbye for as long as the crown waits for them', async () => {
     const [host, member] = await _fillLobby(6);
     host.ws.send(JSON.stringify({ type: 'leave' }));
-    host.ws.close(1000);
     expect(await until(() => players(member).length === 5)).toBe(true);
     expect(reconnecting(member)).toEqual([expect.objectContaining({ userId: hostId, isHost: false })]);
     expect((await join(friendToken)).status).toBe(409);

@@ -1896,6 +1896,8 @@ function attachRoomSocketServer(httpServer) {
 
       if (message.type === 'leave') {
         left = true;
+        // The proxy in front of the live server reports the closed connection seconds later.
+        _onClose();
       } else if (message.type === 'kick_player') {
         handleKickPlayer(
           { ws, userId, displayName, isHost: liveIsHost, roomCode, clients },
