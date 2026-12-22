@@ -24,13 +24,34 @@ type Props = {
   onReply?: (success: boolean) => void;
 };
 
+type Clip = { ready: Promise<AudioBuffer>; buffer?: AudioBuffer };
+
+// About 20 two-second lines at 48 kHz: the last few turns replay at once, and older ones come back from the browser's cache.
+const CLIP_MEMORY_BYTES = 8 * 1024 * 1024;
+
+function _clipBytes({ buffer }: Clip) {
+  return buffer ? buffer.length * buffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT : 0;
+}
+
+// Clips are kept in the order they were last asked for, so the last one belongs to the current line.
+function _dropOldClips(clips: Map<string, Clip>, playing: ReadonlyMap<AudioBufferSourceNode, GainNode>) {
+  const inUse = new Set(Array.from(playing.keys(), node => node.buffer));
+  let bytes = [...clips.values()].reduce((total, clip) => total + _clipBytes(clip), 0);
+  for (const [url, clip] of [...clips].slice(0, -1)) {
+    if (bytes <= CLIP_MEMORY_BYTES) return;
+    if (!clip.buffer || inUse.has(clip.buffer)) continue;
+    clips.delete(url);
+    bytes -= _clipBytes(clip);
+  }
+}
+
 function _trace(event: string, details: object) {
   console.debug('[table-voice]', JSON.stringify({ at: new Date().toISOString(), event, ...details }));
 }
 
 export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch = false, roomCode, players, move, latestAskId, currentTurnId, declarationActive, getDisplayName, onReply }: Props) {
   const language = useLanguage();
-  const buffers = useRef(new Map<string, Promise<AudioBuffer>>());
+  const clips = useRef(new Map<string, Clip>());
   const sources = useRef(new Map<AudioBufferSourceNode, GainNode>());
   const playback = useRef<AbortController | null>(null);
   const clearCaptionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -54,15 +75,24 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
   const playReplyCue = useEffectEvent((success: boolean) => onReply?.(success));
 
   const load = useCallback((url: string, audio: AudioContext) => {
-    const cached = buffers.current.get(url);
-    if (cached) return cached;
-    const result = (async () => {
+    const cached = clips.current.get(url);
+    if (cached) {
+      clips.current.delete(url);
+      clips.current.set(url, cached);
+      return cached.ready;
+    }
+    const decoding = (async () => {
       const response = await fetch(url);
       if (!response.ok) throw new Error('Recording unavailable');
       return audio.decodeAudioData(await response.arrayBuffer());
-    })().catch(cause => { buffers.current.delete(url); throw cause; });
-    buffers.current.set(url, result);
-    return result;
+    })();
+    const clip: Clip = { ready: decoding };
+    clips.current.set(url, clip);
+    decoding.then(buffer => {
+      clip.buffer = buffer;
+      _dropOldClips(clips.current, sources.current);
+    }, () => { clips.current.delete(url); });
+    return decoding;
   }, []);
 
   useEffect(() => {

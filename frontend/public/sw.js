@@ -4,17 +4,16 @@
  * Strategy:
  * - Cache-first for static assets (JS, CSS, images, fonts)
  * - Network-first for API/WebSocket routes (pass-through)
- * - Offline fallback page for navigation requests
+ * - Offline page for every visit that cannot reach the network
  */
 
 // Bump this whenever we need clients to drop a stale UI bundle immediately.
-const CACHE_NAME = 'literati-v7';
+const CACHE_NAME = 'literati-v8';
 // Sounds, cards and creature art keep their URLs forever, so changed files need new names.
 const MEDIA_CACHE_NAME = 'literati-media-v1';
 
 // Assets to pre-cache on install
 const PRECACHE_URLS = [
-  '/',
   '/offline.html',
   '/manifest.json',
   '/manifest.ja.json',
@@ -97,15 +96,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for navigation (HTML pages) with offline fallback
+  // Stored HTML would come up without its scripts, and the game needs the network anyway.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request).catch(() =>
-        caches
-          .match(request)
-          .then((cached) => cached || caches.match('/offline.html'))
-      )
-    );
+    event.respondWith(fetch(request).catch(() => caches.match('/offline.html')));
     return;
   }
 
@@ -118,7 +111,7 @@ self.addEventListener('fetch', (event) => {
             if (_isComplete(res)) cache.put(request, res.clone());
             return res;
           })
-          .catch(() => cached || caches.match('/offline.html'));
+          .catch(() => cached || Response.error());
         return cached || fetchPromise;
       })
     )
