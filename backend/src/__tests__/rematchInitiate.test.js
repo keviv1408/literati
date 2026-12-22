@@ -1,7 +1,7 @@
 jest.useFakeTimers();
 
 const { _openRematchVote, handleRematchVote, handleRematchInitiate, startGame } = require('../game/gameSocketServer');
-const { _clearAll, setGame, getGame, registerConnection } = require('../game/gameStore');
+const { _clearAll, setGame, getGame, registerConnection, removeConnection } = require('../game/gameStore');
 const { clearRematch, getVoteSummary, REMATCH_VOTE_TIMEOUT_MS } = require('../game/rematchStore');
 const { _setSupabaseClient } = require('../db/supabase');
 
@@ -56,6 +56,53 @@ it('restores an approved ballot after the deadline and accepts no further votes'
   _openRematchVote(gs);
   await handleRematchVote(code, 'other', false, ws);
   expect(getVoteSummary(code)).toEqual(approved);
+});
+
+describe('an approved rematch without its host', () => {
+  const table = {};
+
+  beforeEach(() => {
+    gs.players[2] = { playerId: 'undecided', seatIndex: 2, isBot: false, isGuest: true };
+    clearRematch(code);
+    _openRematchVote(gs);
+    removeConnection(code, host);
+    for (const id of ['undecided', 'other']) {
+      table[id] = { readyState: 1, send: jest.fn() };
+      registerConnection(code, id, table[id]);
+    }
+  });
+
+  it('goes to a player who voted for it and is still at the table', async () => {
+    await handleRematchVote(code, 'other', true, table.other);
+    jest.advanceTimersByTime(9_999);
+    expect(getVoteSummary(code).hostPlayerId).toBe(host);
+    jest.advanceTimersByTime(1);
+    expect(gs.hostPlayerId).toBe('other');
+    for (const seat of Object.values(table)) {
+      expect(JSON.parse(seat.send.mock.lastCall[0]))
+        .toMatchObject({ type: 'rematch_vote_update', majorityReached: true, hostPlayerId: 'other' });
+    }
+  });
+
+  it('goes to anybody at the table when the players who voted for it have left too', async () => {
+    await handleRematchVote(code, 'other', true, table.other);
+    removeConnection(code, 'other');
+    jest.advanceTimersByTime(10_000);
+    expect(getVoteSummary(code).hostPlayerId).toBe('undecided');
+  });
+
+  it('stays with a host who is back in time', async () => {
+    await handleRematchVote(code, 'other', true, table.other);
+    jest.advanceTimersByTime(5_000);
+    registerConnection(code, host, ws);
+    jest.advanceTimersByTime(60_000);
+    expect(getVoteSummary(code).hostPlayerId).toBe(host);
+  });
+
+  it('stays with the host while the vote is open', () => {
+    jest.advanceTimersByTime(REMATCH_VOTE_TIMEOUT_MS - 1);
+    expect(getVoteSummary(code)).toMatchObject({ hostPlayerId: host, majorityReached: false });
+  });
 });
 
 describe('host connection while the rematch claim is in flight', () => {
@@ -113,6 +160,23 @@ describe('host connection while the rematch claim is in flight', () => {
     expect(getGame(code)).not.toBe(gs);
     expect(getGame(code).players).toContainEqual(expect.objectContaining({ playerId: host, isBot: false }));
     expect(returned.send.mock.calls.map(([json]) => JSON.parse(json).type)).toContain('game_init');
+  });
+
+  it('deals for the player who took over from an absent host and puts the room in their name', async () => {
+    removeConnection(code, host);
+    const friend = { readyState: 1, send: jest.fn() };
+    registerConnection(code, 'other', friend);
+    clearRematch(code);
+    delete gs.rematchWindow.approvedVotes;
+    _openRematchVote(gs);
+    await handleRematchVote(code, 'other', true, friend);
+    jest.advanceTimersByTime(10_000);
+    releaseClaim();
+    await handleRematchInitiate(code, 'other', 'round', friend);
+    expect(getGame(code)).not.toBe(gs);
+    expect(getGame(code).hostPlayerId).toBe('other');
+    expect(row).toMatchObject({ host_user_id: 'other', host_guest_id: null });
+    expect(getGame(code).players.filter(player => player.neverJoined).map(player => player.playerId)).toEqual([host]);
   });
 
   it('deals to the new socket when the host reconnects during the claim', async () => {

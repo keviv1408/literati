@@ -208,6 +208,14 @@ function getVoteSummary(roomCode) {
   };
 }
 
+/** Let another player start the approved rematch; returns the updated summary. */
+function setRematchHost(roomCode, playerId) {
+  const state = _rematchState.get(roomCode.toUpperCase());
+  if (!state) return null;
+  state.hostPlayerId = playerId;
+  return getVoteSummary(roomCode);
+}
+
 /**
  * Return the game configuration stored at vote-init time.
  * Used by to recreate the game with the same teams and seat order
@@ -270,6 +278,7 @@ module.exports = {
   initRematch,
   castVote,
   getVoteSummary,
+  setRematchHost,
   getRematchGameConfig,
   hasRematch,
   clearRematch,
