@@ -10,7 +10,7 @@ import NotFoundPage from '@/components/NotFoundPage';
 import CardFan from '@/components/CardFan';
 import ReportProblem from '@/components/ReportProblem';
 import BackToHomeButton from '@/components/BackToHomeButton';
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import React, { useEffect, useEffectEvent, useState, useCallback, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { getRoomByCode, getGameSummary, sendAsGuest, validateSession, ApiError } from '@/lib/api';
@@ -312,12 +312,19 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     guestCheck.current = check;
     return check;
   }, [guestName, guestKey]);
+  // A running game never depends on signing in.
+  const _checkOnResults = useEffectEvent(() => { if (gameState?.status === 'completed') void _checkGuest(); });
   useEffect(() => {
     if (wsStatus === 'reconnecting') {
       guestInDoubt.current = true;
       guestCheck.current = null;
-    } else if (wsStatus === 'connected') void _checkGuest();
-  }, [wsStatus, _checkGuest]);
+    } else if (wsStatus === 'connected') _checkOnResults();
+  }, [wsStatus]);
+  const isRematchWanted = (rematchVote?.yesCount ?? 0) > 0;
+  useEffect(() => {
+    // Someone who came back during the game and never votes keeps the seat in a rematch too.
+    if (isRematchWanted) void _checkGuest();
+  }, [isRematchWanted, _checkGuest]);
   /** Sends also when the check fails, because the server decides about the rematch and says so. */
   function _afterGuestCheck(send: () => void) {
     const check = _checkGuest();

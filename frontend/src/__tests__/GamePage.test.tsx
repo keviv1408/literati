@@ -2761,14 +2761,22 @@ describe('GamePage — rematch vote UI and room_dissolved', () => {
     expect(sentMessages).toContainEqual({ type: 'rematch_vote', vote: false });
   });
 
-  async function _reconnect() {
+  const _init = (status: string) => {
+    const init = makeCompletedGameInit();
+    return { ...init, gameState: { ...init.gameState, status } };
+  };
+
+  async function _reconnect(...frames: object[]) {
     jest.useFakeTimers();
     try {
       act(() => { lastMockWsInstance!.readyState = 3; lastMockWsInstance!.onclose?.({ code: 1006, reason: '' } as CloseEvent); });
       await _advanceTime(5_000);
     } finally { jest.useRealTimers(); }
     // The first frames can come so close together that the page draws only the last one.
-    act(() => { openWs(); sendWsMessage(makeCompletedGameInit()); sendWsMessage(makeVoteUpdate()); });
+    act(() => {
+      openWs();
+      for (const frame of frames.length ? frames : [makeCompletedGameInit(), makeVoteUpdate()]) sendWsMessage(frame);
+    });
   }
 
   const _later = () => {
@@ -2776,6 +2784,44 @@ describe('GamePage — rematch vote UI and room_dissolved', () => {
     let reject!: (error: Error) => void;
     return { promise: new Promise<void>((done, fail) => { resolve = done; reject = fail; }), resolve: () => resolve(), reject: () => reject(new Error('offline')) };
   };
+
+  it.each(['someone wants a rematch', 'they vote'])('leaves a guest alone who comes back to a running game, and checks them after it once %s', async when => {
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => { openWs(); sendWsMessage(_init('active')); });
+    await _reconnect(_init('active'));
+    await act(async () => {});
+    expect(screen.getByTestId('game-view')).toBeVisible();
+    expect(mockSendAsGuest).not.toHaveBeenCalled();
+    act(() => sendWsMessage(makeGameOver()));
+    act(() => sendWsMessage(makeVoteUpdate()));
+    expect(mockSendAsGuest).not.toHaveBeenCalled();
+    const check = _later();
+    mockSendAsGuest.mockReturnValueOnce(check.promise);
+    // Also a guest who never votes keeps the seat in a rematch.
+    if (when === 'someone wants a rematch') act(() => sendWsMessage(makeVoteUpdate({ yesCount: 1, votes: { p2: true } })));
+    else fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+    const vote = JSON.stringify({ type: 'rematch_vote', vote: true });
+    fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(lastMockWsInstance!.send).not.toHaveBeenCalledWith(vote);
+    await act(async () => check.resolve());
+    expect(lastMockWsInstance!.send.mock.calls.filter(([message]: [string]) => message === vote)).toHaveLength(1);
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks a guest at once who comes back to the results, but not one who comes back to the next game', async () => {
+    await setupCompletedGame();
+    mockSendAsGuest.mockRejectedValueOnce(new Error('offline'));
+    await _reconnect();
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+    await act(async () => {});
+    await _reconnect(_init('active'));
+    await act(async () => {});
+    expect(screen.getByTestId('game-view')).toBeVisible();
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+  });
 
   it('checks a guest again before a vote when the check after the reconnect failed', async () => {
     const vote = JSON.stringify({ type: 'rematch_vote', vote: true });
