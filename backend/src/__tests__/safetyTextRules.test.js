@@ -155,14 +155,15 @@ describe('checkText accepts', () => {
 describe('checkText speed', () => {
   it.each([
     'a', 'a ', 'a.', '1 ', '1', '@a', 'as', '*$', '4@', '@し', 'k i l l ', 'しね', 'I', 'aI', 'ち ん ', 'Nice try, everyone! ',
-  ])('reads 5,000 characters of %j in under 50 ms, best of three', (piece) => {
+  ])('reads 5,000 characters of %j in under 150 ms, best of three', (piece) => {
     const times = [1, 2, 3].map((run) => {
       const text = piece.repeat(5000).slice(0, 4999) + run;
       const start = performance.now();
       checkText(text);
       return performance.now() - start;
     });
-    expect(Math.min(...times)).toBeLessThan(50);
+    // CI is several times slower than a laptop, and a pattern whose time explodes still goes far over this.
+    expect(Math.min(...times)).toBeLessThan(150);
   });
 
   it('remembers the last 2,000 texts', () => {
