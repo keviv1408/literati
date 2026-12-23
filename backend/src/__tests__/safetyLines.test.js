@@ -391,6 +391,15 @@ describe('the notice for a removed line', () => {
     expect((await _editor()).slots).toEqual([]);
   });
 
+  it('cannot make Remove fail for a line that is deleted already', async () => {
+    db.removedFail = true;
+    const res = await _put('');
+    expect(res.status).toBe(200);
+    expect(res.body.slot).toMatchObject({ text: '', audioUrl: null });
+    expect(db.lines).toEqual([]);
+    expect(console.error.mock.calls).toEqual([['[taunts] Could not dismiss a notice:', 'down']]);
+  });
+
   it('gives way to a line saved in the same place, and does not come back after it', async () => {
     await _removeLine(LINE, CLIPS[0]);
     expect((await _put(GOOD_LINE)).status).toBe(200);

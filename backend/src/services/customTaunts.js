@@ -105,10 +105,13 @@ async function _rpc(supabase, name, params) {
 }
 
 /** Drops the notice for a line that was removed from this place. The text stays refused. */
-async function _dismissNotice({ userId, avatarId, outcome, slot }, supabase) {
+async function _dismissNotice({ userId, avatarId, outcome, slot }, deletedPath, supabase) {
   const { error } = await supabase.from('removed_lines').update({ avatar_id: null, outcome: null, slot: null })
     .eq('user_id', userId).eq('avatar_id', avatarId).eq('outcome', outcome).eq('slot', slot);
-  if (error) throw _error('Could not save your custom taunt. Please try again.');
+  if (!error) return;
+  // Without a deleted line, the notice may be all there was to remove.
+  if (!deletedPath) throw _error('Could not save your custom taunt. Please try again.');
+  console.error('[taunts] Could not dismiss a notice:', error.message);
 }
 
 async function _cleanupOldAudio(userId, supabase) {
@@ -172,7 +175,7 @@ async function saveTaunt(input, supabase) {
   if (begin?.status === 'quota') throw _error('You have used all 10 recordings this month.', 429, 'monthly_recording_limit');
   if (begin?.status === 'missing') throw _error('This taunt no longer exists.', 404);
   const slot = input.slot === -1 ? begin?.slot : input.slot;
-  if (begin?.status === 'cleared') await _dismissNotice(input, supabase);
+  if (begin?.status === 'cleared') await _dismissNotice(input, begin.previous_path, supabase);
   if (begin?.status === 'unchanged' || begin?.status === 'cleared') {
     await _cleanupOldAudio(userId, supabase);
     return { ..._slotFor(userId, { outcome, slot, text, avatarId, audioPath: begin.previous_path }, supabase), ..._mutationAllowance(begin) };

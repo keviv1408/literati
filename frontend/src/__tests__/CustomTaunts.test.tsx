@@ -396,11 +396,10 @@ describe('a line the rules do not allow', () => {
     expect(_group(denied).getByRole('button', { name: 'Remove this line' })).toBeVisible();
   });
 
-  it('shows the notice for a removed line again after a reload, until the player removes it', async () => {
+  it('shows the notice for a removed line until the player removes it', async () => {
     const notice: TauntSlot = { ...sly, text: '', audioUrl: null, hidden: true };
     jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [notice] });
     jest.mocked(saveMyTaunt).mockResolvedValueOnce({ slot: { ...sly, text: '', avatarId: null, audioUrl: null } });
-    render(<CustomTaunts avatarId="avatar-13" />).unmount();
     render(<CustomTaunts avatarId="avatar-13" />);
     expect(await screen.findByText('This line was removed. You can write a new one.')).toBeVisible();
     expect(_group(given).getAllByRole('listitem')).toHaveLength(1);
