@@ -200,6 +200,22 @@ describe('redactUrls', () => {
   const event = (over: Partial<CaptureResult>) =>
     ({ uuid: 'u', event: '$pageview', properties: {}, ...over }) as CaptureResult;
 
+  it.each(['/safety', '/safety.html', '/safety/', '/moderation', '/moderation/reports'])('sends nothing from %s', path => {
+    window.history.replaceState({}, '', path);
+    try {
+      expect(redactUrls(event({ properties: { $current_url: `https://x.test${path}` } }))).toBeNull();
+      expect(redactUrls(event({ event: '$exception' }))).toBeNull();
+    } finally { window.history.replaceState({}, '', '/'); }
+    // The page can change before a queued event is sent.
+    expect(redactUrls(event({ properties: { $current_url: `https://x.test${path}?a=1` } }))).toBeNull();
+    expect(redactUrls(event({ properties: { $pathname: path } }))).toBeNull();
+  });
+
+  it('still counts other pages, also right after the safety page', () => {
+    expect(redactUrls(event({ properties: { $current_url: 'https://x.test/tutorial', $referrer: 'https://x.test/safety' } }))?.properties)
+      .toEqual({ $current_url: 'https://x.test/tutorial', $referrer: 'https://x.test/:path' });
+  });
+
   it('strips the query string and hash from URL properties', () => {
     const out = redactUrls(event({
       properties: {

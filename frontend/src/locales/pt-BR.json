@@ -1511,6 +1511,47 @@
       "until": "Você poderá entrar de novo em {{date}}.",
       "contact": "Se tiver alguma dúvida, escreva para <mail>{{email}}</mail>."
     },
-    "close": "Fechar"
+    "close": "Fechar",
+    "block": {
+      "action": "Bloquear",
+      "player": "Bloquear {{name}}",
+      "title": "Bloquear {{name}}?",
+      "help": "Você não verá o nome nem as falas personalizadas dessa pessoa. Vocês não vão se ouvir no chat de voz. Ela não será avisada.",
+      "failed": "Não foi possível bloquear {{name}}. Tente novamente.",
+      "tag": "Bloqueado",
+      "undo": "Desbloquear",
+      "undoPlayer": "Desbloquear {{name}}",
+      "undoFailed": "Não foi possível desbloquear essa pessoa. Tente novamente."
+    },
+    "mute": {
+      "action": "Silenciar",
+      "player": "Silenciar {{name}}",
+      "undo": "Voltar a ouvir",
+      "undoPlayer": "Voltar a ouvir {{name}}"
+    },
+    "report": {
+      "action": "Denunciar",
+      "player": "Denunciar {{name}}",
+      "name": "Denunciar este nome",
+      "line": "Denunciar esta fala",
+      "lineFrom": "Denunciar esta fala de {{name}}"
+    },
+    "players": {
+      "title": "Jogadores",
+      "none": "Não há mais ninguém aqui.",
+      "left": "Saiu",
+      "more": "Opções para {{name}}"
+    },
+    "page": {
+      "title": "Segurança",
+      "recent": "Pessoas recentes",
+      "recentHelp": "Pessoas que estiveram na mesma sala que você nos últimos 30 dias.",
+      "noRecent": "Ninguém ainda.",
+      "blocked": "Pessoas bloqueadas",
+      "noBlocked": "Você não bloqueou ninguém.",
+      "failed": "Não foi possível carregar esta lista.",
+      "retry": "Tentar novamente",
+      "rules": "Regras da comunidade"
+    }
   }
 }

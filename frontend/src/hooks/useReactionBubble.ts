@@ -4,6 +4,7 @@ import { t, type Language } from '@/lib/i18n';
 
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
+import { useSafety } from '@/contexts/SafetyContext';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
 import { cardLabel, DEFAULT_BOT_DELAY_MS, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
 import { hasLegendaryVoice, hasTableVoice, legendaryCaption } from '@/lib/tableVoice';
@@ -106,7 +107,9 @@ export function useReactionBubble(
   const move = reactionAsk ?? lastDeclareResult;
   const language = useLanguage();
   const readReplyDuration = useEffectEvent(() => getReplyReadMs(botDelayMs));
-  const [shown, setShown] = useState<{ move: typeof move; seat: HTMLElement } | null>(null);
+  const { blocked } = useSafety();
+  const [shown, setShown] = useState<{ move: typeof move; seat: HTMLElement; wasBlocked: boolean } | null>(null);
+  const isBlocked = useEffectEvent((playerId: string) => blocked.has(playerId));
 
   useEffect(() => {
     if (!move) return;
@@ -116,7 +119,7 @@ export function useReactionBubble(
     const duration = isAsk ? readReplyDuration() : DECLARATION_BUBBLE_MS;
     const showTimer = setTimeout(() => {
       const seat = getPlayerSeatElement(playerId);
-      if (seat) setShown({ move, seat });
+      if (seat) setShown({ move, seat, wasBlocked: isBlocked(playerId) });
     }, 0);
     const hideTimer = setTimeout(() => setShown(null), duration);
     return () => {
@@ -131,10 +134,19 @@ export function useReactionBubble(
     return { seat, variant: 'declared', text: t(_pickLine(DECLARED_LINES, `${move.declarerId}|${move.halfSuitId}`)) };
   }
   const { line, replyClip, replyAudioUrl } = _askReply(move, players, language);
+  const blockedNow = blocked.has(move.targetId);
+  if (shown.wasBlocked !== blockedNow || (replyAudioUrl && blockedNow)) {
+    // A block changes the lines to pick from, so the rest of this move would get another one.
+    setShown(null);
+    return null;
+  }
   const replyCard = (move.batchCardIds?.length ?? 0) >= 2 ? move.cardId : undefined;
   const text = !replyCard ? line :
     t(move.success ? 'asks.reactions.batchYes' : 'asks.reactions.batchNo', { card: cardLabel(move.cardId), line });
   const clearGrab = move.success && !replyCard && players.some(player =>
     player.playerId === move.askerId && player.avatarId === 'avatar-16');
-  return { seat, clearGrab, variant: move.success ? 'given' : 'denied', text, replyCard, replyClip, replyAudioUrl };
+  return {
+    seat, clearGrab, variant: move.success ? 'given' : 'denied', text, replyCard, replyClip, replyAudioUrl,
+    ...(replyAudioUrl && { replySpeakerId: move.targetId, replyLine: line }),
+  };
 }

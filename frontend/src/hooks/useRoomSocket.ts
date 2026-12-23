@@ -49,7 +49,8 @@
 
 import { BOT_DIFFICULTIES, type BotDifficulty } from '@/types/game';
 import { t } from '@/lib/i18n';
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useCallback } from 'react';
+import { useSafety } from '@/contexts/SafetyContext';
 import { addKickedRoom } from '@/lib/kickedRooms';
 import { loadGuestSession } from '@/lib/guestSession';
 import { getCachedToken } from '@/lib/backendSession';
@@ -282,6 +283,8 @@ export function useRoomSocket({
   const [checkingAccount, setCheckingAccount] = useState(false);
 
   // Stable ref to the live socket so emit/kickPlayer don't need re-creation.
+  const { syncBlocked } = useSafety();
+  const _handleBlocked = useEffectEvent((playerIds: unknown) => { if (Array.isArray(playerIds)) syncBlocked(playerIds); });
   const socketRef = useRef<ReconnectingSocket | null>(null);
   const tokenRef = useRef(bearerToken);
   const hasToken = Boolean(bearerToken);
@@ -371,6 +374,7 @@ export function useRoomSocket({
           break;
         }
         case 'connected': {
+          _handleBlocked(msg.blockedPlayerIds);
           setRematchBotDifficulty(BOT_DIFFICULTIES.find(mode => mode === msg.botDifficulty));
           setMemoryHintsEnabled(msg.memoryHintsEnabled !== false);
           setHintsSaving(false);

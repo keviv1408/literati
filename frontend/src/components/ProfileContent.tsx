@@ -7,6 +7,10 @@ import { playerError } from '@/lib/playerError';
 import CardFan from '@/components/CardFan';
 import { useEffect, useState } from 'react';
 import Avatar from '@/components/Avatar';
+import { BlockedTag } from '@/components/safety/SafetyActions';
+import { useAccount } from '@/contexts/AccountContext';
+import { useSafety } from '@/contexts/SafetyContext';
+import { loadGuestSession } from '@/lib/guestSession';
 import { getMyStats } from '@/lib/supabase/myStats';
 import {
   ApiError,
@@ -51,6 +55,30 @@ export function LoadingState() {
     >
       <CardFan />
       <p className="text-sm font-medium">{t('profile.loading')}</p>
+    </div>
+  );
+}
+
+/**
+ * `username` is the name in the address, which is the one the server can look up. `name` is only what this visitor sees.
+ * The page knows no player ID, so it learns of a block from its own button.
+ */
+function ProfileSafety({ username, name }: { username: string; name: string }) {
+  const { block, openReport } = useSafety();
+  const { session, displayName, loading } = useAccount();
+  const [blocked, setBlocked] = useState(false);
+  if (loading || (!session && !loadGuestSession()) || displayName?.toLowerCase() === username.toLowerCase()) return null;
+  const target = { username, name };
+  const button = 'min-h-11 rounded-lg border border-slate-600 px-4 text-sm font-semibold text-slate-100 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-300';
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {blocked ? <BlockedTag /> : (
+        <button type="button" className={button} aria-label={t('safety.block.player', { name })}
+          onClick={async () => { if (await block(target)) setBlocked(true); }}>
+          {t('safety.block.action')}
+        </button>
+      )}
+      <button type="button" className={button} onClick={() => openReport(target)}>{t('safety.report.name')}</button>
     </div>
   );
 }
@@ -168,6 +196,7 @@ export function ProfileContent({ username, userId }: { username?: string; userId
           />
         ))}
       </dl>
+      {username && <ProfileSafety username={username} name={profile.displayName} />}
     </>
   );
 }

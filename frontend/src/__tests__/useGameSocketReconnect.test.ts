@@ -487,6 +487,16 @@ describe('useGameSocket reconnect', () => {
     expect(result.current.eligibleNextTurnPlayerIds).toEqual([]);
   });
 
+  it('ends every wait for a player when the game ends', () => {
+    const { result } = _renderPlayer();
+    const ws = _latestWs();
+    _confirm(ws);
+    _message(ws, { type: 'player_disconnected', playerId: 'p2', expiresAt: 1, reconnectWindowMs: 60000 });
+    expect(result.current.reconnectWindows).toHaveProperty('p2');
+    _message(ws, { type: 'game_over', winner: 1, tiebreakerWinner: null, scores: { team1: 5, team2: 3 } });
+    expect(result.current.reconnectWindows).toEqual({});
+  });
+
   it('drops the declaration clock when a new turn clock starts', () => {
     const { result } = _renderPlayer();
     const ws = _latestWs();

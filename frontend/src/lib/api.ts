@@ -13,7 +13,7 @@
  * for local development; set to the Railway/Fly.io URL in production).
  */
 
-import { captureApiError, type ApiErrorSink } from './apiErrorReport';
+import { captureApiError, ignoreRetryFailure, type ApiErrorSink } from './apiErrorReport';
 import { getCachedToken, saveToken, clearToken } from './backendSession';
 import { rememberCreatedRoomSession } from './createdRoomSession';
 import { reportGuestNameRefusal } from './guestSession';
@@ -208,9 +208,11 @@ export function getGuestBearerToken(
 }
 
 // The registration is shared, so a caller's signal ends only that caller's wait.
-async function _waitForGuestToken(displayName: string, recoveryKey?: string | null, signal?: AbortSignal): Promise<string> {
+async function _waitForGuestToken(
+  displayName: string, recoveryKey?: string | null, signal?: AbortSignal, report?: ApiErrorSink,
+): Promise<string> {
   signal?.throwIfAborted();
-  const token = getGuestBearerToken(displayName, recoveryKey);
+  const token = getGuestBearerToken(displayName, recoveryKey, report);
   if (!signal) return token;
   return new Promise((resolve, reject) => {
     signal.addEventListener('abort', () => {
@@ -233,15 +235,24 @@ async function _withGuestRetry<T>(
   guest: { displayName: string; recoveryKey?: string | null },
   send: (token: string) => Promise<T>,
   signal?: AbortSignal,
+  report?: ApiErrorSink,
 ): Promise<T> {
   try {
     return await send(token);
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) throw err;
     clearToken();
-    const retryToken = await _waitForGuestToken(guest.displayName, guest.recoveryKey, signal);
+    const retryToken = await _waitForGuestToken(guest.displayName, guest.recoveryKey, signal, report);
     return send(retryToken);
   }
+}
+
+/** Sends a guest's request with nothing in the analytics, and registers again when the server forgot the guest. */
+export async function sendAsGuest<T>(
+  guest: { displayName: string; recoveryKey: string }, send: (token: string) => Promise<T>,
+): Promise<T> {
+  const token = await getGuestBearerToken(guest.displayName, guest.recoveryKey, ignoreRetryFailure);
+  return _withGuestRetry(token, guest, send, undefined, ignoreRetryFailure);
 }
 
 // ── Registered-user auth ──────────────────────────────────────────────────────

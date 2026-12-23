@@ -1426,6 +1426,47 @@
       "until": "You can join again on {{date}}.",
       "contact": "If you have a question, write to <mail>{{email}}</mail>."
     },
-    "close": "Close"
+    "close": "Close",
+    "block": {
+      "action": "Block",
+      "player": "Block {{name}}",
+      "title": "Block {{name}}?",
+      "help": "You won't see their name or custom lines. You won't hear each other in voice. They won't be told.",
+      "failed": "Couldn't block {{name}}. Try again.",
+      "tag": "Blocked",
+      "undo": "Unblock",
+      "undoPlayer": "Unblock {{name}}",
+      "undoFailed": "Couldn't unblock this player. Try again."
+    },
+    "mute": {
+      "action": "Mute",
+      "player": "Mute {{name}}",
+      "undo": "Unmute",
+      "undoPlayer": "Unmute {{name}}"
+    },
+    "report": {
+      "action": "Report",
+      "player": "Report {{name}}",
+      "name": "Report this name",
+      "line": "Report this line",
+      "lineFrom": "Report this line from {{name}}"
+    },
+    "players": {
+      "title": "Players",
+      "none": "Nobody else is here.",
+      "left": "Left",
+      "more": "More about {{name}}"
+    },
+    "page": {
+      "title": "Safety",
+      "recent": "Recent people",
+      "recentHelp": "People you shared a room with in the last 30 days.",
+      "noRecent": "Nobody yet.",
+      "blocked": "Blocked people",
+      "noBlocked": "You haven't blocked anyone.",
+      "failed": "Couldn't load this list.",
+      "retry": "Try again",
+      "rules": "Community rules"
+    }
   }
 }

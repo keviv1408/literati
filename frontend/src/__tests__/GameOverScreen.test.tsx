@@ -633,6 +633,15 @@ describe('GameOverScreen', () => {
     expect(stats).toHaveLength(0);
   });
 
+  it('shows the names from the table, not the ones in the summary', () => {
+    const players = SIX_PLAYERS.map(player => player.playerId === 'p2' ? { ...player, displayName: 'Quiet Otter 41' } : player);
+    const { container } = render(<GameOverScreen {...makeProps({ players, playerSummaries: ASK_SUMMARIES, mvpPlayerId: 'p2' })} />);
+    const typed = ASK_SUMMARIES.find(summary => summary.playerId === 'p2')!.displayName!;
+    expect(container).toHaveTextContent('Quiet Otter 41');
+    expect(container).not.toHaveTextContent(typed);
+    expect(container.innerHTML).not.toContain(typed);
+  });
+
   it('renders ask stats table when playerSummaries are provided', () => {
     render(
       <GameOverScreen

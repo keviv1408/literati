@@ -1,16 +1,21 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BlockDialog, UnblockFailedDialog } from '@/components/safety/BlockDialog';
 import SafetyDialog, { type SafetyStep } from '@/components/safety/SafetyDialog';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
 import { useHydrated } from '@/hooks/useHydrated';
+import { sendAsGuest } from '@/lib/api';
 import { clearToken } from '@/lib/backendSession';
-import { loadGuestKey, needsGuestName } from '@/lib/guestSession';
+import { loadGuestKey, loadGuestSession, needsGuestName } from '@/lib/guestSession';
 import {
   isNameRefusal, isRefusedOnDevice, loadSafetyAnswer, RULES_VERSION, safetyCode, saveSafetyAnswer, type AgeGroup,
 } from '@/lib/safetyAnswer';
-import { getSafetyState, mergeGuestSafety, saveAccountAnswer, type SafetyNeed, type SafetyState } from '@/lib/safetyApi';
+import {
+  blockPlayer, getSafetyPeople, getSafetyState, mergeGuestSafety, saveAccountAnswer, unblockPlayer,
+  type SafetyNeed, type SafetyPeopleLists, type SafetyState, type SafetyTarget,
+} from '@/lib/safetyApi';
 import type { GuestSession } from '@/types/user';
 
 const ANSWER_NEEDED_CODE = 4015;
@@ -20,6 +25,24 @@ const _RETRY_MS = 3_000;
 const _LIMITED_RETRY_MS = 30_000;
 const _SLOW_CHECK_MS = 2_000;
 const _GIVEN_UP = Symbol('given up');
+const _MUTED_KEY = 'literati_muted_players';
+const _NOBODY: ReadonlySet<string> = new Set();
+
+/** A custom line this player saw or heard. `lineId` is the clip's ID. */
+export interface HeardLine {
+  lineId: string;
+  text: string;
+  roomCode?: string;
+}
+
+interface Blocks {
+  viewer: string | null;
+  saved: ReadonlySet<string>;
+  /** Changes on their way to the server. They count over a list it sends meanwhile. */
+  sending: ReadonlyMap<string, { blocked: boolean }>;
+}
+
+type BlockPrompt = { kind: 'block'; target: SafetyTarget; failed?: boolean; done: (blocked: boolean) => void } | { kind: 'unblockFailed' };
 
 export interface SafetyValue {
   /** What the player still has to do before a room. */
@@ -46,6 +69,21 @@ export interface SafetyValue {
   showSuspension: (token: string | null) => Promise<void>;
   /** Runs a room request and handles every safety refusal. Null means it did not go through and the player knows why. */
   guard: <T>(send: () => Promise<T>) => Promise<T | null>;
+  blocked: ReadonlySet<string>;
+  /** People this device does not play in voice. A block or an unblock never changes it. */
+  muted: ReadonlySet<string>;
+  /** Takes over the server's list of blocked players. */
+  syncBlocked: (playerIds: readonly string[]) => void;
+  /** Asks first. Resolves to true once the block is saved. */
+  block: (target: SafetyTarget) => Promise<boolean>;
+  /** Resolves to true once it is saved. */
+  unblock: (playerId: string) => Promise<boolean>;
+  toggleMute: (playerId: string) => void;
+  heardLine: (playerId: string, line: HeardLine) => void;
+  lastLineOf: (playerId: string) => HeardLine | null;
+  openReport: (target: SafetyTarget) => void;
+  /** Recent and blocked people. Null for a visitor who has never played. */
+  loadPeople: () => Promise<SafetyPeopleLists | null>;
 }
 
 /** What `useSafety()` gives without a provider: an adult with nothing left to do. */
@@ -61,9 +99,30 @@ export const NO_SAFETY_STEPS: SafetyValue = {
   answerAgain: async () => false,
   showSuspension: async () => {},
   guard: send => send(),
+  blocked: _NOBODY,
+  muted: _NOBODY,
+  syncBlocked: () => {},
+  block: async () => false,
+  unblock: async () => false,
+  toggleMute: () => {},
+  heardLine: () => {},
+  lastLineOf: () => null,
+  openReport: () => {},
+  loadPeople: async () => null,
 };
 
 const SafetyContext = createContext(NO_SAFETY_STEPS);
+
+function _loadMuted(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(_MUTED_KEY) ?? '[]');
+    return new Set(Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : []);
+  } catch {
+    // A list that cannot be read must not take the voice chat down.
+    return new Set();
+  }
+}
 
 function _guestNeeds(guest: GuestSession | null): SafetyNeed {
   if (isRefusedOnDevice()) return 'refused';
@@ -114,8 +173,23 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   const checks = useRef(new Set<AbortController>());
   const asking = useRef<Promise<boolean> | null>(null);
   const waiting = useRef<((ready: boolean) => void)[]>([]);
+  const shownStep = useRef<SafetyStep | null>(null);
   // The answer lives in localStorage, so saving it has to cause a render.
   const [, setAnswers] = useState(0);
+  const viewer = userId ?? guestSession?.sessionId ?? null;
+  const [blocks, setBlocks] = useState<Blocks>({ viewer, saved: _NOBODY, sending: new Map() });
+  const [lines, setLines] = useState<ReadonlyMap<string, HeardLine>>(new Map());
+  const [muted, setMuted] = useState<ReadonlySet<string>>(_loadMuted);
+  const [prompts, setPrompts] = useState<BlockPrompt[]>([]);
+  const answered = useRef(new WeakSet<BlockPrompt>());
+  const lastRequest = useRef<Promise<unknown>>(Promise.resolve());
+  const [, setReportTarget] = useState<SafetyTarget | null>(null);
+  if (blocks.viewer !== viewer) {
+    setBlocks({ viewer, saved: _NOBODY, sending: new Map() });
+    setLines(new Map());
+  }
+
+  useLayoutEffect(() => { shownStep.current = step; }, [step]);
 
   useLayoutEffect(() => {
     signedIn.current = userId && token ? { id: userId, token } : null;
@@ -288,12 +362,111 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     try {
       await answer(group);
     } catch (error) {
-      // The "checking" message took the form's place, so the form comes back with the failure.
-      setStep(current => current ?? { kind: 'rules', failed: true });
-      _settle(false);
+      if (shownStep.current?.kind !== 'rules') {
+        // The "checking" message took the form's place, so the form comes back with the failure.
+        setStep(current => current ?? { kind: 'rules', failed: true });
+        _settle(false);
+      }
       throw error;
     }
   }
+
+  const _sendAsViewer = useCallback(<T,>(send: (bearer: string) => Promise<T>): Promise<T> => {
+    if (signedIn.current) return send(signedIn.current.token);
+    const guest = loadGuestSession();
+    if (!guest) return Promise.reject(new Error('Nobody to send this for'));
+    return sendAsGuest({ displayName: guest.displayName, recoveryKey: guest.sessionId }, send);
+  }, []);
+
+  /** One after the other, so a fast unblock cannot overtake its block, nor a list the change after it. */
+  const _sendInOrder = useCallback(<T,>(send: (bearer: string) => Promise<T>): Promise<T> => {
+    const request = lastRequest.current.then(() => _sendAsViewer(send));
+    lastRequest.current = request.catch(() => {});
+    return request;
+  }, [_sendAsViewer]);
+
+  /** Shows the change at once and takes it back when the request fails. */
+  const _change = useCallback(async (playerId: string | undefined, isBlocked: boolean, send: (bearer: string) => Promise<unknown>) => {
+    const change = { blocked: isBlocked };
+    const _update = (saved: boolean) => setBlocks(current => {
+      // Another player may have signed in meanwhile, which empties the list.
+      if (!playerId || !current.sending.has(playerId)) return current;
+      const next = { ...current, saved: new Set(current.saved), sending: new Map(current.sending) };
+      if (next.sending.get(playerId) === change) next.sending.delete(playerId);
+      if (saved && isBlocked) next.saved.add(playerId);
+      else if (saved) next.saved.delete(playerId);
+      return next;
+    });
+    if (playerId) setBlocks(current => ({ ...current, sending: new Map(current.sending).set(playerId, change) }));
+    try {
+      await _sendInOrder(send);
+      _update(true);
+      return true;
+    } catch {
+      _update(false);
+      return false;
+    }
+  }, [_sendInOrder]);
+
+  const syncBlocked = useCallback((playerIds: readonly string[]) => {
+    setBlocks(current => current.saved.size === playerIds.length && playerIds.every(id => current.saved.has(id))
+      ? current : { ...current, saved: new Set(playerIds) });
+  }, []);
+
+  const block = useCallback((target: SafetyTarget) => new Promise<boolean>(done => {
+    setPrompts(current => [...current, { kind: 'block', target, done }]);
+  }), []);
+
+  function _closePrompt(prompt: BlockPrompt): boolean {
+    // Two fast presses can both arrive before the dialog is gone.
+    if (answered.current.has(prompt)) return false;
+    answered.current.add(prompt);
+    setPrompts(current => current.filter(open => open !== prompt));
+    return true;
+  }
+
+  async function _confirmBlock(prompt: Extract<BlockPrompt, { kind: 'block' }>) {
+    if (!_closePrompt(prompt)) return;
+    const saved = await _change(prompt.target.playerId, true, bearer => blockPlayer(bearer, prompt.target));
+    if (saved) prompt.done(true);
+    else setPrompts(current => [...current, { ...prompt, failed: true }]);
+  }
+
+  const unblock = useCallback(async (playerId: string) => {
+    const saved = await _change(playerId, false, bearer => unblockPlayer(bearer, playerId));
+    if (!saved) setPrompts(current => [...current, { kind: 'unblockFailed' }]);
+    return saved;
+  }, [_change]);
+
+  const toggleMute = useCallback((playerId: string) => {
+    const next = _loadMuted();
+    if (!next.delete(playerId)) next.add(playerId);
+    setMuted(next);
+    window.localStorage.setItem(_MUTED_KEY, JSON.stringify([...next]));
+  }, []);
+
+  const heardLine = useCallback((playerId: string, line: HeardLine) => {
+    setLines(current => new Map(current).set(playerId, line));
+  }, []);
+  const lastLineOf = useCallback((playerId: string) => lines.get(playerId) ?? null, [lines]);
+  const openReport = useCallback((target: SafetyTarget) => setReportTarget(target), []);
+
+  const loadPeople = useCallback(async () => {
+    if (!signedIn.current && !loadGuestSession()) return null;
+    const people = await _sendInOrder(getSafetyPeople);
+    syncBlocked(people.blocked.map(person => person.playerId));
+    return people;
+  }, [_sendInOrder, syncBlocked]);
+
+  const blocked = useMemo(() => {
+    if (blocks.sending.size === 0) return blocks.saved;
+    const ids = new Set(blocks.saved);
+    for (const [id, change] of blocks.sending) {
+      if (change.blocked) ids.add(id);
+      else ids.delete(id);
+    }
+    return ids;
+  }, [blocks]);
 
   const mine = userId && known?.id === userId ? known : null;
   const loading = !!userId && !mine;
@@ -309,14 +482,23 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   }
   const ready = (!needs || needs === 'name') && (!userId || (!!mine?.state && _suspendedUntil(mine.state) === undefined));
   const value = useMemo(
-    () => ({ needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard }),
-    [needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard],
+    () => ({
+      needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard,
+      blocked, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople,
+    }),
+    [needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard,
+      blocked, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople],
   );
+  const prompt = prompts[0];
 
   return (
     <SafetyContext.Provider value={value}>
       {children}
       {step && <SafetyDialog key={step.kind} step={step} onAnswer={_answerInDialog} onClose={_close} />}
+      {prompt?.kind === 'block' && <BlockDialog key={`${prompt.target.playerId ?? prompt.target.username}-${!!prompt.failed}`}
+        name={prompt.target.name} failed={prompt.failed} onBlock={() => _confirmBlock(prompt)}
+        onClose={() => { if (_closePrompt(prompt)) prompt.done(false); }} />}
+      {prompt?.kind === 'unblockFailed' && <UnblockFailedDialog onClose={() => _closePrompt(prompt)} />}
     </SafetyContext.Provider>
   );
 }

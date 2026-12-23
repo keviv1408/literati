@@ -7,6 +7,7 @@ const _SOCKET_DROPPED_KEY = 'literati:socket-dropped';
 const _PAGE_FIELD = /(?:^|[$_])(?:url|pathname|referrer)$/i;
 const _PRIVATE_PATH = /\/(room|game|profile)(?:\/|$)/i;
 const _PUBLIC_PATH = /^\/(?:tutorial(?:\.html)?|settings(?:\.html)?|stats(?:\.html)?|privacy\.html|terms\.html|auth\/callback|avatar-preview)?\/?$/;
+const _UNTRACKED_PATH = /^\/(?:safety|moderation)(?:\.html)?(?:[/?#]|$)/i;
 const _URL_KEY = /url|href|referrer|filename/i;
 const _URL_IN_TEXT = /([a-z][a-z0-9+.-]{0,31}:\/\/[^\s?#'"`<>]*)[?#][^\s'"`<>]*/gi;
 
@@ -162,8 +163,14 @@ export function trackSocketRecovered(secondsDown: number, detectedBy: DropCause)
   }
 }
 
+function _isUntracked(event: CaptureResult): boolean {
+  const { $current_url: url, $pathname: path } = event.properties;
+  return [window.location.pathname, path, url].some(place =>
+    typeof place === 'string' && _UNTRACKED_PATH.test(place.replace(/^https?:\/\/[^/?#]*/i, '')));
+}
+
 export function redactUrls(event: CaptureResult | null): CaptureResult | null {
-  if (!event) return event;
+  if (!event || _isUntracked(event)) return null;
   return {
     ...event,
     properties: _stripUrls(event.properties),

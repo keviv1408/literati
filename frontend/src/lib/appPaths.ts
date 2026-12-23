@@ -17,3 +17,7 @@ export function tutorialPath(): string {
 export function settingsPath(): string {
   return isAndroidBuild() ? '/settings.html' : '/settings';
 }
+
+export function safetyPath(): string {
+  return isAndroidBuild() ? '/safety.html' : '/safety';
+}

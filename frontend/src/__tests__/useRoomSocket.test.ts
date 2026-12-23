@@ -34,6 +34,7 @@ import {
   useRoomSocket as useRoomSocketImpl,
   type UseRoomSocketOptions,
 } from '@/hooks/useRoomSocket';
+import * as Safety from '@/contexts/SafetyContext';
 import * as kickedRoomsModule from '@/lib/kickedRooms';
 
 function useRoomSocket(options: UseRoomSocketOptions) {
@@ -115,6 +116,18 @@ function sendMessage(instance: MockWsInstance, data: unknown) {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('useRoomSocket', () => {
+  it('passes the blocked players of each connection on', () => {
+    const syncBlocked = jest.fn();
+    const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, syncBlocked });
+    renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'sess-1' }));
+    openSocket(wsInstances[0]);
+    sendMessage(wsInstances[0], { type: 'connected', playerId: 'me', blockedPlayerIds: ['kim'] });
+    // An older server sends no list, which says nothing about blocks.
+    sendMessage(wsInstances[0], { type: 'connected', playerId: 'me' });
+    expect(syncBlocked.mock.calls).toEqual([[['kim']]]);
+    safety.mockRestore();
+  });
+
   describe('idle / guard conditions', () => {
     it('stays idle and does not open a socket when roomCode is null', () => {
       const { result } = renderHook(() =>

@@ -885,6 +885,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
             playerCount={room.player_count}
             seats={seats}
             isHost={amIHostLive}
+            roomCode={room.code}
             readOnly={!myWsPlayer || wsStatus !== 'connected' || isStarting || lobbyStarting}
             onReassign={handleReassign}
           />

@@ -4,6 +4,8 @@ import type { PublicGameState } from '@/types/game';
 
 jest.mock('@/contexts/VoiceContext', () => ({ useVoice: () => ({ canJoin: false }) }));
 
+const onOpenPlayers = jest.fn();
+
 function _renderHeader(ours: string[], theirs: string[], myTeamId: 1 | 2 = 1) {
   const _suits = (ids: string[], teamId: 1 | 2) => ids.map(halfSuitId => ({ halfSuitId, teamId, declaredBy: 'p' }));
   const gameState = {
@@ -12,7 +14,7 @@ function _renderHeader(ours: string[], theirs: string[], myTeamId: 1 | 2 = 1) {
     tiebreakerWinner: ours.includes('high_d') ? 1 : theirs.includes('high_d') ? 2 : null,
   } as unknown as PublicGameState;
   render(<GameHeader gameState={gameState} myTeamId={myTeamId} wsStatus="connected" onGoHome={jest.fn()} onBotSpeed={jest.fn()}
-    onAbandon={jest.fn()} abandonPending={false} error={null} guestVoiceSeat={false} voiceToken={null} />);
+    onAbandon={jest.fn()} abandonPending={false} error={null} guestVoiceSeat={false} voiceToken={null} onOpenPlayers={onOpenPlayers} />);
 }
 
 const four = ['low_h', 'low_d', 'low_c', 'low_s'];
@@ -63,5 +65,14 @@ it('opens the rules from the game menu and gives the focus back on the way out',
   fireEvent.click(within(rules).getByRole('button', { name: 'Understood!' }));
   fireEvent.click(within(rules).getByRole('button', { name: 'Keep playing' }));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByTestId('game-menu-toggle')).toHaveFocus();
+});
+
+it('opens the Players list from the game menu, closed again behind it', () => {
+  _renderHeader([], []);
+  fireEvent.click(screen.getByTestId('game-menu-toggle'));
+  fireEvent.click(screen.getByRole('button', { name: 'Players' }));
+  expect(onOpenPlayers).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('group', { name: 'Game controls' })).not.toBeInTheDocument();
   expect(screen.getByTestId('game-menu-toggle')).toHaveFocus();
 });

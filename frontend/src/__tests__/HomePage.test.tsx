@@ -226,6 +226,7 @@ describe('Home entry points', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
       expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/settings.html');
       expect(screen.getByRole('link', { name: 'My stats' })).toHaveAttribute('href', '/stats.html');
+      expect(screen.getByRole('link', { name: 'Safety' })).toHaveAttribute('href', '/safety.html');
     } finally {
       account.mockRestore();
     }
@@ -909,6 +910,30 @@ describe('Home before the first room', () => {
     expect(mockEnsureGuestName).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
     expect(_hero().getByRole('button', { name: 'Play with bots' })).toBeEnabled();
+  });
+
+  it('gives the focus back to Play with bots when the player closes the form', async () => {
+    const form = document.body.appendChild(document.createElement('input'));
+    let close!: () => void;
+    requireReady.mockReturnValueOnce(new Promise(resolve => { close = () => resolve(false); }));
+    render(<Home />);
+    const button = _hero().getByRole('button', { name: 'Play with bots' });
+    button.focus();
+    await _press('Play with bots');
+    form.focus();
+    // The form closes while the button is still off, so the focus has nowhere to go.
+    form.remove();
+    button.focus();
+    expect(button).not.toHaveFocus();
+    await act(async () => close());
+    expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
+  });
+
+  it('links everyone to Safety from the profile menu', async () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
+    expect(screen.getByRole('link', { name: 'Safety' })).toHaveAttribute('href', '/safety');
   });
 
   it('goes back into a running game without asking', async () => {

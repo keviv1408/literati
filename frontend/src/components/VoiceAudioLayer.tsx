@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import { useSafety } from '@/contexts/SafetyContext';
 import { useVoice } from '@/contexts/VoiceContext';
 import type { VoiceParticipantState } from '@/hooks/useDailyVoice';
 
-function RemoteAudio({ participant }: { participant: VoiceParticipantState }) {
+function RemoteAudio({ participant, silent }: { participant: VoiceParticipantState; silent: boolean }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -31,6 +32,7 @@ function RemoteAudio({ participant }: { participant: VoiceParticipantState }) {
       ref={audioRef}
       autoPlay
       playsInline
+      muted={silent}
       data-testid="voice-remote-audio"
       data-player-id={participant.playerId}
     />
@@ -39,6 +41,7 @@ function RemoteAudio({ participant }: { participant: VoiceParticipantState }) {
 
 export default function VoiceAudioLayer() {
   const { isJoined, remoteAudioParticipants } = useVoice();
+  const { blocked, muted } = useSafety();
 
   if (!isJoined) return null;
 
@@ -48,6 +51,7 @@ export default function VoiceAudioLayer() {
         <RemoteAudio
           key={participant.sessionId}
           participant={participant}
+          silent={muted.has(participant.playerId) || blocked.has(participant.playerId)}
         />
       ))}
     </div>

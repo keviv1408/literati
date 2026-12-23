@@ -13,8 +13,8 @@ import BackToHomeButton from '@/components/BackToHomeButton';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getRoomByCode, getGameSummary, ApiError } from '@/lib/api';
-import { createApiErrorReport } from '@/lib/apiErrorReport';
+import { getRoomByCode, getGameSummary, sendAsGuest, validateSession, ApiError } from '@/lib/api';
+import { createApiErrorReport, ignoreRetryFailure } from '@/lib/apiErrorReport';
 import { gamePath, roomPath } from '@/lib/appPaths';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
@@ -45,6 +45,7 @@ import LastMoveDisplay from '@/components/LastMoveDisplay';
 import DeclarationCardReveal from '@/components/DeclarationCardReveal';
 import WonSetGather from '@/components/WonSetGather';
 import CircularGameTable from '@/components/CircularGameTable';
+import PlayersDialog from '@/components/safety/PlayersDialog';
 import RematchVotePanel from '@/components/RematchVotePanel';
 import ReconnectBar from '@/components/ReconnectBar';
 import RewardResults from '@/components/RewardResults';
@@ -136,6 +137,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   const { refresh: refreshRewards } = useRewards();
   const { status: reconnectStatus, sessionId, bearerToken: reconnectBearerToken, isGuest, refusal, retry: retrySession } = useReconnect();
   const { needs } = useSafety();
+  const [playersOpen, setPlayersOpen] = useState(false);
   const sessionRetriesRef = useRef(0);
 
   // Only from error: a retry from any other state would drop the game token and close the socket.
@@ -241,6 +243,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     setGameSummary(null);
     setVoteStartedAt(undefined);
     setRematchStarted(false);
+    setPlayersOpen(false);
     setRoom((prev) => prev ? { ...prev, status: 'in_progress' } : prev);
     setIsDealAnimating(false);
   }
@@ -248,7 +251,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   const {
     wsStatus, stopCode, myPlayerId, myHand, askHistory, players, gameState, variant, playerCount,
     lastAskResult, lastVisibleAskResult, nextAskAnimation, finishAskAnimation, lastDeclareResult, declarationReveal, turnTimer, declarationTimer,
-    botTakeover, reclaimQueued, rematchVote, rematchDeclined, roomDissolved,
+    botTakeover, reclaimQueued, reconnectWindows, rematchVote, rematchDeclined, roomDissolved,
     sendAsk, sendDeclare, sendRematchVote, sendRematchInitiate, sendAbandonGame, abandonPending,
     sendPartialSelection, sendDeclareSelecting, sendClearSelection,
     declareProgress,
@@ -287,6 +290,40 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   }, [roomLoad, roomDissolved, stopCode]);
 
   useSafetyStop(stopCode, reconnectBearerToken, retrySession);
+
+  const guestName = isGuest ? guestSession?.displayName : undefined;
+  const guestKey = isGuest ? guestSession?.sessionId : undefined;
+  // A restarted server lets a guest back in by key alone and no longer has their answer, which a rematch needs.
+  const guestInDoubt = useRef(false);
+  const guestCheck = useRef<Promise<boolean> | null>(null);
+  /** Null when there is nothing to check. Resolves to false when the connection dropped meanwhile. */
+  const _checkGuest = useCallback((): Promise<boolean> | null => {
+    if (!guestInDoubt.current || !guestName || !guestKey) return null;
+    if (guestCheck.current) return guestCheck.current;
+    const check: Promise<boolean> = sendAsGuest({ displayName: guestName, recoveryKey: guestKey }, token => validateSession(token, ignoreRetryFailure))
+      // After a failure the guest stays in doubt, and the next vote or start checks again.
+      .then(() => true, () => false)
+      .then(known => {
+        if (guestCheck.current !== check) return false;
+        guestCheck.current = null;
+        guestInDoubt.current = !known;
+        return true;
+      });
+    guestCheck.current = check;
+    return check;
+  }, [guestName, guestKey]);
+  useEffect(() => {
+    if (wsStatus === 'reconnecting') {
+      guestInDoubt.current = true;
+      guestCheck.current = null;
+    } else if (wsStatus === 'connected') void _checkGuest();
+  }, [wsStatus, _checkGuest]);
+  /** Sends also when the check fails, because the server decides about the rematch and says so. */
+  function _afterGuestCheck(send: () => void) {
+    const check = _checkGuest();
+    if (!check) send();
+    else void check.then(isConnected => { if (isConnected) send(); });
+  }
 
   useEffect(() => {
     if (roomCode && stopCode === 4014) {
@@ -382,6 +419,11 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     getAskBubbleCardIds,
     getPlayerDisplayName,
   });
+  // A block changes the seats at once, but the votes only with the next vote.
+  const shownVote = rematchVote && {
+    ...rematchVote,
+    playerVotes: rematchVote.playerVotes.map(vote => ({ ...vote, displayName: getPlayerDisplayName(vote.playerId) ?? vote.displayName })),
+  };
   const reactionBubble = useReactionBubble(reactionAsk, lastAskResult ? null : lastDeclareResult, players, gameState?.botDelayMs);
   const speechBubble = reactionBubble ?? askSpeechBubble;
 
@@ -959,11 +1001,11 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
           /* Rematch voting panel — only shown to actual players */
           myPlayerId && (rematchVote || rematchDeclined) && (
             <RematchVotePanel
-              rematchVote={rematchVote}
+              rematchVote={shownVote}
               rematchDeclined={rematchDeclined}
               myPlayerId={myPlayerId}
-              onVote={sendRematchVote}
-              onStart={sendRematchInitiate}
+              onVote={vote => _afterGuestCheck(() => sendRematchVote(vote))}
+              onStart={roundId => _afterGuestCheck(() => sendRematchInitiate(roundId))}
               voteStartedAt={voteStartedAt}
               disabled={!canSend}
             />
@@ -977,6 +1019,12 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
           rematchRoundId={rematchVote?.roundId}
           rewardRevision={gameOver?.rewardRevision}
         />}
+        {myPlayerId && (
+          <button type="button" aria-haspopup="dialog" onClick={() => setPlayersOpen(true)}
+            className="min-h-11 rounded-xl border border-slate-600 bg-slate-800 px-5 py-2 text-sm font-semibold text-slate-100 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-300">
+            {t('safety.players.title')}
+          </button>
+        )}
         <BackToHomeButton onClick={handleGoHome} />
       </div>
     );
@@ -992,6 +1040,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
           </div>
         )}
         {wsErrorBanner && <div className="fixed inset-x-0 top-0 z-50">{wsErrorBanner}</div>}
+        {playersOpen && <PlayersDialog players={players} myPlayerId={myPlayerId} roomCode={room.code} onClose={() => setPlayersOpen(false)} />}
 
         {finalGameOver ? (
           <GameOverScreen
@@ -1058,6 +1107,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
         onGoHome={handleGoHome}
         onBotSpeed={sendBotSpeed}
         onAbandon={sendAbandonGame}
+        onOpenPlayers={() => setPlayersOpen(true)}
         abandonPending={abandonPending}
         error={wsError}
         hostName={gameState?.hostPlayerId ? getPlayerDisplayName(gameState.hostPlayerId) : undefined}
@@ -1072,6 +1122,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
         </button>
       )}
       {canJoinVoice && <VoiceAudioLayer />}
+      {playersOpen && <PlayersDialog players={players} myPlayerId={myPlayerId} roomCode={room.code} canMute={canJoinVoice} reconnecting={reconnectWindows} onClose={() => setPlayersOpen(false)} />}
       {myPlayerId && <TableVoiceControl bubble={speechBubble} muted={muted} isBatch={tableAsk?.isBatch} roomCode={room.code}
         players={players}
         botDelayMs={gameState?.botDelayMs} move={nextAskAnimation ?? lastVisibleAskResult} latestAskId={lastAskResult?.voiceEventId}

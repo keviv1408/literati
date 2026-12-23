@@ -1470,6 +1470,47 @@
       "until": "Tu pourras de nouveau en rejoindre un le {{date}}.",
       "contact": "Si tu as une question, écris à <mail>{{email}}</mail>."
     },
-    "close": "Fermer"
+    "close": "Fermer",
+    "block": {
+      "action": "Bloquer",
+      "player": "Bloquer {{name}}",
+      "title": "Bloquer {{name}} ?",
+      "help": "Tu ne verras plus son nom ni ses répliques personnalisées. Vous ne vous entendrez plus dans le chat vocal. Cette personne ne sera pas prévenue.",
+      "failed": "Impossible de bloquer {{name}}. Réessaie.",
+      "tag": "Bloqué",
+      "undo": "Débloquer",
+      "undoPlayer": "Débloquer {{name}}",
+      "undoFailed": "Impossible de débloquer cette personne. Réessaie."
+    },
+    "mute": {
+      "action": "Couper le son",
+      "player": "Couper le son de {{name}}",
+      "undo": "Rétablir le son",
+      "undoPlayer": "Rétablir le son de {{name}}"
+    },
+    "report": {
+      "action": "Signaler",
+      "player": "Signaler {{name}}",
+      "name": "Signaler ce nom",
+      "line": "Signaler cette réplique",
+      "lineFrom": "Signaler cette réplique de {{name}}"
+    },
+    "players": {
+      "title": "Joueurs",
+      "none": "Il n’y a personne d’autre ici.",
+      "left": "A quitté la partie",
+      "more": "Options pour {{name}}"
+    },
+    "page": {
+      "title": "Sécurité",
+      "recent": "Joueurs récents",
+      "recentHelp": "Les personnes qui étaient dans le même salon que toi ces 30 derniers jours.",
+      "noRecent": "Personne pour le moment.",
+      "blocked": "Joueurs bloqués",
+      "noBlocked": "Tu n’as bloqué personne.",
+      "failed": "Impossible de charger cette liste.",
+      "retry": "Réessayer",
+      "rules": "Règles de la communauté"
+    }
   }
 }

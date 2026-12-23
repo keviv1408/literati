@@ -264,6 +264,23 @@ describe('an account', () => {
     expect(_sent('/api/safety/agree')).toHaveLength(1);
   });
 
+  it('goes on with the waiting action when a second answer is saved', async () => {
+    _signIn();
+    replies['/api/safety/me'] = () => ({ body: UNANSWERED });
+    const answers: Reply[] = [{ status: 400, body: { error: 'No' } }, { body: ADULT }];
+    replies['/api/safety/agree'] = () => answers.shift()!;
+    render(view);
+    const { result } = await _ask();
+    const settled = jest.fn();
+    void result.then(settled);
+    await act(async () => _answer('30'));
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save your answer. Try again.");
+    expect(settled).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'I agree' })); });
+    await expect(result).resolves.toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('gets the form back with a message when saving fails after a wait', async () => {
     jest.useFakeTimers();
     _signIn();

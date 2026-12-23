@@ -2,6 +2,20 @@ import { apiFetch } from './api';
 import { ignoreRetryFailure } from './apiErrorReport';
 import type { AgeGroup } from './safetyAnswer';
 
+/** A person to block or report. The public profile page only knows a username. */
+export interface SafetyTarget {
+  playerId?: string;
+  username?: string;
+  name: string;
+  roomCode?: string;
+  lineId?: string;
+}
+
+export interface SafetyPeopleLists {
+  recent: { playerId: string; name: string; roomCode: string; lastSeenAt: string }[];
+  blocked: { playerId: string; name: string }[];
+}
+
 export type SafetyNeed = 'refused' | 'rules' | 'name' | null;
 
 export interface SafetyState {
@@ -37,5 +51,13 @@ export const saveAccountName = (token: string, displayName: string) =>
 
 export const mergeGuestSafety = (token: string, guestRecoveryKey: string) =>
   _send<unknown>('POST', 'merge-guest', token, { guestRecoveryKey }, _MERGE_TIMEOUT_MS);
+
+export const getSafetyPeople = (token: string) => _send<SafetyPeopleLists>('GET', 'people', token);
+
+export const blockPlayer = (token: string, { playerId, username }: SafetyTarget) =>
+  _send<{ blocked: boolean }>('POST', 'block', token, playerId ? { playerId } : { username });
+
+export const unblockPlayer = (token: string, playerId: string) =>
+  _send<{ blocked: boolean }>('POST', 'unblock', token, { playerId });
 
 export const getSuggestedNames = async () => (await _send<{ names: string[] }>('GET', 'names')).names;

@@ -298,6 +298,21 @@ describe('RematchVotePanel interactions', () => {
     expect(onVote).toHaveBeenCalledWith(false);
   });
 
+  test('a dropped connection asks again unless the server has the vote', () => {
+    const view = (disabled: boolean, payload = makeVotePayload()) =>
+      <RematchVotePanel rematchVote={payload} rematchDeclined={null} myPlayerId="h1" onVote={jest.fn()} disabled={disabled} />;
+    const { rerender } = render(view(false));
+    fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    rerender(view(true));
+    expect(screen.getByTestId('rematch-yes-btn')).toBeDisabled();
+    rerender(view(false));
+    expect(screen.getByTestId('rematch-yes-btn')).toBeEnabled();
+    expect(screen.getByTestId('rematch-yes-btn')).toHaveAttribute('aria-pressed', 'false');
+    rerender(view(false, makeVotePayload({ votes: { h1: true } })));
+    expect(screen.getByTestId('rematch-no-btn')).toBeDisabled();
+    expect(screen.getByTestId('rematch-yes-btn')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('15. buttons are disabled after voting (clicking Yes disables both)', () => {
     const onVote = jest.fn();
     render(

@@ -1,4 +1,5 @@
 import { renderHook, act } from '@testing-library/react';
+import * as Safety from '@/contexts/SafetyContext';
 import { useGameSocket } from '@/hooks/useGameSocket';
 import { trackEvent, trackGameInit, trackGameOver, trackSocketDropped } from '@/lib/analytics';
 
@@ -241,4 +242,15 @@ describe('useGameSocket tracking', () => {
     expect(trackEvent).not.toHaveBeenCalled();
   });
 
+});
+
+it('passes the blocked players of each game_init on', () => {
+  const syncBlocked = jest.fn();
+  const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, syncBlocked });
+  _renderPlayer();
+  _open(_latestWs());
+  _message(_latestWs(), { ...GAME_INIT, blockedPlayerIds: ['kim'] });
+  _message(_latestWs(), GAME_INIT);
+  expect(syncBlocked.mock.calls).toEqual([[['kim']]]);
+  safety.mockRestore();
 });

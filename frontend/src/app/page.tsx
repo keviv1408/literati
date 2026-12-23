@@ -7,6 +7,7 @@ import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useGuestSession } from '@/hooks/useGuestSession';
 import { useHydrated } from '@/hooks/useHydrated';
@@ -192,10 +193,13 @@ export default function Home() {
       return;
     }
     if (returning && !window.confirm(t('home.startABotGameAndLeaveYour'))) return;
+    const pressed = document.activeElement as HTMLElement | null;
     setStartingBots(true);
     setBotError(null);
     if (!ready && !(await requireReady())) {
-      setStartingBots(false);
+      // The closed form could not give the focus back to a button that was still off.
+      flushSync(() => setStartingBots(false));
+      pressed?.focus({ preventScroll: true });
       return;
     }
     try {
