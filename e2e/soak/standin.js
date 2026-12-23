@@ -323,6 +323,14 @@ function createStandin() {
       const snapshot = tauntSnapshots.get(roomId.slice(3));
       return [200, snapshot?.generation === generation.slice(3) ? [{ recordings: snapshot.recordings }] : []];
     }
+    if (line === 'POST /rest/v1/rpc/player_safety') {
+      const { p_player_ids: ids } = _body(raw);
+      for (const id of ids) if (!UUID.test(id)) throw _error(400, '22P02', `invalid input syntax for type uuid: "${id}"`);
+      return [200, Object.fromEntries(ids.map(id => [id, {
+        ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
+      }]))];
+    }
+    if (line === 'POST /rest/v1/rpc/record_room_players') return [200, null];
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
     if (line === 'POST /rest/v1/rpc/close_game_rematch' || line === 'POST /rest/v1/rpc/approve_game_rematch') {
       const { p_room_id, p_round_id, p_votes } = _body(raw);

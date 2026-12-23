@@ -259,6 +259,150 @@ describe('POST /api/auth/guest', () => {
 });
 
 // =============================================================================
+// POST /api/auth/guest: age answer and name rules
+// =============================================================================
+
+describe('POST /api/auth/guest: age answer and name rules', () => {
+  const RECOVERY_KEY = 'k'.repeat(32);
+  const ADULT = { ageGroup: 'adult', rulesVersion: 1 };
+  const TEEN = { ageGroup: '13_to_17', rulesVersion: 1 };
+  const CHILD = { ageGroup: 'under_13', rulesVersion: 1 };
+  const NOTHING_SAVED = {
+    ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
+  };
+  let app;
+  let db;
+  let policy;
+  let guests;
+  let removedNames;
+
+  const register = (body) => request(app).post('/api/auth/guest').send({ displayName: 'Alice', ...body });
+
+  beforeEach(() => {
+    removedNames = [];
+    db = buildMockSupabase({ data: { user: null }, error: { status: 401 } });
+    db.rpc = jest.fn((_name, { p_player_ids: ids }) => ({
+      abortSignal: async () => ({ data: Object.fromEntries(ids.map((id) => [id, { ...NOTHING_SAVED, removedNames }])), error: null }),
+    }));
+    app = loadApp(db);
+    policy = require('../safety/policy');
+    policy._setTestDefault(null);
+    guests = require('../sessions/guestSessionStore');
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('keeps the answer with the session and does not send it back', async () => {
+    const before = Date.now();
+    const res = await register(ADULT);
+    expect(res.status).toBe(201);
+    expect(res.body.session).not.toHaveProperty('answer');
+    const { answer } = guests.getGuestSession(res.body.token);
+    expect(answer).toEqual({ ...ADULT, answeredAt: expect.any(Number) });
+    expect(answer.answeredAt).toBeGreaterThanOrEqual(before);
+  });
+
+  it('still creates a session without an answer, because a running game may need it', async () => {
+    const res = await register({});
+    expect(res.status).toBe(201);
+    expect(guests.getGuestSession(res.body.token).answer).toBeNull();
+  });
+
+  it('refuses a child and creates no session', async () => {
+    const before = guests.getActiveSessionCount();
+    const res = await register(CHILD);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: expect.any(String), code: 'under_13' });
+    expect(guests.getActiveSessionCount()).toBe(before);
+  });
+
+  it('gives a teenager only names from the lists', async () => {
+    const typed = await register(TEEN);
+    expect(typed.status).toBe(400);
+    expect(typed.body.code).toBe('name_not_allowed');
+    expect(guests.getActiveSessionCount()).toBe(0);
+    expect((await register({ ...TEEN, displayName: 'Quiet Otter 42' })).status).toBe(201);
+  });
+
+  it.each([ADULT, {}])('refuses a bad name with %j, without the word or the reason', async (answer) => {
+    const res = await register({ ...answer, displayName: 'You asshole' });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: expect.any(String), code: 'text_refused' });
+    expect(JSON.stringify(res.body)).not.toMatch(/asshole|harassment|hate|threats|sexual|contact/i);
+  });
+
+  it('refuses a removed name, typed or picked, and keeps the same guest for the next one', async () => {
+    const { textKey } = require('../safety/textRules');
+    removedNames = [textKey('Alice'), textKey('Quiet Otter 42')];
+    const before = guests.createGuestSession('Alice', undefined, RECOVERY_KEY).session.sessionId;
+    for (const body of [{ ...ADULT, displayName: 'A l i c e' }, { ...TEEN, displayName: 'Quiet Otter 42' }]) {
+      const res = await register({ ...body, recoveryKey: RECOVERY_KEY });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('text_refused');
+    }
+    const res = await register({ ...ADULT, displayName: 'Bea', recoveryKey: RECOVERY_KEY });
+    expect(res.body.session).toMatchObject({ sessionId: before, displayName: 'Bea' });
+  });
+
+  it('goes on when the removed names cannot be read', async () => {
+    db.rpc.mockReturnValue({ abortSignal: async () => ({ data: null, error: { message: 'down' } }) });
+    expect((await register({ ...ADULT, recoveryKey: RECOVERY_KEY })).status).toBe(201);
+    expect((await register({ ...CHILD, recoveryKey: RECOVERY_KEY })).status).toBe(403);
+  });
+
+  it.each([
+    { ageGroup: 'adult' }, { rulesVersion: 1 }, { ageGroup: 17, rulesVersion: 1 }, { ageGroup: 'adult', rulesVersion: '1' },
+  ])('answers 400 to half an answer or a wrong one: %j', async (body) => {
+    const res = await register(body);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Validation failed');
+  });
+
+  it('gives a renamed guest the same ID', async () => {
+    const first = await register({ ...ADULT, recoveryKey: RECOVERY_KEY });
+    const second = await register({ ...ADULT, displayName: 'Bea', recoveryKey: RECOVERY_KEY });
+    expect(second.body.session.displayName).toBe('Bea');
+    expect(second.body.session.sessionId).toBe(first.body.session.sessionId);
+  });
+
+  it.each([
+    ['a teenager', { ...TEEN, displayName: 'Quiet Otter 42' }, 201, null],
+    ['a teenager whose name is refused', TEEN, 400, null],
+    ['a child', CHILD, 403, 'under_13'],
+  ])('a newer answer from %s replaces the old one on every token and in a running game', async (_case, body, status, refusal) => {
+    const { token, session: { sessionId } } = (await register({ ...ADULT, recoveryKey: RECOVERY_KEY })).body;
+    expect(policy.isAdult(policy.getPolicy(sessionId))).toBe(true);
+
+    expect((await register({ ...body, recoveryKey: RECOVERY_KEY })).status).toBe(status);
+    expect(policy.getPolicy(sessionId).ageGroup).toBe(body.ageGroup);
+    expect(policy.seatRefusal(policy.getPolicy(sessionId))).toBe(refusal);
+
+    // As a later join with the first token would, once memory is empty.
+    policy.dropIdlePolicies(new Set());
+    await policy.loadPolicies(db, [{ playerId: sessionId, answer: guests.getGuestSession(token).answer }]);
+    expect(policy.getPolicy(sessionId).ageGroup).toBe(body.ageGroup);
+  });
+
+  it('does not lose an answer to a page that sends none', async () => {
+    const { token } = (await register({ ...ADULT, recoveryKey: RECOVERY_KEY })).body;
+    const { sessionId } = (await register({ recoveryKey: RECOVERY_KEY })).body.session;
+    expect(guests.getGuestSession(token).answer).toMatchObject(ADULT);
+    expect(policy.isAdult(policy.getPolicy(sessionId))).toBe(true);
+  });
+
+  it('never answers for another player named in the body', async () => {
+    const other = (await register({ ...ADULT, recoveryKey: RECOVERY_KEY })).body;
+    const { sessionId } = other.session;
+    const res = await register({ ...CHILD, displayName: 'Mallory', sessionId, id: sessionId, playerId: sessionId, userId: sessionId });
+    expect(res.status).toBe(403);
+    await register({ ...ADULT, displayName: 'Mallory', sessionId, id: sessionId, playerId: sessionId, userId: sessionId });
+    expect(guests.getGuestSession(other.token)).toMatchObject({ displayName: 'Alice', answer: ADULT });
+    expect(policy.getPolicy(sessionId).ageGroup).toBe('adult');
+  });
+});
+
+// =============================================================================
 // DELETE /api/auth/guest
 // =============================================================================
 

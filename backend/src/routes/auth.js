@@ -16,14 +16,18 @@ const { rateLimitHandler } = require('../middleware/rateLimitHandler');
 const {
   createGuestSession,
   deleteGuestSession,
+  updateGuestAnswer,
+  guestIdOf,
+  displayNameErrors,
   VALID_AVATAR_IDS,
-  MAX_DISPLAY_NAME_LENGTH,
-  MIN_DISPLAY_NAME_LENGTH,
   MIN_RECOVERY_KEY_LENGTH,
   MAX_RECOVERY_KEY_LENGTH,
   SESSION_TTL_MS,
 } = require('../sessions/guestSessionStore');
 const { isPlainText } = require('../sessions/plainText');
+const { getSupabaseClient } = require('../db/supabase');
+const { getPolicy, loadPolicies, nameRefusal, setAnswer } = require('../safety/policy');
+const { UNDER_13_REFUSAL, answerErrors, newAnswer } = require('../safety/rules');
 
 const { loadPlayerProfile, requireAuth, extractBearerToken } = require('../middleware/auth');
 
@@ -56,6 +60,8 @@ const guestCreateLimiter = rateLimit({
  * Request body:
  * displayName {string} required — 1–20 characters
  * avatarId {string} optional — one of VALID_AVATAR_IDS; defaults to 'avatar-1'
+ * recoveryKey {string} optional — the same key gives the same sessionId
+ * ageGroup, rulesVersion optional, both or neither — without them the guest takes no new seat
  *
  * Response 201:
  * {
@@ -72,7 +78,8 @@ const guestCreateLimiter = rateLimit({
  * }
  *
  * Errors:
- * 400 — missing or invalid displayName / avatarId
+ * 400 — missing or invalid fields; code `name_not_allowed` or `text_refused` for a name the rules refuse
+ * 403 — code `under_13`
  * 429 — rate limit exceeded
  *
  * Implementation notes:
@@ -82,31 +89,12 @@ const guestCreateLimiter = rateLimit({
  * application; any code that writes stats MUST check req.user.isGuest
  * (or _noDbWrites) before attempting a database write.
  */
-router.post('/guest', guestCreateLimiter, (req, res) => {
-  const { displayName, avatarId, recoveryKey } = req.body || {};
+router.post('/guest', guestCreateLimiter, async (req, res) => {
+  const { displayName, avatarId, recoveryKey, ageGroup, rulesVersion } = req.body || {};
 
   // ── Input validation ───────────────────────────────────────────────────────
 
-  const errors = [];
-
-  if (displayName === undefined || displayName === null) {
-    errors.push('displayName is required');
-  } else if (typeof displayName !== 'string') {
-    errors.push('displayName must be a string');
-  } else {
-    const trimmed = displayName.trim();
-    if (trimmed.length < MIN_DISPLAY_NAME_LENGTH) {
-      errors.push(
-        `displayName must be at least ${MIN_DISPLAY_NAME_LENGTH} character`
-      );
-    } else if (trimmed.length > MAX_DISPLAY_NAME_LENGTH) {
-      errors.push(
-        `displayName must be at most ${MAX_DISPLAY_NAME_LENGTH} characters`
-      );
-    } else if (!isPlainText(trimmed)) {
-      errors.push('displayName must be plain text');
-    }
-  }
+  const errors = displayNameErrors(displayName);
 
   // avatarId is optional but must be from the allowed set when provided
   if (avatarId !== undefined && avatarId !== null) {
@@ -129,6 +117,9 @@ router.post('/guest', guestCreateLimiter, (req, res) => {
     }
   }
 
+  const hasAnswer = ageGroup != null || rulesVersion != null;
+  if (hasAnswer) errors.push(...answerErrors({ ageGroup, rulesVersion }));
+
   if (errors.length > 0) {
     return res.status(400).json({
       error: 'Validation failed',
@@ -136,10 +127,33 @@ router.post('/guest', guestCreateLimiter, (req, res) => {
     });
   }
 
+  // ── Age and name rules ─────────────────────────────────────────────────────
+
+  const guestId = recoveryKey ? guestIdOf(recoveryKey) : null;
+  if (guestId) {
+    try {
+      await loadPolicies(getSupabaseClient(), [{ playerId: guestId }]);
+    } catch (err) {
+      // A running game may need this session. Every new seat checks again, and a removed name stays hidden.
+      console.error('[auth] Guest registered without a look at removed names:', err.message);
+    }
+  }
+
+  // Nothing below waits, so two registrations of one guest cannot leave them with two answers.
+  const answer = hasAnswer ? newAnswer({ ageGroup, rulesVersion }) : null;
+  if (guestId && answer) {
+    updateGuestAnswer(guestId, answer);
+    setAnswer(guestId, answer);
+  }
+  if (ageGroup === 'under_13') return res.status(403).json(UNDER_13_REFUSAL);
+
+  const refusal = nameRefusal(displayName.trim(), { ...getPolicy(guestId), ageGroup });
+  if (refusal) return res.status(400).json(refusal);
+
   // ── Create session ─────────────────────────────────────────────────────────
 
   try {
-    const { token, session } = createGuestSession(displayName, avatarId, recoveryKey);
+    const { token, session } = createGuestSession(displayName, avatarId, recoveryKey, answer);
 
     return res.status(201).json({
       token,

@@ -1,0 +1,200 @@
+'use strict';
+
+/**
+ * What each player may do, in memory. A policy is
+ * { playerId, ageGroup, rulesVersion, answeredAt, restrictions: { voice?, lines?, suspended? },
+ *   removedNames: Set, removedLines: Set, removedLineTexts: Set, blocked: Set }
+ * and a restriction is { id, expiresAt: number | null }. Times are Unix milliseconds.
+ */
+
+const { generatedName, isGeneratedName } = require('./names');
+const { RULES_VERSION, TEEN_ANSWER_MS } = require('./rules');
+const { checkText, textKey } = require('./textRules');
+
+const LOAD_LIMIT_MS = 3000;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const NOTHING_SAVED = {
+  ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
+};
+const NAME_REFUSALS = {
+  name_not_allowed: 'Choose one of the names we suggest.',
+  text_refused: "You can't use that name. Try something else.",
+};
+
+/**
+ * playerId → { version, policy, answer }. There is no policy until a load succeeds. `answer` is a guest's own;
+ * an account's is only in the policy, so that it goes when a moderator clears the saved one.
+ */
+const _players = new Map();
+let _lastVersion = 0;
+// The version of everyone not in the map, so that a load running across a sweep starts over.
+let _sweptVersion = 0;
+let _testDefault = null;
+
+class SafetyUnavailableError extends Error {
+  constructor(cause) {
+    super("We couldn't check your account. Please try again.", { cause });
+    this.name = 'SafetyUnavailableError';
+    this.statusCode = 503;
+    this.code = 'safety_unavailable';
+  }
+}
+
+function _change(playerId, policy, answer) {
+  _players.set(playerId, { version: ++_lastVersion, policy, answer });
+}
+
+function _versionOf(playerId) {
+  return _players.get(playerId)?.version ?? _sweptVersion;
+}
+
+function _heldPolicy(playerId) {
+  return _players.get(playerId)?.policy ?? (_testDefault && { ..._testDefault, playerId });
+}
+
+function _newestAnswer(given, held) {
+  if (!given || !held) return given ?? held ?? null;
+  // A finished game knows only that its players agreed, and that must not replace an age.
+  if (!given.ageGroup !== !held.ageGroup) return given.ageGroup ? given : held;
+  return given.answeredAt > held.answeredAt ? given : held;
+}
+
+function _withAnswer(policy, answer) {
+  const { ageGroup, rulesVersion, answeredAt } = answer ?? NOTHING_SAVED;
+  return { ...policy, ageGroup, rulesVersion, answeredAt };
+}
+
+/** Null for no time, and for one that JavaScript cannot read, such as Postgres's "infinity". */
+function _milliseconds(time) {
+  return Date.parse(time) || null;
+}
+
+function _policyFrom(playerId, saved, answer) {
+  return _withAnswer({
+    playerId,
+    // The longest one of a kind comes last, so it wins.
+    restrictions: Object.fromEntries(saved.restrictions.map(({ id, kind, expiresAt }) => [kind, { id, expiresAt: _milliseconds(expiresAt) }])),
+    removedNames: new Set(saved.removedNames),
+    removedLines: new Set(saved.removedLines.map((line) => line.lineId)),
+    removedLineTexts: new Set(saved.removedLines.map((line) => line.textKey)),
+    blocked: new Set(saved.blocked),
+  }, answer ?? { ...saved, answeredAt: _milliseconds(saved.answeredAt) });
+}
+
+async function _readPlayers(db, playerIds, signal) {
+  const { data, error } = await db.rpc('player_safety', { p_player_ids: playerIds }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+/** `players` is [{ playerId, answer? }]. Only a guest has an answer to pass; an account's is in the database. */
+async function loadPolicies(db, players) {
+  if (_testDefault) return;
+  // A bot's ID is not a UUID, and one of those would fail the whole call.
+  let waiting = players.filter(({ playerId }) => UUID.test(playerId));
+  const signal = AbortSignal.timeout(LOAD_LIMIT_MS);
+  try {
+    while (waiting.length > 0) {
+      const versions = new Map(waiting.map(({ playerId }) => [playerId, _versionOf(playerId)]));
+      const saved = await _readPlayers(db, [...versions.keys()], signal);
+      const settled = waiting.filter(({ playerId }) => _versionOf(playerId) === versions.get(playerId));
+      const changes = settled.map(({ playerId, answer }) => {
+        const own = saved[playerId].ageGroup ? null : _newestAnswer(answer, _players.get(playerId)?.answer);
+        return [playerId, _policyFrom(playerId, saved[playerId], own), own];
+      });
+      for (const change of changes) _change(...change);
+      // What was read for the others may be older than what they have now.
+      waiting = waiting.filter((player) => !settled.includes(player));
+    }
+  } catch (error) {
+    console.error('[safety] Could not load policies:', error);
+    throw new SafetyUnavailableError(error);
+  }
+}
+
+function getPolicy(playerId) {
+  return _heldPolicy(playerId) ?? Object.freeze(_policyFrom(playerId, NOTHING_SAVED));
+}
+
+function setAnswer(playerId, answer) {
+  const policy = _heldPolicy(playerId);
+  _change(playerId, policy && _withAnswer(policy, answer), answer);
+}
+
+function setBlocked(playerId, otherId, blocked) {
+  const policy = _heldPolicy(playerId);
+  const others = new Set(policy?.blocked);
+  if (blocked) others.add(otherId);
+  else others.delete(otherId);
+  _change(playerId, policy && { ...policy, blocked: others }, _players.get(playerId)?.answer);
+}
+
+function dropIdlePolicies(inUse) {
+  _sweptVersion = ++_lastVersion;
+  for (const playerId of _players.keys()) if (!inUse.has(playerId)) _players.delete(playerId);
+}
+
+// Asks for "not over", as seatRefusal does for a teen's answer, so that a bad date never lets a player in.
+function _isOn(restriction) {
+  return restriction !== undefined && (restriction.expiresAt === null || !(restriction.expiresAt <= Date.now()));
+}
+
+function _hasAgreed(policy) {
+  return policy.rulesVersion >= RULES_VERSION;
+}
+
+function seatRefusal(policy) {
+  if (_isOn(policy.restrictions.suspended)) return 'suspended';
+  if (policy.ageGroup === 'under_13') return 'under_13';
+  const outOfDate = policy.ageGroup === '13_to_17' && !(policy.answeredAt + TEEN_ANSWER_MS >= Date.now());
+  return !policy.ageGroup || !_hasAgreed(policy) || outOfDate ? 'rules_required' : null;
+}
+
+function isAdult(policy) {
+  return policy.ageGroup === 'adult' && _hasAgreed(policy);
+}
+
+function canUseVoice(policy) {
+  return isAdult(policy) && !_isOn(policy.restrictions.suspended) && !_isOn(policy.restrictions.voice);
+}
+
+function canMakeLines(policy) {
+  return isAdult(policy) && !_isOn(policy.restrictions.suspended) && !_isOn(policy.restrictions.lines);
+}
+
+/** Why this player may not save this name, as a reply that never names the word. */
+function nameRefusal(displayName, { ageGroup, removedNames }) {
+  let code = null;
+  if (ageGroup === '13_to_17' && !isGeneratedName(displayName)) code = 'name_not_allowed';
+  else if (removedNames.has(textKey(displayName)) || checkText(displayName)) code = 'text_refused';
+  return code && { error: NAME_REFUSALS[code], code };
+}
+
+/** The name most viewers get. */
+function publicName({ playerId, displayName }, policy) {
+  // Not isAdult: a finished game keeps that its players agreed, but not their age.
+  const mayType = _hasAgreed(policy) && !['under_13', '13_to_17'].includes(policy.ageGroup);
+  const shown = (mayType || isGeneratedName(displayName)) && !nameRefusal(displayName, policy);
+  return shown ? displayName : generatedName(playerId);
+}
+
+/** For tests only: the policy of every player nobody loaded, or null. Loads then leave the database alone. */
+function _setTestDefault(policy) {
+  _testDefault = policy;
+}
+
+module.exports = {
+  loadPolicies,
+  getPolicy,
+  setAnswer,
+  setBlocked,
+  dropIdlePolicies,
+  seatRefusal,
+  isAdult,
+  canUseVoice,
+  canMakeLines,
+  nameRefusal,
+  publicName,
+  SafetyUnavailableError,
+  _setTestDefault,
+};

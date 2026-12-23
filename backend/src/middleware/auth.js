@@ -10,7 +10,7 @@
  *     Database operations (stats, history, etc.) are permitted.
  *
  *  2. **Guest** — presents the opaque token issued by `POST /api/auth/guest`.
- *     `req.user` is populated with `{ sessionId, displayName, avatarId, isGuest: true }`.
+ *     `req.user` is populated with `{ sessionId, displayName, avatarId, answer, isGuest: true }`.
  *     NO database writes are performed for guests anywhere in the application;
  *     middleware consumers MUST check `req.user.isGuest` before any DB call.
  *
@@ -69,6 +69,7 @@ async function resolveUser(req) {
       sessionId: guestSession.sessionId,
       displayName: guestSession.displayName,
       avatarId: guestSession.avatarId,
+      answer: guestSession.answer,
       isGuest: true,
       // Explicit sentinel: checked by any code path that would otherwise
       // attempt a database write (stats updates, game records, etc.).

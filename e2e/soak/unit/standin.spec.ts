@@ -224,6 +224,27 @@ test('rpc mark_stale_games_abandoned returns 0', async () => {
   expect(data).toBe(0);
 });
 
+test('every player has an empty safety entry', async () => {
+  const players = [randomUUID(), randomUUID()];
+  const nothing = {
+    ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
+  };
+  const { data, error } = await db.rpc('player_safety', { p_player_ids: players });
+  expect(error).toBeNull();
+  expect(data).toEqual({ [players[0]]: nothing, [players[1]]: nothing });
+  // One wrong ID fails the whole call, as in Postgres.
+  expect((await db.rpc('player_safety', { p_player_ids: [...players, 'bot_1_2'] })).error?.code).toBe('22P02');
+});
+
+test('recording who is in a room is accepted', async () => {
+  const { data, error } = await db.rpc('record_room_players', {
+    p_room_id: randomUUID(), p_room_code: 'ABCDEF', p_players: [{ playerId: randomUUID(), isGuest: true, displayName: 'Alice' }],
+  });
+  expect(error).toBeNull();
+  expect(data).toBeNull();
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
+});
+
 test('auth user is a fast 401 with a JSON body', async () => {
   const started = Date.now();
   const res = await fetch(`${base}/auth/v1/user`, { headers: { Authorization: 'Bearer stale' } });
