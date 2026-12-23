@@ -5,6 +5,7 @@ const express = require('express');
 const { getSupabaseClient } = require('../db/supabase');
 const { requireRegisteredUser } = require('../middleware/auth');
 const { getVoiceBalance } = require('../lib/daily');
+const { onVoiceJoined, onVoiceLeft } = require('../safety/voiceLimits');
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
@@ -31,6 +32,11 @@ async function receiveDailyEvent(req, res, next) {
   const duration = type === 'participant.left' ? payload.duration : null;
   if (!uuid.test(payload.session_id) || !Number.isFinite(payload.joined_at) ||
       (type === 'participant.left' && (!Number.isFinite(duration) || duration < 0))) return res.sendStatus(400);
+  const { user_id: playerId, session_id: sessionId, joined_at: joinedAt } = payload;
+  // Not awaited, because Daily stops sending events to an address that answers late.
+  const visit = { roomName: payload.room, playerId, sessionId, joinedAt: joinedAt * 1000 };
+  if (type === 'participant.joined') void onVoiceJoined(visit);
+  else void onVoiceLeft({ ...visit, leftAt: (joinedAt + duration) * 1000 });
   try {
     const { error } = await getSupabaseClient().rpc('record_voice_participation', {
       p_account_id: payload.user_id,

@@ -14,6 +14,11 @@ const { requireRegisteredUser } = require('../middleware/auth');
 const { getGame } = require('../game/gameStore');
 const { isVoicePlayer, hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { joinRoom } = require('../lib/daily');
+const { canUseVoice, getPolicy } = require('../safety/policy');
+const { loadCall, silencedFor } = require('../safety/voiceLimits');
+
+const VOICE_OFF = { error: "You can't use voice chat.", code: 'voice_off' };
+const NO_GAME = { error: 'Voice unavailable', message: 'Voice is only available while this game is active.' };
 
 const router = express.Router();
 
@@ -40,10 +45,7 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
 
   const game = getGame(roomCode);
   if (game?.status !== 'active') {
-    return res.status(409).json({
-      error: 'Voice unavailable',
-      message: 'Voice is only available while this game is active.',
-    });
+    return res.status(409).json(NO_GAME);
   }
 
   const player = game.players.find(
@@ -64,6 +66,20 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
     });
   }
 
+  try {
+    await loadCall(getSupabaseClient(), player.playerId, game.players);
+  } catch (error) {
+    return res.status(503).json({ error: error.message, code: error.code });
+  }
+  // It can have ended during the load.
+  if (getGame(roomCode) !== game || game.status !== 'active') return res.status(409).json(NO_GAME);
+  const mayTalk = () => canUseVoice(getPolicy(player.playerId));
+  if (!mayTalk()) return res.status(403).json(VOICE_OFF);
+  const silencedNow = () => {
+    if (!mayTalk()) throw Object.assign(new Error(VOICE_OFF.error), { code: VOICE_OFF.code });
+    return silencedFor(player.playerId, game.players);
+  };
+
   const client = new AbortController();
   const disconnect = () => client.abort();
   res.once('close', disconnect);
@@ -72,7 +88,7 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
     const voiceSession = await joinRoom({
       voiceRoomKey: game.voiceRoomKey,
       userId: player.playerId,
-      userName: player.displayName,
+      silencedNow,
     }, client.signal);
 
     if (client.signal.aborted) return;
@@ -90,10 +106,12 @@ router.post('/:roomCode/voice/join', voiceJoinLimiter, requireRegisteredUser, as
     return res.status(200).json(voiceSession);
   } catch (error) {
     if (client.signal.aborted) return;
+    if (error.code === VOICE_OFF.code) return res.status(403).json(VOICE_OFF);
     const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
 
     if (statusCode >= 500) {
-      console.error('[voice] Failed to create Daily join session:', error);
+      // Not the whole error, because Daily's answer can hold whom this player must not hear.
+      console.error('[voice] Failed to create Daily join session:', error.message, error.upstreamStatus ?? '');
     }
 
     return res.status(statusCode).json({

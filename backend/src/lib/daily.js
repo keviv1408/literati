@@ -4,6 +4,8 @@ const { getSupabaseClient } = require('../db/supabase');
 
 const DAILY_API_BASE_URL = 'https://api.daily.co/v1';
 const DAILY_REQUEST_TIMEOUT_MS = 5000;
+// Only Daily's own servers can keep one player's audio from another, so a call never runs directly between the players.
+const ROOM_PROPERTIES = { enforce_unique_user_ids: true, enable_adaptive_simulcast: true, sfu_switchover: 0.5 };
 
 /** @type {Map<string, { name: string, url: string }>} */
 const roomCache = new Map();
@@ -87,10 +89,12 @@ async function dailyFetch(path, init = {}) {
   return body;
 }
 
-async function getRoomByName(roomName) {
+/** Null for a room that Daily does not have. */
+async function _roomFetch(roomName, action = '', body) {
   try {
-    return await dailyFetch(`/rooms/${encodeURIComponent(roomName)}`, {
-      method: 'GET',
+    return await dailyFetch(`/rooms/${encodeURIComponent(roomName)}${action}`, {
+      method: body ? 'POST' : 'GET',
+      ...(body && { body: JSON.stringify(body) }),
     });
   } catch (error) {
     if (error.upstreamStatus === 404) {
@@ -119,7 +123,7 @@ async function createRoom(roomName) {
       name: roomName,
       privacy: 'private',
       properties: {
-        enforce_unique_user_ids: true,
+        ...ROOM_PROPERTIES,
         enable_chat: false,
         enable_people_ui: false,
         enable_prejoin_ui: false,
@@ -132,7 +136,9 @@ async function createRoom(roomName) {
 }
 
 async function _configureExistingRoom(room) {
-  if (room.privacy === 'private' && room.config?.enforce_unique_user_ids === true) {
+  const { enforce_unique_user_ids: isUnique, enable_adaptive_simulcast: isOnServers } = room.config ?? {};
+  // Daily never returns sfu_switchover.
+  if (room.privacy === 'private' && isUnique === true && isOnServers === true) {
     return toCachedRoom(room);
   }
 
@@ -140,7 +146,7 @@ async function _configureExistingRoom(room) {
     method: 'POST',
     body: JSON.stringify({
       privacy: 'private',
-      properties: { enforce_unique_user_ids: true },
+      properties: ROOM_PROPERTIES,
     }),
   });
   return toCachedRoom(updatedRoom);
@@ -151,7 +157,7 @@ async function ensureRoom(roomName) {
   const cachedRoom = roomCache.get(roomCode);
   if (cachedRoom?.name === roomName) return cachedRoom;
 
-  const existingRoom = await getRoomByName(roomName);
+  const existingRoom = await _roomFetch(roomName);
 
   if (existingRoom) {
     const cached = await _configureExistingRoom(existingRoom);
@@ -167,7 +173,7 @@ async function ensureRoom(roomName) {
     // Two players can race on first join. If another request created the room
     // after our GET but before our POST, re-fetch and continue.
     if (error.upstreamStatus === 409) {
-      const room = await getRoomByName(roomName);
+      const room = await _roomFetch(roomName);
       if (room) {
         const cached = await _configureExistingRoom(room);
         roomCache.set(roomCode, cached);
@@ -291,7 +297,12 @@ async function _finishVoiceWindow(claimId, issued) {
   }
 }
 
-async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds, callSeconds }, signal) {
+/** `byUserId` replaces the whole old one, and Daily ignores a change without it, so it is always complete. */
+function _receivePermissions(silencedIds) {
+  return { base: true, byUserId: Object.fromEntries(silencedIds.map((playerId) => [playerId, false])) };
+}
+
+async function createMeetingToken({ roomName, userId, silencedIds, expiresAtSeconds, callSeconds }, signal) {
   if (expiresAtSeconds <= Math.floor(Date.now() / 1000)) {
     throw new DailyRequestError('The voice window expired. Try joining again.', 503);
   }
@@ -303,7 +314,7 @@ async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds
       properties: {
         room_name: roomName,
         user_id: userId,
-        user_name: userName,
+        user_name: 'Player',
         is_owner: false,
         exp: expiresAtSeconds,
         ...(callSeconds ? { eject_after_elapsed: callSeconds, eject_at_token_exp: false } : { eject_at_token_exp: true }),
@@ -311,7 +322,10 @@ async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds
         start_video_off: true,
         enable_prejoin_ui: false,
         enable_screenshare: false,
-        permissions: { canSend: ['audio'] },
+        permissions: {
+          canSend: ['audio'],
+          ...(silencedIds.length > 0 && { canReceive: _receivePermissions(silencedIds) }),
+        },
       },
     }),
   });
@@ -326,9 +340,13 @@ async function createMeetingToken({ roomName, userId, userName, expiresAtSeconds
   };
 }
 
-async function joinRoom({ voiceRoomKey, userId, userName }, signal) {
-  if (!voiceRoomKey || !userId || !userName) {
-    throw new DailyRequestError('voiceRoomKey, userId, and userName are required');
+/**
+ * `silencedNow` returns the players this one must not hear, or throws when they may not talk. It is asked just before the
+ * token, because everything before that can take seconds.
+ */
+async function joinRoom({ voiceRoomKey, userId, silencedNow }, signal) {
+  if (!voiceRoomKey || !userId || !silencedNow) {
+    throw new DailyRequestError('voiceRoomKey, userId, and silencedNow are required');
   }
 
   getConfig();
@@ -348,7 +366,7 @@ async function joinRoom({ voiceRoomKey, userId, userName }, signal) {
     meetingToken = await createMeetingToken({
       roomName: room.name,
       userId,
-      userName,
+      silencedIds: silencedNow(),
       expiresAtSeconds: reservation.expires_at,
       callSeconds: reservation.call_seconds,
     }, signal);
@@ -374,6 +392,27 @@ async function joinRoom({ voiceRoomKey, userId, userName }, signal) {
   };
 }
 
+/** Everyone in the call, as [{ id, userId }] with the session's ID. */
+async function sessionsIn(voiceRoomKey) {
+  const presence = await _roomFetch(voiceRoomKey, '/presence');
+  if (!presence) return [];
+  if (!Array.isArray(presence.data)) throw new DailyRequestError('Could not check who is in voice.', 503);
+  return presence.data;
+}
+
+/** Changes whom one session in the call hears. */
+async function limitSession(voiceRoomKey, sessionId, silencedIds) {
+  // Not _roomFetch, because a 404 is a failure here.
+  await dailyFetch(`/rooms/${encodeURIComponent(voiceRoomKey)}/update-permissions`, {
+    method: 'POST',
+    body: JSON.stringify({ data: { [sessionId]: { canReceive: _receivePermissions(silencedIds) } } }),
+  });
+}
+
+async function ejectPlayers(voiceRoomKey, playerIds) {
+  await _roomFetch(voiceRoomKey, '/eject', { user_ids: playerIds });
+}
+
 function _clearRoomCache() {
   roomCache.clear();
 }
@@ -382,5 +421,8 @@ module.exports = {
   DailyRequestError,
   getVoiceBalance,
   joinRoom,
+  sessionsIn,
+  limitSession,
+  ejectPlayers,
   _clearRoomCache,
 };

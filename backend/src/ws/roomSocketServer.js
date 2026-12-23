@@ -1842,7 +1842,7 @@ function attachRoomSocketServer(httpServer) {
       // Also whoever had the block already, because an ordinary load brings it to memory without a frame.
       const atTable = isSeated ? live.roomsOf(userId).flatMap(({ players }) => players.map(({ playerId }) => playerId)) : [];
       const told = new Set([...behind, ...blockers.filter((blockerId) => atTable.includes(blockerId))]);
-      for (const blockerId of told) live.refreshOwnView(blockerId);
+      for (const blockerId of told) live.refreshOwnView(blockerId, [userId]);
       if (isSeated && signIn) {
         Object.assign(lookup.changes, hostColumns(userId, false));
         _hostSignIns.delete(roomCode);

@@ -160,7 +160,7 @@ async function _block(db, user, body) {
   const { blocked } = getPolicy(blockerId);
   if (blocked.has(target.playerId)) {
     // The load above can have found a block whose first answer got lost.
-    refreshOwnView(blockerId);
+    refreshOwnView(blockerId, [target.playerId]);
     return [200, { blocked: true }];
   }
   if (blocked.size >= MAX_BLOCKS) return [409, TOO_MANY_BLOCKS];

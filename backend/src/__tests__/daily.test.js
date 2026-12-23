@@ -1,20 +1,23 @@
 'use strict';
 
 const { _setSupabaseClient } = require('../db/supabase');
-const { _clearRoomCache, getVoiceBalance, joinRoom } = require('../lib/daily');
+const { _clearRoomCache, ejectPlayers, getVoiceBalance, joinRoom, limitSession, sessionsIn } = require('../lib/daily');
 
 const player = {
   voiceRoomKey: 'ABC123-0123456789abcdef0123456789abcdef',
   userId: '759b5497-d4e0-4f03-9233-870bddd0c595',
-  userName: 'Alice',
+  silencedNow: () => [],
 };
+const otherId = 'b13e7e2e-b80a-4650-9412-5e772c181a9f';
 const roomName = player.voiceRoomKey;
 const room = {
   name: roomName,
   url: `https://literati.daily.co/${roomName}`,
   privacy: 'private',
-  config: { enforce_unique_user_ids: true },
+  // Daily never returns sfu_switchover.
+  config: { enforce_unique_user_ids: true, enable_adaptive_simulcast: true },
 };
+const ROOM_PROPERTIES = { enforce_unique_user_ids: true, enable_adaptive_simulcast: true, sfu_switchover: 0.5 };
 const rpc = jest.fn();
 const fetchMock = jest.fn();
 const claimId = '6305723e-046f-4a96-ab0d-c70b608b0016';
@@ -79,6 +82,7 @@ describe('Daily voice window', () => {
     expect(JSON.parse(options.body).properties).toMatchObject({
       room_name: roomName,
       user_id: player.userId,
+      user_name: 'Player',
       exp: expiry,
       eject_at_token_exp: false,
       eject_after_elapsed: 10780,
@@ -172,10 +176,14 @@ describe('Daily voice window', () => {
     expect(rpc).not.toHaveBeenCalledWith('reconcile_voice_history', expect.objectContaining({ p_grant_id: 'newer' }));
   });
 
-  it('upgrades an existing room to allow one connection per user', async () => {
+  it.each([
+    ['private', { privacy: 'public' }],
+    ['limited to one connection per user', { config: { enable_adaptive_simulcast: true } }],
+    ['kept on Daily\'s servers', { config: { enforce_unique_user_ids: true } }],
+  ])('upgrades an existing room that is not %s', async (_what, current) => {
     rpc.mockResolvedValue({ data: _window(), error: null });
     fetchMock
-      .mockResolvedValueOnce(jsonResponse({ ...room, config: {} }))
+      .mockResolvedValueOnce(jsonResponse({ ...room, ...current }))
       .mockResolvedValueOnce(jsonResponse(room))
       .mockResolvedValueOnce(jsonResponse({ token: 'daily-token' }));
 
@@ -184,13 +192,23 @@ describe('Daily voice window', () => {
     const [url, options] = fetchMock.mock.calls[1];
     expect(url).toBe(`https://api.daily.co/v1/rooms/${roomName}`);
     expect(options.method).toBe('POST');
-    expect(JSON.parse(options.body)).toEqual({
-      privacy: 'private',
-      properties: { enforce_unique_user_ids: true },
-    });
+    expect(JSON.parse(options.body)).toEqual({ privacy: 'private', properties: ROOM_PROPERTIES });
   });
 
-  it('creates new rooms with one connection per user', async () => {
+  it('upgrades a room that someone else created a moment earlier', async () => {
+    rpc.mockResolvedValue({ data: _window(), error: null });
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: 'Not found' }, 404))
+      .mockResolvedValueOnce(jsonResponse({ error: 'Already exists' }, 409))
+      .mockResolvedValueOnce(jsonResponse({ ...room, config: {} }))
+      .mockResolvedValueOnce(jsonResponse(room))
+      .mockResolvedValueOnce(jsonResponse({ token: 'daily-token' }));
+
+    await joinRoom(player);
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body).properties).toEqual(ROOM_PROPERTIES);
+  });
+
+  it('creates new rooms with one connection per user, on Daily\'s servers', async () => {
     rpc.mockResolvedValue({ data: _window(), error: null });
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ error: 'Not found' }, 404))
@@ -201,9 +219,15 @@ describe('Daily voice window', () => {
 
     const [url, options] = fetchMock.mock.calls[1];
     expect(url).toBe('https://api.daily.co/v1/rooms');
-    expect(JSON.parse(options.body)).toMatchObject({
-      privacy: 'private',
-      properties: { enforce_unique_user_ids: true },
+    expect(JSON.parse(options.body)).toMatchObject({ privacy: 'private', properties: ROOM_PROPERTIES });
+  });
+
+  it('puts whom a player may not hear in the token', async () => {
+    rpc.mockResolvedValue({ data: _window(), error: null });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room)).mockResolvedValueOnce(jsonResponse({ token: 'daily-token' }));
+    await joinRoom({ ...player, silencedNow: () => [otherId] });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).properties.permissions).toEqual({
+      canSend: ['audio'], canReceive: { base: true, byUserId: { [otherId]: false } },
     });
   });
 
@@ -296,6 +320,18 @@ describe('Daily voice window', () => {
     });
   });
 
+  it.each([claimId, null])('asks for no token when the player lost voice meanwhile, and releases only its own claim (%s)', async (claim) => {
+    rpc.mockResolvedValueOnce({ data: _window(claim), error: null });
+    rpc.mockResolvedValue({ data: true, error: null });
+    fetchMock.mockResolvedValueOnce(jsonResponse(room));
+    const silencedNow = jest.fn(() => { throw new Error('No voice'); });
+    await expect(joinRoom({ ...player, silencedNow })).rejects.toThrow('No voice');
+    expect(silencedNow).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    if (claim) expect(rpc).toHaveBeenLastCalledWith('finish_voice_window', { p_claim_id: claim, p_issued: false });
+    else expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
   it('preserves a previously confirmed reservation when Daily rate limits a rejoin', async () => {
     rpc.mockResolvedValueOnce({ data: _window(), error: null });
     fetchMock
@@ -327,5 +363,36 @@ describe('Daily voice window', () => {
       p_claim_id: claimId,
       p_issued: true,
     });
+  });
+
+  it('lists who is in a call, also in one that Daily does not have', async () => {
+    const present = [{ id: 'session-1', userId: player.userId }, { id: 'session-2', userId: otherId }];
+    fetchMock.mockResolvedValueOnce(jsonResponse({ total_count: 2, data: present })).mockResolvedValueOnce(jsonResponse({}, 404))
+      .mockResolvedValueOnce(jsonResponse({}));
+    await expect(sessionsIn(roomName)).resolves.toEqual(present);
+    expect(fetchMock.mock.lastCall).toEqual([`https://api.daily.co/v1/rooms/${roomName}/presence`, expect.objectContaining({ method: 'GET' })]);
+    await expect(sessionsIn(roomName)).resolves.toEqual([]);
+    await expect(sessionsIn(roomName)).rejects.toMatchObject({ statusCode: 503 });
+  });
+
+  it.each([[[otherId], { [otherId]: false }], [[], {}]])('tells one session whom it must not hear (%j)', async (silencedIds, byUserId) => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ status: 'sent' }));
+    await limitSession(roomName, 'session-1', silencedIds);
+    const [url, { method, body }] = fetchMock.mock.lastCall;
+    expect([method, url]).toEqual(['POST', `https://api.daily.co/v1/rooms/${roomName}/update-permissions`]);
+    expect(JSON.parse(body)).toEqual({ data: { 'session-1': { canReceive: { base: true, byUserId } } } });
+  });
+
+  it.each([400, 404, 429])('passes on that Daily refused a session, with %i', async (status) => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: 'no' }, status));
+    await expect(limitSession(roomName, 'session-1', [])).rejects.toMatchObject({ upstreamStatus: status });
+  });
+
+  it('ejects without a ban, and passes a refusal on', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ejectedIds: [] })).mockResolvedValueOnce(jsonResponse({ error: 'no' }, 400));
+    await ejectPlayers(roomName, [player.userId]);
+    const [url, { method, body }] = fetchMock.mock.calls[0];
+    expect([method, url, JSON.parse(body)]).toEqual(['POST', `https://api.daily.co/v1/rooms/${roomName}/eject`, { user_ids: [player.userId] }]);
+    await expect(ejectPlayers(roomName, [player.userId])).rejects.toMatchObject({ upstreamStatus: 400 });
   });
 });
