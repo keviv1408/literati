@@ -242,7 +242,8 @@ async function _expectBefore(ada: Player, ben: Player, clips: string[], captions
   await _askInVain(ada, ben);
   for (const player of [ada, ben]) {
     await expect.poll(() => _repliesOf(player), { timeout: 15_000 }).toEqual([...clips, expect.stringMatching(OTHER_CLIP)]);
-    expect(player.captions).toEqual([...captions, expect.any(String)]);
+    // The bubble can come a moment after the sound.
+    await expect.poll(() => player.captions).toEqual([...captions, expect.any(String)]);
   }
 }
 
@@ -302,7 +303,7 @@ test('a reported line is removed, and nobody hears it again', async ({ open, req
   for (const player of [ada, ben]) {
     await expect.poll(() => _repliesOf(player), { timeout: 15_000 })
       .toEqual([line.audioUrl, expect.stringMatching(OTHER_CLIP), expect.stringMatching(FROG_CLIP)]);
-    expect(player.captions).toHaveLength(3);
+    await expect.poll(() => player.captions).toHaveLength(3);
     expect(STOCK).toContain(player.captions[2]);
   }
 
@@ -450,7 +451,6 @@ test('the review page keeps up with what others do and with a lost answer', asyn
   await visitor.goto('/moderation');
   await expect(visitor.getByRole('heading', { name: title! })).toBeVisible({ timeout: 30_000 });
   expect(await visitor.locator('main').innerText()).toBe(whole);
-  await visitor.close();
   const unknown = await callServer(request, 'GET', '/api/no-such-address', ben);
   for (const account of [ben, undefined]) {
     const refused = await callServer(request, 'GET', '/api/moderation/queue', account);
