@@ -58,7 +58,7 @@ test('stand-in mode: health, database, restart keep the room', async () => {
     expect((await fetch(`${BACKEND_URL}/health/db`)).status).toBe(200);
 
     const recoveryKey = randomBytes(16).toString('hex');
-    const guest = await fetch(`${BACKEND_URL}/api/auth/guest`, _json({ displayName: 'Stack', recoveryKey }));
+    const guest = await fetch(`${BACKEND_URL}/api/auth/guest`, _json({ displayName: 'Stack', recoveryKey, ageGroup: 'adult', rulesVersion: 1 }));
     expect(guest.status).toBe(201);
     const { token } = await guest.json();
     const created = await fetch(`${BACKEND_URL}/api/rooms`, _json({ playerCount: 6, cardRemovalVariant: 'remove_7s' }, token));
