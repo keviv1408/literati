@@ -212,6 +212,8 @@ begin
   end if;
   -- One merge at a time, because two at once would miss each other's blocks and copies.
   perform pg_advisory_xact_lock(hashtextextended('merge_guest_safety', 0));
+  -- The account can be deleted by now. This only reads, because a deletion holds the row while it waits for the lock.
+  if not exists (select from public.user_profiles where id = p_account_id) then return; end if;
 
   with given as (
     update public.player_blocks set merged = true where blocker_id = p_guest_id and not merged
@@ -462,6 +464,8 @@ $$;
 create function public.forget_deleted_player() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- A merge that runs now would write rows that the statements below do not see.
+  perform pg_advisory_xact_lock(hashtextextended('merge_guest_safety', 0));
   delete from public.player_blocks where blocker_id = old.id or blocked_id = old.id;
   update public.player_blocks set copied_to = array_remove(copied_to, old.id) where old.id = any(copied_to);
   -- A name restriction holds what the player typed and has no use without the account.

@@ -318,6 +318,7 @@ declare
   second_account constant uuid := '5afe0000-0000-4000-8000-000000000004';
   guest constant uuid := gen_random_uuid();
   stranger constant uuid := gen_random_uuid();
+  no_account constant uuid := gen_random_uuid();
 begin
   insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name) values (guest, friend, true, 'Fran');
   perform public.merge_guest_safety(guest, account);
@@ -335,6 +336,16 @@ begin
 
   perform public.merge_guest_safety(guest, second_account);
   assert public.player_safety(array[second_account])->second_account::text->'blocked' = '[]', 'a block goes to one account';
+
+  insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name) values
+    (guest, second_account, true, 'Newer'), (stranger, guest, true, 'Gus');
+  insert into public.player_restrictions (player_id, kind, created_by) values (guest, 'voice', friend);
+  perform public.merge_guest_safety(guest, no_account);
+  assert not exists (select from public.player_blocks where no_account in (blocker_id, blocked_id) or no_account = any(copied_to))
+    and not exists (select from public.player_restrictions where player_id = no_account), 'nothing is saved for an account that is gone';
+  perform public.merge_guest_safety(guest, account);
+  assert public.player_safety(array[account])->account::text->'blocked' @> jsonb_build_array(second_account), 'and the next account still gets it';
+  delete from public.player_restrictions;
   delete from public.player_blocks;
 end $$;
 

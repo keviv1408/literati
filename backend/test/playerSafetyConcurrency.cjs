@@ -14,26 +14,35 @@ async function _untilBlocked(pool, pid) {
 }
 
 async function run() {
-  const pool = new Pool();
+  const pool = new Pool({ lock_timeout: 10_000 });
   const first = await pool.connect();
   const second = await pool.connect();
   const moderator = randomUUID();
   const player = randomUUID();
   const guest = randomUUID();
   const knownName = randomUUID();
+  const accounts = [];
   const report = {
     reporterId: randomUUID(), reporterIsGuest: true, reportedId: player, reportedIsGuest: false,
     kind: 'voice', reason: 'threats', subjectKey: randomUUID(),
   };
 
   // The second call runs into the first one's open transaction and settles after it commits.
-  async function race(sql, params, laterParams = params) {
+  async function race(sql, params, laterParams = params, laterSql = sql) {
     await first.query('begin');
     const { rows } = await first.query(sql, params);
-    const waiting = second.query(sql, laterParams).then(late => late.rows[0].result, error => error);
+    const waiting = second.query(laterSql, laterParams).then(late => late.rows[0].result, error => error);
     await _untilBlocked(pool, second.processID);
     await first.query('commit');
     return [rows[0].result, await waiting];
+  }
+  async function addAccounts(...ids) {
+    accounts.push(...ids);
+    await pool.query('insert into auth.users (id) select unnest($1::uuid[])', [ids]);
+  }
+  async function addBlock(blocker, blocked) {
+    await pool.query('insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name) values ($1, $2, true, $3)',
+      [blocker, blocked, knownName]);
   }
   async function count(table, column, id) {
     const { rows } = await pool.query(`select count(*)::integer as total from public.${table} where ${column} = $1`, [id]);
@@ -41,7 +50,7 @@ async function run() {
   }
 
   try {
-    await pool.query('insert into auth.users (id) values ($1)', [moderator]);
+    await addAccounts(moderator, player);
     await pool.query('insert into public.moderators (user_id) values ($1)', [moderator]);
 
     assert.deepEqual(await race('select public.submit_player_report($1) as result', [report]), ['created', 'duplicate']);
@@ -66,14 +75,38 @@ async function run() {
     // Two guests sign in at once, and one of them had blocked the other.
     for (const blockerFirst of [false, true]) {
       const [blocked, blockedAccount, blocker, blockerAccount] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-      await pool.query('insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name) values ($1, $2, true, $3)',
-        [blocker, blocked, knownName]);
+      await addAccounts(blockedAccount, blockerAccount);
+      await addBlock(blocker, blocked);
       const signIns = [[blocked, blockedAccount], [blocker, blockerAccount]];
       if (blockerFirst) signIns.reverse();
       await race('select public.merge_guest_safety($1, $2) as result', ...signIns);
       const { rows } = await pool.query('select blocked_id from public.player_blocks where blocker_id = $1', [blockerAccount]);
       assert.deepEqual(rows.map(row => row.blocked_id).sort(), [blocked, blockedAccount].sort());
     }
+
+    // An account is deleted while its guest signs in. Whoever comes first, nothing with the account's ID stays.
+    const MERGE = 'select public.merge_guest_safety($1, $2) as result';
+    const DELETE = 'delete from auth.users where id = $1 returning id as result';
+    for (const deletedFirst of [false, true]) {
+      const [leaver, leaverGuest, friend] = [randomUUID(), randomUUID(), randomUUID()];
+      await addAccounts(leaver);
+      await addBlock(leaverGuest, friend);
+      await addBlock(friend, leaverGuest);
+      const late = deletedFirst ? await race(DELETE, [leaver], [leaverGuest, leaver], MERGE)
+        : await race(MERGE, [leaverGuest, leaver], [leaver], DELETE);
+      assert.equal(late[1], deletedFirst ? '' : leaver);
+      assert.deepEqual([await count('player_blocks', 'blocker_id', leaver), await count('player_blocks', 'blocked_id', leaver)], [0, 0]);
+      assert.equal(await count('player_blocks', 'blocker_id', leaverGuest), 1);
+    }
+
+    // A sign-up and a block do not wait for a deletion that is under way.
+    const leaving = randomUUID();
+    await addAccounts(leaving);
+    await first.query('begin');
+    await first.query(DELETE, [leaving]);
+    await addAccounts(randomUUID());
+    await addBlock(randomUUID(), randomUUID());
+    await first.query('commit');
   } finally {
     await first.query('rollback');
     first.release();
@@ -84,7 +117,7 @@ async function run() {
       await pool.query('delete from public.moderator_log where player_id = $1', [player]);
       await pool.query('delete from public.player_blocks where known_name = $1', [knownName]);
       await pool.query('update public.report_alerts set last_attempt_at = null where only_row');
-      await pool.query('delete from auth.users where id = $1', [moderator]);
+      await pool.query('delete from auth.users where id = any($1)', [accounts]);
     } finally {
       await pool.end();
     }
