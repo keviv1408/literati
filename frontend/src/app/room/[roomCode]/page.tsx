@@ -606,7 +606,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   // ── No session — the landing screen is the join form itself ──────────────
   // Who invited you, who's already here, your name, Join. Setting the guest
   // name re-runs useReconnect, which then lets the room socket connect.
-  if (!kickedOnEntry && !isKicked && lookup === 'ready' && room && (reconnectStatus === 'no_session' || (rulesFirst && !myWsPlayer))) {
+  if (!kickedOnEntry && !isKicked && lookup === 'ready' && room && (reconnectStatus === 'no_session' || rulesFirst)) {
     const host = knowsHost ? room?.players?.find((p) => p.isHost) : undefined;
     // Until the age is known, the form shows no field for a name.
     const typesName = reconnectStatus === 'no_session' && ageGroup === 'adult';

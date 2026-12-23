@@ -90,6 +90,8 @@ let mockRoster: { players: LobbyPlayer[]; reconnectingPlayers?: LobbyPlayer[]; m
 };
 let mockLobbyStarting = false;
 let mockCheckingAccount = false;
+/** What the server said last. The real hook keeps it until the next connection. */
+let mockLastError: string | null = null;
 const mockVoice = { voiceEnabled: false, voiceSaving: false, changeVoiceEnabled: jest.fn() };
 
 // Stands in for the real socket: idle without a full set of credentials, refused with
@@ -137,7 +139,7 @@ jest.mock('@/hooks/useRoomSocket', () => {
         lobbyStarting: mockLobbyStarting,
         checkingAccount: mockCheckingAccount,
         ...state,
-        lastError: state.stopCode ? `Connection closed (${state.stopCode})` : null,
+        lastError: mockLastError ?? (state.stopCode ? `Connection closed (${state.stopCode})` : null),
       };
     },
   };
@@ -251,6 +253,7 @@ beforeEach(() => {
   mockRoster = { players: mockNoPlayers, myPlayerId: null };
   mockLobbyStarting = false;
   mockCheckingAccount = false;
+  mockLastError = null;
   mockGetVoiceBalance.mockReset().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 });
   mockVoice.voiceEnabled = false;
   mockVoice.voiceSaving = false;
@@ -1264,6 +1267,28 @@ describe('an invite before the player gave age and rules', () => {
     expect(await screen.findByTestId('connection-error-retry-btn')).toBeVisible();
     await act(async () => {});
     expect(mockGetGuestBearerToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks a seated player again on the join form, also after they closed the question', async () => {
+    mockAccount = { user: { id: 'member' }, access_token: 'account' };
+    mockValidateSession.mockResolvedValue({ ...SESSION, isGuest: false, id: 'member' });
+    mockGetSafetyState.mockResolvedValue({ ageGroup: 'adult', rulesVersion: 1, needs: null, restrictions: [] });
+    mockRoster = { players: [{ playerId: 'member', displayName: 'Ada', avatarId: null, isGuest: false, isHost: false }], myPlayerId: 'member' };
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('account'));
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(await screen.findByTestId('lobby-player-count')).toHaveTextContent(/^1/);
+
+    mockGetSafetyState.mockResolvedValue({ ageGroup: null, rulesVersion: null, needs: 'rules', restrictions: [] });
+    mockLastError = 'Reload the page or update the app to play.';
+    _drive({ wsStatus: 'error', stopCode: 4015 });
+    expect(await screen.findByRole('dialog', { name: 'Before you play' })).toBeVisible();
+    await waitFor(() => expect(screen.queryByTestId('connection-error-screen')).toBeNull());
+    expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close' })); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Join room' })); });
+    expect(screen.getByRole('dialog', { name: 'Before you play' })).toBeVisible();
   });
 
   it('tells a suspended player on the socket too', async () => {
