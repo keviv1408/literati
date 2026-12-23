@@ -1526,6 +1526,9 @@ describe('queued ask animations', () => {
         await _advanceTime(1);
         expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
         expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
+        act(() => sendWsMessage({ type: 'game_delta', players: [{ playerId: 'p2', customTaunts: null }] }));
+        await _advanceTime(1);
+        expect(screen.queryByTestId(kind + '-speech-bubble-overlay')).toBeNull();
       } else if (target === 'mango' && language === 'en') {
         const folder = success ? 'given' : 'deny';
         const entry = Object.entries(mangoCaptions).find(([key, caption]) => key.startsWith(`mango/${folder}/`) && caption === text);

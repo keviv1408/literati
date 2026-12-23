@@ -292,15 +292,20 @@ describe('useReactionBubble', () => {
       customTaunts: { given: [], denied: [{ text: 'Nope!', avatarId: 'avatar-3', audioUrl: '' }] },
     };
     const ask = { ...deniedAsk, voiceEventId: 'turn-j' };
-    const { result, rerender } = renderHook(({ player }) => useReactionBubble(ask, null, [player]), { initialProps: { player: target } });
+    const { result, rerender } = renderHook(({ player, move }) => useReactionBubble(move, null, [player]), { initialProps: { player: target, move: ask } });
     act(() => jest.advanceTimersByTime(0));
     expect(result.current?.text).not.toBe('Nope!');
-    rerender({ player: { ...target, customTaunts: { given: [], denied: [{ text: 'Nope!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' }] } } });
+    const _nextMove = (player: typeof target) => {
+      rerender({ player, move: { ...ask } });
+      act(() => jest.advanceTimersByTime(0));
+      expect(result.current?.text).toBeTruthy();
+    };
+    _nextMove({ ...target, customTaunts: { given: [], denied: [{ text: 'Nope!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' }] } });
     expect(result.current?.text).toBe('Nope!');
     const recording = { text: 'Nope!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' };
-    rerender({ player: { ...target, avatarId: 'avatar-4', customTaunts: { given: [], denied: [recording] } } });
+    _nextMove({ ...target, avatarId: 'avatar-4', customTaunts: { given: [], denied: [recording] } });
     expect(result.current?.text).not.toBe('Nope!');
-    rerender({ player: { ...target, customTaunts: { given: [], denied: [recording] } } });
+    _nextMove({ ...target, customTaunts: { given: [], denied: [recording] } });
     try {
       await act(async () => { await i18n.changeLanguage('ja'); });
       expect(result.current?.text).not.toBe('Nope!');
@@ -319,6 +324,21 @@ describe('useReactionBubble', () => {
     act(() => jest.advanceTimersByTime(0));
     expect(result.current?.text).not.toBe('Private voice!');
     expect(result.current).toHaveProperty('replyClip');
+  });
+
+  it('keeps the reply of a move when its player gets another name', () => {
+    mountSeat('t', {});
+    // Without an avatar ID, the name decides whose lines these are.
+    const target: GamePlayer = {
+      playerId: 't', displayName: 'Ziggy', avatarId: null, teamId: 2, seatIndex: 0,
+      cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false,
+    };
+    const { result, rerender } = renderHook(({ player }) => useReactionBubble(deniedAsk, null, [player]), { initialProps: { player: target } });
+    act(() => jest.advanceTimersByTime(0));
+    const reply = result.current;
+    expect(reply).toMatchObject({ replyClip: expect.any(String) });
+    rerender({ player: { ...target, displayName: 'Echo' } });
+    expect(result.current).toEqual(reply);
   });
 
   it('drops a custom line when its player is blocked, with nothing in its place for that move', () => {

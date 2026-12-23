@@ -7,7 +7,7 @@ import type { AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
 import { useSafety } from '@/contexts/SafetyContext';
 import { getPlayerSeatElement } from '@/hooks/useAskResultAnimations';
 import { cardLabel, DEFAULT_BOT_DELAY_MS, type AskResultPayload, type DeclarationResultPayload, type GamePlayer } from '@/types/game';
-import { hasLegendaryVoice, hasTableVoice, legendaryCaption } from '@/lib/tableVoice';
+import { hasLegendaryVoice, hasTableVoice, isLineGone, legendaryCaption } from '@/lib/tableVoice';
 import portugueseVoices from '@/locales/pt-BR-avatar-voices.json';
 import frenchVoices from '@/locales/fr-avatar-voices.json';
 import spanishReplies from '@/locales/es-avatar-replies.json';
@@ -45,11 +45,10 @@ function _pickLine(lines: readonly string[], key: string): string {
   return lines[hashString(key) % lines.length];
 }
 
-function _askReply(move: AskResultPayload, players: readonly GamePlayer[], language: Language) {
+function _askReply(move: AskResultPayload, target: GamePlayer | undefined, players: readonly GamePlayer[], language: Language) {
   const lines = move.success ? GIVEN_LINES : DENIED_LINES;
   const seed = hashString(`${move.askerId}|${move.targetId}|${move.cardId}`);
   if (hasTableVoice(language) && (language !== 'fr' || (move.batchCardIds?.length ?? 0) < 2)) {
-    const target = players.find(player => player.playerId === move.targetId);
     const kind = move.success ? 'given' : 'denied';
     const custom = language === 'en' && !target?.isBot && !target?.isGuest ? target?.customTaunts?.[kind]?.filter(taunt =>
       taunt.avatarId === target.avatarId && (AVATAR_IDS.includes(taunt.avatarId) || getLegendaryCreature(taunt.avatarId)) && taunt.text && taunt.audioUrl,
@@ -108,8 +107,11 @@ export function useReactionBubble(
   const language = useLanguage();
   const readReplyDuration = useEffectEvent(() => getReplyReadMs(botDelayMs));
   const { blocked } = useSafety();
-  const [shown, setShown] = useState<{ move: typeof move; seat: HTMLElement; wasBlocked: boolean } | null>(null);
-  const isBlocked = useEffectEvent((playerId: string) => blocked.has(playerId));
+  // The speaker as they were when the reply began: other lines or another name would pick a second reply for the same move.
+  const [shown, setShown] = useState<{ move: typeof move; seat: HTMLElement; wasBlocked: boolean; speaker?: GamePlayer } | null>(null);
+  const readSpeaker = useEffectEvent((playerId: string) => ({
+    wasBlocked: blocked.has(playerId), speaker: players.find(player => player.playerId === playerId),
+  }));
 
   useEffect(() => {
     if (!move) return;
@@ -119,7 +121,7 @@ export function useReactionBubble(
     const duration = isAsk ? readReplyDuration() : DECLARATION_BUBBLE_MS;
     const showTimer = setTimeout(() => {
       const seat = getPlayerSeatElement(playerId);
-      if (seat) setShown({ move, seat, wasBlocked: isBlocked(playerId) });
+      if (seat) setShown({ move, seat, ...readSpeaker(playerId) });
     }, 0);
     const hideTimer = setTimeout(() => setShown(null), duration);
     return () => {
@@ -133,10 +135,10 @@ export function useReactionBubble(
   if (move.type !== 'ask_result') {
     return { seat, variant: 'declared', text: t(_pickLine(DECLARED_LINES, `${move.declarerId}|${move.halfSuitId}`)) };
   }
-  const { line, replyClip, replyAudioUrl } = _askReply(move, players, language);
+  const { line, replyClip, replyAudioUrl } = _askReply(move, shown.speaker, players, language);
   const blockedNow = blocked.has(move.targetId);
-  if (shown.wasBlocked !== blockedNow || (replyAudioUrl && blockedNow)) {
-    // A block changes the lines to pick from, so the rest of this move would get another one.
+  if (shown.wasBlocked !== blockedNow || (replyAudioUrl && (blockedNow || isLineGone(players, move.targetId, replyAudioUrl)))) {
+    // Nothing takes the place of a reply that ends early, for the rest of this move.
     setShown(null);
     return null;
   }
