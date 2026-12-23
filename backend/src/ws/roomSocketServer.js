@@ -95,7 +95,7 @@ const { getGame } = require('../game/gameStore');
 const { BOT_DIFFICULTIES } = require('../game/gameState');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
 const live = require('../safety/live');
-const { SafetyUnavailableError, addMissingBlocks, getPolicy, loadBlockers, loadPolicies } = require('../safety/policy');
+const { SafetyUnavailableError, addMissingBlocks, allowedName, getPolicy, loadBlockers, loadPolicies } = require('../safety/policy');
 const { recordRoomPlayers } = require('../safety/records');
 const { closeRefused, newSeatRefusal } = require('../safety/requireSeat');
 const { viewFor } = require('../safety/views');
@@ -439,6 +439,22 @@ live.register({
     roomId: roomMeta.get(roomCode)?.roomId, roomCode,
     players: [...seatedPlayers(roomCode).values()].map((entry) => ({ ..._named(entry), isGuest: entry.isGuest })),
   })),
+  suspend(userId) {
+    const refusal = newSeatRefusal(userId);
+    if (!refusal) return true;
+    // Not _lobbiesOf, because a seat is also held while nobody is connected.
+    for (const roomCode of new Set([...roomClients.keys(), ...departedLobbies.keys()])) {
+      if (seatedPlayers(roomCode).has(userId)) _closeRefusedPlayer(roomCode, userId, refusal);
+    }
+    return true;
+  },
+  clean(userId) {
+    for (const seats of [...roomClients.values(), ...departedLobbies.values()]) {
+      const entry = seats.get(userId);
+      if (entry) entry.displayName = allowedName(userId, entry.displayName);
+    }
+    return true;
+  },
 });
 
 // ---------------------------------------------------------------------------

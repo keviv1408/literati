@@ -24,7 +24,7 @@ const {
   SESSION_TTL_MS,
 } = require('../sessions/guestSessionStore');
 const { getSupabaseClient } = require('../db/supabase');
-const { refreshPlayer } = require('../safety/live');
+const { enforcePolicy, refreshPlayer } = require('../safety/live');
 const { getPolicy, loadPolicies, nameRefusal, setAnswer } = require('../safety/policy');
 const { UNDER_13_REFUSAL, answerErrors, newAnswer } = require('../safety/rules');
 
@@ -135,7 +135,10 @@ router.post('/guest', guestCreateLimiter, async (req, res) => {
     updateGuestAnswer(guestId, answer);
     setAnswer(guestId, answer);
     // The app registers again whenever it opens, mostly with the answer from before.
-    if (before.ageGroup !== answer.ageGroup || before.rulesVersion !== answer.rulesVersion) refreshPlayer(guestId);
+    if (before.ageGroup !== answer.ageGroup || before.rulesVersion !== answer.rulesVersion) {
+      refreshPlayer(guestId);
+      void enforcePolicy(guestId);
+    }
   }
   if (ageGroup === 'under_13') return res.status(403).json(UNDER_13_REFUSAL);
 

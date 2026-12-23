@@ -125,6 +125,7 @@ const {
 const url = require('url');
 const GAME_SOCKET_PATH = /^\/ws\/game\/([A-Za-z0-9]{6})$/;
 const crypto = require('crypto');
+const { isDeepStrictEqual } = require('node:util');
 const { validate: isUuid } = require('uuid');
 
 const rateLimiter = require('../ws/rateLimiter');
@@ -139,7 +140,7 @@ const { getSupabaseClient } = require('../db/supabase');
 const { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _claimRoomStart, _releaseFailedStart, hostColumns } = require('../rooms/roomHost');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const live = require('../safety/live');
-const { getPolicy, isAdult, loadPolicies, seatRefusal } = require('../safety/policy');
+const { allowedName, getPolicy, isAdult, loadPolicies, seatRefusal } = require('../safety/policy');
 const { recordRoomPlayers } = require('../safety/records');
 const { closeRefused, newSeatRefusal, returningSeatRefusal } = require('../safety/requireSeat');
 const { RULES_VERSION } = require('../safety/rules');
@@ -166,6 +167,7 @@ const {
   restoreGameState,
   finishedSeats,
   describeLastMove,
+  renameSeats,
   readGameSnapshot,
   GAME_SNAPSHOT_FIELDS,
   findPlayerSeat,
@@ -823,12 +825,13 @@ function _finishAbandonedGame(gs) {
   deleteGame(roomCode);
 }
 
-const _abandonSeat = _serializeAction(async (roomCode, playerId, ws) => {
+const _abandonSeat = _serializeAction(async (roomCode, playerId) => {
   const gs = getGame(roomCode);
   if (!gs || gs.status !== 'active') {
-    sendJson(ws, { type: 'error', code: 'GAME_NOT_ACTIVE', message: 'Game is not active' });
+    sendJson(getConnection(roomCode, playerId), { type: 'error', code: 'GAME_NOT_ACTIVE', message: 'Game is not active' });
     return;
   }
+  if (gs.players.some(player => player.playerId === playerId && player.abandoned)) return;
   const otherHumans = gs.players.filter(player => player.playerId !== playerId && !_isBotSeat(player));
   const connected = otherHumans.filter(player => getConnection(roomCode, player.playerId)?.readyState === 1);
   // A temporary bot keeps the seat reserved until the reconnect window expires.
@@ -844,10 +847,14 @@ const _abandonSeat = _serializeAction(async (roomCode, playerId, ws) => {
   }
   await _commitDraft(gs, changes);
 
+  const ws = getConnection(roomCode, playerId);
   removeConnection(roomCode, playerId);
-  closeWithNotice(ws, 4014, 'You abandoned this game');
+  if (ws) closeWithNotice(ws, 4014, 'You abandoned this game');
   _cancelSeatHold(roomCode, playerId);
-  _cancelReconnectWindow(`${roomCode}:${playerId}`);
+  const windowKey = `${roomCode}:${playerId}`;
+  // Every client counts down to the player's return.
+  if (_reconnectWindows.has(windowKey)) broadcastToGame(roomCode, { type: 'reconnect_expired', playerId });
+  _cancelReconnectWindow(windowKey);
   removeFromReclaimQueue(roomCode, playerId);
   if (gs.status === 'abandoned') {
     _finishAbandonedGame(gs);
@@ -1169,6 +1176,7 @@ const _reclaimSeat = _serializeAction(async (roomCode, gs, playerId, event, iden
   }
   if (gs.currentTurnPlayerId === playerId) cancelBotTimer(roomCode);
   const restored = { ...player, ...identity, isBot: false };
+  restored.displayName = allowedName(playerId, restored.displayName);
   delete restored.botReplacedAt;
   const players = gs.players.map(p => p === player ? restored : p);
   await persistGameState(gs, getSupabaseClient(), Object.assign(Object.create(gs), { players }));
@@ -2568,7 +2576,69 @@ live.register({
     roomId: gs.roomId, roomCode: gs.roomCode,
     players: _peopleIn(gs).map(({ playerId: id, displayName, isGuest, agreed, adult }) => ({ playerId: id, displayName, isGuest, agreed, adult })),
   })),
+  suspend: playerId => _forEachGame(playerId, _endRefusedSeat),
+  clean: playerId => _forEachGame(playerId, _cleanSeat),
 });
+
+async function _forEachGame(playerId, change) {
+  const results = await Promise.all(_gamesOf(playerId).map(gs => change(gs, playerId)));
+  return results.every(Boolean);
+}
+
+/** Gives the seat of a player who may not play to a bot for good, as if they had left. False when that is not saved. */
+async function _endRefusedSeat(gs, playerId) {
+  const refusal = returningSeatRefusal(playerId);
+  if (!refusal) return true;
+  const { roomCode } = gs;
+  const ws = getConnection(roomCode, playerId);
+  // Before the socket closes, because its close would hold the seat.
+  removeConnection(roomCode, playerId);
+  if (ws) closeRefused(ws, refusal);
+  if (gs.status === 'active') await _abandonSeat(roomCode, playerId);
+  // Not an else, because the game can have ended before this seat's turn to be saved.
+  if (gs.status === 'completed') {
+    _watchRematchHost(gs);
+    _releaseIdleResults(gs);
+  }
+  return gs.status !== 'active' || gs.players.some(seat => seat.playerId === playerId && seat.abandoned === true);
+}
+
+const _saveCleanSeats = _serializeAction(async (roomCode) => {
+  const gs = getGame(roomCode);
+  if (!gs) return true;
+  gs.players = gs.players.map(withAllowedLines);
+  renameSeats(gs, _allowedSeatName);
+  broadcastStateUpdate(gs);
+  if (gs.status === 'active') await persistGameState(gs, getSupabaseClient());
+  return true;
+});
+
+function _allowedSeatName({ playerId, displayName }) {
+  return allowedName(playerId, displayName);
+}
+
+/** Takes removed names and lines off the seat, so that no later save has them. False when that is not saved. */
+async function _cleanSeat(gs, playerId) {
+  const seat = gs.players.find(player => player.playerId === playerId);
+  const isClean = isDeepStrictEqual(seat, { ...withAllowedLines(seat), displayName: _allowedSeatName(seat) });
+  return isClean || Boolean(await _saveCleanSeats(gs.roomCode));
+}
+
+/** Brings a game that has just come to memory up to date with what a moderator did on the way. */
+function _applyPolicies(gs) {
+  // Later, so that whoever brought it is at the table and has its first frames.
+  setImmediate(async () => {
+    try {
+      for (const { playerId } of _peopleIn(gs)) {
+        if (getGame(gs.roomCode) !== gs) return;
+        await _endRefusedSeat(gs, playerId);
+        await _cleanSeat(gs, playerId);
+      }
+    } catch (error) {
+      console.error('[game-ws] Could not apply the policies of players:', error.message);
+    }
+  });
+}
 
 /** Gives the start of an approved rematch to a player at the table when the host stays away. */
 function _watchRematchHost(gs) {
@@ -2914,7 +2984,7 @@ function _rematchSeats(players, playerCount) {
   return players.map(p => newBots.has(p.seatIndex) ? { ...newBots.get(p.seatIndex), teamId: p.teamId } : {
     seatIndex:   p.seatIndex,
     playerId:    p.playerId,
-    displayName: p.displayName,
+    displayName: _allowedSeatName(p),
     avatarId:    p.avatarId ?? null,
     teamId:      p.teamId,
     isBot:       _isBotSeat(p),
@@ -3136,6 +3206,7 @@ async function startGame(options, db) {
     const gs = await _saveOpeningDeal({ ...options, seats }, db);
     recordRoomPlayers(db, gs, _peopleIn(gs));
     void _loadOpeningTaunts(gs, db).catch(error => console.warn('[game-ws] Could not load custom taunts:', error.message));
+    _applyPolicies(gs);
     return gs;
   } finally {
     _openingDeals.delete(roomCode);
@@ -3277,7 +3348,9 @@ async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
       snapshot.players = snapshot.players.map(player =>
         player.isBot && !player.botReplacedAt && !_isBotSeat(player) ? { ...player, isBot: false } : player);
       const saved = await checkpointRecoveredGame(db, roomId, snapshot);
-      return recoverGame(roomCode, roomId, saved, seatNames, db);
+      const gs = recoverGame(roomCode, roomId, saved, seatNames, db);
+      _applyPolicies(gs);
+      return gs;
     })
     .finally(() => {
       _pendingRecoveries.delete(roomCode);
@@ -3645,7 +3718,7 @@ function attachGameSocketServer(httpServer) {
         case 'abandon_game':
           _abandoningSeats.add(seatKey);
           try {
-            await _abandonSeat(roomCode, playerId, ws);
+            await _abandonSeat(roomCode, playerId);
           } finally {
             _abandoningSeats.delete(seatKey);
           }

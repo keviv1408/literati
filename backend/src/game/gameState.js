@@ -390,6 +390,15 @@ function _latestPublicMove(gs) {
   return move && _describeMove(gs, move, player => player.displayName) === gs.lastMove ? move : null;
 }
 
+/** Gives every seat the name that `nameOf` returns for it, also in the last move, which is saved as text. */
+function renameSeats(gs, nameOf) {
+  if (gs.players.every(player => nameOf(player) === player.displayName)) return;
+  const move = _latestPublicMove(gs);
+  gs.players = gs.players.map(player => ({ ...player, displayName: nameOf(player) }));
+  // Free-text legacy moves can include a previous name that no longer appears in the roster.
+  gs.lastMove = move && _describeMove(gs, move, player => player.displayName);
+}
+
 /** The last move as this viewer may read it. `gs.lastMove` has the saved names, so it never goes to a client. */
 function describeLastMove(gs, { nameOf }) {
   if (gs.lastMove === EVERYONE_LEFT || gs.lastMove === LAST_PLAYER_LEFT) return gs.lastMove;
@@ -561,12 +570,7 @@ function restoreGameState(snapshot, roomCode, roomId, seatNames) {
     turnRecipients:      new Map(Object.entries(snapshot.turnRecipients ?? {})),
   };
   resumeGameJournal(gs, snapshot.gameCursor, buildPersistedSnapshot(gs));
-  if (seatNames && gs.players.some(p => seatNames.has(p.playerId) && seatNames.get(p.playerId) !== p.displayName)) {
-    const move = _latestPublicMove(gs);
-    gs.players = gs.players.map(p => ({ ...p, displayName: seatNames.get(p.playerId) ?? p.displayName }));
-    // Free-text legacy moves can include a previous name that no longer appears in the roster.
-    gs.lastMove = move && _describeMove(gs, move, player => player.displayName);
-  }
+  if (seatNames) renameSeats(gs, p => seatNames.get(p.playerId) ?? p.displayName);
   return gs;
 }
 
@@ -623,6 +627,7 @@ module.exports = {
   serializePlayers,
   serializeForPlayer,
   describeLastMove,
+  renameSeats,
   buildPersistedSnapshot,
   persistGameState,
   restoreGameState,

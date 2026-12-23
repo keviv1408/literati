@@ -14,7 +14,7 @@ const { _clearRoomCache } = require('../lib/daily');
 const live = require('../safety/live');
 const policy = require('../safety/policy');
 const { RULES_VERSION } = require('../safety/rules');
-const { stopVoice } = require('../safety/voiceLimits');
+const { _clearEjects, stopVoice } = require('../safety/voiceLimits');
 const guests = require('../sessions/guestSessionStore');
 const lobby = require('../ws/roomSocketServer');
 
@@ -286,6 +286,7 @@ afterEach(async () => {
   lobby._resetRoomState();
   _clearAll();
   _clearRoomCache();
+  _clearEjects();
   guests._clearStore();
   _forgetPolicies();
   _setSupabaseClient(null);
@@ -1033,6 +1034,63 @@ describe('stopVoice', () => {
     _expectNoPlayerInLogs();
     jest.advanceTimersByTime(LATER);
     await _until(() => _ejects().length === 2);
+  });
+
+  it('goes on until Daily confirms it, also when the game is gone', async () => {
+    const { voiceRoomKey } = _start();
+    const anaGoes = { room: voiceRoomKey, user_ids: [ana.id] };
+    daily.isFailing = true;
+    await expect(stopVoice(ana.id)).resolves.toBe(false);
+    _clearAll();
+    await expect(stopVoice(ana.id)).resolves.toBe(false);
+    // Nobody else goes with them.
+    await expect(stopVoice(bea.id)).resolves.toBe(true);
+    daily.isFailing = false;
+    await expect(stopVoice(ana.id)).resolves.toBe(true);
+    expect(_ejects()).toEqual([anaGoes, anaGoes, anaGoes]);
+    await expect(stopVoice(ana.id)).resolves.toBe(true);
+    expect(_ejects()).toHaveLength(3);
+  });
+
+  it('does not count as done while the first try is still running', async () => {
+    _start();
+    const answer = _gate();
+    daily.held.set('eject', answer.promise);
+    const first = stopVoice(ana.id);
+    await _until(() => _ejects().length === 1);
+    _clearAll();
+    daily.isFailing = true;
+    await expect(stopVoice(ana.id)).resolves.toBe(false);
+    answer.release();
+    await first;
+  });
+
+  it('goes back to the calls of all games, also of those that are gone, when an old token has run out', async () => {
+    const rooms = [_start().voiceRoomKey];
+    daily.isFailing = true;
+    await stopVoice(ana.id);
+    _clearAll();
+    rooms.push(_start({ people: [ana, bea], code: 'VOICE2' }).voiceRoomKey);
+    jest.advanceTimersByTime(1_000);
+    await stopVoice(ana.id);
+    _clearAll();
+    daily.isFailing = false;
+    const before = _ejects().length;
+    // Only the first of the two timers.
+    jest.advanceTimersByTime(LATER - 1_000);
+    await _until(() => _ejects().length === before + 2);
+    expect(_ejects().slice(before).map(({ room }) => room).toSorted()).toEqual(rooms.toSorted());
+  });
+
+  it('forgets a call that nobody can still be in', async () => {
+    _start();
+    daily.isFailing = true;
+    await stopVoice(ana.id);
+    _clearAll();
+    const later = Date.now() + 4 * 60 * 60 * 1000;
+    jest.spyOn(Date, 'now').mockReturnValue(later);
+    await expect(stopVoice(ana.id)).resolves.toBe(true);
+    expect(_ejects()).toHaveLength(1);
   });
 
   it('has nothing to do for a player in no call', async () => {

@@ -2,9 +2,9 @@
 
 const { isDeepStrictEqual } = require('node:util');
 const { pendingRematchPlayers } = require('../game/pendingRematchStore');
-const { liveGuestIds } = require('../sessions/guestSessionStore');
-const { blockersOf, getPolicy, loadPolicies, runQuery, setBlocked } = require('./policy');
-const { followBlocks } = require('./voiceLimits');
+const { liveGuestIds, renameGuest } = require('../sessions/guestSessionStore');
+const { allowedName, blockersOf, canUseVoice, getPolicy, loadPolicies, runQuery, setBlocked } = require('./policy');
+const { followBlocks, stopVoice } = require('./voiceLimits');
 
 /** The lobby and the game server. They register here, so that safety code needs neither of them. */
 const _servers = [];
@@ -15,6 +15,9 @@ const _servers = [];
  *   then with the list of whom they blocked
  * - inUse(): the IDs of the players whose policy has to stay in memory
  * - roomsOf(playerId): [{ roomId, roomCode, players: [{ playerId, displayName, isGuest, agreed?, adult? }] }]
+ * - suspend(playerId): ends the seats that this player's policy does not allow
+ * - clean(playerId): takes the names and lines that a moderator removed off this player's seats
+ * The last two act only on what the policy says, so they are safe to repeat. They answer false for a change that is not saved.
  */
 function register(server) {
   _servers.push(server);
@@ -69,7 +72,48 @@ async function _reloadMerged(db, accountId, blockerIds) {
     const merged = policy.blocked.intersection(new Set(playerId === accountId ? nearAccount : [accountId]));
     const changed = policy.blocked.symmetricDifference(old.blocked).union(merged);
     if (changed.size > 0) refreshOwnView(playerId, changed);
-    if (!isDeepStrictEqual({ ...policy, blocked: null }, { ...old, blocked: null })) refreshPlayer(playerId);
+    // Also a removed name, for the same reason.
+    const isShown = isDeepStrictEqual({ ...policy, blocked: null }, { ...old, blocked: null })
+      && !(playerId === accountId && policy.removedNames.size > 0);
+    if (!isShown) void showChanges(playerId).catch(_warnUnsaved);
+  }
+}
+
+/** Takes this player out of their calls if they may not use voice. False when Daily did not confirm it. */
+async function endVoice(playerId) {
+  return canUseVoice(getPolicy(playerId)) || stopVoice(playerId);
+}
+
+async function _askServers(action, playerId) {
+  const answers = await Promise.all(_servers.map((server) => server[action](playerId)));
+  return answers.every(Boolean);
+}
+
+/** Ends every seat this player may not have. A bot plays a game's seat from then on. False when that is not saved. */
+function endSeats(playerId) {
+  return _askServers('suspend', playerId);
+}
+
+/** Brings names, lines and limits to everyone who sees this player. False when a game's change is not saved. */
+function showChanges(playerId) {
+  renameGuest(playerId, (displayName) => allowedName(playerId, displayName));
+  const cleaned = _askServers('clean', playerId);
+  // Without waiting for a save, because other players' screens need only the policy.
+  refreshPlayer(playerId);
+  return cleaned;
+}
+
+function _warnUnsaved(error) {
+  console.error('[safety] Could not clean the seats of a player:', error.message);
+}
+
+/** After a policy changed without a moderator. In the background, because the player's request does not wait for it. */
+async function enforcePolicy(playerId) {
+  try {
+    // Voice first, because a game that ends forgets its call.
+    await Promise.all([endVoice(playerId), endSeats(playerId)]);
+  } catch (error) {
+    console.error('[safety] Could not end the seats of a player:', error.message);
   }
 }
 
@@ -112,7 +156,11 @@ async function mergeGuest(db, guestId, accountId) {
   await runQuery(db.rpc('merge_guest_safety', { p_guest_id: guestId, p_account_id: accountId }));
   // Whoever blocked the guest may be at a table now. Only the database knows if they unblocked the account since.
   await _reloadMerged(db, accountId, blockersOf(guestId));
+  // Also without a change, because an ordinary load can have brought the restriction to memory first.
+  void enforcePolicy(accountId);
   return () => unanswered === 0 && (_blocksOn.get(guestId)?.begun ?? 0) === begun;
 }
 
-module.exports = { register, refreshPlayer, refreshOwnView, holdPlayers, playersInUse, roomsOf, saveBlock, mergeGuest };
+module.exports = {
+  register, refreshPlayer, refreshOwnView, holdPlayers, playersInUse, roomsOf, endVoice, endSeats, showChanges, enforcePolicy, saveBlock, mergeGuest,
+};

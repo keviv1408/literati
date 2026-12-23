@@ -8,6 +8,8 @@ const { SafetyUnavailableError, canUseVoice, getPolicy, loadMissingPolicies, loa
 
 // The longest that a token can still start a call after it was issued.
 const TOKEN_START_MS = 80_000;
+// A player's voice minutes of a whole month end sooner, so nobody can still be in a call after this.
+const LONGEST_CALL_MS = 4 * 60 * 60 * 1000;
 // Before each new try of a change that Daily did not take.
 const RETRY_PAUSES_MS = [1_000, 3_000, 10_000];
 
@@ -135,9 +137,28 @@ function followBlocks(playerId, otherIds) {
   }
 }
 
+// Room key and player ID → { voiceRoomKey, playerId, since }, for every eject that Daily has not confirmed, because the
+// game that knew the call can be gone before the next try.
+const _ejects = new Map();
+
+function _dropOldEjects() {
+  const oldest = Date.now() - LONGEST_CALL_MS;
+  for (const [key, { since }] of _ejects) if (since <= oldest) _ejects.delete(key);
+}
+
+function _unconfirmedCalls(playerId) {
+  _dropOldEjects();
+  return [..._ejects.values()].filter((eject) => eject.playerId === playerId).map(({ voiceRoomKey }) => voiceRoomKey);
+}
+
 async function _eject(voiceRoomKey, playerId) {
+  const key = _queueKey(voiceRoomKey, playerId);
+  _dropOldEjects();
+  // Before the answer, so that a new try in the meantime does not take this one for done.
+  _ejects.set(key, { voiceRoomKey, playerId, since: Date.now() });
   try {
     await ejectPlayers(voiceRoomKey, [playerId]);
+    _ejects.delete(key);
     return true;
   } catch (error) {
     _warn('Could not take a player out of voice', error);
@@ -146,12 +167,13 @@ async function _eject(voiceRoomKey, playerId) {
 }
 
 /**
- * Takes a player out of their calls. Load the policy that refuses them voice first, or they can come back. Never throws.
- * Returns false when Daily did not confirm it.
+ * Takes a player out of their calls, also out of one that an earlier try left them in. Load the policy that refuses them
+ * voice first, or they can come back. Never throws. Returns false when Daily did not confirm it.
  */
 async function stopVoice(playerId) {
-  const rooms = _callsOf(playerId).map(({ voiceRoomKey }) => voiceRoomKey);
-  const _ejectAll = () => Promise.all(rooms.map((voiceRoomKey) => _eject(voiceRoomKey, playerId)));
+  const calls = _callsOf(playerId).map(({ voiceRoomKey }) => voiceRoomKey);
+  const _ejectAll = () => Promise.all([...new Set([...calls, ..._unconfirmedCalls(playerId)])]
+    .map((voiceRoomKey) => _eject(voiceRoomKey, playerId)));
   setTimeout(() => {
     // They can have got voice back since.
     if (!canUseVoice(getPolicy(playerId))) void _ejectAll();
@@ -214,4 +236,9 @@ async function onVoiceLeft({ roomName, ...visit }) {
   }
 }
 
-module.exports = { silencedFor, loadCall, applyVoiceLimits, followBlocks, stopVoice, onVoiceJoined, onVoiceLeft };
+/** For tests only. */
+function _clearEjects() {
+  _ejects.clear();
+}
+
+module.exports = { silencedFor, loadCall, applyVoiceLimits, followBlocks, stopVoice, onVoiceJoined, onVoiceLeft, _clearEjects };

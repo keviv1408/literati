@@ -8,7 +8,7 @@ const { rateLimitHandler } = require('../middleware/rateLimitHandler');
 const { getPlayerIdentifier } = require('../rooms/roomBlocklist');
 const { displayNameErrors, guestIdOf, recoveryKeyErrors } = require('../sessions/guestSessionStore');
 const { sendDueAlert } = require('../safety/alerts');
-const { mergeGuest, refreshOwnView, refreshPlayer, saveBlock } = require('../safety/live');
+const { enforcePolicy, mergeGuest, refreshOwnView, refreshPlayer, saveBlock } = require('../safety/live');
 const { generatedName, isGeneratedName, suggestNames } = require('../safety/names');
 const {
   SafetyUnavailableError, getPolicy, isAdult, loadPolicies, nameRefusal, runQuery, seatRefusal,
@@ -103,6 +103,7 @@ router.post('/agree', requireRegisteredUser, async (req, res, next) => {
     // Read back, because an answer that was saved earlier can stand.
     const status = await _status(db, req.user);
     refreshPlayer(req.user.id);
+    void enforcePolicy(req.user.id);
     res.json(status);
   } catch (error) {
     if (error.cause?.code === 'P0002') return res.status(404).json(NO_ACCOUNT);

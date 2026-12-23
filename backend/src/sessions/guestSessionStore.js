@@ -230,6 +230,13 @@ function updateGuestAnswer(sessionId, answer) {
   _updateSessions(sessionId, { answer });
 }
 
+/** Rename every live session with `sessionId`. `rename` gets the present name. */
+function renameGuest(sessionId, rename) {
+  for (const session of _store.values()) {
+    if (session.sessionId === sessionId) session.displayName = rename(session.displayName);
+  }
+}
+
 /**
  * Explicitly delete a guest session (e.g. when the guest leaves a game or
  * the WebSocket connection is permanently closed).
@@ -319,6 +326,7 @@ module.exports = {
   liveGuestIds,
   updateGuestAvatar,
   updateGuestAnswer,
+  renameGuest,
   guestIdOf,
   displayNameErrors,
   recoveryKeyErrors,

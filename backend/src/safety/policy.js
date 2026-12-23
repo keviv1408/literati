@@ -154,12 +154,38 @@ function setAnswer(playerId, answer) {
   _change(playerId, policy && _withAnswer(policy, answer), answer);
 }
 
-function setBlocked(playerId, otherId, blocked) {
+/** Changes what memory holds of this player. Also without a policy there, so that a read which runs now starts over. */
+function _update(playerId, changesTo) {
   const policy = _heldPolicy(playerId);
-  const others = new Set(policy?.blocked);
-  if (blocked) others.add(otherId);
-  else others.delete(otherId);
-  _change(playerId, policy && { ...policy, blocked: others }, _players.get(playerId)?.answer);
+  _change(playerId, policy && { ...policy, ...changesTo(policy) }, _players.get(playerId)?.answer);
+}
+
+function setBlocked(playerId, otherId, blocked) {
+  _update(playerId, (policy) => {
+    const others = new Set(policy.blocked);
+    if (blocked) others.add(otherId);
+    else others.delete(otherId);
+    return { blocked: others };
+  });
+}
+
+// The three below repeat what the database has just saved, so that it counts even when the next load fails.
+function addRestriction(playerId, kind, expiresAt) {
+  _update(playerId, ({ restrictions }) => {
+    const held = restrictions[kind];
+    const isLonger = !_isOn(held) || expiresAt === null || (held.expiresAt !== null && expiresAt > held.expiresAt);
+    return isLonger ? { restrictions: { ...restrictions, [kind]: { id: null, expiresAt } } } : {};
+  });
+}
+
+function addRemovedName(playerId, nameKey) {
+  _update(playerId, ({ removedNames }) => ({ removedNames: new Set(removedNames).add(nameKey) }));
+}
+
+function addRemovedLine(playerId, { lineId, textKey: key }) {
+  _update(playerId, ({ removedLines, removedLineTexts }) => ({
+    removedLines: new Set(removedLines).add(lineId), removedLineTexts: new Set(removedLineTexts).add(key),
+  }));
 }
 
 /** The players in memory who blocked this one. */
@@ -239,6 +265,12 @@ function publicName({ playerId, displayName }, policy) {
   return shown ? displayName : generatedName(playerId);
 }
 
+/** The name this player's seat or session may keep: the typed one, unless a moderator removed it. */
+function allowedName(playerId, displayName) {
+  const isRemoved = typeof displayName === 'string' && getPolicy(playerId).removedNames.has(textKey(displayName));
+  return isRemoved ? generatedName(playerId) : displayName;
+}
+
 /** For tests only: the policy of every player nobody loaded, or null. Loads then leave the database alone. */
 function _setTestDefault(policy) {
   _testDefault = policy;
@@ -251,6 +283,9 @@ module.exports = {
   getPolicy,
   setAnswer,
   setBlocked,
+  addRestriction,
+  addRemovedName,
+  addRemovedLine,
   blockersOf,
   loadBlockers,
   addMissingBlocks,
@@ -261,6 +296,7 @@ module.exports = {
   canMakeLines,
   nameRefusal,
   publicName,
+  allowedName,
   SafetyUnavailableError,
   _setTestDefault,
 };
