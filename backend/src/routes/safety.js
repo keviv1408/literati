@@ -56,18 +56,18 @@ async function _status(db, user) {
   };
 }
 
-// playerId → their last block or unblock, once it has settled.
+// playerId → their last block or unblock, and "reports playerId" → their last report, once it has settled.
 const _lastChanges = new Map();
 
-/** Runs a player's changes one after the other, so that the last one counts in the database and in memory. */
-async function _inTurn(playerId, change) {
-  const result = Promise.resolve(_lastChanges.get(playerId)).then(change);
+/** Runs the changes of one key one after the other, so that the last one counts in the database and in memory. */
+async function _inTurn(key, change) {
+  const result = Promise.resolve(_lastChanges.get(key)).then(change);
   const settled = result.catch(() => {});
-  _lastChanges.set(playerId, settled);
+  _lastChanges.set(key, settled);
   try {
     return await result;
   } finally {
-    if (_lastChanges.get(playerId) === settled) _lastChanges.delete(playerId);
+    if (_lastChanges.get(key) === settled) _lastChanges.delete(key);
   }
 }
 
@@ -234,33 +234,35 @@ const linesLimiter = _hourlyLimit('report-lines', '/lines', 60, {
   error: 'Too many requests. Please try again in an hour.', code: 'lines_limit',
 });
 
-// Anyone may report, so nothing here asks what the player may do.
-async function _buildReport(req, res, next) {
-  const body = req.body || {};
-  const errors = reportErrors(body);
-  if (errors.length > 0) return res.status(400).json({ error: 'Validation failed', details: errors });
-  const reporter = { reporterId: _playerOf(req), reporterIsGuest: req.user.isGuest };
-  try {
-    const { report, isRepeat, refusal } = await buildReport(getSupabaseClient(), reporter, body);
-    if (refusal === 'line_unknown') return res.status(400).json(LINE_UNKNOWN);
-    if (refusal) return res.status(404).json(NOT_FOUND);
-    if (isRepeat) return res.status(201).json(RECEIVED);
-    res.locals.report = report;
-  } catch (error) {
-    return next(error);
-  }
-  next();
+/** Returns false when this limit refused the request, which then has its answer. */
+function _isWithin(limiter, req, res) {
+  return new Promise((resolve, reject) => {
+    limiter(req, res, (error) => (error ? reject(error) : resolve(true))).then(() => resolve(false));
+  });
 }
 
-// The last two limits come after the checks, so that they count only new reports that are about to be saved.
-const reportSteps = [requireAuth, reportRequestLimiter, _buildReport, reportPlayerLimiter, reportAddressLimiter];
-
-router.post('/reports', reportSteps, async (_req, res, next) => {
-  try {
-    const db = getSupabaseClient();
-    await saveReport(db, res.locals.report);
+// Anyone may report, so nothing here asks what the player may do.
+async function _report(req, res) {
+  const db = getSupabaseClient();
+  const reporter = { reporterId: _playerOf(req), reporterIsGuest: req.user.isGuest };
+  const { report, isRepeat, refusal } = await buildReport(db, reporter, req.body);
+  if (refusal === 'line_unknown') return res.status(400).json(LINE_UNKNOWN);
+  if (refusal) return res.status(404).json(NOT_FOUND);
+  if (!isRepeat) {
+    // Only here, so that they count only new reports that are about to be saved.
+    for (const limiter of [reportPlayerLimiter, reportAddressLimiter]) if (!await _isWithin(limiter, req, res)) return;
+    await saveReport(db, report);
     void sendDueAlert(db);
-    res.status(201).json(RECEIVED);
+  }
+  res.status(201).json(RECEIVED);
+}
+
+router.post('/reports', requireAuth, reportRequestLimiter, async (req, res, next) => {
+  const errors = reportErrors(req.body || {});
+  if (errors.length > 0) return res.status(400).json({ error: 'Validation failed', details: errors });
+  try {
+    // One at a time, so that the same report sent twice counts once. A slow one must not hold up a block.
+    await _inTurn(`reports ${_playerOf(req)}`, () => _report(req, res));
   } catch (error) {
     next(error);
   }

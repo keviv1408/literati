@@ -208,6 +208,11 @@ describe('a report', () => {
     expect(JSON.stringify(evidence)).not.toContain(cem.id);
   });
 
+  it('of voice and one of something else in the same room are two', async () => {
+    for (const kind of ['voice', 'other']) await _report(ana, { playerId: bea.id, kind }).expect(201);
+    expect(db.player_reports.map(({ kind, subjectKey }) => [kind, subjectKey])).toEqual([['voice', ROOM], ['other', ROOM]]);
+  });
+
   it('that was sent before answers the same and adds nothing', async () => {
     const first = await _report(ana, { playerId: bea.id });
     const second = await _report(ana, { playerId: bea.id, reason: 'hate', note: NOTE });
@@ -393,6 +398,38 @@ describe('the limits', () => {
     await _report(cem, { playerId: bea.id }).expect(429);
   });
 
+  it('count one report once when it is sent ten times at once', async () => {
+    db.held.room_players = new Promise(resolve => { db.release = resolve; });
+    const sent = Array.from({ length: 10 }, () => _report(ana, { playerId: bea.id }).then(res => res));
+    // Long enough for all ten to arrive.
+    await new Promise(resolve => setTimeout(resolve, 100));
+    db.release();
+    for (const { status, body } of await Promise.all(sent)) expect([status, body]).toEqual([201, RECEIVED]);
+    expect(db.player_reports).toHaveLength(1);
+    for (let i = 0; i < 9; i++) await _saved(ana);
+    await _report(ana, { playerId: cem.id }).expect(429);
+  });
+
+  it('let the next report of a player through after one that failed or was refused', async () => {
+    db.held.room_players = new Promise(resolve => { db.release = resolve; });
+    const sent = [randomUUID(), bea.id].map(playerId => _report(ana, { playerId }).then(({ status }) => status));
+    await _until(() => db.calls.includes('room_players'));
+    db.release();
+    expect(await Promise.all(sent)).toEqual([404, 201]);
+    for (let i = 0; i < 9; i++) await _saved(ana);
+    const over = [bea.id, cem.id, cem.id].map(playerId => _report(ana, { playerId, kind: 'name' }).then(({ status }) => status));
+    expect(await Promise.all(over)).toEqual([429, 429, 429]);
+  });
+
+  it('do not keep a block waiting for a report', async () => {
+    db.held.submit_player_report = new Promise(resolve => { db.release = resolve; });
+    const reported = _report(ana, { playerId: bea.id }).then(({ status }) => status);
+    await _until(() => db.calls.includes('submit_player_report'));
+    await request(server).post('/api/safety/block').set('Authorization', `Bearer ${ana.token}`).send({ playerId: bea.id }).expect(200);
+    db.release();
+    expect(await reported).toBe(201);
+  });
+
   it('count and save a report again once the first one is closed', async () => {
     await _report(ana, { playerId: bea.id }).expect(201);
     db.player_reports[0].status = 'dismissed';
@@ -445,9 +482,9 @@ describe('the limits', () => {
   });
 
   it('count no refused request for the address, not even while it runs', async () => {
-    const others = ['Eve', 'Fay'].map(name => _guest(name));
+    const others = Array.from({ length: 40 }, (_, i) => _guest(`Guest ${i}`));
     db.held.room_players = new Promise(resolve => { db.release = resolve; });
-    const refused = others.flatMap(player => Array.from({ length: 20 }, () => _refused(player).then(({ status }) => status)));
+    const refused = others.map(player => _refused(player).then(({ status }) => status));
     await _until(() => db.calls.filter(name => name === 'room_players').length === 80);
     const saved = _saved(ana).then(({ status }) => status);
     await _until(() => db.calls.filter(name => name === 'room_players').length === 82);

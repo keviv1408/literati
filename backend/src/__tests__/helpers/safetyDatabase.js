@@ -189,6 +189,7 @@ function safetyDatabase(accounts = {}) {
       is: (column, value) => _where(row => (row[column] ?? null) === value),
       limit: (count) => { max = count; return query; },
       update: (values) => { changes = values; return query; },
+      upsert: (row) => { (db[table] ??= []).push(row); return query; },
       maybeSingle: async () => {
         const { data, error } = await run();
         return { data: data?.[0] ?? null, error };

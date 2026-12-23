@@ -513,6 +513,7 @@ begin
 
   assert public.submit_player_report(report || jsonb_build_object('reporterId', guest, 'reporterIsGuest', true)) = 'created', 'someone else may report it too';
   assert public.submit_player_report(report || jsonb_build_object('subjectKey', gen_random_uuid())) = 'created';
+  assert public.submit_player_report(report || '{"kind": "other"}') = 'created', 'two kinds of report can be about the same thing';
   assert public.submit_player_report((report - array['roomId', 'roomCode', 'note', 'evidence']) || '{"kind": "name", "subjectKey": "rude"}') = 'created',
     'a name on a public profile has no room';
 
