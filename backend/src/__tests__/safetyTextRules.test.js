@@ -189,7 +189,7 @@ describe('checkText speed', () => {
 });
 
 describe('textKey', () => {
-  it.each([
+  const SAME = [
     ['Ａｉｋｏ\u200b', 'aiko'],
     ['Nice try!', 'nice  TRY'],
     ['K-a-t-o', 'kato'],
@@ -206,10 +206,28 @@ describe('textKey', () => {
     ['Νίκος', 'ΝΙΚΟΣ'],
     ['Δήμητρα', 'ΔΗΜΗΤΡΑ'],
     ['Μύρων Υψηλός', 'ΜΥΡΩΝ ΥΨΗΛΟΣ'],
+    ['Γιώργος 10', 'ΓΙΩΡΓΟΣ 10'],
+    ['Ευθύμης', 'ΕΥΘΥΜΗΣ'],
+    ['Νιόβη 🔥', 'ΝΙΟΒΗ 🔥'],
     ['Дмитрий Южный', 'ДМИТРИЙ ЮЖНЫЙ'],
     ['ΗΥΜΝ', 'Hymn'],
-  ])('is the same for %j and %j', (one, other) => {
+    ['Keνin', 'Kevin'],
+    ['Lυna', 'Luna'],
+    ['Brμno', 'Bruno'],
+    ['Aηna', 'Anna'],
+    ['Ｋｅνｉｎ', 'Kevin'],
+    ['𝐊𝐞ν𝐢𝐧', 'Kevin'],
+    ['Éνé', 'Eve'],
+    ['Κеνіп', 'Kevin'],
+    ['🅚🅔ν🅘🅝', 'Kevin'],
+  ];
+
+  it.each(SAME)('is the same for %j and %j', (one, other) => {
     expect(textKey(one)).toBe(textKey(other));
+  });
+
+  it.each([...SAME.flat(), 'Θεσσαλονίκη', 'DJ Μυρτώ', 'さくら!', '🔥🔥', '10/10'])('of the key of %j is that key', (text) => {
+    expect(textKey(textKey(text))).toBe(textKey(text));
   });
 
   it.each([
@@ -227,7 +245,7 @@ describe('textKey', () => {
     const SAVED = {
       Aiko: 'aiko', 'Quiet Otter 41': 'quietoterai', 'Player-1a2b3c4d': 'piayeria2becad', "C'est raté !": 'cestrate', Straße: 'strabe',
       'Łukasz Żółć': 'iukaszoic', Дима: 'диma', 'さくら!': 'さくら', 민수: '민수', नमस्ते: 'नमस्ते', '10/10': 'ioio', '🔥🔥': '🔥',
-      Paul: 'paui', Cœur: 'coeur', 'аеорсух': 'aeopcyx', Νίκος: 'niko', Μήνυμα: 'mhnyma', Θεσσαλονίκη: 'θeoaλonikh',
+      Paul: 'paui', Cœur: 'coeur', 'аеорсух': 'aeopcyx', Νίκος: 'niko', Μήνυμα: 'mhnyma', Θεσσαλονίκη: 'θeoaλonikh', Keνin: 'kevin',
     };
     expect(Object.fromEntries(Object.keys(SAVED).map((text) => [text, textKey(text)]))).toEqual(SAVED);
   });
