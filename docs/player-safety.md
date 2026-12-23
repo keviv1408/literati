@@ -64,7 +64,7 @@ Set `DAILY_WEBHOOK_HMAC` in production. Daily's webhook tells the server who joi
 
 A guest's ID comes from a recovery key in their browser. The same browser gives the same guest, also after a rename or a server restart. The identity belongs to that one browser. To keep someone out of a game, make a new room and share the new code.
 
-The server keeps a guest's age answer in memory, and in the saved game while it runs. Restrictions and blocks are in the database under the guest's ID. When the guest signs in on that device, the app asks the server to merge. The guest's own blocks move to the account. Restrictions and other players' blocks are copied. From then on the two copies are separate: lifting one leaves the other in force. Someone who blocked the guest sees two rows in their list, the guest and the account.
+The server keeps a guest's age answer in memory, and in the saved game while it runs. Restrictions and blocks are in the database under the guest's ID. When the guest signs in on that device, the app asks the server to merge. The account gets a copy of the guest's blocks and restrictions, and whoever blocked the guest also blocks the account. The guest keeps everything, because a game in another tab goes on as the guest. From then on the two copies are separate: lifting one leaves the other in force. A later merge copies only what is new, so it does not bring back a block that was lifted. Someone who blocked the guest sees two rows in their list, the guest and the account.
 
 ## One server process
 

@@ -175,6 +175,7 @@ These stay:
 - A voice, lines or suspension restriction, for one year after it ends or is lifted. One without an end date stays until you lift it.
 - Saved games and reward records of finished games.
 - This month's voice time, until someone uses voice in a new month.
+- Blocks the player made as a guest, until they are 180 days old. They are under the guest's ID, and the statement for [a guest](#a-guest) deletes them.
 
 ### A guest
 

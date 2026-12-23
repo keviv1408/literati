@@ -18,6 +18,8 @@ create table public.player_blocks (
   created_at timestamptz not null default now(),
   -- The accounts a merge already copied this block to, so that the next merge does not undo an unblock.
   copied_to uuid[] not null default '{}',
+  -- A merge gave this guest's block to an account. The guest keeps it, and the next merge does not undo an unblock there.
+  merged boolean not null default false,
   primary key (blocker_id, blocked_id),
   check (blocker_id <> blocked_id)
 );
@@ -211,20 +213,21 @@ begin
   -- One merge at a time, because two at once would miss each other's blocks and copies.
   perform pg_advisory_xact_lock(hashtextextended('merge_guest_safety', 0));
 
-  with moved as (
-    delete from public.player_blocks where blocker_id = p_guest_id returning blocked_id, known_name, created_at, copied_to
+  with given as (
+    update public.player_blocks set merged = true where blocker_id = p_guest_id and not merged
+      returning blocked_id, known_name, created_at, copied_to
   )
   insert into public.player_blocks as own (blocker_id, blocked_id, blocker_is_guest, known_name, created_at, copied_to)
-    select p_account_id, blocked_id, false, known_name, created_at, copied_to from moved where blocked_id <> p_account_id
+    select p_account_id, blocked_id, false, known_name, created_at, copied_to from given where blocked_id <> p_account_id
     on conflict (blocker_id, blocked_id) do update set copied_to = own.copied_to || excluded.copied_to;
 
   with marked as (
     update public.player_blocks set copied_to = copied_to || p_account_id
       where blocked_id = p_guest_id and blocker_id <> p_account_id and p_account_id <> all(copied_to)
-      returning blocker_id, blocker_is_guest, known_name, created_at
+      returning blocker_id, blocker_is_guest, known_name, created_at, merged
   )
-  insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name, created_at)
-    select blocker_id, p_account_id, blocker_is_guest, known_name, created_at from marked
+  insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name, created_at, merged)
+    select blocker_id, p_account_id, blocker_is_guest, known_name, created_at, merged from marked
     on conflict do nothing;
 
   -- A copy is known by its origin, so one that was lifted is not added again.

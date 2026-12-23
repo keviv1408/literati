@@ -9,7 +9,7 @@ const ROOM_COLUMNS = [
 ];
 const COLUMNS = {
   rooms: ROOM_COLUMNS,
-  player_blocks: ['blocker_id', 'blocked_id', 'blocker_is_guest', 'known_name', 'created_at', 'copied_to'],
+  player_blocks: ['blocker_id', 'blocked_id', 'blocker_is_guest', 'known_name', 'created_at', 'copied_to', 'merged'],
   room_players: ['room_id', 'room_code', 'player_id', 'is_guest', 'display_name', 'first_seen_at', 'last_seen_at'],
   room_lines: ['room_id', 'generation', 'player_id', 'line_id', 'avatar_id', 'outcome', 'text', 'recorded_at'],
   player_reports: [
@@ -240,7 +240,7 @@ function createStandin() {
 
   function _saveBlock(values) {
     _checkKeys('player_blocks', values);
-    const block = { created_at: _stamp(), copied_to: [], ...values };
+    const block = { created_at: _stamp(), copied_to: [], merged: false, ...values };
     _requireValues('player_blocks', block, COLUMNS.player_blocks);
     if (block.blocker_id === block.blocked_id) {
       throw _error(400, '23514', 'new row for relation "player_blocks" violates check constraint "player_blocks_check"');

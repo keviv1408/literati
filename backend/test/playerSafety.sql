@@ -228,10 +228,11 @@ begin
     assert (select jsonb_object_agg(blocker_id || ' ' || blocked_id, known_name || ' ' || blocker_is_guest) from public.player_blocks)
       = jsonb_build_object(account || ' ' || friend, 'Fran false', account || ' ' || stranger, 'Old name false',
           account || ' ' || guest, 'My guest false', friend || ' ' || guest, 'Gus false', friend || ' ' || account, 'Gus false',
-          other_guest || ' ' || guest, 'Gus true', other_guest || ' ' || account, 'Gus true'),
-      'the guest''s blocks move, blocks against the guest are copied, nobody blocks themselves, run ' || run;
+          other_guest || ' ' || guest, 'Gus true', other_guest || ' ' || account, 'Gus true',
+          guest || ' ' || friend, 'Fran true', guest || ' ' || account, 'Me true', guest || ' ' || stranger, 'New name true'),
+      'blocks by the guest and against the guest are copied, nobody blocks themselves, run ' || run;
     assert (select count(*) = 2 from public.player_blocks where created_at = now() - interval '3 days'
-      and (blocker_id, blocked_id) in ((account, friend), (friend, account))), 'a moved and a copied block keep their date';
+      and (blocker_id, blocked_id) in ((account, friend), (friend, account))), 'a copy keeps the date';
     assert (select jsonb_agg(jsonb_build_array(kind, name_key, expires_at, created_at, created_by) order by kind, name_key, created_at)
         from public.player_restrictions where player_id = account and lifted_at is null and (expires_at is null or expires_at > now()))
       = jsonb_build_array(
@@ -258,7 +259,7 @@ declare
   friend constant uuid := '5afe0000-0000-4000-8000-000000000003';
   guest constant uuid := gen_random_uuid();
   stranger constant uuid := gen_random_uuid();
-  second_account constant uuid := gen_random_uuid();
+  second_account constant uuid := '5afe0000-0000-4000-8000-000000000004';
   account_too boolean;
 begin
   foreach account_too in array array[false, true] loop
@@ -301,11 +302,65 @@ begin
       select blocks_after, guest, blocks_after = friend_guest, 'Gus' where blocks_after is not null;
     perform public.merge_guest_safety(friend_guest, friend);
     assert (select copied_to = array[account] from public.player_blocks where blocker_id = friend and blocked_id = guest),
-      'a block keeps its list when it moves to the account';
+      'a block keeps its list when it is given to the account';
 
     delete from public.player_blocks where blocker_id = friend and blocked_id = account;
     perform public.merge_guest_safety(guest, account);
-    assert public.player_safety(array[friend])->friend::text->'blocked' = jsonb_build_array(guest), 'an unblock holds after the block has moved';
+    assert public.player_safety(array[friend])->friend::text->'blocked' = jsonb_build_array(guest), 'an unblock holds after the block was given to the account';
+    delete from public.player_blocks;
+  end loop;
+end $$;
+
+do $$
+declare
+  account constant uuid := '5afe0000-0000-4000-8000-000000000002';
+  friend constant uuid := '5afe0000-0000-4000-8000-000000000003';
+  second_account constant uuid := '5afe0000-0000-4000-8000-000000000004';
+  guest constant uuid := gen_random_uuid();
+  stranger constant uuid := gen_random_uuid();
+begin
+  insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name) values (guest, friend, true, 'Fran');
+  perform public.merge_guest_safety(guest, account);
+  assert public.player_safety(array[guest])->guest::text->'blocked' = jsonb_build_array(friend), 'a guest who plays on keeps their blocks';
+  assert public.player_safety(array[account])->account::text->'blocked' = jsonb_build_array(friend);
+
+  delete from public.player_blocks where blocker_id = account and blocked_id = friend;
+  perform public.merge_guest_safety(guest, account);
+  assert public.player_safety(array[account])->account::text->'blocked' = '[]', 'an unblock on the account holds through the next merge';
+
+  insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name) values (guest, stranger, true, 'New');
+  perform public.merge_guest_safety(guest, account);
+  assert public.player_safety(array[account])->account::text->'blocked' = jsonb_build_array(stranger), 'only a new block of the guest is added';
+  assert (select count(*) = 2 and bool_and(merged and blocker_is_guest) from public.player_blocks where blocker_id = guest);
+
+  perform public.merge_guest_safety(guest, second_account);
+  assert public.player_safety(array[second_account])->second_account::text->'blocked' = '[]', 'a block goes to one account';
+  delete from public.player_blocks;
+end $$;
+
+do $$
+declare
+  account constant uuid := '5afe0000-0000-4000-8000-000000000002';
+  friend constant uuid := '5afe0000-0000-4000-8000-000000000003';
+  guest constant uuid := gen_random_uuid();
+  friend_guest constant uuid := gen_random_uuid();
+  blocker_first boolean;
+begin
+  -- The guest blocked another guest, and both sign in.
+  foreach blocker_first in array array[true, false] loop
+    insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name) values (guest, friend_guest, true, 'Fran');
+    if blocker_first then perform public.merge_guest_safety(guest, account); end if;
+    perform public.merge_guest_safety(friend_guest, friend);
+    if not blocker_first then perform public.merge_guest_safety(guest, account); end if;
+    assert (select count(*) = 4 and bool_and(blocker_id in (guest, account) and blocked_id in (friend_guest, friend)) from public.player_blocks),
+      'guest and account both block guest and account, blocker first: ' || blocker_first;
+
+    delete from public.player_blocks where blocker_id = account and blocked_id = friend;
+    perform public.merge_guest_safety(friend_guest, friend);
+    perform public.merge_guest_safety(guest, account);
+    assert public.player_safety(array[account])->account::text->'blocked' = jsonb_build_array(friend_guest),
+      'an unblock on the account holds through both merges, blocker first: ' || blocker_first;
+    assert jsonb_array_length(public.player_safety(array[guest])->guest::text->'blocked') = 2, 'the guest still blocks both';
     delete from public.player_blocks;
   end loop;
 end $$;

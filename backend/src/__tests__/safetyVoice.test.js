@@ -66,9 +66,12 @@ function _database() {
       restrictions: (saved.restrictions[id] ?? []).map(kind => ({ id: `${id}-${kind}`, kind, expiresAt: null })),
       blocked: saved.player_blocks.filter(row => row.blocker_id === id).map(row => row.blocked_id),
     }])),
-    // The guest's blocks move to the account, and whoever blocked the guest also blocks the account.
+    // The account gets the guest's blocks once, and whoever blocked the guest also blocks the account.
     merge_guest_safety({ p_guest_id: guest, p_account_id: account }) {
-      for (const row of saved.player_blocks.filter(({ blocker_id: id }) => id === guest)) row.blocker_id = account;
+      for (const row of saved.player_blocks.filter(({ blocker_id: id, merged }) => id === guest && !merged)) {
+        row.merged = true;
+        saved.player_blocks.push({ ...row, blocker_id: account, merged: false });
+      }
       for (const row of saved.player_blocks.filter(({ blocked_id: id }) => id === guest)) saved.player_blocks.push({ ...row, blocked_id: account });
     },
     reserve_metered_voice_window: () => ({ expires_at: Math.floor(Date.now() / 1000) + 20, claim_id: null, call_seconds: 600 }),

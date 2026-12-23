@@ -73,15 +73,19 @@ function _database() {
       return null;
     },
     merge_guest_safety({ p_guest_id: guest, p_account_id: account }) {
-      const _add = row => saved.player_blocks.some(other => other.blocker_id === row.blocker_id && other.blocked_id === row.blocked_id)
-        || saved.player_blocks.push(row);
-      const moved = saved.player_blocks.filter(row => row.blocker_id === guest);
-      saved.player_blocks = saved.player_blocks.filter(row => !moved.includes(row));
-      for (const row of moved) if (row.blocked_id !== account) _add({ ...row, blocker_id: account, blocker_is_guest: false });
+      const _find = row => saved.player_blocks.find(other => other.blocker_id === row.blocker_id && other.blocked_id === row.blocked_id);
+      for (const row of saved.player_blocks.filter(({ blocker_id: id, merged }) => id === guest && !merged)) {
+        row.merged = true;
+        const own = { ...row, blocker_id: account, blocker_is_guest: false, copied_to: [...row.copied_to], merged: false };
+        const known = _find(own);
+        if (known) known.copied_to.push(...own.copied_to);
+        else if (row.blocked_id !== account) saved.player_blocks.push(own);
+      }
       for (const row of [...saved.player_blocks]) {
         if (row.blocked_id !== guest || row.blocker_id === account || row.copied_to.includes(account)) continue;
         row.copied_to.push(account);
-        _add({ ...row, blocked_id: account, copied_to: [] });
+        const copy = { ...row, blocked_id: account, copied_to: [] };
+        if (!_find(copy)) saved.player_blocks.push(copy);
       }
       for (const held of [...saved.restrictions]) {
         const isCopied = saved.restrictions.some(other => other.player === account && other.origin === held.origin);
@@ -93,9 +97,11 @@ function _database() {
       saved.safety[p_user_id] = { ageGroup: p_age_group, rulesVersion: p_rules_version, answeredAt: new Date().toISOString() };
       return null;
     },
-    save_game_update({ p_generation, p_sequence, p_checkpoint, p_status }) {
-      Object.assign(saved.rooms[0], { status: p_status, game_generation: p_generation, game_start_id: null, game_sequence: p_sequence });
-      if (p_checkpoint) saved.rooms[0].game_state = _json(p_checkpoint);
+    save_game_update({ p_generation, p_sequence, p_event, p_checkpoint, p_status }) {
+      const [room] = saved.rooms;
+      Object.assign(room, { status: p_status, game_generation: p_generation, game_start_id: null, game_sequence: p_sequence });
+      if (p_checkpoint) Object.assign(room, { game_state: _json(p_checkpoint), checkpoint_sequence: p_sequence, game_updates: [] });
+      else room.game_updates.push({ sequence: p_sequence, event: _json(p_event) });
       return null;
     },
   };
@@ -142,7 +148,7 @@ function _database() {
         write = () => {
           const known = saved[table].some(other => onConflict.split(',').every(column => other[column] === row[column]));
           if (known && !ignoreDuplicates) throw new Error('This would overwrite what is saved');
-          if (!known) saved[table].push({ created_at: new Date().toISOString(), copied_to: [], ...row });
+          if (!known) saved[table].push({ created_at: new Date().toISOString(), copied_to: [], merged: false, ...row });
           return [];
         };
         return query;
@@ -264,7 +270,7 @@ async function _unblock(player, { id }) {
 function _saveBlock(blocker, blocked, values) {
   db.player_blocks.push({
     blocker_id: blocker.id, blocked_id: blocked.id, blocker_is_guest: blocker !== bea, known_name: blocked.displayName,
-    created_at: _ago(0), copied_to: [], ...values,
+    created_at: _ago(0), copied_to: [], merged: false, ...values,
   });
 }
 
@@ -682,7 +688,7 @@ describe.each([['delta-v1', 'delta-v1'], ['older', undefined]])('a block in a ga
 });
 
 describe('signing in from a lobby', () => {
-  it('moves the guest\'s blocks, and hides the account from whoever blocked the guest and stayed', async () => {
+  it('brings the guest\'s blocks to the account, and hides the account from whoever blocked the guest and stayed', async () => {
     await _fillLobby(ana, cat, dan);
     await _block(ana, { playerId: dan.id });
     await _block(dan, { playerId: cat.id });
@@ -691,7 +697,7 @@ describe('signing in from a lobby', () => {
     _signIn(dan);
     const { blockedPlayerIds } = await _until(() => _new(bea).find(({ type }) => type === 'connected'));
     expect(blockedPlayerIds).toEqual([cat.id]);
-    expect(_blocksOf(dan)).toEqual([]);
+    expect([_blocksOf(bea), _blocksOf(dan)]).toEqual([[cat.id], [cat.id]]);
     expect(_blocksOf(ana).sort()).toEqual([bea.id, dan.id].sort());
   });
 
@@ -738,6 +744,40 @@ describe('signing in from a lobby', () => {
     db.restrictions.push({ player: dan.id, kind: 'suspended', origin: 1 });
     _signIn(dan);
     expect(await bea.closed).toBe(4016);
+  });
+});
+
+describe.each(['delta-v1', undefined])('a guest who signs in on another page and plays on (%s)', (updates) => {
+  beforeEach(async () => {
+    await _start(updates);
+    await _block(ana, { playerId: dan.id });
+    await _post('merge-guest', bea, { guestRecoveryKey: ana.recoveryKey }).expect(200);
+    await _arrived(ana);
+  });
+
+  it('still has the first block after a second one', async () => {
+    await _block(ana, { playerId: cat.id });
+    await _arrived(ana);
+    expect(_nameIn(_shown(ana).players, dan)).toBe(_appMade(dan));
+    expect(_shown(ana).players).toEqual(_json(serializeForPlayer(getGame(CODE), ana.id)).players);
+    expect([_blocksOf(ana), _blocksOf(bea)]).toEqual([[dan.id, cat.id], [dan.id]]);
+  });
+
+  it('still has the block after the lists of people', async () => {
+    expect((await _people(ana)).blocked).toEqual([{ playerId: dan.id, name: dan.displayName }]);
+    expect(policy.getPolicy(ana.id).blocked).toEqual(new Set([dan.id]));
+    await _checkTables(ana);
+  });
+
+  it('still has the block after a restart', async () => {
+    for (const { ws, closed } of [ana, bea, cat, dan]) {
+      ws.terminate();
+      await closed;
+    }
+    _stopGame();
+    policy.dropIdlePolicies(new Set());
+    const { players } = await _joinGame(ana, updates);
+    expect(_nameIn(players, dan)).toBe(_appMade(dan));
   });
 });
 
