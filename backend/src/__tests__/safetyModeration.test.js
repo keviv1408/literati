@@ -661,6 +661,23 @@ describe('an action whose answer from the database is lost', () => {
     expect(await bea.closed).toBe(4016);
   });
 
+  it('reaches everyone with the next try when it was saved after the last look', async () => {
+    const report = _addReport(bea);
+    await _playGame(ana, bea);
+    const rpc = jest.spyOn(db, 'rpc');
+    db.failing.apply_moderation = LOST;
+    expect((await _answered(_act('suspend', bea, { days: null, reportIds: [report.id] }))).status).toBe(503);
+    delete db.failing.apply_moderation;
+    await db.rpc(...rpc.mock.calls.find(([name]) => name === 'apply_moderation'));
+    expect(_seatOf(bea).isBot).toBe(false);
+    const { body } = await _act('suspend', bea, { days: null, reportIds: [report.id] }).expect(409);
+    expect(body.code).toBe('report_closed');
+    expect(await bea.closed).toBe(4016);
+    expect(_isBotForGood(bea)).toBe(true);
+    expect(ejected).toEqual([bea.id]);
+    expect(db.moderator_log).toHaveLength(1);
+  });
+
   it('is not saved when the log does not have it, also when it has an older one like it', async () => {
     await _suspendBefore(bea);
     await _playGame(ana, bea);

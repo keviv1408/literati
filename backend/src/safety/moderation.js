@@ -19,8 +19,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SAVE_LIMIT_MS = 3000;
 // Before each look at the log for a save without an answer. The database goes on with it after we stopped waiting.
 const FIND_PAUSES_MS = [0, 500, 1000, 2000];
-const FIND_LIMIT_MS = 4000;
-// The page waits 30 seconds, and everything before the steps can take 21.
+const FIND_LIMIT_MS = 5000;
+// The page waits 30 seconds, and everything before the steps can take 22.
 const STEP_LIMIT_MS = 7000;
 // Postgres's own codes. Everything of the save is taken back then.
 const SQLSTATE = /^[0-9A-Z]{5}$/;
@@ -220,6 +220,8 @@ async function act(db, moderatorId, request) {
     throw error;
   }
   const { logId, refusal } = saved;
+  // An earlier try can have closed the report without reaching anyone, because its answer was lost.
+  if (refusal === 'report_closed') await _bringLive(db, entry, { isSaved: false });
   if (refusal) return { refusal };
   ACTIONS[action].memory(playerId, options);
   const [pending] = await Promise.all([
