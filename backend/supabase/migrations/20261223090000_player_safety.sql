@@ -368,6 +368,9 @@ begin
       from (values (clip)) as removed(audio_path)
       left join public.user_avatar_taunts as line on line.user_id = p_player and line.audio_path = removed.audio_path
       on conflict do nothing;
+    if not exists (select from public.removed_lines where line_id = options."lineId" and user_id = p_player) then
+      raise exception 'This line belongs to another player' using errcode = '22023';
+    end if;
     delete from public.user_avatar_taunts where user_id = p_player and audio_path = clip;
     update public.user_taunts set text = '', avatar_id = null, audio_path = null where user_id = p_player and audio_path = clip;
     delete from public.retired_taunt_audio where audio_path = clip;

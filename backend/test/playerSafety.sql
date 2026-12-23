@@ -693,6 +693,8 @@ begin
     assert public.apply_moderation(moderator, player, 'remove_line', 'Rude lines', jsonb_build_object('lineId', removed, 'textKey', 'first'))->>'audioPath'
       = player || '/' || removed || '.wav', 'a line can be removed again';
   end loop;
+  assert pg_temp.error_of(format('select public.apply_moderation(%L, %L, ''remove_line'', ''Mixed up'', %L)', moderator, friend,
+    jsonb_build_object('lineId', first_line, 'textKey', 'first'))) = '22023', 'a removed line belongs to one player';
   assert (select jsonb_object_agg(line_id, jsonb_build_array(avatar_id, outcome, slot)) from public.removed_lines where user_id = player)
     = jsonb_build_object(first_line, '[null, null, null]'::jsonb, newer_line, '["avatar-1", "given", 0]'::jsonb,
         other_avatar_line, '["avatar-2", "given", 0]'::jsonb), 'only a line that was still saved has a place';
