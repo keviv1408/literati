@@ -151,7 +151,8 @@ function Choices({ ref, legend, columns = false, children }: { ref?: Ref<HTMLFie
   return (
     <fieldset ref={ref} tabIndex={ref ? -1 : undefined} className="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold">
       <legend className="mb-1 font-semibold">{legend}</legend>
-      <div className={columns ? 'grid gap-x-3 min-[22rem]:grid-cols-2' : 'grid'}>{children}</div>
+      {/* A phone's large text does not change rem, so an option takes a whole row once a word does not fit into half of it. */}
+      <div className={columns ? 'flex flex-wrap gap-x-3 *:max-w-full *:grow *:basis-full min-[22rem]:*:basis-[45%] [&_span]:wrap-break-word' : 'grid'}>{children}</div>
     </fieldset>
   );
 }
