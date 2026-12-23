@@ -541,6 +541,10 @@ export function useGameSocket({
           break;
         }
 
+        case 'blocked_players':
+          _handleBlocked(msg.blockedPlayerIds);
+          break;
+
         case 'hand_update': {
           const { hand } = msg as { hand: CardId[] };
           if (Array.isArray(hand)) {

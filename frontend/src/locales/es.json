@@ -1466,7 +1466,8 @@
       "unavailable": "No se pudo obtener un nombre. Inténtalo de nuevo."
     },
     "suspended": {
-      "title": "Ahora no puedes unirte a salas"
+      "title": "Ahora no puedes unirte a salas",
+      "over": "Ya puedes volver a unirte a salas"
     },
     "close": "Cerrar",
     "block": {
@@ -1478,7 +1479,8 @@
       "tag": "Bloqueado",
       "undo": "Desbloquear",
       "undoPlayer": "Desbloquear a {{name}}",
-      "undoFailed": "No se pudo desbloquear a esta persona. Inténtalo de nuevo."
+      "undoFailed": "No se pudo desbloquear a esta persona. Inténtalo de nuevo.",
+      "voiceLeft": "Desactivamos el chat de voz porque no pudimos confirmar el bloqueo."
     },
     "mute": {
       "action": "Silenciar",

@@ -19,6 +19,7 @@ jest.mock('@/contexts/AccountContext', () => ({
 type Reply = { status?: number; body?: unknown };
 const calls: { path: string; body: unknown; token: string | undefined }[] = [];
 let block: () => Reply | Promise<Reply>;
+let unblock: () => Reply | Promise<Reply>;
 const _blocks = () => calls.filter(call => call.path === '/api/safety/block');
 const _later = () => {
   let finish!: (reply: Reply) => void;
@@ -59,6 +60,7 @@ beforeEach(() => {
   onClose.mockClear();
   jest.mocked(trackEvent).mockClear();
   block = () => ({ body: { blocked: true } });
+  unblock = () => ({ body: { blocked: false } });
   // Like a browser, the first control in the dialog gets the focus.
   HTMLDialogElement.prototype.showModal = function () { this.open = true; this.querySelector('button')?.focus(); };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
@@ -66,7 +68,8 @@ beforeEach(() => {
   global.fetch = jest.fn(async (url: string, init: RequestInit) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '');
     calls.push({ path, body: init.body && JSON.parse(init.body as string), token: (init.headers as Record<string, string>).Authorization });
-    let reply: Reply = { body: { blocked: false } };
+    let reply: Reply = { body: {} };
+    if (path === '/api/safety/unblock') reply = await unblock();
     if (path === '/api/safety/block') reply = await block();
     if (path === '/api/safety/me') reply = { body: { ageGroup: '18_plus', answeredAt: 1, needs: null, restrictions: [] } };
     if (path === '/api/auth/guest') reply = { body: { token: 'guest-token', session: { sessionId: 's', displayName: 'Ada', expiresAt: Date.now() + 86_400_000 } } };
@@ -180,6 +183,72 @@ it('takes the mark back when the block fails, says so, and can try again', async
   expect(safety.blocked.has('kim')).toBe(true);
 });
 
+describe('a block the server did not save', () => {
+  let answer: ReturnType<typeof _later>;
+  let app: ReturnType<typeof render>;
+  beforeEach(async () => {
+    answer = _later();
+    block = () => answer.reply;
+    app = render(_view());
+    _press('Block Kim');
+    await act(async () => _press('Block'));
+  });
+  const _fail = () => act(async () => answer.finish({ status: 500, body: { error: 'Broken' } }));
+
+  it('is known in the update that takes the mark back, until the next try', async () => {
+    await _fail();
+    expect([...safety.blocked, '/', ...safety.failedBlocks]).toEqual(['/', 'kim']);
+    answer = _later();
+    await act(async () => _press('Block'));
+    expect([...safety.blocked, '/', ...safety.failedBlocks]).toEqual(['kim', '/']);
+    await act(async () => answer.finish({ body: { blocked: true } }));
+    expect([...safety.blocked, '/', ...safety.failedBlocks]).toEqual(['kim', '/']);
+  });
+
+  it('is over with an unblock', async () => {
+    await _fail();
+    await act(async () => { void safety.unblock('kim'); });
+    expect(safety.failedBlocks.size).toBe(0);
+  });
+
+  it('does not count when an unblock replaced it', async () => {
+    await act(async () => { void safety.unblock('kim'); });
+    await _fail();
+    expect(safety.failedBlocks.size).toBe(0);
+  });
+
+  it('is over once the server lists it, and a later list without it is no failure', async () => {
+    await _fail();
+    act(() => safety.syncBlocked([]));
+    expect([...safety.failedBlocks]).toEqual(['kim']);
+    act(() => safety.syncBlocked(['kim']));
+    act(() => safety.syncBlocked([]));
+    expect(safety.failedBlocks.size).toBe(0);
+  });
+
+  it('is not shown to someone who signed in meanwhile', async () => {
+    mockSession = { user: { id: 'other' }, access_token: 'account-token' } as Session;
+    await act(async () => app.rerender(_view()));
+    await _fail();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(safety.failedBlocks.size).toBe(0);
+  });
+});
+
+it('shows a failed unblock only to the player who asked for it', async () => {
+  const answer = _later();
+  const app = render(_view());
+  act(() => safety.syncBlocked(['kim']));
+  unblock = () => answer.reply;
+  await act(async () => _press('Unblock Kim'));
+  mockSession = { user: { id: 'other' }, access_token: 'account-token' } as Session;
+  await act(async () => app.rerender(_view()));
+  await act(async () => answer.finish({ status: 500, body: { error: 'Broken' } }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.queryByRole('dialog', { name: /unblock/i })).toBeNull();
+  expect(screen.queryByText("Couldn't unblock this player. Try again.")).toBeNull();
+});
+
 it('unblocks without a question and leaves an earlier mute in place', async () => {
   render(_view(players, true));
   act(() => { safety.toggleMute('kim'); safety.syncBlocked(['kim']); });
@@ -190,13 +259,15 @@ it('unblocks without a question and leaves an earlier mute in place', async () =
   expect([...safety.muted]).toEqual(['kim']);
 });
 
-it('drops an open block question when someone else signs in', async () => {
+it('drops an open block question when someone else signs in, and nobody waits for it', async () => {
   const app = render(_view());
-  _press('Block Kim');
+  let asked!: Promise<boolean>;
+  act(() => { asked = safety.block({ playerId: 'kim', name: 'Kim' }); });
   expect(screen.getByRole('alertdialog', { name: 'Block Kim?' })).toBeVisible();
   mockSession = { user: { id: 'other' }, access_token: 'account-token' } as Session;
   await act(async () => app.rerender(_view()));
   expect(screen.queryByRole('alertdialog')).toBeNull();
+  await expect(asked).resolves.toBe(false);
   expect(_blocks()).toEqual([]);
 });
 

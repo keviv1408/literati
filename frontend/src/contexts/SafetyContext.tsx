@@ -41,6 +41,7 @@ interface Blocks {
   saved: ReadonlySet<string>;
   /** Changes on their way to the server. They count over a list it sends meanwhile. */
   sending: ReadonlyMap<string, { blocked: boolean }>;
+  failed: ReadonlySet<string>;
 }
 
 type BlockPrompt = { kind: 'block'; target: SafetyTarget; failed?: boolean; done: (blocked: boolean) => void } | { kind: 'unblockFailed' };
@@ -67,7 +68,8 @@ export interface SafetyValue {
   refresh: () => Promise<void>;
   /** The server asked for an answer. Resolves to true when it is worth trying again. */
   answerAgain: () => Promise<boolean>;
-  showSuspension: (token: string | null) => Promise<void>;
+  /** Tells the player about a suspension. Resolves to true when the server says that it is over. */
+  showSuspension: (token: string) => Promise<boolean>;
   /** What keeps this player from voice or from custom lines right now. A suspension keeps them from both. */
   restrictionOn: (use: 'voice' | 'lines') => Restriction | null;
   /** Tells the player that voice is off, at once when that is known, and reads the account's state again. False when it is not off. */
@@ -75,6 +77,8 @@ export interface SafetyValue {
   /** Runs a room request and handles every safety refusal. Null means it did not go through and the player knows why. */
   guard: <T>(send: () => Promise<T>) => Promise<T | null>;
   blocked: ReadonlySet<string>;
+  /** Blocks the server did not save, until the next block or unblock of that person. */
+  failedBlocks: ReadonlySet<string>;
   /** People this device does not play in voice. A block or an unblock never changes it. */
   muted: ReadonlySet<string>;
   /** Takes over the server's list of blocked players. */
@@ -102,11 +106,12 @@ export const NO_SAFETY_STEPS: SafetyValue = {
   answer: async () => {},
   refresh: async () => {},
   answerAgain: async () => false,
-  showSuspension: async () => {},
+  showSuspension: async () => false,
   restrictionOn: () => null,
   explainVoiceOff: async () => false,
   guard: send => send(),
   blocked: _NOBODY,
+  failedBlocks: _NOBODY,
   muted: _NOBODY,
   syncBlocked: () => {},
   block: async () => false,
@@ -150,6 +155,8 @@ function _restriction(state: SafetyState | null, ...kinds: RestrictionKind[]): R
   return null;
 }
 
+const _without = (ids: ReadonlySet<string>, gone: readonly string[]) => new Set([...ids].filter(id => !gone.includes(id)));
+
 const _status = (error: unknown) => (error as { status?: number } | null)?.status;
 
 function _isPassing(error: unknown): boolean {
@@ -187,19 +194,26 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   // The answer lives in localStorage, so saving it has to cause a render.
   const [, setAnswers] = useState(0);
   const viewer = userId ?? guestSession?.sessionId ?? null;
-  const [blocks, setBlocks] = useState<Blocks>({ viewer, saved: _NOBODY, sending: new Map() });
+  const [blocks, setBlocks] = useState<Blocks>({ viewer, saved: _NOBODY, sending: new Map(), failed: _NOBODY });
   const [lines, setLines] = useState<ReadonlyMap<string, HeardLine>>(new Map());
   const [muted, setMuted] = useState<ReadonlySet<string>>(_loadMuted);
   const [prompts, setPrompts] = useState<BlockPrompt[]>([]);
   const answered = useRef(new WeakSet<BlockPrompt>());
+  /** Who waits for an answer to a block question. Another viewer gets a new set. */
+  const asked = useRef(new Set<(blocked: boolean) => void>());
   const lastRequest = useRef<Promise<unknown>>(Promise.resolve());
   const [reportTarget, setReportTarget] = useState<SafetyTarget | null>(null);
   if (blocks.viewer !== viewer) {
-    setBlocks({ viewer, saved: _NOBODY, sending: new Map() });
+    setBlocks({ viewer, saved: _NOBODY, sending: new Map(), failed: _NOBODY });
     setLines(new Map());
     setReportTarget(null);
     setPrompts([]);
   }
+
+  useLayoutEffect(() => () => {
+    for (const done of asked.current) done(false);
+    asked.current = new Set();
+  }, [viewer]);
 
   useLayoutEffect(() => { shownStep.current = step; }, [step]);
 
@@ -340,13 +354,16 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     return requireReady();
   }, [requireReady]);
 
-  const showSuspension = useCallback(async (bearer: string | null) => {
+  const showSuspension = useCallback(async (bearer: string) => {
     setStep({ kind: 'suspended', until: undefined });
-    const state = bearer ? await getSafetyState(bearer).catch(() => null) : null;
-    if (!state || shownStep.current?.kind !== 'suspended') return;
+    const state = await getSafetyState(bearer).catch(() => null);
+    if (!state) return false;
     const suspension = _restriction(state, 'suspended');
-    setStep(suspension);
-    if (!suspension) _settle(false);
+    if (shownStep.current?.kind === 'suspended') {
+      setStep(suspension);
+      if (!suspension) _settle(false);
+    }
+    return !suspension;
   }, [_settle]);
 
   const explainVoiceOff = useCallback(async () => {
@@ -422,12 +439,16 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
       // Another player may have signed in meanwhile, which empties the list.
       if (!playerId || !current.sending.has(playerId)) return current;
       const next = { ...current, saved: new Set(current.saved), sending: new Map(current.sending) };
-      if (next.sending.get(playerId) === change) next.sending.delete(playerId);
+      const isLatest = next.sending.get(playerId) === change;
+      if (isLatest) next.sending.delete(playerId);
       if (saved && isBlocked) next.saved.add(playerId);
       else if (saved) next.saved.delete(playerId);
+      else if (isBlocked && isLatest && !next.saved.has(playerId)) next.failed = new Set(current.failed).add(playerId);
       return next;
     });
-    if (playerId) setBlocks(current => ({ ...current, sending: new Map(current.sending).set(playerId, change) }));
+    if (playerId) setBlocks(current => ({
+      ...current, sending: new Map(current.sending).set(playerId, change), failed: _without(current.failed, [playerId]),
+    }));
     try {
       await _sendInOrder(send);
       _update(true);
@@ -440,10 +461,15 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
 
   const syncBlocked = useCallback((playerIds: readonly string[]) => {
     setBlocks(current => current.saved.size === playerIds.length && playerIds.every(id => current.saved.has(id))
-      ? current : { ...current, saved: new Set(playerIds) });
+      ? current : { ...current, saved: new Set(playerIds), failed: _without(current.failed, playerIds) });
   }, []);
 
-  const block = useCallback((target: SafetyTarget) => new Promise<boolean>(done => {
+  const block = useCallback((target: SafetyTarget) => new Promise<boolean>(resolve => {
+    const done = (blocked: boolean) => {
+      asked.current.delete(done);
+      resolve(blocked);
+    };
+    asked.current.add(done);
     setPrompts(current => [...current, { kind: 'block', target, done }]);
   }), []);
 
@@ -457,15 +483,17 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
 
   async function _confirmBlock(prompt: Extract<BlockPrompt, { kind: 'block' }>) {
     if (!_closePrompt(prompt)) return;
+    const mine = asked.current;
     // The profile page only knows the username, so the mark goes there.
     const saved = await _change(prompt.target.playerId ?? prompt.target.username, true, bearer => blockPlayer(bearer, prompt.target));
     if (saved) prompt.done(true);
-    else setPrompts(current => [...current, { ...prompt, failed: true }]);
+    else if (asked.current === mine) setPrompts(current => [...current, { ...prompt, failed: true }]);
   }
 
   const unblock = useCallback(async (playerId: string) => {
+    const mine = asked.current;
     const saved = await _change(playerId, false, bearer => unblockPlayer(bearer, playerId));
-    if (!saved) setPrompts(current => [...current, { kind: 'unblockFailed' }]);
+    if (!saved && asked.current === mine) setPrompts(current => [...current, { kind: 'unblockFailed' }]);
     return saved;
   }, [_change]);
 
@@ -517,10 +545,10 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard,
-      restrictionOn, explainVoiceOff, blocked, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople,
+      restrictionOn, explainVoiceOff, blocked, failedBlocks: blocks.failed, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople,
     }),
     [needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard,
-      restrictionOn, explainVoiceOff, blocked, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople],
+      restrictionOn, explainVoiceOff, blocked, blocks.failed, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople],
   );
   const prompt = prompts[0];
   const heard = reportTarget?.playerId ? lines.get(reportTarget.playerId) : null;
@@ -547,15 +575,19 @@ export function useSafety(): SafetyValue {
   return useContext(SafetyContext);
 }
 
-/** Handles the two socket close codes that belong to player safety. */
-export function useSafetyStop(stopCode: number | null, token: string | null, retry: () => void) {
+/** Handles the two socket close codes that belong to player safety. True when the server says that a suspension is over. */
+export function useSafetyStop(stopCode: number | null, token: string | null, retry: () => void): boolean {
   const { answerAgain, showSuspension } = useSafety();
   // A server that asks again right after a fresh answer must not start a loop.
   const asked = useRef(false);
+  const [isOver, setIsOver] = useState(false);
+  if (isOver && stopCode !== SUSPENDED_CODE) setIsOver(false);
   useEffect(() => {
-    if (stopCode === SUSPENDED_CODE) void showSuspension(token);
+    // The token goes away for a moment when the player tries again.
+    if (stopCode === SUSPENDED_CODE && token) void showSuspension(token).then(setIsOver);
     if (stopCode !== ANSWER_NEEDED_CODE || asked.current) return;
     asked.current = true;
     void answerAgain().then(ready => { if (ready) retry(); });
   }, [stopCode, token, retry, answerAgain, showSuspension]);
+  return isOver;
 }

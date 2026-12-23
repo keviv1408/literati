@@ -1466,7 +1466,8 @@
       "unavailable": "Impossible d’obtenir un nom. Réessaie."
     },
     "suspended": {
-      "title": "Tu ne peux pas rejoindre de salon pour le moment"
+      "title": "Tu ne peux pas rejoindre de salon pour le moment",
+      "over": "Tu peux de nouveau rejoindre un salon"
     },
     "close": "Fermer",
     "block": {
@@ -1478,7 +1479,8 @@
       "tag": "Bloqué",
       "undo": "Débloquer",
       "undoPlayer": "Débloquer {{name}}",
-      "undoFailed": "Impossible de débloquer cette personne. Réessaie."
+      "undoFailed": "Impossible de débloquer cette personne. Réessaie.",
+      "voiceLeft": "Nous avons coupé le chat vocal, car nous n’avons pas pu confirmer le blocage."
     },
     "mute": {
       "action": "Couper le son",

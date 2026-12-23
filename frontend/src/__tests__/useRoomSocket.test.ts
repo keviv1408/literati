@@ -116,7 +116,7 @@ function sendMessage(instance: MockWsInstance, data: unknown) {
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 describe('useRoomSocket', () => {
-  it('passes the blocked players of each connection on', () => {
+  it('passes the blocked players of each connection and each change on', () => {
     const syncBlocked = jest.fn();
     const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, syncBlocked });
     renderHook(() => useRoomSocket({ roomCode: 'ABC123', sessionId: 'sess-1' }));
@@ -124,7 +124,9 @@ describe('useRoomSocket', () => {
     sendMessage(wsInstances[0], { type: 'connected', playerId: 'me', blockedPlayerIds: ['kim'] });
     // An older server sends no list, which says nothing about blocks.
     sendMessage(wsInstances[0], { type: 'connected', playerId: 'me' });
-    expect(syncBlocked.mock.calls).toEqual([[['kim']]]);
+    sendMessage(wsInstances[0], { type: 'blocked_players', blockedPlayerIds: ['kim', 'lee'] });
+    sendMessage(wsInstances[0], { type: 'blocked_players', blockedPlayerIds: [] });
+    expect(syncBlocked.mock.calls).toEqual([[['kim']], [['kim', 'lee']], [[]]]);
     safety.mockRestore();
   });
 

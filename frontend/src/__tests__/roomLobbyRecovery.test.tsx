@@ -52,9 +52,10 @@ const mockStartGame = jest.fn();
 const mockMakeHost = jest.fn();
 const mockEmit = jest.fn();
 const mockKickPlayer = jest.fn();
+const mockGetSafetyState = jest.fn();
 jest.mock('@/lib/safetyApi', () => ({
   getSuggestedNames: async () => ['Quiet Otter 41'],
-  getSafetyState: async () => { throw new Error('offline'); },
+  getSafetyState: () => mockGetSafetyState(),
 }));
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
@@ -260,6 +261,7 @@ beforeEach(() => {
   mockGetRoomByCode.mockResolvedValue({ room: ROOM });
   mockValidateSession.mockResolvedValue(SESSION);
   // clearAllMocks keeps once-queues, so a value a case left unused would leak into the next.
+  mockGetSafetyState.mockReset().mockRejectedValue(new Error('offline'));
   mockGetGuestBearerToken.mockReset();
   mockGetGuestBearerToken.mockResolvedValueOnce('token-1');
 });
@@ -1287,8 +1289,29 @@ describe('an invite before the player gave age and rules', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try Again' })); });
     await waitFor(() => expect(mockOpenedWith.length).toBe(attempts + 1));
     expect(screen.queryByTestId('safety-stop')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     _drive({ wsStatus: 'error', stopCode: 4016 });
     expect(await screen.findByRole('dialog', { name: "You can't join rooms right now" })).toBeVisible();
+  });
+
+  it('says that the player can join again once the suspension is over, until the next stop', async () => {
+    const ADULT = { ageGroup: 'adult', rulesVersion: 1, needs: null, restrictions: [] };
+    mockGetGuestBearerToken.mockReset().mockResolvedValue('token-1');
+    mockGetSafetyState.mockResolvedValue(ADULT);
+    saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    expect(await screen.findByRole('heading', { name: 'You can join rooms again' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText("You can't join rooms right now")).toBeNull();
+
+    mockGetSafetyState.mockReturnValue(new Promise(() => {}));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try Again' })); });
+    await waitFor(() => expect(screen.queryByTestId('safety-stop')).toBeNull());
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    expect(screen.getByTestId('safety-stop')).toHaveTextContent("You can't join rooms right now");
   });
 
   it('gives the name step back when the server refuses the name, and does not keep asking', async () => {

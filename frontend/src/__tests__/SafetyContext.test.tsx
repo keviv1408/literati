@@ -555,10 +555,12 @@ describe('what is off for an account', () => {
     const { result } = await _ask();
     let finish!: (reply: Reply) => void;
     replies['/api/safety/me'] = () => new Promise(resolve => { finish = resolve; });
-    await act(async () => { void safety.showSuspension('member-token'); });
+    let over!: Promise<boolean>;
+    await act(async () => { over = safety.showSuspension('member-token'); });
     expect(screen.getByRole('dialog', { name: "You can't join rooms right now" })).toBeVisible();
     await act(async () => finish({ body: ADULT }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    await expect(over).resolves.toBe(true);
     await expect(result).resolves.toBe(false);
   });
 });

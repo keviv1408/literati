@@ -244,13 +244,15 @@ describe('useGameSocket tracking', () => {
 
 });
 
-it('passes the blocked players of each game_init on', () => {
+it('passes the blocked players of each game_init and each change on', () => {
   const syncBlocked = jest.fn();
   const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, syncBlocked });
   _renderPlayer();
   _open(_latestWs());
   _message(_latestWs(), { ...GAME_INIT, blockedPlayerIds: ['kim'] });
   _message(_latestWs(), GAME_INIT);
-  expect(syncBlocked.mock.calls).toEqual([[['kim']]]);
+  _message(_latestWs(), { type: 'blocked_players', blockedPlayerIds: ['kim', 'lee'] });
+  _message(_latestWs(), { type: 'blocked_players', blockedPlayerIds: [] });
+  expect(syncBlocked.mock.calls).toEqual([[['kim']], [['kim', 'lee']], [[]]]);
   safety.mockRestore();
 });

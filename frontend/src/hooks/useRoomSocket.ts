@@ -373,6 +373,9 @@ export function useRoomSocket({
           if (difficulty) setRematchBotDifficulty(difficulty);
           break;
         }
+        case 'blocked_players':
+          _handleBlocked(msg.blockedPlayerIds);
+          break;
         case 'connected': {
           _handleBlocked(msg.blockedPlayerIds);
           setRematchBotDifficulty(BOT_DIFFICULTIES.find(mode => mode === msg.botDifficulty));

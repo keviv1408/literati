@@ -17,6 +17,7 @@ const mockCall = {
   destroy: jest.fn(),
   setLocalAudio: jest.fn(),
   participants: jest.fn(),
+  participantCounts: () => ({ present: 0, hidden: 0 }),
 };
 const mockCreateCallObject = jest.fn(() => mockCall);
 
@@ -248,6 +249,37 @@ it('destroys the active call on pagehide', async () => {
   await act(async () => { window.dispatchEvent(new Event('pagehide')); });
   expect(mockCall.destroy).toHaveBeenCalledTimes(1);
   expect(result.current.isJoined).toBe(false);
+});
+
+it('shows a player whose voice Daily keeps back like one who says nothing', async () => {
+  const kim = { user_id: 'kim', session_id: 's-kim', local: false, tracks: { audio: { state: 'off', off: { byCanReceivePermission: true } } } };
+  mockCall.participants.mockReturnValue({ ..._participants('playable'), 's-kim': kim });
+  const { result } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  act(() => mockListeners.get('active-speaker-change')?.({ activeSpeaker: { peerId: 's-kim' } }));
+  expect(result.current.getSeatState('kim')).toEqual({ connected: true, muted: false, speaking: false, local: false });
+  expect(result.current.activeSpeakerId).toBeNull();
+  mockCall.participants.mockReturnValue({ ..._participants('playable'), 's-kim': { ...kim, tracks: { audio: { state: 'off', off: { byUser: true } } } } });
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(result.current.getSeatState('kim')?.muted).toBe(true);
+});
+
+it('opens a new microphone after a block when the phone paused the old one meanwhile', async () => {
+  const blocked = new Set(['kim']);
+  const kim = (byUserId?: object) => ({ user_id: 'kim', session_id: 's-kim', local: false,
+    permissions: { canReceive: { base: true, byUserId } }, tracks: { audio: { state: 'playable' } } });
+  const { local } = _participants('off');
+  const paused = { local: { ...local, tracks: { audio: { state: 'off', persistentTrack: { muted: true } } } } };
+  const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue(Safety.NO_SAFETY_STEPS);
+  const { result, rerender } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  mockCall.participants.mockReturnValue({ ..._participants('playable'), 's-kim': kim() });
+  safety.mockReturnValue({ ...Safety.NO_SAFETY_STEPS, blocked });
+  rerender();
+  mockCall.participants.mockReturnValue({ ...paused, 's-kim': kim({ me: false }) });
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(mockCall.setLocalAudio.mock.calls).toEqual([[false], [false, { forceDiscardTrack: true }], [true]]);
+  safety.mockRestore();
 });
 
 describe('when voice is off for this player', () => {

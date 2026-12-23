@@ -1422,7 +1422,8 @@
       "unavailable": "Couldn't get a name. Try again."
     },
     "suspended": {
-      "title": "You can't join rooms right now"
+      "title": "You can't join rooms right now",
+      "over": "You can join rooms again"
     },
     "close": "Close",
     "block": {
@@ -1434,7 +1435,8 @@
       "tag": "Blocked",
       "undo": "Unblock",
       "undoPlayer": "Unblock {{name}}",
-      "undoFailed": "Couldn't unblock this player. Try again."
+      "undoFailed": "Couldn't unblock this player. Try again.",
+      "voiceLeft": "We turned voice off because we couldn't confirm the block."
     },
     "mute": {
       "action": "Mute",

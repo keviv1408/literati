@@ -221,7 +221,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     stopCode,
     retry: retryReconnect,
   });
-  useSafetyStop(stopCode, baseToken, retryReconnect);
+  const isSuspensionOver = useSafetyStop(stopCode, baseToken, retryReconnect);
 
   // Derive whether the current user is the host by finding their entry in the
   // live WebSocket player list returned by the server. The `isHost` flag is the
@@ -464,7 +464,9 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   if (stopCode === 4016 || (stopCode === 4015 && needs === 'refused')) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper" data-testid="safety-stop">
-        <h1 className="text-2xl font-bold">{stopCode === 4016 ? t('safety.suspended.title') : t('safety.refused')}</h1>
+        <h1 className="text-2xl font-bold">
+          {stopCode === 4015 ? t('safety.refused') : isSuspensionOver ? t('safety.suspended.over') : t('safety.suspended.title')}
+        </h1>
         {stopCode === 4016 && (
           <button type="button" onClick={retryReconnect}
             className="min-h-11 rounded-xl bg-copper px-6 py-3 font-semibold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-sage">
