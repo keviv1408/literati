@@ -24,6 +24,8 @@ There is no live voice moderation. Nobody listens to calls, nothing records them
 
 Only the backend can read or write the safety tables. They have RLS on and no grants for `anon` or `authenticated`.
 
+Run the SQL before you deploy the backend that needs it. If it stops with a lock timeout, nothing has changed. Run it again.
+
 ## The age answer
 
 The device turns the age into a group and sends only the group. The device keeps the answer (`frontend/src/lib/safetyAnswer.ts`), and an account keeps its own in `user_profiles`.

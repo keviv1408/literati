@@ -328,4 +328,4 @@ commit;
 
 4. Check that a new game starts, the leaderboard opens and a test account can be deleted.
 
-To bring player safety back later, run `backend/supabase/migrations/20261223090000_player_safety.sql` again before you deploy the new backend.
+To bring player safety back later, run `backend/supabase/migrations/20261223090000_player_safety.sql` again before you deploy the new backend. If it stops with a lock timeout, nothing has changed. Run it again.

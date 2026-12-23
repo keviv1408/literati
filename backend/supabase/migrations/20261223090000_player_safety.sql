@@ -1,4 +1,6 @@
 begin;
+-- While this waits for a lock, the site waits behind it. It stops instead, changes nothing and can be run again.
+set local lock_timeout = '5s';
 
 -- A sign-up locks auth.users before user_profiles. The other order could deadlock with one.
 lock table auth.users in share row exclusive mode;
