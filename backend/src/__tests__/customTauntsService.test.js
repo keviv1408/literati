@@ -84,7 +84,7 @@ it('reserves, generates, uploads a versioned WAV, and finalizes', async () => {
   expect(begin).toMatchObject({ p_user_id: USER, p_outcome: 'given', p_slot: 0, p_text: 'New line', p_avatar_id: 'avatar-2' });
   expect(complete.p_token).toBe(begin.p_token);
   expect(complete.p_audio_path).toBe(`${USER}/${begin.p_token}.wav`);
-  expect(storage.upload).toHaveBeenCalledWith(complete.p_audio_path, Buffer.from('wav'), { contentType: 'audio/wav', upsert: false });
+  expect(storage.upload).toHaveBeenCalledWith(complete.p_audio_path, Buffer.from('wav'), { contentType: 'audio/wav', cacheControl: '300', upsert: false });
   expect(saved).toMatchObject({ text: 'New line', avatarId: 'avatar-2', remaining: 7 });
   expect(storage.remove).not.toHaveBeenCalledWith([row.audio_path]);
 });

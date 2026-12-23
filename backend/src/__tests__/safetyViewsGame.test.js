@@ -13,6 +13,7 @@ const rematches = require('../game/rematchStore');
 const { generatedName } = require('../safety/names');
 const policy = require('../safety/policy');
 const { RULES_VERSION } = require('../safety/rules');
+const { textKey } = require('../safety/textRules');
 const guests = require('../sessions/guestSessionStore');
 
 const CODE = 'VIEWS2';
@@ -395,4 +396,21 @@ describe.each([['delta-v1', 'delta-v1'], ['older', undefined]])('with %s sockets
     _expectHidden(ana, BEAS);
     _expectHidden(cat, [...BEAS, ana.displayName, dan.displayName]);
   });
+});
+
+it('the first save after a restart no longer holds a line that was removed', async () => {
+  const gs = await _start();
+  await _join(dan);
+  _give(dan, { [dan.id]: [_cards(SUITS[0])[0]], [bea.id]: [_cards(SUITS[0])[1]] });
+  await gameServer.handleAskCard(CODE, dan.id, bea.id, _cards(SUITS[0])[1]);
+  expect(JSON.stringify(db.rooms)).toContain(LINE);
+
+  await _leave(dan);
+  _stopGames();
+  policy.dropIdlePolicies(new Set());
+  db.game_taunt_snapshots = [];
+  db.safety[bea.id] = { ...ADULT, removedLines: [{ lineId: CLIP, textKey: textKey(LINE) }] };
+  await _join(dan);
+  expect(getGame(CODE)).not.toBe(gs);
+  for (const removed of [LINE, CLIP]) expect(JSON.stringify(db.rooms)).not.toContain(removed);
 });

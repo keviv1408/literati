@@ -32,13 +32,19 @@ function _safeNameOf(player) {
   return isGeneratedName(name) ? name : generatedName(player.playerId);
 }
 
-function _allowedLines({ playerId, customTaunts }) {
-  const policy = getPolicy(playerId);
-  if (!customTaunts || !canMakeLines(policy)) return undefined;
-  const isAllowed = (line) => !policy.removedLines.has(lineIdOf(line))
-    && !policy.removedLineTexts.has(textKey(line.text)) && !checkText(line.text);
+/** False for a line that was removed, by clip or by text, and for one the text check refuses now. */
+function isLineAllowed(line, { removedLines, removedLineTexts }) {
+  return !removedLines.has(lineIdOf(line)) && !removedLineTexts.has(textKey(line.text)) && !checkText(line.text);
+}
+
+/** A seat without the lines that are not allowed. Lines that are only off for now stay, because that can end. */
+function withAllowedLines(player) {
+  if (!player.customTaunts) return player;
+  const policy = getPolicy(player.playerId);
+  const isAllowed = (line) => isLineAllowed(line, policy);
+  const { customTaunts, ...seat } = player;
   const lines = { given: customTaunts.given.filter(isAllowed), denied: customTaunts.denied.filter(isAllowed) };
-  return lines.given.length || lines.denied.length ? lines : undefined;
+  return lines.given.length || lines.denied.length ? { ...seat, customTaunts: lines } : seat;
 }
 
 /**
@@ -62,7 +68,7 @@ function viewFor(viewerId, players) {
   return {
     key: isShared ? sharedKey : `player:${viewerId}`,
     nameOf,
-    linesOf: (player) => isHidden(player) ? undefined : _allowedLines(player),
+    linesOf: (player) => isHidden(player) || !canMakeLines(getPolicy(player.playerId)) ? undefined : withAllowedLines(player).customTaunts,
   };
 }
 
@@ -80,4 +86,4 @@ async function namesFor(db, viewerId, rows, viewerAnswer) {
   return new Map(rows.map((row) => [row.playerId, row.playerId === viewerId ? row.displayName : nameOf(row)]));
 }
 
-module.exports = { viewFor, lineIdOf, namesFor };
+module.exports = { viewFor, lineIdOf, isLineAllowed, withAllowedLines, namesFor };

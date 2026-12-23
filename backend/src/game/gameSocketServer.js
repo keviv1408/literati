@@ -139,7 +139,7 @@ const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const { getPolicy, isAdult, loadPolicies, seatRefusal } = require('../safety/policy');
 const { closeRefused, newSeatRefusal, returningSeatRefusal } = require('../safety/requireSeat');
 const { RULES_VERSION } = require('../safety/rules');
-const { viewFor } = require('../safety/views');
+const { viewFor, withAllowedLines } = require('../safety/views');
 const {
   setGame,
   deleteGame,
@@ -3039,9 +3039,9 @@ const _openingDeals = new Set();
 function _applyCapturedTaunts(gs, recordings) {
   if (getGame(gs.roomCode) !== gs || !recordings) return;
   let changed = false;
-  for (const { playerId, avatarId, customTaunts } of recordings) {
+  for (const { playerId, avatarId, customTaunts } of recordings.map(withAllowedLines)) {
     const player = gs.players.find(p => p.playerId === playerId && p.avatarId === avatarId);
-    if (!player || player.isGuest || player.customTaunts) continue;
+    if (!player || player.isGuest || player.customTaunts || !customTaunts) continue;
     player.customTaunts = customTaunts;
     changed = true;
   }
@@ -3174,6 +3174,7 @@ function _registerGame(options, gs) {
 function recoverGame(roomCode, roomId, snapshot, seatNames, db) {
   if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
   const gs = restoreGameState(snapshot, roomCode, roomId, seatNames);
+  gs.players = gs.players.map(withAllowedLines);
   setGame(roomCode, gs);
   if (db && snapshot.gameCursor && gs.players.some(p => !p.isGuest && isUuid(p.playerId) && !p.customTaunts)) {
     void _restoreCapturedTaunts(gs, db).catch(error => console.warn('[game-ws] Could not restore custom taunts:', error.message));
@@ -3227,6 +3228,8 @@ async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
   const checks = loadPolicies(db, snapshot.players.map(seat => ({ playerId: seat.playerId, answer: _seatAnswer(snapshot, seat) })));
   const recovery = Promise.all([getPublicSeatNames(db, snapshot.players), checks])
     .then(async ([seatNames]) => {
+      // The checkpoint below replaces the saved game, so a removed line has to be out of it by then.
+      snapshot.players = snapshot.players.map(withAllowedLines);
       if (snapshot.status !== 'active') return recoverGame(roomCode, roomId, snapshot, seatNames, db);
       snapshot.players = snapshot.players.map(player =>
         player.isBot && !player.botReplacedAt && !_isBotSeat(player) ? { ...player, isBot: false } : player);
