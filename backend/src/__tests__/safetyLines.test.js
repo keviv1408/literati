@@ -65,6 +65,10 @@ async function _call(name, args) {
         user_id: args.p_user_id, avatar_id: args.p_avatar_id, outcome: args.p_outcome, slot: args.p_slot, text: args.p_text, audio_path: args.p_audio_path,
       }];
       return { data: { status: 'saved', remaining: remaining - 1 }, error: null };
+    case 'reward_progress':
+      if (!db.duringReward) return { data: null, error: { message: 'down' } };
+      await db.duringReward();
+      return { data: { owned: ['avatar-16'] }, error: null };
     case 'capture_game_taunts':
       await db.duringCapture?.();
       db.snapshots = [{ room_id: args.p_room_id, generation: args.p_generation, recordings: args.p_recordings }];
@@ -223,6 +227,13 @@ describe('saving a line', () => {
     _expectNothingSpent();
     expect((await _put('')).status).toBe(200);
     expect(db.lines).toEqual([]);
+  });
+
+  it('works for a reward character when memory forgets its owner during that check', async () => {
+    db.duringReward = _forgetPolicies;
+    const res = await _add(GOOD_LINE, 'avatar-16');
+    expect(res.body).not.toHaveProperty('code');
+    expect(res.status).toBe(200);
   });
 
   it('with the same text again returns the clip it has', async () => {

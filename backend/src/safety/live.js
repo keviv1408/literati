@@ -1,6 +1,8 @@
 'use strict';
 
 const { isDeepStrictEqual } = require('node:util');
+const { pendingRematchPlayers } = require('../game/pendingRematchStore');
+const { liveGuestIds } = require('../sessions/guestSessionStore');
 const { blockersOf, getPolicy, loadPolicies, runQuery, setBlocked } = require('./policy');
 
 /** The lobby and the game server. They register here, so that safety code needs neither of them. */
@@ -27,8 +29,24 @@ function refreshOwnView(playerId) {
   for (const server of _servers) server.refresh(playerId, true);
 }
 
+const _waiting = new Set();
+
+/** Counts these players as in use until the returned function runs, for whoever waits before their seat is in memory. */
+function holdPlayers(playerIds) {
+  // An entry of its own, so that two tabs of one player do not release each other.
+  const held = { playerIds };
+  _waiting.add(held);
+  return () => _waiting.delete(held);
+}
+
+/** Everyone whose policy has to stay in memory. */
 function playersInUse() {
-  return new Set(_servers.flatMap((server) => [...server.inUse()]));
+  return new Set([
+    ..._servers.flatMap((server) => [...server.inUse()]),
+    ...[..._waiting].flatMap(({ playerIds }) => playerIds),
+    ...pendingRematchPlayers(),
+    ...liveGuestIds(),
+  ]);
 }
 
 function roomsOf(playerId) {
@@ -87,4 +105,4 @@ async function mergeGuest(db, guestId, accountId) {
   return () => unanswered === 0 && (_blocksOn.get(guestId)?.begun ?? 0) === begun;
 }
 
-module.exports = { register, refreshPlayer, refreshOwnView, playersInUse, roomsOf, saveBlock, mergeGuest };
+module.exports = { register, refreshPlayer, refreshOwnView, holdPlayers, playersInUse, roomsOf, saveBlock, mergeGuest };

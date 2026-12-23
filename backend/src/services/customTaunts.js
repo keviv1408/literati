@@ -40,6 +40,11 @@ function _audioUrl(path, supabase) {
   return path ? supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl : null;
 }
 
+/** The address of the clip with this ID. */
+function clipUrl(userId, lineId, supabase) {
+  return _audioUrl(`${userId}/${lineId}.wav`, supabase);
+}
+
 /** A slot as its owner sees it. A hidden line keeps its text, so that they know which one it was. */
 function _slotFor(userId, { outcome, slot, text, avatarId, audioPath }, supabase) {
   const hidden = Boolean(text) && !isLineAllowed({ text, audioUrl: audioPath }, getPolicy(userId));
@@ -164,8 +169,9 @@ async function saveTaunt(input, supabase) {
   const { userId, outcome, avatarId } = input;
   // Clearing a line always works.
   if (text) {
-    if (isRewardAvatar(avatarId) && !await ownsRewardAvatar(supabase, userId, avatarId)) throw _error('Avatar locked.', 403);
+    // First, because someone on Home may leave memory during the wait below.
     _requireAllowed(userId, text);
+    if (isRewardAvatar(avatarId) && !await ownsRewardAvatar(supabase, userId, avatarId)) throw _error('Avatar locked.', 403);
   }
   const token = randomUUID();
   const params = { p_user_id: userId, p_outcome: outcome, p_slot: input.slot, p_text: text, p_avatar_id: avatarId, p_token: token };
@@ -259,4 +265,4 @@ async function removeClip(audioPath, supabase) {
   }
 }
 
-module.exports = { MAX_LINE_LENGTH, getTauntSlots, lineRefusal, saveTaunt, loadGameTaunts, removeClip };
+module.exports = { MAX_LINE_LENGTH, clipUrl, getTauntSlots, lineRefusal, saveTaunt, loadGameTaunts, removeClip };

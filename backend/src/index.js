@@ -24,6 +24,8 @@ const { attachGameSocketServer, GAME_SOCKET_PATH } = require('./game/gameSocketS
 const { probeGameWriter, probeGameSavePool, closeGameSavePool } = require('./game/gameSaveTransport');
 const { markStaleGamesAbandoned } = require('./game/gameState');
 const { getSupabaseClient } = require('./db/supabase');
+const { sendDueAlert } = require('./safety/alerts');
+const { cleanUpSafety } = require('./safety/records');
 const { getGameCount } = require('./game/gameStore');
 const { getBlockedRoomCount } = require('./rooms/roomBlocklist');
 
@@ -217,6 +219,7 @@ if (require.main === module) {
       .catch((err) => {
         console.error('[startup] markStaleGamesAbandoned failed:', err.message);
       });
+    void cleanUpSafety(supabase);
   });
 
   // ── Periodic sweep: mark stale games abandoned and log store sizes ────────
@@ -228,6 +231,7 @@ if (require.main === module) {
     refreshOpenLobbies().then(() => markStaleGamesAbandoned(supabase)).catch((err) => {
       console.error('[sweep] markStaleGamesAbandoned failed:', err.message);
     });
+    void cleanUpSafety(supabase);
 
     // Log in-memory store sizes for observability / leak detection.
     console.log(
@@ -239,11 +243,16 @@ if (require.main === module) {
   // Prevent the sweep timer from keeping Node alive during shutdown.
   sweepTimer.unref();
 
+  // A report that came in too soon after an email is in the next one.
+  const alertTimer = setInterval(() => void sendDueAlert(getSupabaseClient()), 5 * 60 * 1000);
+  alertTimer.unref();
+
   // Graceful shutdown: stop the cleanup timer, drop every player and let open requests and saves finish.
   const shutdown = () => {
     console.log('Shutting down...');
     stopCleanupTimer();
     clearInterval(sweepTimer);
+    clearInterval(alertTimer);
     httpServer.close(async () => {
       await closeGameSavePool();
       console.log('Server closed.');

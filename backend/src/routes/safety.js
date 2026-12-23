@@ -1,16 +1,20 @@
 'use strict';
 
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const { requireAuth, requireRegisteredUser } = require('../middleware/auth');
 const { getSupabaseClient } = require('../db/supabase');
+const { rateLimitHandler } = require('../middleware/rateLimitHandler');
 const { getPlayerIdentifier } = require('../rooms/roomBlocklist');
 const { displayNameErrors, guestIdOf, recoveryKeyErrors } = require('../sessions/guestSessionStore');
+const { sendDueAlert } = require('../safety/alerts');
 const { mergeGuest, refreshOwnView, refreshPlayer, saveBlock } = require('../safety/live');
 const { generatedName, isGeneratedName, suggestNames } = require('../safety/names');
 const {
   SafetyUnavailableError, getPolicy, isAdult, loadPolicies, nameRefusal, runQuery, seatRefusal,
 } = require('../safety/policy');
 const { playerIdFrom, recentPlayers, resolveTarget } = require('../safety/records');
+const { buildReport, reportErrors, reportableLines, saveReport } = require('../safety/reports');
 const { UNDER_13_REFUSAL, answerErrors, newAnswer } = require('../safety/rules');
 const { namesFor } = require('../safety/views');
 
@@ -18,6 +22,10 @@ const NEEDS = { under_13: 'refused', rules_required: 'rules' };
 const NO_ACCOUNT = { error: 'Account not found.', code: 'account_not_found' };
 // The body of any address that does not exist, so that it tells nothing about the player.
 const NOT_FOUND = { error: 'Not found' };
+const RECEIVED = { received: true };
+const TOO_MANY_REPORTS = { error: 'Too many reports. Please try again in an hour.', code: 'report_limit' };
+const LINE_UNKNOWN = { error: 'We have no record of that line in this room.', code: 'line_unknown' };
+const ADULTS_ONLY = { error: 'Custom lines are for adults.', code: 'adults_only' };
 const MAX_BLOCKS = 500;
 const TOO_MANY_BLOCKS = { error: `You can block up to ${MAX_BLOCKS} players.`, code: 'block_limit' };
 
@@ -198,6 +206,74 @@ router.post('/merge-guest', requireRegisteredUser, async (req, res, next) => {
     const hasEveryBlock = await _merge();
     if (!hasEveryBlock()) await _merge();
     res.json({ merged: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const _playerOf = (req) => getPlayerIdentifier(req.user);
+
+/** No headers, so that the three limits on reports answer alike. */
+function _hourlyLimit(name, route, max, message, keyGenerator = _playerOf) {
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max,
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator,
+    message,
+    handler: rateLimitHandler(name, `POST /api/safety${route}`),
+  });
+}
+
+const reportRequestLimiter = _hourlyLimit('report-request', '/reports', 20, TOO_MANY_REPORTS);
+const reportPlayerLimiter = _hourlyLimit('report-player', '/reports', 10, TOO_MANY_REPORTS);
+const reportAddressLimiter = _hourlyLimit('report-address', '/reports', 30, TOO_MANY_REPORTS, (req) => req.ip);
+const linesLimiter = _hourlyLimit('report-lines', '/lines', 60, {
+  error: 'Too many requests. Please try again in an hour.', code: 'lines_limit',
+});
+
+// Anyone may report, so nothing here asks what the player may do.
+async function _buildReport(req, res, next) {
+  const body = req.body || {};
+  const errors = reportErrors(body);
+  if (errors.length > 0) return res.status(400).json({ error: 'Validation failed', details: errors });
+  const reporter = { reporterId: _playerOf(req), reporterIsGuest: req.user.isGuest };
+  try {
+    const { report, isRepeat, refusal } = await buildReport(getSupabaseClient(), reporter, body);
+    if (refusal === 'line_unknown') return res.status(400).json(LINE_UNKNOWN);
+    if (refusal) return res.status(404).json(NOT_FOUND);
+    if (isRepeat) return res.status(201).json(RECEIVED);
+    res.locals.report = report;
+  } catch (error) {
+    return next(error);
+  }
+  next();
+}
+
+// The last two limits come after the checks, so that they count only new reports that are about to be saved.
+const reportSteps = [requireAuth, reportRequestLimiter, _buildReport, reportPlayerLimiter, reportAddressLimiter];
+
+router.post('/reports', reportSteps, async (_req, res, next) => {
+  try {
+    const db = getSupabaseClient();
+    await saveReport(db, res.locals.report);
+    void sendDueAlert(db);
+    res.status(201).json(RECEIVED);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/lines', requireAuth, linesLimiter, async (req, res, next) => {
+  const playerId = getPlayerIdentifier(req.user);
+  try {
+    const db = getSupabaseClient();
+    await loadPolicies(db, [{ playerId, answer: req.user.answer }]);
+    if (!isAdult(getPolicy(playerId))) return res.status(403).json(ADULTS_ONLY);
+    const lines = await reportableLines(db, playerId, req.body || {});
+    if (!lines) return res.status(404).json(NOT_FOUND);
+    res.json({ lines });
   } catch (error) {
     next(error);
   }

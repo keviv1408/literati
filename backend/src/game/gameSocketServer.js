@@ -3131,6 +3131,7 @@ async function startGame(options, db) {
   }
   if (_openingDeals.has(roomCode)) throw new Error('Another deal is already being saved');
   _openingDeals.add(roomCode);
+  const release = live.holdPlayers(seats.map(({ playerId }) => playerId));
   try {
     const gs = await _saveOpeningDeal({ ...options, seats }, db);
     recordRoomPlayers(db, gs, _peopleIn(gs));
@@ -3138,6 +3139,7 @@ async function startGame(options, db) {
     return gs;
   } finally {
     _openingDeals.delete(roomCode);
+    release();
   }
 }
 
@@ -3265,6 +3267,7 @@ function _seatAnswer({ status, startedAt }, { isGuest, agreed, adult }) {
 async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
   if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
   if (_pendingRecoveries.has(roomCode)) return _pendingRecoveries.get(roomCode);
+  const release = live.holdPlayers(snapshot.players.map(({ playerId }) => playerId));
   const checks = loadPolicies(db, snapshot.players.map(seat => ({ playerId: seat.playerId, answer: _seatAnswer(snapshot, seat) })));
   const recovery = Promise.all([getPublicSeatNames(db, snapshot.players), checks])
     .then(async ([seatNames]) => {
@@ -3276,7 +3279,10 @@ async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
       const saved = await checkpointRecoveredGame(db, roomId, snapshot);
       return recoverGame(roomCode, roomId, saved, seatNames, db);
     })
-    .finally(() => _pendingRecoveries.delete(roomCode));
+    .finally(() => {
+      _pendingRecoveries.delete(roomCode);
+      release();
+    });
   _pendingRecoveries.set(roomCode, recovery);
   return recovery;
 }

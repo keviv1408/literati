@@ -1772,6 +1772,8 @@ function attachRoomSocketServer(httpServer) {
       closeWithNotice(ws, 4001, 'Unauthorized');
       return;
     }
+    // A sweep between the check and the seat would refuse a player who has answered.
+    ws.once('close', live.holdPlayers([userInfo.userId, previousGuestId].filter(Boolean)));
 
     // ── Check that this player may take a seat ──────────────────────────────
     // Before the room lookup, because the row would be out of date after a slow check.

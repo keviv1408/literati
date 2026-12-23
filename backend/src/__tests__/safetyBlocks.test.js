@@ -1149,8 +1149,10 @@ describe('the records', () => {
 
 describe('players in use', () => {
   it('are everyone in a lobby, held seats too, and every person in a game in memory', async () => {
-    expect(live.playersInUse()).toEqual(new Set());
+    expect(live.playersInUse()).toEqual(new Set([ana, cat, dan].map(({ id }) => id)));
     await _fillLobby(bea, ana);
+    // From here on only a seat counts.
+    guests._clearStore();
     await _drop(ana);
     expect(live.playersInUse()).toEqual(new Set([bea.id, ana.id]));
     await _drop(bea);

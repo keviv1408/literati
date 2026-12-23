@@ -2,8 +2,8 @@
 
 const { validate: isUuid } = require('uuid');
 const { accountNamePattern } = require('../sessions/accountProfile');
-const { roomsOf } = require('./live');
-const { runQuery } = require('./policy');
+const { playersInUse, roomsOf } = require('./live');
+const { dropIdlePolicies, runQuery } = require('./policy');
 const { namesFor } = require('./views');
 
 const RETRY_WAITS_MS = [1000, 5000];
@@ -12,6 +12,8 @@ const SHARED_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ROWS = 1000;
 // Their IDs travel in the address of one request.
 const RECENT_ROOMS = 100;
+const PURGE_EVERY_MS = 24 * 60 * 60 * 1000;
+const PURGE_LIMIT_MS = 60_000;
 
 /**
  * Saves who was in a room, in the background: play never waits for it, and it never fails.
@@ -67,7 +69,7 @@ async function _sharedSeats(db, playerId, otherId) {
 /** Newest first. `name` is what the other player typed, so nobody gets it without namesFor. */
 async function sharedRooms(db, playerId, otherId) {
   const seats = await _sharedSeats(db, playerId, otherId);
-  return seats.map(({ roomId, roomCode, displayName, lastSeenAt }) => ({ roomId, roomCode, name: displayName, lastSeenAt }));
+  return seats.map(({ roomId, roomCode, displayName, isGuest, lastSeenAt }) => ({ roomId, roomCode, name: displayName, isGuest, lastSeenAt }));
 }
 
 /** One seat for each person this player shared a room with, newest first. */
@@ -83,7 +85,8 @@ function playerIdFrom(value) {
   return isUuid(value) ? value.toLowerCase() : null;
 }
 
-async function _accountNamed(db, username) {
+/** The one account with this name, as { playerId, displayName, isGuest }. The name is the typed one. */
+async function accountNamed(db, username) {
   const pattern = typeof username === 'string' && accountNamePattern(username);
   if (!pattern) return undefined;
   const found = await runQuery(db.from('user_profiles').select('id, display_name').ilike('display_name', pattern).limit(2));
@@ -97,7 +100,7 @@ async function _accountNamed(db, username) {
 async function resolveTarget(db, actorId, { playerId, username }) {
   let target;
   if (playerId === undefined) {
-    target = await _accountNamed(db, username);
+    target = await accountNamed(db, username);
   } else {
     const otherId = playerIdFrom(playerId);
     if (otherId && otherId !== actorId) [target] = await _sharedSeats(db, actorId, otherId);
@@ -107,4 +110,21 @@ async function resolveTarget(db, actorId, { playerId, username }) {
   return { playerId: target.playerId, isGuest: target.isGuest, name: names.get(target.playerId) };
 }
 
-module.exports = { recordRoomPlayers, sharedRooms, recentPlayers, playerIdFrom, resolveTarget };
+let _purgedAt = -Infinity;
+
+/** Drops the policies nobody needs from memory, and once a day deletes what is past its date. Never fails. */
+async function cleanUpSafety(db) {
+  dropIdlePolicies(playersInUse());
+  const now = Date.now();
+  if (now - _purgedAt < PURGE_EVERY_MS) return;
+  try {
+    const { error } = await db.rpc('purge_player_safety').abortSignal(AbortSignal.timeout(PURGE_LIMIT_MS));
+    if (error) throw error;
+    // Only now, so that the next sweep tries a failed one again.
+    _purgedAt = now;
+  } catch (error) {
+    console.error('[safety] Could not delete old records:', error.message);
+  }
+}
+
+module.exports = { recordRoomPlayers, sharedRooms, recentPlayers, playerIdFrom, accountNamed, resolveTarget, cleanUpSafety };

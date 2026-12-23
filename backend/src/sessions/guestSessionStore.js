@@ -208,6 +208,12 @@ function getGuestSession(token) {
   return session;
 }
 
+/** The IDs of all guests with a session that has not expired. */
+function liveGuestIds() {
+  const now = Date.now();
+  return [..._store.values()].filter(({ expiresAt }) => now <= expiresAt).map(({ sessionId }) => sessionId);
+}
+
 /**
  * Change the avatar of every live session with `sessionId`.
  *
@@ -310,6 +316,7 @@ module.exports = {
   // Core CRUD
   createGuestSession,
   getGuestSession,
+  liveGuestIds,
   updateGuestAvatar,
   updateGuestAnswer,
   guestIdOf,

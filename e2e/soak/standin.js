@@ -338,6 +338,7 @@ function createStandin() {
       return [200, []];
     }
     if (line === 'POST /rest/v1/rpc/record_room_players') return [200, null];
+    if (line === 'POST /rest/v1/rpc/purge_player_safety') return [200, null];
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
     if (line === 'POST /rest/v1/rpc/close_game_rematch' || line === 'POST /rest/v1/rpc/approve_game_rematch') {
       const { p_room_id, p_round_id, p_votes } = _body(raw);
