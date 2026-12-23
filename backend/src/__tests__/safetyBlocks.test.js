@@ -1139,6 +1139,19 @@ describe('taking a seat', () => {
     expect(_lists(dan)).toEqual([_listOf([bea])]);
   });
 
+  it('sends nothing to a blocker at the same table when the player is refused by another room', async () => {
+    _addRoom('OTHER1');
+    _addRoom(CODE, { status: 'cancelled' });
+    _saveBlock(ana, bea);
+    for (const player of [ana, bea]) await _join(player, 'OTHER1');
+    await _arrived(ana);
+    _mark(ana);
+    _open('room', bea);
+    expect(await bea.closed).toBe(4005);
+    await _arrived(ana);
+    expect(_new(ana)).toEqual([]);
+  });
+
   it('covers a blocker whose first load read too early', async () => {
     _addRoom();
     _saveBlock(ana, dan);
