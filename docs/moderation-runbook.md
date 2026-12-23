@@ -74,17 +74,9 @@ This box at the top means that the action is saved and in force, but one part di
 | The recording in storage | The clip may still be at its web address. |
 | The seat in the room | The game has not saved that a bot plays the seat. |
 
-Stay on the page until the box is gone. A reload removes it and its Retry button. After a restart of the server, Retry can count a voice call as done while it is still open. The next steps are for the voice call and the recording, if you reloaded the page or the server restarted before Retry worked.
+Stay on the page until the box is gone. A reload removes it and its Retry button. The next steps are for the voice call and the recording, if you reloaded the page or the server restarted in the meantime. After a restart, look at the call in Daily.
 
-**The voice call:** send **Voice off** for 1 day, also for a suspended player. Untick the reports it does not answer. What it does depends on what happened since the first try:
-
-| What happened | What Voice off does |
-|---|---|
-| Only your page reloaded | The server still knows the call and tries again. |
-| The server restarted and the game came back | The server finds the call through the game and tries again. |
-| The server restarted and the game did not come back | Nothing for the call, and no box tells you. Take the player out through Daily. |
-
-The page does not show which of these it was, so always look at the Sessions page of Daily's dashboard after that. The call's name starts with the room code, and the player's user ID there is their player ID. If they are still in the call, ask the owner to run this. The owner has the key.
+**The voice call:** send **Voice off** for 1 day, also for a suspended player. Untick the reports it does not answer. Then look at the call on the Sessions page of Daily's dashboard. The call's name starts with the room code, and the player's user ID there is their player ID. If they are still in the call, ask the owner to run this. The owner has the key.
 
 ```sh
 curl https://api.daily.co/v1/rooms/CALL_NAME/eject \
@@ -114,7 +106,7 @@ A removed clip leaves running games at once. Its web address usually stops worki
 
 Someone may write that their account has the wrong age answer, for example because a parent and a child share a phone. Only accounts have a saved answer that you can clear.
 
-Clearing the account's answer is not always enough, because a device keeps its own answer. The question on the page says what happens next. The reply to the player for this case is in the owner's private notes. Get it before you press the button.
+The question on the page says what happens next. The reply to the player for this case is in the owner's private notes. Get it before you press the button.
 
 If someone says that the account belongs to a child under 13, do not clear the answer. Go to [Delete an account](#delete-an-account). It starts with a check of who asks.
 
@@ -159,7 +151,7 @@ Then delete it:
    - **The player asked:** do not suspend them, because that leaves new records about someone who wants their data gone. Ask them to press **Abandon game** if they are in one, and to close the app on every device. Go on when they confirm.
    - **Someone else asked, or the player is clearly under 13:** suspend them for 1 day, or until lifted as the list above says. Untick the open reports in that question, because step 2 deals with them. Wait until no "Not confirmed yet" box is left.
 
-   Do not delete an account that still has a seat in a running game, because that game can then fail to save. If a late event still writes a room or voice record with the player's ID, the daily cleanup deletes it after 30 days.
+   Do not delete an account that still has a seat in a running game. If a late event still writes a room or voice record with the player's ID, the daily cleanup deletes it after 30 days.
 2. Close their open reports. The 90 days only start when a report closes. If a report about them is about danger to someone, finish that first.
 3. In Supabase, open **Storage → custom-taunts** and delete the folder with the player ID as its name. Nothing deletes these recordings for you. Do this before step 4.
 4. Open **Authentication → Users**, find the ID and delete the user.

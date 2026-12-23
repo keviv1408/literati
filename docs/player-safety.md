@@ -37,8 +37,6 @@ What each group may do:
 - **13 to 17:** play with an app-made name. They see app-made names for other players and no custom lines. They have no voice and no custom lines of their own.
 - **18 or over:** play with a typed name, and see the names and custom lines of others. With an account they also have voice and their own custom lines.
 
-Clearing an account's answer is not always enough, because a device keeps its own answer. The reply to the player for this case is in the owner's private notes.
-
 ## Policies and views
 
 A policy holds one player's age group, rules version, restrictions, removed names, removed lines and blocks. The server loads it from the database before the player takes a seat. If the load fails, the player does not get the seat and the app tries again.
@@ -64,7 +62,7 @@ Set `DAILY_WEBHOOK_HMAC` in production. Daily's webhook tells the server who joi
 
 ## Guests
 
-A guest's ID comes from a recovery key in their browser. The same browser gives the same guest, also after a rename or a server restart. The identity belongs to that one browser. To keep someone out of a game, make a new room and share the new code.
+A guest's ID comes from a recovery key in their browser. The same browser gives the same guest, also after a rename or a server restart. To keep someone out of a game, make a new room and share the new code.
 
 The server keeps a guest's age answer in memory, and in the saved game while it runs. Restrictions and blocks are in the database under the guest's ID. When the guest signs in on that device, the app asks the server to merge. The account gets a copy of the guest's blocks and restrictions, and whoever blocked the guest also blocks the account. The guest keeps everything, because a game in another tab goes on as the guest. From then on the two copies are separate: lifting one leaves the other in force. A later merge copies only what is new, so it does not bring back a block that was lifted. Someone who blocked the guest sees two rows in their list, the guest and the account.
 
@@ -98,7 +96,7 @@ After a report, and every five minutes, the server checks if an alert email is d
 | The 1, 7 or 30 days of a restriction | `DAYS` in `moderation.js`, `_LENGTHS` in `ModerationActions.tsx`, `Days` in `moderationApi.ts`, `terms.html`, the runbook |
 | A new moderator action | `ACTIONS` in `moderation.js`, `apply_moderation`, `Action` in `moderationApi.ts`, `texts.ts` in `components/moderation/`, the runbook |
 | A new table with a player ID | `forget_deleted_player`, the purge, the statement for guests and the rollback in the runbook |
-| The app-made names | add nothing, move nothing and remove nothing in `nameWords.json`, because each name depends on the position of its words |
+| The app-made names | add nothing, move nothing and remove nothing in `nameWords.json`, and do not change `SKIPPED_NUMBERS` in `names.js`, because each name depends on its place in these lists |
 | `textKey` | nothing. Do not change what it returns, because removed names and lines are saved under it |
 | A new place that shows a name or a line | `views.js`, and a report button if players can see it |
 | The anchors `community-rules` and `delete-account` | the app's links, and the Play listing for `delete-account` |
