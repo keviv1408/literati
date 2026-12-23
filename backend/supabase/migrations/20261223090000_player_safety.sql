@@ -298,10 +298,13 @@ begin
   if p_report->>'reporterId' is null then
     raise exception 'A report needs a reporter' using errcode = '22023';
   end if;
+  -- A claim that runs now waits and counts this report, or came first and is older. now() can be before that claim.
+  perform from public.report_alerts for share;
   insert into public.player_reports (reporter_id, reporter_is_guest, reported_id, reported_is_guest, kind, reason, note,
-      room_id, room_code, subject_key, evidence)
+      room_id, room_code, subject_key, evidence, created_at)
     select report."reporterId", report."reporterIsGuest", report."reportedId", report."reportedIsGuest", report.kind,
-      report.reason, report.note, report."roomId", report."roomCode", report."subjectKey", coalesce(report.evidence, '{}')
+      report.reason, report.note, report."roomId", report."roomCode", report."subjectKey", coalesce(report.evidence, '{}'),
+      clock_timestamp()
     from jsonb_to_record(p_report) as report("reporterId" uuid, "reporterIsGuest" boolean, "reportedId" uuid,
       "reportedIsGuest" boolean, kind text, reason text, note text, "roomId" uuid, "roomCode" text, "subjectKey" text,
       evidence jsonb)

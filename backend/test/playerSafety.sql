@@ -507,9 +507,9 @@ begin
   assert public.submit_player_report(report || '{"reason": "other", "note": null}') = 'duplicate';
   select * into strict saved from public.player_reports where reporter_id = friend;
   assert (saved.reporter_is_guest, saved.reported_id, saved.reported_is_guest, saved.kind, saved.reason, saved.note, saved.room_id, saved.room_code,
-      saved.subject_key, saved.evidence, saved.status, saved.created_at)
-    = (false, player, false, 'line', 'hate', 'Heard twice', room, 'SAFE03', line::text, report->'evidence', 'open', now())
-    and saved.closed_at is null and saved.closed_by is null, 'a second report of the same thing changes nothing';
+      saved.subject_key, saved.evidence, saved.status)
+    = (false, player, false, 'line', 'hate', 'Heard twice', room, 'SAFE03', line::text, report->'evidence', 'open')
+    and saved.created_at between now() and clock_timestamp() and saved.closed_at is null and saved.closed_by is null, 'a second report of the same thing changes nothing';
 
   assert public.submit_player_report(report || jsonb_build_object('reporterId', guest, 'reporterIsGuest', true)) = 'created', 'someone else may report it too';
   assert public.submit_player_report(report || jsonb_build_object('subjectKey', gen_random_uuid())) = 'created';

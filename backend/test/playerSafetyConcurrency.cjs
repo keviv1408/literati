@@ -27,6 +27,9 @@ async function run() {
     kind: 'voice', reason: 'threats', subjectKey: randomUUID(),
   };
 
+  const SUBMIT = 'select public.submit_player_report($1) as result';
+  const CLAIM = 'select public.claim_report_alert() as result';
+
   // The second call runs into the first one's open transaction and settles after it commits.
   async function race(sql, params, laterParams = params, laterSql = sql) {
     await first.query('begin');
@@ -53,12 +56,33 @@ async function run() {
     await addAccounts(moderator, player);
     await pool.query('insert into public.moderators (user_id) values ($1)', [moderator]);
 
-    assert.deepEqual(await race('select public.submit_player_report($1) as result', [report]), ['created', 'duplicate']);
+    assert.deepEqual(await race(SUBMIT, [report]), ['created', 'duplicate']);
     assert.equal(await count('player_reports', 'reported_id', player), 1);
 
-    const alerts = await race('select public.claim_report_alert() as result', []);
+    const alerts = await race(CLAIM, []);
     assert.ok(alerts[0] > 0);
     assert.equal(alerts[1], 0);
+
+    // A report whose transaction overlaps a claim is in that email, or it brings the next one.
+    for (const savedFirst of [true, false]) {
+      await pool.query('update public.report_alerts set last_attempt_at = null, last_sent_at = null');
+      const open = await count('player_reports', 'status', 'open') + 1;
+      const late = { ...report, subjectKey: randomUUID() };
+      await first.query('begin');
+      if (savedFirst) await first.query(SUBMIT, [late]);
+      const claim = second.query(CLAIM);
+      if (savedFirst) await Promise.race([claim, _untilBlocked(pool, second.processID)]);
+      else {
+        await claim;
+        await first.query(SUBMIT, [late]);
+      }
+      await first.query('commit');
+      const announced = [(await claim).rows[0].result];
+      await pool.query('select public.finish_report_alert(null)');
+      await pool.query("update public.report_alerts set last_attempt_at = now() - interval '15 minutes'");
+      announced.push((await pool.query(CLAIM)).rows[0].result);
+      assert.deepEqual(announced, savedFirst ? [open, 0] : [open - 1, open], `saved first: ${savedFirst}`);
+    }
 
     const { rows: [{ id }] } = await pool.query('select id from public.player_reports where reported_id = $1', [player]);
     const [saved, refused] = await race("select public.apply_moderation($1, $2, 'suspend', 'Threats', $3) as result",
@@ -116,7 +140,7 @@ async function run() {
       await pool.query('delete from public.player_restrictions where player_id = any($1)', [[player, guest]]);
       await pool.query('delete from public.moderator_log where player_id = $1', [player]);
       await pool.query('delete from public.player_blocks where known_name = $1', [knownName]);
-      await pool.query('update public.report_alerts set last_attempt_at = null where only_row');
+      await pool.query('update public.report_alerts set last_attempt_at = null, last_sent_at = null where only_row');
       await pool.query('delete from auth.users where id = any($1)', [accounts]);
     } finally {
       await pool.end();
