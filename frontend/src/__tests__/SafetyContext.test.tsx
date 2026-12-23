@@ -400,6 +400,88 @@ describe('an account', () => {
   });
 });
 
+describe('a change that waits for the one before it', () => {
+  const _app = () => <GuestProvider><SafetyProvider><Probe /><GuestNameModal /></SafetyProvider></GuestProvider>;
+  const _confirmBlock = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block' })); });
+  let app: ReturnType<typeof render>;
+  let finish!: (reply: Reply) => void;
+
+  async function _become(id: string | null) {
+    if (id) _signIn(id);
+    else mockSession = null;
+    await act(async () => { app.rerender(_app()); });
+  }
+  const _finishFirst = (body: unknown = { blocked: false }) => act(async () => finish({ body }));
+
+  beforeEach(async () => {
+    saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    const _hold = () => new Promise<Reply>(resolve => { finish = resolve; });
+    replies['/api/safety/unblock'] = body => body!.playerId === 'first' ? _hold() : { body: { blocked: false } };
+    replies['/api/safety/block'] = () => ({ body: { blocked: true } });
+    replies['/api/safety/people'] = _hold;
+    app = render(_app());
+  });
+
+  it.each([
+    ['signs out', 'member', null],
+    ['signs in as someone else', 'member', 'other'],
+    ['goes from guest to account', null, 'member'],
+  ])('is not sent and not reported as saved when the player %s', async (_how, before, after) => {
+    await _become(before);
+    let results!: Promise<boolean>[];
+    await act(async () => { results = [safety.unblock('first'), safety.unblock('lee'), safety.block({ playerId: 'kim', name: 'Kim' })]; });
+    await _confirmBlock();
+    expect(safety.blocked).toEqual(new Set(['kim']));
+    await _become(after);
+    await _finishFirst();
+    await expect(Promise.all(results.slice(1))).resolves.toEqual([false, false]);
+    expect(_sent('/api/safety/unblock').map(call => call.body)).toEqual([{ playerId: 'first' }]);
+    expect(_sent('/api/safety/block')).toEqual([]);
+    expect(safety.blocked.size + safety.failedBlocks.size).toBe(0);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    // The next player's own changes go through as usual.
+    await act(async () => { await expect(safety.unblock('lee')).resolves.toBe(true); });
+    expect(_sent('/api/safety/unblock').at(-1)).toMatchObject({ body: { playerId: 'lee' }, token: after ? `Bearer ${after}-token` : 'Bearer fresh' });
+  });
+
+  it('is sent with the newest token of the same account', async () => {
+    await _become('member');
+    let result!: Promise<boolean>;
+    await act(async () => { void safety.unblock('first'); result = safety.unblock('lee'); });
+    mockSession = { ...mockSession!, access_token: 'renewed' };
+    await act(async () => { app.rerender(_app()); });
+    await _finishFirst();
+    await expect(result).resolves.toBe(true);
+    expect(_sent('/api/safety/unblock').map(call => call.token)).toEqual(['Bearer member-token', 'Bearer renewed']);
+  });
+
+  it('leaves the list of the next player alone when the answer comes late', async () => {
+    await _become('member');
+    let people!: Promise<unknown>;
+    await act(async () => { people = safety.loadPeople().catch(() => 'dropped'); });
+    await _become('other');
+    await _finishFirst({ recent: [], blocked: [{ playerId: 'kim', name: 'Kim' }] });
+    await expect(people).resolves.toBe('dropped');
+    expect(safety.blocked.size).toBe(0);
+  });
+
+  it('does not count as saved for the next player, whose own block of the same person fails', async () => {
+    await _become('member');
+    replies['/api/safety/block'] = () => new Promise<Reply>(resolve => { finish = resolve; });
+    await act(async () => { void safety.block({ playerId: 'kim', name: 'Kim' }); });
+    await _confirmBlock();
+    await _become('other');
+    await act(async () => { void safety.block({ playerId: 'kim', name: 'Kim' }); });
+    await _confirmBlock();
+    replies['/api/safety/block'] = () => ({ status: 500, body: { error: 'No' } });
+    await _finishFirst({ blocked: true });
+    expect(_sent('/api/safety/block').map(call => call.token)).toEqual(['Bearer member-token', 'Bearer other-token']);
+    expect([safety.blocked, safety.failedBlocks]).toEqual([new Set(), new Set(['kim'])]);
+  });
+});
+
 describe('making a room', () => {
   const ROOM = { room: { code: 'ABC123', host_user_id: 'member' } };
   const _create = () => createRoom({ playerCount: 6, cardRemovalVariant: 'remove_7s' }, 'Ada', 'member-token');

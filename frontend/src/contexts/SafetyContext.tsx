@@ -425,9 +425,20 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     return sendAsGuest({ displayName: guest.displayName, recoveryKey: guest.sessionId }, send);
   }, []);
 
-  /** One after the other, so a fast unblock cannot overtake its block, nor a list the change after it. */
+  /**
+   * One after the other, so a fast unblock cannot overtake its block, nor a list the change after it.
+   * Rejects when someone else plays here before the answer is in.
+   */
   const _sendInOrder = useCallback(<T,>(send: (bearer: string) => Promise<T>): Promise<T> => {
-    const request = lastRequest.current.then(() => _sendAsViewer(send));
+    const _viewerId = () => signedIn.current?.id ?? loadGuestSession()?.sessionId;
+    const asker = _viewerId();
+    const _checkAsker = () => { if (_viewerId() !== asker) throw new Error('Someone else plays here now'); };
+    const request = lastRequest.current.then(async () => {
+      _checkAsker();
+      const answer = await _sendAsViewer(send);
+      _checkAsker();
+      return answer;
+    });
     lastRequest.current = request.catch(() => {});
     return request;
   }, [_sendAsViewer]);
