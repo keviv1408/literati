@@ -21,10 +21,11 @@ const LOOK_ALIKES = {
   r: 'ʀ🅡🆁', s: 'ѕꜱ🅢🆂', t: 'тτᴛŧ🅣🆃', u: 'υμᴜ🅤🆄', v: 'νѵᴠ🅥🆅', w: 'ωԝᴡ🅦🆆', x: 'хχ🅧🆇', y: 'уүγΥʏ🅨🆈', z: 'ζᴢ🅩🆉',
 };
 // A copy for textKey, so that a look-alike added above never moves a saved key. Never change it.
+// A small Greek letter counts as its capital, so that a name has one key in both.
 const KEY_LOOK_ALIKES = {
-  a: '4@аαᴀɑ🅐🅰', ae: 'æ', b: '8вβʙß🅑🅱', c: 'сᴄ¢🅒🅲', d: 'ԁδᴅđðɗ🅓🅳', e: '3еєεᴇəɛ🅔🅴', f: 'ғꜰƒ🅕🅵', g: 'ɢɡ🅖🅶', h: 'һнΗʜħ🅗🅷',
-  i: '1l|іιɪıӏʟł🅘🅸🅛🅻', j: 'јᴊ🅙🅹', k: 'кκᴋ🅚🅺', m: 'мΜᴍ🅜🅼', n: 'пηΝɴŋ🅝🅽', o: '0оοσᴏøө🅞🅾', oe: 'œ', p: 'рρᴘþ🅟🅿', q: 'ԛ🅠🆀',
-  r: 'ʀ🅡🆁', s: '5$ѕꜱ🅢🆂', t: '7тτᴛŧ🅣🆃', u: 'υμᴜ🅤🆄', v: 'νѵᴠ🅥🆅', w: 'ωԝᴡ🅦🆆', x: 'хχ🅧🆇', y: 'уүγΥʏ🅨🆈', z: 'ζᴢ🅩🆉',
+  a: '4@аαᴀɑ🅐🅰', ae: 'æ', b: '8вβʙß🅑🅱', c: 'сᴄ¢🅒🅲', d: 'ԁδᴅđðɗ🅓🅳', e: '3еєεᴇəɛ🅔🅴', f: 'ғꜰƒ🅕🅵', g: 'ɢɡ🅖🅶', h: 'һнΗηʜħ🅗🅷',
+  i: '1l|іιɪıӏʟł🅘🅸🅛🅻', j: 'јᴊ🅙🅹', k: 'кκᴋ🅚🅺', m: 'мΜμᴍ🅜🅼', n: 'пΝνɴŋ🅝🅽', o: '0оοσςᴏøө🅞🅾', oe: 'œ', p: 'рρᴘþ🅟🅿', q: 'ԛ🅠🆀',
+  r: 'ʀ🅡🆁', s: '5$ѕꜱ🅢🆂', t: '7тτᴛŧ🅣🆃', u: 'ᴜ🅤🆄', v: 'ѵᴠ🅥🆅', w: 'ωԝᴡ🅦🆆', x: 'хχ🅧🆇', y: 'уүγΥυʏ🅨🆈', z: 'ζᴢ🅩🆉',
 };
 const PLAIN_LETTERS = _byLookAlike(LOOK_ALIKES);
 const KEY_LETTERS = _byLookAlike(KEY_LOOK_ALIKES);

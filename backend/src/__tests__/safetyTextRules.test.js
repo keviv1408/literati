@@ -203,6 +203,11 @@ describe('textKey', () => {
     ['Bi|1', 'Bill'],
     ['Cœur', 'Coeur'],
     ['Ælfred', 'Aelfred'],
+    ['Νίκος', 'ΝΙΚΟΣ'],
+    ['Δήμητρα', 'ΔΗΜΗΤΡΑ'],
+    ['Μύρων Υψηλός', 'ΜΥΡΩΝ ΥΨΗΛΟΣ'],
+    ['Дмитрий Южный', 'ДМИТРИЙ ЮЖНЫЙ'],
+    ['ΗΥΜΝ', 'Hymn'],
   ])('is the same for %j and %j', (one, other) => {
     expect(textKey(one)).toBe(textKey(other));
   });
@@ -222,7 +227,7 @@ describe('textKey', () => {
     const SAVED = {
       Aiko: 'aiko', 'Quiet Otter 41': 'quietoterai', 'Player-1a2b3c4d': 'piayeria2becad', "C'est raté !": 'cestrate', Straße: 'strabe',
       'Łukasz Żółć': 'iukaszoic', Дима: 'диma', 'さくら!': 'さくら', 민수: '민수', नमस्ते: 'नमस्ते', '10/10': 'ioio', '🔥🔥': '🔥',
-      Paul: 'paui', Cœur: 'coeur', 'аеорсух': 'aeopcyx',
+      Paul: 'paui', Cœur: 'coeur', 'аеорсух': 'aeopcyx', Νίκος: 'niko', Μήνυμα: 'mhnyma', Θεσσαλονίκη: 'θeoaλonikh',
     };
     expect(Object.fromEntries(Object.keys(SAVED).map((text) => [text, textKey(text)]))).toEqual(SAVED);
   });
