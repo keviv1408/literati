@@ -51,10 +51,13 @@ import { t } from '@/lib/i18n';
 import { useEffect, useState, useCallback } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
+import { useSafety } from '@/contexts/SafetyContext';
 import { clearToken, getCachedToken } from '@/lib/backendSession';
 import type { CreatedRoomSession } from '@/lib/createdRoomSession';
 import { getGuestBearerToken, validateSession, ApiError, type MeResponse } from '@/lib/api';
 import { ignoreRetryFailure } from '@/lib/apiErrorReport';
+import { needsGuestName } from '@/lib/guestSession';
+import { isNameRefusal, safetyCode } from '@/lib/safetyAnswer';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -94,6 +97,8 @@ export interface ReconnectResult {
    * Null otherwise.
    */
   errorMessage: string | null;
+  /** The server's code when it refused this guest, so trying again by itself cannot help. Null otherwise. */
+  refusal: string | null;
   /**
    * Re-trigger session validation after a transient error.
    * No-ops while status is already 'loading' or 'reconnecting'.
@@ -109,6 +114,7 @@ const _EMPTY_SESSION = {
   displayName: null,
   isGuest: false,
   errorMessage: null,
+  refusal: null,
 };
 
 /** With `needsName`, a guest who never chose a name counts as having no session. */
@@ -116,12 +122,14 @@ export function useReconnect(createdHost: CreatedRoomSession | null = null, need
   useLanguage();
   const { session: account, loading: accountLoading } = useAccount();
   const { guestSession } = useGuest();
+  const { answeredAt } = useSafety();
   const accountToken = account?.access_token;
-  const guest = needsName && guestSession?.placeholder ? null : guestSession;
+  const guest = needsName && needsGuestName(guestSession) ? null : guestSession;
   const identity = accountToken && account?.user.id ? account.user.id : guest;
   const [source, setSource] = useState(() => ({
     identity,
     accountToken,
+    answeredAt,
     fromCreate: !!createdHost && !accountLoading && (typeof identity === 'string'
       ? createdHost.sessionId === identity && createdHost.bearerToken === accountToken
       : !!identity && createdHost.recoveryKey === identity.sessionId && createdHost.displayName === identity.displayName),
@@ -134,14 +142,17 @@ export function useReconnect(createdHost: CreatedRoomSession | null = null, need
       displayName: createdHost.displayName,
       isGuest: typeof identity !== 'string',
       errorMessage: null,
+      refusal: null,
     } : null
   );
   const [retryCounter, setRetryCounter] = useState(0);
 
-  if (source.identity !== identity || source.accountToken !== accountToken) {
-    setSource({ identity, accountToken, fromCreate: false });
+  // The server ties a guest's answer to the token, so a new answer needs a new token.
+  const outOfDate = typeof identity !== 'string' && source.answeredAt !== answeredAt;
+  if (source.identity !== identity || source.accountToken !== accountToken || outOfDate) {
+    setSource({ identity, accountToken, answeredAt, fromCreate: false });
     // Keep a verified account connected while its replacement token is validated.
-    if (source.identity !== identity || validated?.status !== 'ready') setValidated(null);
+    if (source.identity !== identity || outOfDate || validated?.status !== 'ready') setValidated(null);
   }
 
   const retry = useCallback(() => {
@@ -188,6 +199,7 @@ export function useReconnect(createdHost: CreatedRoomSession | null = null, need
           displayName: me?.displayName || name,
           isGuest: true,
           errorMessage: null,
+          refusal: null,
         });
       };
       const _validateGuest = async () => {
@@ -214,11 +226,13 @@ export function useReconnect(createdHost: CreatedRoomSession | null = null, need
           if (cancelled) return;
           const me = await validateSession(freshToken, ignoreRetryFailure);
           _acceptGuest(freshToken, me);
-        } catch {
+        } catch (err) {
           if (cancelled) return;
+          const refused = isNameRefusal(err) || (err instanceof ApiError && err.status === 403);
           setValidated({
             ..._EMPTY_SESSION,
             status: 'error',
+            refusal: refused ? safetyCode(err) ?? null : null,
           });
         }
       };
@@ -226,7 +240,7 @@ export function useReconnect(createdHost: CreatedRoomSession | null = null, need
     }
 
     return () => { cancelled = true; };
-  }, [accountLoading, identity, accountToken, retryCounter, source.fromCreate]);
+  }, [accountLoading, identity, accountToken, retryCounter, source.fromCreate, source.answeredAt]);
 
   if (accountLoading) return { ..._EMPTY_SESSION, status: 'loading', retry };
   if (!identity || (typeof identity !== 'string' && !identity.displayName)) {
@@ -238,6 +252,9 @@ export function useReconnect(createdHost: CreatedRoomSession | null = null, need
   if (validated.status === 'session_expired') errorMessage = t('session.signInAgain');
   if (validated.status === 'error') {
     errorMessage = typeof identity === 'string' ? t('session.unreachable') : t('session.connectionFailed');
+    if (validated.refusal === 'under_13') errorMessage = t('safety.refused');
+    else if (validated.refusal === 'suspended') errorMessage = t('safety.suspended.title');
+    else if (validated.refusal) errorMessage = t('safety.name.refused');
   }
   return { ...validated, bearerToken, errorMessage, retry };
 }

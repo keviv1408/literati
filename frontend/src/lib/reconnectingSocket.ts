@@ -14,6 +14,8 @@ export interface ReconnectingSocketOptions {
   onMessage: (msg: Record<string, unknown>) => void;
   onStatus: (status: SocketStatus, stop?: { code: number; reason: string }) => void;
   onDrop?: (drop: SocketDrop) => void;
+  /** The server could not check the player before it first let them in. The socket tries again by itself. */
+  onUnchecked?: () => void;
 }
 export interface ReconnectingSocket {
   send(payload: unknown): boolean;
@@ -24,6 +26,7 @@ export interface ReconnectingSocket {
 }
 
 const _SERVER_ERROR_CODE = 4500;
+const _UNCHECKED_RETRY_MS = 3_000;
 
 function _isStopCode(code: number): boolean {
   return code >= 4000 && code <= 4999 && code !== _SERVER_ERROR_CODE;
@@ -39,9 +42,10 @@ function _parse(data: unknown): Record<string, unknown> | null {
 }
 
 export function createReconnectingSocket(options: ReconnectingSocketOptions): ReconnectingSocket {
-  const { kind, getUrl, onMessage, onStatus, onDrop } = options;
+  const { kind, getUrl, onMessage, onStatus, onDrop, onUnchecked } = options;
   let current: WebSocket | null = null;
   let confirmed = false;
+  let admitted = false;
   let armed = false;
   let lastMessageAt = 0;
   let failures = 0;
@@ -139,17 +143,19 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
       setStatus('error', { code, reason });
       return;
     }
-    _reconnect({ closeCode: code, detectedBy });
+    const unchecked = code === _SERVER_ERROR_CODE && !admitted;
+    if (unchecked) onUnchecked?.();
+    _reconnect({ closeCode: code, detectedBy }, unchecked ? _UNCHECKED_RETRY_MS : undefined);
   }
 
-  function _reconnect(drop?: SocketDrop) {
+  function _reconnect(drop?: SocketDrop, delay = socketBackoffDelayMs(failures++, kind)) {
     const wasConfirmed = confirmed;
     confirmed = false;
     if (wasConfirmed && drop) onDrop?.(drop);
     setStatus('reconnecting');
     // A callback above may have called close().
     if (stopped) return;
-    retry.schedule(socketBackoffDelayMs(failures++, kind));
+    retry.schedule(delay);
   }
 
   function retryWithNewCredentials() {
@@ -192,6 +198,7 @@ export function createReconnectingSocket(options: ReconnectingSocketOptions): Re
       if (!current) return;
       clearTimeout(admission);
       confirmed = true;
+      admitted = true;
       failures = 0;
       expedited = false;
       setStatus('connected');

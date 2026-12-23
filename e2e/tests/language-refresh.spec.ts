@@ -3,6 +3,9 @@ import { supabaseUrl } from '../../frontend/src/lib/supabase/config';
 import en from '../../frontend/src/locales/en.json';
 import es from '../../frontend/src/locales/es.json';
 import ja from '../../frontend/src/locales/ja.json';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 test.use({ serviceWorkers: 'block' });
 
@@ -61,6 +64,9 @@ async function _setUpAccount(page: Page, origin: string, device: string, profile
     value: `base64-${Buffer.from(JSON.stringify(session)).toString('base64url')}`, url: origin,
   }]);
   await page.addInitScript(language => localStorage.setItem('literati_language', language), device);
+  await page.route('**/api/safety/**', route => route.fulfill({
+    json: { ageGroup: 'adult', rulesVersion: 1, needs: null, restrictions: [] },
+  }));
   await page.route(`${supabaseUrl}/**`, async route => {
     if (new URL(route.request().url()).pathname !== '/rest/v1/user_profiles') return route.fulfill({ json: {} });
     await profileReady;

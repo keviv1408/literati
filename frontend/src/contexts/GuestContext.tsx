@@ -14,6 +14,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -22,6 +23,8 @@ import type { GuestSession } from '@/types/user';
 import {
   clearGuestSession,
   loadGuestSession,
+  needsGuestName,
+  onGuestNameRefusal,
   saveGuestSession,
 } from '@/lib/guestSession';
 
@@ -30,12 +33,14 @@ interface GuestContextValue {
   guestSession: GuestSession | null;
   /** Whether the name-entry modal should be shown */
   isModalOpen: boolean;
+  /** Whether the modal is open because the server refused the last name */
+  nameRefused: boolean;
   /**
    * Set the display name and persist the guest session.
-   * `placeholder` marks a name the player did not choose.
+   * `placeholder` marks a name the player did not choose, `appMade` one from the server's list.
    * Returns the created session.
    */
-  setGuestName: (name: string, placeholder?: boolean) => GuestSession;
+  setGuestName: (name: string, placeholder?: boolean, appMade?: boolean) => GuestSession;
   /** Clear the guest session (e.g. when user logs in) */
   clearGuest: () => void;
   /** Open the guest name modal */
@@ -55,16 +60,23 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
   const [savedSession, setGuestSession] = useState(loadGuestSession);
   const guestSession = useHydrated() ? savedSession : null;
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [nameRefused, setNameRefused] = useState(false);
   const pendingResolvers = useRef<Array<(session: GuestSession | null) => void>>([]);
 
   const _resolvePending = useCallback((session: GuestSession | null) => {
     for (const resolve of pendingResolvers.current.splice(0)) resolve(session);
   }, []);
 
-  const setGuestName = useCallback((name: string, placeholder = false): GuestSession => {
-    const session = saveGuestSession(name, placeholder);
+  useEffect(() => onGuestNameRefusal(() => {
+    setNameRefused(true);
+    setIsModalOpen(true);
+  }), []);
+
+  const setGuestName = useCallback((name: string, placeholder = false, appMade = false): GuestSession => {
+    const session = saveGuestSession(name, placeholder, appMade);
     setGuestSession(session);
     setIsModalOpen(false);
+    setNameRefused(false);
     _resolvePending(session);
     return session;
   }, [_resolvePending]);
@@ -81,12 +93,13 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
 
   const closeModal = useCallback(() => {
     setIsModalOpen(false);
+    setNameRefused(false);
     _resolvePending(null);
   }, [_resolvePending]);
 
   const requireGuestName = useCallback((): Promise<GuestSession | null> => {
-    // If the player already chose a name, resolve immediately
-    if (guestSession && !guestSession.placeholder) {
+    // If the player already chose a name they may use, resolve immediately
+    if (guestSession && !needsGuestName(guestSession)) {
       return Promise.resolve(guestSession);
     }
     // Otherwise open modal and return a promise that resolves when submitted
@@ -101,6 +114,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       value={{
         guestSession,
         isModalOpen,
+        nameRefused,
         setGuestName,
         clearGuest,
         openModal,

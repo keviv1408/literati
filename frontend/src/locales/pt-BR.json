@@ -439,7 +439,6 @@
     "mainNavigation": "Navegação principal",
     "literatiHome": "Início do Literati",
     "literati": "Literati",
-    "changingYourNameStartsANewGuest": "Mudar seu nome cria uma nova sessão de visitante. Sair do seu lugar atual?",
     "literature": "Literature",
     "returnToYourHostedLobbyAndLeave": "Voltar à sala que você organiza e sair do seu lugar atual?",
     "couldnTCheckYourRoomRetry": "Não foi possível verificar sua sala. Tentar de novo",
@@ -1485,5 +1484,33 @@
     "creditsUnavailable": "Os créditos de gravação do Literati acabaram. Tente mais tarde. Suas gravações e sua cota continuam intactas.",
     "rateLimited": "Muitas tentativas de salvar. Tente novamente em uma hora. Seu limite de gravações não mudou.",
     "guestPrompt": "Cadastre-se para dar ao seu avatar suas próprias falas com voz."
+  },
+  "safety": {
+    "rules": {
+      "title": "Antes de jogar",
+      "age": "Quantos anos você tem?",
+      "kind": "Seja gentil. Nada de assédio, ódio, ameaças ou conteúdo sexual.",
+      "private": "Use um apelido. Nunca compartilhe seu nome completo, endereço, escola, número de telefone ou contas.",
+      "control": "Você pode silenciar, bloquear ou denunciar qualquer pessoa na lista de jogadores.",
+      "consequence": "Se você quebrar as regras, pode perder o chat de voz, as falas personalizadas ou o seu lugar.",
+      "links": "<terms>Termos</terms>, <community>Regras da comunidade</community>, <privacy>Privacidade</privacy>",
+      "agree": "Concordo",
+      "saveFailed": "Não foi possível salvar sua resposta. Tente novamente."
+    },
+    "refused": "Você não pode jogar Literati.",
+    "checking": "Verificando sua conta. Tentando de novo.",
+    "uncheckedAccount": "Não foi possível verificar sua conta. Tente novamente.",
+    "name": {
+      "another": "Outro",
+      "use": "Usar este nome",
+      "refused": "Você não pode usar esse nome. Tente outro.",
+      "unavailable": "Não foi possível obter um nome. Tente novamente."
+    },
+    "suspended": {
+      "title": "Você não pode entrar em salas agora",
+      "until": "Você poderá entrar de novo em {{date}}.",
+      "contact": "Se tiver alguma dúvida, escreva para <mail>{{email}}</mail>."
+    },
+    "close": "Fechar"
   }
 }

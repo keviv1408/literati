@@ -21,6 +21,7 @@ import { useLastMoveRibbon } from '@/hooks/useLastMoveRibbon';
 import { clearRoomMembership, saveRoomMembership } from '@/lib/roomMembership';
 import { useRewards } from '@/contexts/RewardsContext';
 import { useGuest } from '@/contexts/GuestContext';
+import { useSafety, useSafetyStop } from '@/contexts/SafetyContext';
 import { useCardDeck } from '@/hooks/useCardDeck';
 import { useReconnect } from '@/hooks/useReconnect';
 import { useGameSocket, type PartialSelectionPayload } from '@/hooks/useGameSocket';
@@ -133,19 +134,20 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
 
   const { guestSession } = useGuest();
   const { refresh: refreshRewards } = useRewards();
-  const { status: reconnectStatus, sessionId, bearerToken: reconnectBearerToken, isGuest, retry: retrySession } = useReconnect();
+  const { status: reconnectStatus, sessionId, bearerToken: reconnectBearerToken, isGuest, refusal, retry: retrySession } = useReconnect();
+  const { needs } = useSafety();
   const sessionRetriesRef = useRef(0);
 
   // Only from error: a retry from any other state would drop the game token and close the socket.
   useEffect(() => {
     if (reconnectStatus === 'ready') sessionRetriesRef.current = 0;
-    if (reconnectStatus !== 'error') return;
+    if (reconnectStatus !== 'error' || refusal) return;
     const timer = setTimeout(() => {
       sessionRetriesRef.current += 1;
       retrySession();
     }, backoffDelayMs(sessionRetriesRef.current));
     return () => clearTimeout(timer);
-  }, [reconnectStatus, retrySession]);
+  }, [reconnectStatus, refusal, retrySession]);
 
   const [room, setRoom]                   = useState(openingRoom);
   const [roomLoad, setRoomLoad] = useState<'lobby' | 'loading' | 'done'>(openingRoom ? 'lobby' : 'loading');
@@ -283,6 +285,8 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     setRoom(null);
     setRoomLoad('loading');
   }, [roomLoad, roomDissolved, stopCode]);
+
+  useSafetyStop(stopCode, reconnectBearerToken, retrySession);
 
   useEffect(() => {
     if (roomCode && stopCode === 4014) {
@@ -860,6 +864,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
 
   const handleGoHome = useCallback(() => router.push('/'), [router]);
 
+  if (stopCode === 4016 || (stopCode === 4015 && needs === 'refused')) return <GameErrorView roomCode={roomCode} testId="safety-stop-view" emoji="🃏" title={stopCode === 4016 ? t('safety.suspended.title') : t('safety.refused')} body={null} onPrimary={handleGoHome} />;
   if (reconnectStatus === 'session_expired') return <GameErrorView roomCode={roomCode} testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
   if (invalidFormat) return <GameErrorView roomCode={roomCode} testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
   if ((loading || awaitingAdmission) && serverUnreachable) return <GameErrorView roomCode={roomCode} testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;

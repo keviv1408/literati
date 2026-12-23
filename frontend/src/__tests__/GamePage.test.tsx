@@ -990,6 +990,17 @@ describe('GamePage — in_progress game view', () => {
     expect(localStorage.getItem('literati_room_ABC123')).toBeNull();
   });
 
+  it('tells a player whose place was taken away that they cannot join rooms', async () => {
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-menu-toggle');
+    act(() => {
+      openWs();
+      sendWsMessage(makeGameInit('me', [makePlayer('me', 'Me', 1, 0)]));
+    });
+    act(() => sendWsMessage({ type: 'closing', code: 4016, reason: 'Suspended' }));
+    expect(await screen.findByTestId('safety-stop-view')).toHaveTextContent("You can't join rooms right now");
+  });
+
   it('opens game controls from the header and closes them with Escape', async () => {
     render(<GamePage params={makeParams('ABC123')} />);
     const button = await screen.findByTestId('game-menu-toggle');

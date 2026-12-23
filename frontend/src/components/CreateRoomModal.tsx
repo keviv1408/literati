@@ -34,6 +34,7 @@ import { roomPath } from '@/lib/appPaths';
 import { trackEvent } from '@/lib/analytics';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
+import { useSafety } from '@/contexts/SafetyContext';
 import {
   PLAYER_COUNT_OPTIONS,
   type Room,
@@ -118,6 +119,7 @@ function CreateRoomForm({
   const router = useRouter();
   const { session: account } = useAccount();
   const { guestSession } = useGuest();
+  const { guard } = useSafety();
 
   // ── Form state ─────────────────────────────────────────────────────────────
   const [playerCount, setPlayerCount] = useState<6 | 8>(6);
@@ -163,10 +165,14 @@ function CreateRoomForm({
       setIsSubmitting(true);
 
       try {
-        const room = await createPrivateLobby(playerCount, displayName, {
+        const room = await guard(() => createPrivateLobby(playerCount, displayName, {
           bearerToken: account?.access_token,
           recoveryKey: account ? null : guestSession?.sessionId ?? null,
-        });
+        }));
+        if (!room) {
+          setIsSubmitting(false);
+          return;
+        }
         onClose();
         router.push(roomPath(room.code));
       } catch (err) {
@@ -186,7 +192,7 @@ function CreateRoomForm({
         setIsSubmitting(false);
       }
     },
-    [isSubmitting, canCreate, confirmLeaveSeat, onHostConflict, playerCount, displayName, guestSession, account, onClose, router, setError]
+    [isSubmitting, canCreate, confirmLeaveSeat, onHostConflict, playerCount, displayName, guestSession, account, guard, onClose, router, setError]
   );
 
   return createPortal(

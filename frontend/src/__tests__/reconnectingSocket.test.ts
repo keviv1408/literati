@@ -316,6 +316,21 @@ describe('createReconnectingSocket', () => {
     expect(wsInstances).toHaveLength(2);
   });
 
+  it('tries again every three seconds, and says so, until the server could check a new player', () => {
+    const onUnchecked = jest.fn();
+    const { socket } = _start({ onUnchecked });
+    for (let refusals = 1; refusals <= 4; refusals++) {
+      _serverClose(_latest(), 4500);
+      expect(onUnchecked).toHaveBeenCalledTimes(refusals);
+      jest.advanceTimersByTime(2999);
+      expect(wsInstances).toHaveLength(refusals);
+      jest.advanceTimersByTime(1);
+      expect(wsInstances).toHaveLength(refusals + 1);
+    }
+    _serverClose(_confirmLatest(socket), 4500);
+    expect(onUnchecked).toHaveBeenCalledTimes(4);
+  });
+
   it('allows one faster retry on network recovery while repeated wakes preserve sustained backoff', () => {
     const { socket } = _start();
     _serverClose(_confirmLatest(socket), 1006);

@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { expectSeatsToFit } from './helpers/table-layout';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 test('the table guide starts a hand with five Hard bots', async ({ page }) => {
   let difficulty: string | undefined;

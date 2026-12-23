@@ -3,6 +3,7 @@ import { cardLabel, halfSuitLabel } from '../../frontend/src/types/game';
 import { Model } from '../soak/lib/model';
 import { halfSuits, legalHits } from '../soak/lib/policy';
 import { cut, findFrame, routeGameSocket, type Wire } from './helpers/gameWire';
+import { seedAnswer } from './helpers/safety';
 
 function _socket(wire: Wire) { return wire.sockets.at(-1)!; }
 
@@ -23,6 +24,7 @@ async function _reconnect(page: Page, wire: Wire) {
 test('English and Japanese clients keep the same move facts across language changes and reconnects', async ({ browser }) => {
   test.setTimeout(180_000);
   const contexts = await Promise.all(Array.from({ length: 6 }, () => browser.newContext()));
+  await Promise.all(contexts.map(seedAnswer));
   try {
     const pages = await Promise.all(contexts.map(context => context.newPage()));
     const wires = await Promise.all(pages.map(routeGameSocket));

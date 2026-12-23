@@ -438,7 +438,6 @@
     "mainNavigation": "Navigation principale",
     "literatiHome": "Accueil de Literati",
     "literati": "Literati",
-    "changingYourNameStartsANewGuest": "Changer de pseudo crée une nouvelle session invitée. Quitter ta place actuelle ?",
     "literature": "Literature",
     "returnToYourHostedLobbyAndLeave": "Revenir au salon que tu héberges et quitter ta place actuelle ?",
     "couldnTCheckYourRoomRetry": "Impossible de vérifier ton salon. Réessayer",
@@ -1444,5 +1443,33 @@
     "creditsUnavailable": "Literati a épuisé ses crédits d’enregistrement. Réessayez plus tard. Vos enregistrements et votre quota restent intacts.",
     "rateLimited": "Trop de tentatives de sauvegarde. Réessayez dans une heure. Votre quota reste inchangé.",
     "guestPrompt": "Inscrivez-vous pour donner à votre avatar ses propres répliques vocales."
+  },
+  "safety": {
+    "rules": {
+      "title": "Avant de jouer",
+      "age": "Quel âge as-tu ?",
+      "kind": "Reste sympa. Pas de harcèlement, de haine, de menaces ni de contenu sexuel.",
+      "private": "Utilise un pseudo. Ne donne jamais ton nom complet, ton adresse, ton école, ton numéro de téléphone ni tes comptes.",
+      "control": "Tu peux couper le son d’un joueur, le bloquer ou le signaler depuis la liste des joueurs.",
+      "consequence": "Si tu ne respectes pas les règles, tu peux perdre le chat vocal, les répliques personnalisées ou ta place.",
+      "links": "<terms>Conditions</terms>, <community>Règles de la communauté</community>, <privacy>Confidentialité</privacy>",
+      "agree": "J’accepte",
+      "saveFailed": "Impossible d’enregistrer ta réponse. Réessaie."
+    },
+    "refused": "Tu ne peux pas jouer à Literati.",
+    "checking": "Vérification de ton compte. Nouvel essai en cours.",
+    "uncheckedAccount": "Impossible de vérifier ton compte. Réessaie.",
+    "name": {
+      "another": "Un autre",
+      "use": "Utiliser ce nom",
+      "refused": "Tu ne peux pas utiliser ce nom. Essaie autre chose.",
+      "unavailable": "Impossible d’obtenir un nom. Réessaie."
+    },
+    "suspended": {
+      "title": "Tu ne peux pas rejoindre de salon pour le moment",
+      "until": "Tu pourras de nouveau en rejoindre un le {{date}}.",
+      "contact": "Si tu as une question, écris à <mail>{{email}}</mail>."
+    },
+    "close": "Fermer"
   }
 }

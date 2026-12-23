@@ -434,7 +434,6 @@
     "mainNavigation": "Main navigation",
     "literatiHome": "Literati home",
     "literati": "Literati",
-    "changingYourNameStartsANewGuest": "Changing your name starts a new guest session. Leave your current seat?",
     "literature": "Literature",
     "returnToYourHostedLobbyAndLeave": "Return to your hosted lobby and leave your current seat?",
     "couldnTCheckYourRoomRetry": "Couldn’t check your room. Retry",
@@ -1400,5 +1399,33 @@
     "creditsUnavailable": "Literati is out of recording credits. Try again later. Your recordings and allowance are unchanged.",
     "rateLimited": "Too many save attempts. Try again in an hour. Your recording allowance is unchanged.",
     "guestPrompt": "Sign up to give your avatar its own spoken taunts."
+  },
+  "safety": {
+    "rules": {
+      "title": "Before you play",
+      "age": "How old are you?",
+      "kind": "Be kind. No harassment, hate, threats or sexual content.",
+      "private": "Use a nickname. Never share your full name, address, school, phone number or accounts.",
+      "control": "You can mute, block or report anyone from the Players list.",
+      "consequence": "Breaking the rules can cost you voice, custom lines or your place.",
+      "links": "<terms>Terms</terms>, <community>Community rules</community>, <privacy>Privacy</privacy>",
+      "agree": "I agree",
+      "saveFailed": "Couldn't save your answer. Try again."
+    },
+    "refused": "You can't play Literati.",
+    "checking": "Checking your account. Trying again.",
+    "uncheckedAccount": "Couldn't check your account. Try again.",
+    "name": {
+      "another": "Another one",
+      "use": "Use this name",
+      "refused": "You can't use that name. Try something else.",
+      "unavailable": "Couldn't get a name. Try again."
+    },
+    "suspended": {
+      "title": "You can't join rooms right now",
+      "until": "You can join again on {{date}}.",
+      "contact": "If you have a question, write to <mail>{{email}}</mail>."
+    },
+    "close": "Close"
   }
 }

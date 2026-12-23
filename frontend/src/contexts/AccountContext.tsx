@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { clearLobbySignInSource, isGameSignInSource, isLobbySignInSource } from '@/lib/signInReturn';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { t, type Language } from '@/lib/i18n';
+import { saveAccountName } from '@/lib/safetyApi';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
 type Profile = { display_name: string; nickname_suggestion: string | null; avatar_id: string | null; default_language: Language | null };
@@ -21,7 +22,7 @@ const ProfileContext = createContext<{
   save: (changes: Partial<Omit<Profile, 'nickname_suggestion'>>) => Promise<void>;
 } | null>(null);
 
-function AccountProfileProvider({ id, children }: { id: string; children: ReactNode }) {
+function AccountProfileProvider({ id, token, children }: { id: string; token: string; children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -42,9 +43,14 @@ function AccountProfileProvider({ id, children }: { id: string; children: ReactN
     return () => { active = false; };
   }, [id, attempt]);
 
-  async function save(changes: Partial<Omit<Profile, 'nickname_suggestion'>>) {
-    const { data, error } = await getSupabaseBrowserClient().from('user_profiles')
-      .update(changes).eq('id', id).select(columns).single();
+  async function save({ display_name, ...changes }: Partial<Omit<Profile, 'nickname_suggestion'>>) {
+    // The server checks every name before others can see it.
+    if (display_name !== undefined) await saveAccountName(token, display_name);
+    const table = getSupabaseBrowserClient().from('user_profiles');
+    const row = Object.keys(changes).length > 0
+      ? table.update(changes).eq('id', id).select(columns)
+      : table.select(columns).eq('id', id);
+    const { data, error } = await row.single();
     if (error) throw error;
     setProfile(data);
   }
@@ -75,7 +81,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   return (
     <AccountContext.Provider value={{ session, loading, keepsGuestSeat: guestGame && !!authSession }}>
-      {session ? <AccountProfileProvider key={session.user.id} id={session.user.id}>{children}</AccountProfileProvider> : children}
+      {session ? <AccountProfileProvider key={session.user.id} id={session.user.id} token={session.access_token}>{children}</AccountProfileProvider> : children}
     </AccountContext.Provider>
   );
 }

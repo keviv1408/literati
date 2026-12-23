@@ -11,6 +11,7 @@ import '@/components/game-table.css';
 import AccountNicknameGate from '@/components/AccountNicknameGate';
 import { AccountProvider } from '@/contexts/AccountContext';
 import { GuestProvider } from '@/contexts/GuestContext';
+import { SafetyProvider } from '@/contexts/SafetyContext';
 import GuestNameModal from '@/components/GuestNameModal';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 
@@ -83,8 +84,10 @@ export default function RootLayout({
         <AccountProvider>
           <TranslationProvider>
             <GuestProvider>
-              <RewardsProvider><AccountNicknameGate>{children}</AccountNicknameGate></RewardsProvider>
-              <GuestNameModal />
+              <SafetyProvider>
+                <RewardsProvider><AccountNicknameGate>{children}</AccountNicknameGate></RewardsProvider>
+                <GuestNameModal />
+              </SafetyProvider>
               <ServiceWorkerRegistrar />
             </GuestProvider>
           </TranslationProvider>

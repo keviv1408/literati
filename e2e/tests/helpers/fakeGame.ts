@@ -1,4 +1,5 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
+import { seedAnswer } from './safety';
 
 interface FakeGame {
   hand?: string[];
@@ -12,6 +13,7 @@ interface FakeGame {
 /** Seats Vivek at a table with no backend, and returns a way to send more server messages. */
 export async function openFakeGame(page: Page, { hand = ['1_s', '3_h', '5_d', '6_c'], language, playerCount = 6, state, afterDeclare }: FakeGame = {}) {
   let live: WebSocketRoute;
+  await seedAnswer(page.context());
   await page.addInitScript(savedLanguage => {
     if (savedLanguage) localStorage.setItem('literati_language', savedLanguage);
     localStorage.setItem('literati_guest_session', JSON.stringify({

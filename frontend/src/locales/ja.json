@@ -434,7 +434,6 @@
     "mainNavigation": "メインメニュー",
     "literatiHome": "Literatiのホーム",
     "literati": "Literati",
-    "changingYourNameStartsANewGuest": "名前を変更すると、新しいゲストとして参加します。今の席を離れますか？",
     "literature": "リテラチャー",
     "returnToYourHostedLobbyAndLeave": "今の席を離れて、自分がホストのロビーに戻りますか？",
     "couldnTCheckYourRoomRetry": "ルームを確認できませんでした。もう一度試す",
@@ -1400,5 +1399,33 @@
     "creditsUnavailable": "Literatiの録音用クレジットが不足しています。しばらくしてからお試しください。保存済みの録音と残り回数は変わりません。",
     "rateLimited": "保存の試行回数が多すぎます。1時間後にもう一度お試しください。録音の残り回数は変わりません。",
     "guestPrompt": "登録すると、アバターにオリジナルのセリフを話させられます。"
+  },
+  "safety": {
+    "rules": {
+      "title": "プレイする前に",
+      "age": "何歳ですか？",
+      "kind": "思いやりを持って遊びましょう。嫌がらせ、差別、脅し、性的な内容は禁止です。",
+      "private": "ニックネームを使ってください。本名、住所、学校、電話番号、アカウントは教えないでください。",
+      "control": "プレイヤーの一覧から、だれでもミュート、ブロック、報告できます。",
+      "consequence": "ルールを破ると、音声、カスタムセリフ、または参加する資格を失うことがあります。",
+      "links": "<terms>利用規約</terms>、<community>コミュニティルール</community>、<privacy>プライバシー</privacy>",
+      "agree": "同意します",
+      "saveFailed": "回答を保存できませんでした。もう一度お試しください。"
+    },
+    "refused": "Literatiをプレイすることはできません。",
+    "checking": "アカウントを確認しています。もう一度試しています。",
+    "uncheckedAccount": "アカウントを確認できませんでした。もう一度お試しください。",
+    "name": {
+      "another": "別の名前",
+      "use": "この名前を使う",
+      "refused": "その名前は使えません。別の名前をお試しください。",
+      "unavailable": "名前を取得できませんでした。もう一度お試しください。"
+    },
+    "suspended": {
+      "title": "現在、ルームに参加できません",
+      "until": "{{date}}から参加できます。",
+      "contact": "ご質問は<mail>{{email}}</mail>までお送りください。"
+    },
+    "close": "閉じる"
   }
 }

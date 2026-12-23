@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 test('a host can replace a waiting 3v3 lobby with a new 4v4 lobby', async ({ page: host, browser }) => {
   const guestContext = await browser.newContext();
+  await seedAnswer(guestContext);
   try {
     const guest = await guestContext.newPage();
     await host.goto('/');
@@ -58,6 +62,7 @@ test('a host can replace a waiting 3v3 lobby with a new 4v4 lobby', async ({ pag
     await expect(host).not.toHaveURL(originalUrl.href);
 
     const newcomer = await browser.newPage();
+    await seedAnswer(newcomer.context());
     try {
       await newcomer.goto(originalUrl.href);
       await expect(newcomer.getByRole('heading', { name: 'Lobby closed' })).toBeVisible();

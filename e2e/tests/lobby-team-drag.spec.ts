@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 function _team(page: Page, team: number) {
   return page.getByRole('region', { name: `Team ${team} column` });
@@ -46,6 +49,7 @@ test('hosts and guests move teams using their player cards', async ({ page: host
   }
   await expect(host.getByRole('button', { name: /switch to team/i })).toHaveCount(0);
   const guest = await browser.newPage();
+  await seedAnswer(guest.context());
   try {
     await guest.goto(host.url());
     await guest.getByTestId('join-name-input').fill('Finch');
@@ -74,6 +78,7 @@ test('only the host can swap two chosen players in a full lobby', async ({ page:
   try {
     for (const name of ['Finch', 'Owl', 'Fox', 'Jay', 'Lark']) {
       const guest = await browser.newPage();
+      await seedAnswer(guest.context());
       guests.push(guest);
       await guest.goto(host.url());
       await guest.getByTestId('join-name-input').fill(name);
@@ -145,6 +150,7 @@ test.describe('on a phone', () => {
   test('two fast taps on Kick only ask, and the picture of a dragged player stays under the finger', async ({ page: host, browser }) => {
     await _createRoom(host);
     const guest = await browser.newPage();
+    await seedAnswer(guest.context());
     try {
       await guest.goto(host.url());
       await guest.getByTestId('join-name-input').fill('Finch');

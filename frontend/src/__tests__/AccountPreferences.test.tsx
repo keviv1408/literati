@@ -2,6 +2,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AccountProvider, useAccount } from '@/contexts/AccountContext';
 import * as Account from '@/contexts/AccountContext';
+import * as Safety from '@/contexts/SafetyContext';
 import AccountPreferences from '@/components/AccountPreferences';
 import PlayerSettingsPage from '@/app/settings/page';
 import TranslationProvider from '@/components/TranslationProvider';
@@ -10,6 +11,7 @@ import { getVoiceBalance } from '@/lib/api';
 import { isMuted, setMuted } from '@/lib/audio';
 import { i18n, selectLanguage } from '@/lib/i18n';
 import { useLanguage } from '@/hooks/useLanguage';
+import { saveAccountName } from '@/lib/safetyApi';
 import { signInCallbackUrl } from '@/lib/signInReturn';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
@@ -21,6 +23,12 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/lib/api', () => ({
   ...jest.requireActual('@/lib/api'),
   getVoiceBalance: jest.fn().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 }),
+}));
+
+jest.mock('@/lib/safetyApi', () => ({
+  ...jest.requireActual('@/lib/safetyApi'),
+  saveAccountName: jest.fn(),
+  getSuggestedNames: jest.fn().mockResolvedValue(['Quiet Otter 41']),
 }));
 
 jest.mock('@/lib/supabase/client', () => ({ getSupabaseBrowserClient: jest.fn() }));
@@ -156,6 +164,12 @@ it('keeps the guest at a game table after signing in, also after a reload, until
 it.each(['Original', '   '])('saves the signed-in profile from nickname %j and restores its defaults with a different device language', async initialName => {
   const row = { display_name: initialName, avatar_id: 'avatar-1', default_language: null };
   let failSave = true;
+  jest.mocked(saveAccountName).mockImplementation(async (token, displayName) => {
+    expect(token).toBe('member-token');
+    if (failSave) throw new Error('offline');
+    row.display_name = displayName;
+    return { displayName };
+  });
   const select = jest.fn(() => query);
   const update = jest.fn(changes => ({
     eq: (field: string, id: string) => {
@@ -208,7 +222,7 @@ it.each(['Original', '   '])('saves the signed-in profile from nickname %j and r
   expect(await screen.findByDisplayValue('Ada')).toBeVisible();
   await waitFor(() => expect(i18n.resolvedLanguage).toBe('fr'));
   expect(screen.getByRole('combobox')).toHaveValue('fr');
-  expect(update.mock.calls.every(([changes]) => !('avatar_id' in changes))).toBe(true);
+  expect(update.mock.calls).toEqual([[{ default_language: 'fr' }]]);
   fresh.unmount();
   expect(i18n.resolvedLanguage).toBe('ja');
   selectLanguage('en');
@@ -254,4 +268,73 @@ it('can retry a timed-out balance request with a fresh signal', async () => {
   } finally {
     jest.useRealTimers();
   }
+});
+
+describe('the settings of an account that is not known to be an adult’s', () => {
+  const profile = { display_name: 'Calm Heron 77', avatar_id: 'avatar-1', default_language: 'en' as const, nickname_suggestion: null };
+  const save = jest.fn();
+  let account: jest.SpyInstance;
+  let safety: jest.SpyInstance;
+  const requireReady = jest.fn();
+  const refresh = jest.fn();
+  function _as(state: Partial<Safety.SafetyValue>) {
+    safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, requireReady, refresh, ...state });
+  }
+  beforeEach(() => {
+    save.mockReset();
+    requireReady.mockReset();
+    refresh.mockReset();
+    account = jest.spyOn(Account, 'useAccountProfile').mockReturnValue({ profile, failed: false, retry: jest.fn(), save });
+  });
+  afterEach(() => { account.mockRestore(); safety.mockRestore(); });
+
+  it('lets a teenager pick another name, with no text field and no custom taunts', async () => {
+    requireReady.mockResolvedValue(true);
+    _as({ ageGroup: '13_to_17' });
+    render(<AccountPreferences />);
+    expect(screen.getByText('Calm Heron 77')).toBeVisible();
+    expect(screen.queryByText('Custom taunts')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change display name' }));
+    expect(await screen.findByText('Quiet Otter 41')).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use this name' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(save).toHaveBeenCalledWith({ display_name: 'Quiet Otter 41' });
+  });
+
+  it('saves only the language after a teenager picked another name', async () => {
+    _as({ ageGroup: '13_to_17' });
+    const app = render(<AccountPreferences />);
+    account.mockReturnValue({ profile: { ...profile, display_name: 'Quiet Otter 41' }, failed: false, retry: jest.fn(), save });
+    app.rerender(<AccountPreferences />);
+    expect(screen.getByText('Quiet Otter 41')).toBeVisible();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'fr' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save).toHaveBeenCalledWith({ default_language: 'fr' });
+  });
+
+  it('says why the name cannot be changed when the account could not be checked', async () => {
+    requireReady.mockResolvedValue(true);
+    _as({ ageGroup: null, ready: false });
+    render(<AccountPreferences />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Change display name' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't check your account. Try again.");
+    expect(screen.getByRole('button', { name: 'Change display name' })).toBeVisible();
+  });
+
+  it('asks for age and rules before the custom lines open', async () => {
+    _as({ ageGroup: null, needs: 'rules', ready: false });
+    render(<AccountPreferences />);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const lines = screen.getByText('Custom taunts').closest('details')!;
+    requireReady.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    lines.open = true;
+    await waitFor(() => expect(lines.open).toBe(false));
+    expect(requireReady).toHaveBeenCalledTimes(1);
+    lines.open = true;
+    await waitFor(() => expect(requireReady).toHaveBeenCalledTimes(2));
+    expect(lines.open).toBe(true);
+  });
 });

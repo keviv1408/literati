@@ -10,6 +10,9 @@ import en from '../../frontend/src/locales/en.json';
 import { buildHalfSuitMap } from '../../backend/src/game/halfSuits';
 import { createGameState, buildPersistedSnapshot } from '../../backend/src/game/gameState';
 import { findFrame, routeGameSocket, publicStateAt, type GameSocket, type Wire } from './helpers/gameWire';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 const origin = 'http://localhost:3011';
 const api = 'http://localhost:3012/api';
@@ -281,6 +284,7 @@ for (const action of ['Close', 'Unwrap the deck', 'Leave unopened'] as const) {
     const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY);
     const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
     const rival = await browser.newContext({ baseURL: origin });
+    await seedAnswer(rival);
     const password = randomUUID() + 'X1!';
     const users: string[] = [];
     async function newAccount() {
@@ -365,7 +369,9 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
   expect(guestResponse.ok()).toBeTruthy();
   const { session } = await guestResponse.json();
   let first = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
+  await seedAnswer(first);
   const second = await browser.newContext({ baseURL: origin });
+  await seedAnswer(second);
   try {
     await signIn(second, env.SUPABASE_ANON_KEY, member.email, password);
     await first.addInitScript((key) => {
@@ -444,6 +450,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
           storageState: state,
           viewport: { width: 390, height: 844 },
         });
+        await seedAnswer(first);
         page = await first.newPage();
         wire = await routeGameSocket(page);
         await enter(page, wire, code);
@@ -483,6 +490,7 @@ test('saves ten guest finishes and equips earned rewards across two browsers', a
       progress: { total: 10, unseen: ['last-train-home', 'avatar-13'], equipped: { avatarId: 'avatar-13', deckId: 'last-train-home' } },
     });
     const fresh = await browser.newContext({ baseURL: origin });
+    await seedAnswer(fresh);
     try {
       await signIn(fresh, env.SUPABASE_ANON_KEY, owner.email, password);
       const device = await fresh.newPage();
@@ -529,7 +537,9 @@ test('combines two account games with three guest games and deals the equipped i
   const owner = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (owner.error) throw owner.error;
   const host = await browser.newContext({ baseURL: origin });
+  await seedAnswer(host);
   const guest = await browser.newContext({ baseURL: origin });
+  await seedAnswer(guest);
   try {
     const token = await signIn(host, env.SUPABASE_ANON_KEY, email, password);
     const headers = { Authorization: 'Bearer ' + token };
@@ -612,6 +622,7 @@ test('renders Sly grabbing the seven for both players', async () => {
         );
       }
       const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
+      await seedAnswer(context);
       await signIn(context, env.SUPABASE_ANON_KEY, email, password);
       const page = await context.newPage(),
         wire = await routeGameSocket(page);
@@ -656,6 +667,7 @@ test('keeps the room avatar until the owner explicitly equips Sly on results', a
       const owner = await admin.auth.admin.createUser({ email, password, email_confirm: true });
       if (owner.error) throw owner.error;
       const context = await browser.newContext({ baseURL: origin });
+      await seedAnswer(context);
       await signIn(context, env.SUPABASE_ANON_KEY, email, password);
       const page = await context.newPage();
       clients.push({ id: owner.data.user.id, page, wire: await routeGameSocket(page), context });
@@ -701,6 +713,7 @@ test('unlocks Monsoon at ten and renders the same seven in each player’s equip
       const id = data.user!.id;
       await db.query('insert into reward_baselines(account_id,games) values($1,$2) on conflict(account_id) do update set games=excluded.games', [id, games]);
       const context = await browser.newContext({ baseURL: origin });
+      await seedAnswer(context);
       await signIn(context, env.SUPABASE_ANON_KEY, email, password);
       const page = await context.newPage();
       clients.push({ id, context, page, wire: await routeGameSocket(page) });
@@ -800,6 +813,7 @@ for (const cast of [
         if (error) throw error;
         const id = data.user!.id;
         const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
+        await seedAnswer(context);
         await signIn(context, env.SUPABASE_ANON_KEY, email, password);
         if (player.games) {
           await db.query('insert into reward_baselines(account_id,games) values($1,$2) on conflict(account_id) do update set games=excluded.games', [id, player.games]);
@@ -935,7 +949,9 @@ for (const [name, rewardId, milestone, introCreature] of [
     const admin = createClient(localAuth, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
     const db = new Pool({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' });
     const guest = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 } });
+    await seedAnswer(guest);
     const member = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    await seedAnswer(member);
     const password = randomUUID() + 'X1!';
     async function account() {
       const email = randomUUID() + '@example.test';

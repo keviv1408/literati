@@ -5,9 +5,11 @@
 import React from 'react';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import * as Account from '@/contexts/AccountContext';
+import * as Safety from '@/contexts/SafetyContext';
 import type { Session } from '@supabase/supabase-js';
 import Home from '@/app/page';
 import { ApiError } from '@/lib/api';
+import { saveSafetyAnswer } from '@/lib/safetyAnswer';
 import guideStyles from '@/components/home/Guide.module.css';
 
 const mockPush = jest.fn();
@@ -17,6 +19,8 @@ const mockCreatePrivateLobby = jest.fn();
 const mockCreateRoom = jest.fn();
 let mockGuest: { displayName: string; sessionId: string; placeholder?: boolean } | null = null;
 const mockSetGuestName = jest.fn();
+const mockOpenNameStep = jest.fn();
+const mockClearGuest = jest.fn();
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
 
@@ -29,7 +33,12 @@ jest.mock('@/hooks/useGuestSession', () => ({
 }));
 
 jest.mock('@/contexts/GuestContext', () => ({
-  useGuest: () => ({ clearGuest: jest.fn(), setGuestName: mockSetGuestName }),
+  useGuest: () => ({ clearGuest: mockClearGuest, openModal: mockOpenNameStep, setGuestName: mockSetGuestName, guestSession: mockGuest }),
+}));
+
+jest.mock('@/lib/safetyApi', () => ({
+  ...jest.requireActual('@/lib/safetyApi'),
+  getSuggestedNames: async () => ['Quiet Otter 41', 'Brave Fox 12'],
 }));
 
 jest.mock('@/lib/api', () => ({
@@ -818,6 +827,115 @@ describe('Home room recovery', () => {
     _submitJoin('DEF456');
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+});
+
+describe('Home before the first room', () => {
+  const originalFetch = global.fetch;
+  const requireReady = jest.fn();
+  let safety: jest.SpyInstance;
+
+  beforeEach(() => {
+    localStorage.clear();
+    jest.clearAllMocks();
+    global.fetch = jest.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+    mockGetReturningRoom.mockResolvedValue({ room: null, hosting: false });
+    mockCreatePrivateLobby.mockResolvedValue({ code: 'ABC123' });
+    requireReady.mockReset();
+    safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({
+      ...Safety.NO_SAFETY_STEPS, needs: 'rules', ageGroup: null, ready: false, requireReady,
+    });
+  });
+  afterEach(() => {
+    safety.mockRestore();
+    global.fetch = originalFetch;
+    localStorage.clear();
+  });
+
+  async function _press(name: string) {
+    await act(async () => { fireEvent.click(_hero().getByRole('button', { name })); });
+  }
+
+  it('asks first and starts the game with bots after the answer', async () => {
+    let answer!: (ready: boolean) => void;
+    requireReady.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+    mockSetGuestName.mockReturnValueOnce({ displayName: 'Guest', sessionId: 'guest-1', placeholder: true });
+    render(<Home />);
+    await _press('Play with bots');
+    expect(mockCreatePrivateLobby).not.toHaveBeenCalled();
+    saveSafetyAnswer('adult');
+    await act(async () => answer(true));
+    expect(mockSetGuestName).toHaveBeenCalledWith('Guest', true);
+    expect(mockCreatePrivateLobby).toHaveBeenCalledWith(6, 'Guest', expect.objectContaining({ startWithBots: true }));
+    expect(mockPush).toHaveBeenCalledWith('/room/ABC123');
+  });
+
+  it('starts one game with bots however often it is pressed during the check', async () => {
+    let answer!: (ready: boolean) => void;
+    requireReady.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+    mockSetGuestName.mockReturnValue({ displayName: 'Guest', sessionId: 'guest-1', placeholder: true });
+    render(<Home />);
+    const button = _hero().getByRole('button', { name: 'Play with bots' });
+    await act(async () => { fireEvent.click(button); });
+    expect(button).toBeDisabled();
+    await act(async () => { fireEvent.click(button); });
+    await act(async () => answer(true));
+    expect(requireReady).toHaveBeenCalledTimes(1);
+    expect(mockCreatePrivateLobby).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([null, { displayName: 'Typed', sessionId: 'guest-1' }])('gives a teenager a suggested name for a game with bots (guest %j)', async guest => {
+    mockGuest = guest;
+    requireReady.mockImplementationOnce(async () => { saveSafetyAnswer('13_to_17'); return true; });
+    mockSetGuestName.mockReturnValueOnce({ displayName: 'Quiet Otter 41', sessionId: 'guest-1', placeholder: true, appMade: true });
+    render(<Home />);
+    await act(async () => {});
+    await _press('Play with bots');
+    expect(mockSetGuestName).toHaveBeenCalledWith('Quiet Otter 41', true, true);
+    expect(mockCreatePrivateLobby).toHaveBeenCalledWith(6, 'Quiet Otter 41', expect.objectContaining({ recoveryKey: 'guest-1' }));
+  });
+
+  it('starts nothing when the player closes the form', async () => {
+    requireReady.mockResolvedValue(false);
+    render(<Home />);
+    await _press('Play with bots');
+    await _press('Play now!');
+    _submitJoin('DEF456');
+    await act(async () => {});
+    expect(requireReady).toHaveBeenCalledTimes(3);
+    expect(mockCreatePrivateLobby).not.toHaveBeenCalled();
+    expect(mockSetGuestName).not.toHaveBeenCalled();
+    expect(mockEnsureGuestName).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(_hero().getByRole('button', { name: 'Play with bots' })).toBeEnabled();
+  });
+
+  it('goes back into a running game without asking', async () => {
+    mockGuest = { displayName: 'Mira', sessionId: 'guest-1' };
+    mockGetReturningRoom.mockResolvedValue({ room: { code: 'ABC123', destination: 'game' }, hosting: false });
+    render(<Home />);
+    fireEvent.click(await screen.findByRole('button', { name: /Return to game/ }));
+    expect(mockPush).toHaveBeenLastCalledWith('/game/ABC123');
+    mockPush.mockClear();
+    _submitJoin('ABC123');
+    await act(async () => {});
+    expect(mockPush).toHaveBeenCalledWith('/game/ABC123');
+    expect(requireReady).not.toHaveBeenCalled();
+  });
+
+  it('opens the name step for a rename and keeps the guest', async () => {
+    mockGuest = { displayName: 'Mira', sessionId: 'guest-1' };
+    mockGetReturningRoom.mockResolvedValue({ room: { code: 'ABC123', destination: 'lobby' }, hosting: false });
+    const confirm = jest.spyOn(window, 'confirm');
+    render(<Home />);
+    await screen.findByRole('button', { name: /Return to lobby/ });
+    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
+    fireEvent.click(nav.getByRole('button', { name: 'Profile' }));
+    fireEvent.click(nav.getByRole('button', { name: 'Change display name' }));
+    expect(mockOpenNameStep).toHaveBeenCalledTimes(1);
+    expect(mockClearGuest).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
     confirm.mockRestore();
   });
 });

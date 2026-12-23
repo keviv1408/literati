@@ -1,4 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 const API_URL = 'http://localhost:3012';
 const CUT = { code: 3001, reason: 'e2e cut' };
@@ -163,6 +166,7 @@ test('only the host sees Start and starting brings a practicing guest into the g
   await expect(page.getByTestId('lobby-player-count')).toHaveText(/^1\//, { timeout: 30_000 });
 
   const guestContext = await browser.newContext();
+  await seedAnswer(guestContext);
   const guest = await guestContext.newPage();
   await guest.goto(page.url());
   await guest.getByTestId('join-name-input').fill('E2E Guest');

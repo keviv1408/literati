@@ -164,6 +164,8 @@ export interface UseRoomSocketResult {
    * `isHost` flags, so callers may also derive host status directly from `players`.
    */
   hostChangedEvent: HostChangedEvent | null;
+  /** True while the server cannot check this player and has not let them in yet. */
+  checkingAccount: boolean;
   /**
    * Emit a 'kick-player' event for the given targetPlayerId.
    * Server enforces that only the host may kick; non-hosts receive an error.
@@ -277,6 +279,7 @@ export function useRoomSocket({
   const [errorSeq, setErrorSeq] = useState(0);
   const [stopCode, setStopCode] = useState<number | null>(null);
   const [hostChangedEvent, setHostChangedEvent] = useState<HostChangedEvent | null>(null);
+  const [checkingAccount, setCheckingAccount] = useState(false);
 
   // Stable ref to the live socket so emit/kickPlayer don't need re-creation.
   const socketRef = useRef<ReconnectingSocket | null>(null);
@@ -546,7 +549,9 @@ export function useRoomSocket({
       getUrl: () => `${roomUrl}?token=${encodeURIComponent(tokenRef.current ?? '')}${guestToken ? '&resumeGuest=1' : ''}`,
       getInitialMessage: () => guestToken ? { guestToken } : null,
       onMessage,
+      onUnchecked: () => setCheckingAccount(true),
       onStatus: (status, stop) => {
+        if (status !== 'reconnecting') setCheckingAccount(false);
         if (status === 'error' && stop) failWith(stop.code, stop.reason);
         else {
           setStopCode(null);
@@ -562,6 +567,7 @@ export function useRoomSocket({
       // close() is silent, so nothing else marks the hook as unconnected.
       setWsStatus('idle');
       setStopCode(null);
+      setCheckingAccount(false);
     };
   }, [roomCode, sessionId, hasToken]);
 
@@ -651,5 +657,6 @@ export function useRoomSocket({
     errorSeq,
     stopCode,
     hostChangedEvent,
+    checkingAccount,
   };
 }
