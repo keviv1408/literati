@@ -43,7 +43,12 @@ create table public.removed_lines (
   text_key text not null,
   audio_path text not null,
   removed_at timestamptz not null default now(),
-  removed_by uuid not null
+  removed_by uuid not null,
+  -- Where the line was, until its owner dismisses the notice there.
+  avatar_id text,
+  outcome text,
+  slot integer,
+  check (num_nulls(avatar_id, outcome, slot) in (0, 3))
 );
 create index removed_lines_user_id on public.removed_lines (user_id);
 
@@ -348,8 +353,11 @@ begin
       raise exception 'This player has no lines' using errcode = '22023';
     end if;
     clip := p_player || '/' || options."lineId" || '.wav';
-    insert into public.removed_lines (line_id, user_id, text_key, audio_path, removed_by)
-      values (options."lineId", p_player, options."textKey", clip, p_moderator) on conflict do nothing;
+    insert into public.removed_lines (line_id, user_id, text_key, audio_path, removed_by, avatar_id, outcome, slot)
+      select options."lineId", p_player, options."textKey", clip, p_moderator, line.avatar_id, line.outcome, line.slot
+      from (values (clip)) as removed(audio_path)
+      left join public.user_avatar_taunts as line on line.user_id = p_player and line.audio_path = removed.audio_path
+      on conflict do nothing;
     delete from public.user_avatar_taunts where user_id = p_player and audio_path = clip;
     update public.user_taunts set text = '', avatar_id = null, audio_path = null where user_id = p_player and audio_path = clip;
     delete from public.retired_taunt_audio where audio_path = clip;

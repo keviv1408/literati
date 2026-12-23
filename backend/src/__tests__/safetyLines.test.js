@@ -80,13 +80,18 @@ function _from(table) {
     user_taunt_monthly_usage: [{ user_id: BEN, generation_month: new Date().toISOString(), generation_count: db.used }],
     user_profiles: [{ id: BEN, avatar_id: 'avatar-1' }],
     game_taunt_snapshots: db.snapshots,
+    removed_lines: db.removed,
   }[table] ?? [];
+  let change;
   const query = {
+    update: (values) => { change = values; return query; },
     eq: (column, value) => { rows = rows.filter((row) => row[column] === value); return query; },
     in: (column, values) => { rows = rows.filter((row) => values.includes(row[column])); return query; },
     maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
     then: (resolve, reject) => {
       if (table === 'user_avatar_taunts') db.duringRead?.();
+      if (table === 'removed_lines' && db.removedFail) return Promise.resolve({ data: null, error: { message: 'down' } }).then(resolve, reject);
+      if (change) for (const row of rows) Object.assign(row, change);
       return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
     },
   };
@@ -115,6 +120,8 @@ function _expectNothingSpent() {
 
 /** What a moderator's action, and the reload that follows it, leave behind. */
 async function _removeLine(text, clip) {
+  const { avatar_id = null, outcome = null, slot = null } = db.lines.find((line) => line.audio_path === _path(clip)) ?? {};
+  db.removed.push({ user_id: BEN, avatar_id, outcome, slot });
   db.lines = db.lines.filter((line) => line.audio_path !== _path(clip));
   db.safety[BEN] = { ...ADULT, removedLines: [{ lineId: clip, textKey: textKey(text) }] };
   await policy.loadPolicies(db, [{ playerId: BEN }]);
@@ -129,7 +136,7 @@ beforeEach(() => {
     remove: jest.fn().mockResolvedValue({ data: [], error: null }),
   };
   db = {
-    safety: { [ANA]: ADULT, [BEN]: ADULT }, lines: [], used: 2, cleared: 0, snapshots: [], failing: false,
+    safety: { [ANA]: ADULT, [BEN]: ADULT }, lines: [], removed: [], used: 2, cleared: 0, snapshots: [], failing: false,
     auth: { getUser: async (token) => {
       const id = { ana: ANA, ben: BEN }[token];
       return id ? { data: { user: { id, user_metadata: {} } }, error: null } : { data: {}, error: { status: 401 } };
@@ -329,6 +336,79 @@ describe('clearing a line', () => {
   });
 });
 
+describe('the notice for a removed line', () => {
+  const NOTICE = { outcome: 'given', slot: 0, text: '', avatarId: 'avatar-1', audioUrl: null, hidden: true, remaining: 8, resetAt: expect.any(String) };
+  const _place = (changes) => ({ user_id: BEN, avatar_id: 'avatar-1', outcome: 'given', slot: 0, ...changes });
+
+  beforeEach(() => { db.lines = [_saved(LINE, CLIPS[0])]; });
+
+  it('is in the place the line had, for that character and its owner only', async () => {
+    db.lines.push(_saved(GOOD_LINE, CLIPS[1], 1));
+    await _removeLine(LINE, CLIPS[0]);
+    const { slots, remaining } = await _editor();
+    expect(slots).toEqual([NOTICE, expect.objectContaining({ slot: 1, text: GOOD_LINE, audioUrl: _url(_path(CLIPS[1])) })]);
+    expect(remaining).toBe(8);
+    expect((await _editor('?avatarId=avatar-2')).slots).toEqual([]);
+    expect((await _send('get', '?avatarId=avatar-1', undefined, 'ana')).body.slots).toEqual([]);
+  });
+
+  it('is not there when the player had already deleted the line', async () => {
+    await _put('');
+    await _removeLine(LINE, CLIPS[0]);
+    expect((await _editor()).slots).toEqual([]);
+  });
+
+  it('goes away for good with Remove, while the text stays refused', async () => {
+    await _removeLine(LINE, CLIPS[0]);
+    const others = [_place({ user_id: ANA }), _place({ avatar_id: 'avatar-2' }), _place({ outcome: 'denied' }), _place({ slot: 1 })];
+    db.removed.push(...structuredClone(others));
+    const res = await _put('');
+    expect(res.status).toBe(200);
+    expect(res.body.slot).toEqual({ ...NOTICE, avatarId: null, hidden: undefined });
+    expect(db.removed).toEqual([_place({ avatar_id: null, outcome: null, slot: null }), ...others]);
+    expect((await _editor()).slots).toMatchObject([{ outcome: 'denied', slot: 0 }, { outcome: 'given', slot: 1 }]);
+    expect((await _add(LINE)).body.code).toBe('text_refused');
+  });
+
+  it('goes away without a safety check', async () => {
+    await _removeLine(LINE, CLIPS[0]);
+    db.rpc.mockClear();
+    db.failing = true;
+    expect((await _put('')).status).toBe(200);
+    expect(_calls()).toEqual(['begin_taunt_save']);
+    db.failing = false;
+    expect((await _editor()).slots).toEqual([]);
+  });
+
+  it('stays when Remove could not store it, and Remove works again later', async () => {
+    await _removeLine(LINE, CLIPS[0]);
+    db.removedFail = true;
+    expect((await _put('')).status).toBe(503);
+    expect((await _send('get', '?avatarId=avatar-1')).status).toBe(503);
+    db.removedFail = false;
+    expect((await _editor()).slots).toEqual([NOTICE]);
+    expect((await _put('')).status).toBe(200);
+    expect((await _editor()).slots).toEqual([]);
+  });
+
+  it('gives way to a line saved in the same place, and does not come back after it', async () => {
+    await _removeLine(LINE, CLIPS[0]);
+    expect((await _put(GOOD_LINE)).status).toBe(200);
+    expect((await _editor()).slots).toMatchObject([{ slot: 0, text: GOOD_LINE, audioUrl: expect.any(String) }]);
+    await _put('');
+    expect((await _editor()).slots).toEqual([]);
+  });
+
+  it('is there once when two lines were removed from the same place', async () => {
+    await _removeLine(LINE, CLIPS[0]);
+    db.lines = [_saved(GOOD_LINE, CLIPS[1])];
+    await _removeLine(GOOD_LINE, CLIPS[1]);
+    expect((await _editor()).slots).toEqual([NOTICE]);
+    await _put('');
+    expect((await _editor()).slots).toEqual([]);
+  });
+});
+
 describe('the editor', () => {
   it('shows which saved lines were removed or are refused now, without their clips', async () => {
     db.lines = [LINE, GOOD_LINE, REFUSED_TEXT, 'Not today'].map((text, slot) => _saved(text, CLIPS[slot], slot));
@@ -350,6 +430,15 @@ describe('the editor', () => {
     db.safety[BEN] = { ...ADULT, removedLines: [{ lineId: CLIPS[0], textKey: textKey(LINE) }] };
     db.duringRead = _forgetPolicies;
     expect((await _editor()).slots).toMatchObject([{ text: LINE, audioUrl: null, hidden: true }]);
+  });
+
+  it('gives an older page its four slots, also when a line was removed', async () => {
+    db.lines = [_saved(LINE, CLIPS[0], 1)];
+    await _removeLine(LINE, CLIPS[0]);
+    const { slots } = await _editor('');
+    expect(slots.map(({ outcome, slot, text, audioUrl }) => [outcome, slot, text, audioUrl])).toEqual([
+      ['given', 0, '', null], ['given', 1, '', null], ['denied', 0, '', null], ['denied', 1, '', null],
+    ]);
   });
 
   it('gives an older page its four slots, with a hidden one among empty ones', async () => {
@@ -459,6 +548,15 @@ describe('at a table', () => {
     await _start();
     expect(db.from).toHaveBeenCalledWith('user_avatar_taunts');
     expect(db.snapshots).toEqual([]);
+  });
+
+  it('loads nothing for a line that was removed before the game', async () => {
+    db.lines = [_saved(LINE, CLIPS[0])];
+    await _removeLine(LINE, CLIPS[0]);
+    await _start();
+    expect(db.from).toHaveBeenCalledWith('user_avatar_taunts');
+    expect(db.snapshots).toEqual([]);
+    expect(JSON.stringify([frames, states.buildPersistedSnapshot(game)])).not.toContain('customTaunts');
   });
 
   it('loads no lines when memory forgets their owner and the next check fails', async () => {

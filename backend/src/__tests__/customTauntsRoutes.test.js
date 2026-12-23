@@ -27,7 +27,7 @@ beforeEach(() => {
     from: jest.fn(table => ({ select: jest.fn(() => table === 'user_profiles' ? { eq: (...args) => {
       query.eq(...args);
       return { maybeSingle: async () => profile };
-    } } : query) })),
+    } } : query), update: () => query })),
     rpc: jest.fn().mockResolvedValue({ data: { status: 'cleared', remaining: 10 }, error: null }),
     storage: { from: jest.fn(() => ({ getPublicUrl: path => ({ data: { publicUrl: `https://storage/${path}` } }) })) },
   };

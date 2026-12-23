@@ -73,32 +73,42 @@ async function getTauntSlots(userId, supabase, avatarId) {
     avatarId = profile.data?.avatar_id ?? DEFAULT_AVATAR_ID;
   }
   if (!_validAvatar(avatarId)) throw _error('Choose a valid avatar.', 400);
-  const [usage, recordings] = await Promise.all([
+  const [usage, removed, recordings] = await Promise.all([
     supabase.from('user_taunt_monthly_usage').select('generation_month,generation_count').eq('user_id', userId).maybeSingle(),
+    supabase.from('removed_lines').select('outcome,slot').eq('user_id', userId).eq('avatar_id', avatarId),
     _readRecordings(options => {
       const query = supabase.from('user_avatar_taunts').select(RECORDING_COLUMNS, options).eq('user_id', userId).eq('avatar_id', avatarId);
       return legacy ? query.in('slot', [0, 1]) : query;
     }),
   ]);
   if (usage.error) throw _error('Could not load your recording allowance. Please try again.');
+  if (removed.error) throw _error('Could not load your custom taunts. Please try again.');
   // Last, so that memory still holds the policy when the lines are checked.
   await loadPolicies(supabase, [{ playerId: userId }]);
   const { month, resetAt } = _calendar();
   const used = usage.data?.generation_month?.slice(0, 7) === month ? usage.data.generation_count : 0;
   const remaining = Math.max(0, MONTHLY_LIMIT - used);
+  const saved = recordings.map(row => _slotFor(userId, { ...row, avatarId: row.avatar_id, audioPath: row.audio_path }, supabase));
+  const notices = removed.data.map(({ outcome, slot }) => ({ outcome, slot, text: '', avatarId, audioUrl: null, hidden: true }));
+  // One for each place. A saved line comes last, so it wins.
+  const places = new Map([...notices, ...saved].map(line => [`${line.outcome} ${line.slot}`, line]));
   const lines = legacy ? ['given', 'denied'].flatMap(outcome => [0, 1].map(slot =>
-    recordings.find(row => row.outcome === outcome && row.slot === slot) ?? { outcome, slot },
-  )) : recordings;
-  const slots = lines.map(row => ({
-    ..._slotFor(userId, { ...row, avatarId: row.avatar_id, audioPath: row.audio_path }, supabase), remaining, resetAt,
-  }));
-  return { slots, remaining, resetAt };
+    places.get(`${outcome} ${slot}`) ?? _slotFor(userId, { outcome, slot }, supabase),
+  )) : [...places.values()].sort((a, b) => a.slot - b.slot);
+  return { slots: lines.map(line => ({ ...line, remaining, resetAt })), remaining, resetAt };
 }
 
 async function _rpc(supabase, name, params) {
   const { data, error } = await supabase.rpc(name, params);
   if (error) throw _error('Could not save your custom taunt. Please try again.');
   return data;
+}
+
+/** Drops the notice for a line that was removed from this place. The text stays refused. */
+async function _dismissNotice({ userId, avatarId, outcome, slot }, supabase) {
+  const { error } = await supabase.from('removed_lines').update({ avatar_id: null, outcome: null, slot: null })
+    .eq('user_id', userId).eq('avatar_id', avatarId).eq('outcome', outcome).eq('slot', slot);
+  if (error) throw _error('Could not save your custom taunt. Please try again.');
 }
 
 async function _cleanupOldAudio(userId, supabase) {
@@ -162,6 +172,7 @@ async function saveTaunt(input, supabase) {
   if (begin?.status === 'quota') throw _error('You have used all 10 recordings this month.', 429, 'monthly_recording_limit');
   if (begin?.status === 'missing') throw _error('This taunt no longer exists.', 404);
   const slot = input.slot === -1 ? begin?.slot : input.slot;
+  if (begin?.status === 'cleared') await _dismissNotice(input, supabase);
   if (begin?.status === 'unchanged' || begin?.status === 'cleared') {
     await _cleanupOldAudio(userId, supabase);
     return { ..._slotFor(userId, { outcome, slot, text, avatarId, audioPath: begin.previous_path }, supabase), ..._mutationAllowance(begin) };

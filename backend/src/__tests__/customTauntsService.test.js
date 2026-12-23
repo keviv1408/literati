@@ -19,13 +19,14 @@ beforeEach(() => {
   storage = { getPublicUrl: jest.fn((path) => ({ data: { publicUrl: `https://storage/${path}` } })), upload: jest.fn().mockResolvedValue({ error: null }), remove: jest.fn().mockResolvedValue({ error: null }), list: jest.fn().mockResolvedValue({ data: [], error: null }) };
   db = {
     from: jest.fn(table => {
-      const tables = { user_taunt_monthly_usage: rows, user_avatar_taunts: recordings, retired_taunt_audio: retired };
+      const tables = { user_taunt_monthly_usage: rows, user_avatar_taunts: recordings, retired_taunt_audio: retired, removed_lines: [] };
       let data = tables[table];
       let count;
       const sortKeys = [];
       if (!data) throw new Error(`Unexpected table ${table}`);
       return {
         select() { return this; },
+        update() { return this; },
         delete() { return this; },
         eq(key, value) { data = data.filter(item => item[key] === value); return this; },
         in(key, values) { data = data.filter(item => values.includes(item[key])); return this; },

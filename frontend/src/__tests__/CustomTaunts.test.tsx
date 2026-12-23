@@ -396,6 +396,21 @@ describe('a line the rules do not allow', () => {
     expect(_group(denied).getByRole('button', { name: 'Remove this line' })).toBeVisible();
   });
 
+  it('shows the notice for a removed line again after a reload, until the player removes it', async () => {
+    const notice: TauntSlot = { ...sly, text: '', audioUrl: null, hidden: true };
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [notice] });
+    jest.mocked(saveMyTaunt).mockResolvedValueOnce({ slot: { ...sly, text: '', avatarId: null, audioUrl: null } });
+    render(<CustomTaunts avatarId="avatar-13" />).unmount();
+    render(<CustomTaunts avatarId="avatar-13" />);
+    expect(await screen.findByText('This line was removed. You can write a new one.')).toBeVisible();
+    expect(_group(given).getAllByRole('listitem')).toHaveLength(1);
+    expect(_group(denied).queryByRole('listitem')).toBeNull();
+    fireEvent.click(_group(given).getByRole('button', { name: 'Remove this line' }));
+    await waitFor(() => expect(_group(given).queryByRole('listitem')).toBeNull());
+    expect(saveMyTaunt).toHaveBeenCalledWith('signed-in', 'given', 7, { text: '', avatarId: 'avatar-13' });
+    expect(_group(given).getByRole('textbox')).toBeEnabled();
+  });
+
   it('promises no new line when none is left this month', async () => {
     jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, remaining: 0, slots: [{ ...sly, hidden: true, audioUrl: null }] });
     render(<CustomTaunts avatarId="avatar-13" />);

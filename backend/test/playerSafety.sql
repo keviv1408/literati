@@ -153,6 +153,8 @@ begin
     player, moderator)) = '23514', 'a name restriction needs a name';
   assert pg_temp.error_of(format('insert into public.player_restrictions (player_id, kind, name_key, created_by) values (%L, ''voice'', ''rude'', %L)',
     player, moderator)) = '23514', 'only a name restriction has a name';
+  assert pg_temp.error_of(format('update public.removed_lines set slot = 0 where line_id = %L', line)) = '23514',
+    'a removed line has a whole place or none';
   assert pg_temp.error_of(format('insert into public.player_blocks (blocker_id, blocked_id, blocker_is_guest, known_name) values (%1$L, %1$L, false, ''Me'')',
     player)) = '23514', 'nobody blocks themselves';
   delete from public.player_restrictions;
@@ -582,6 +584,7 @@ declare
   usage constant jsonb := (select jsonb_agg(to_jsonb(used) order by user_id) from public.user_taunt_monthly_usage as used);
   slots constant jsonb := (select jsonb_agg(jsonb_build_array(user_id, slot, generation_month, generation_count) order by user_id) from public.user_taunts);
   removed uuid;
+  removed_before jsonb;
   result jsonb;
 begin
   assert (select generation_count = 3 from public.user_taunt_monthly_usage where user_id = player);
@@ -609,6 +612,7 @@ begin
     from public.moderator_log where id = (result->>'logId')::uuid), 'the log names the clip, so its removal can be tried again';
   assert (select user_id = player and text_key = 'first' and audio_path = result->>'audioPath' and removed_at = now() and removed_by = moderator
     from public.removed_lines where line_id = first_line);
+  assert (select num_nulls(avatar_id, outcome, slot) = 3 from public.removed_lines where line_id = first_line), 'a replaced line has no place';
   assert not exists (select from public.retired_taunt_audio where audio_path = result->>'audioPath');
   assert (select array_agg(audio_path order by avatar_id) from public.user_avatar_taunts where user_id = player)
     = array[player || '/' || newer_line || '.wav', player || '/' || other_avatar_line || '.wav'], 'newer lines and other avatars stay';
@@ -623,7 +627,18 @@ begin
     assert public.apply_moderation(moderator, player, 'remove_line', 'Rude lines', jsonb_build_object('lineId', removed, 'textKey', 'first'))->>'audioPath'
       = player || '/' || removed || '.wav', 'a line can be removed again';
   end loop;
-  assert (select count(*) = 3 from public.removed_lines where user_id = player);
+  assert (select jsonb_object_agg(line_id, jsonb_build_array(avatar_id, outcome, slot)) from public.removed_lines where user_id = player)
+    = jsonb_build_object(first_line, '[null, null, null]'::jsonb, newer_line, '["avatar-1", "given", 0]'::jsonb,
+        other_avatar_line, '["avatar-2", "given", 0]'::jsonb), 'only a line that was still saved has a place';
+  assert not exists (select from public.moderator_log where detail ?| array['avatarId', 'outcome', 'slot', 'text']);
+
+  -- The player has seen the notice for one of them.
+  update public.removed_lines set avatar_id = null, outcome = null, slot = null where line_id = newer_line;
+  removed_before := (select jsonb_agg(to_jsonb(line) order by line_id) from public.removed_lines as line);
+  foreach removed in array removals loop
+    perform public.apply_moderation(moderator, player, 'remove_line', 'Again', jsonb_build_object('lineId', removed, 'textKey', 'first'));
+  end loop;
+  assert removed_before = (select jsonb_agg(to_jsonb(line) order by line_id) from public.removed_lines as line), 'a second removal changes nothing';
   assert not exists (select from public.user_avatar_taunts where user_id = player);
   assert (select text = '' and avatar_id is null and audio_path is null from public.user_taunts where user_id = player);
   assert (select snapshot.recordings = jsonb_set(before[2], '{0,customTaunts,denied}', '[]') from public.game_taunt_snapshots as snapshot where room_id = rooms[2]);
@@ -804,8 +819,8 @@ begin
     values (gen_random_uuid(), room, leaver, now()), (gen_random_uuid(), room, player, now());
   insert into public.room_lines (room_id, generation, player_id, line_id, avatar_id, outcome, text)
     values (room, room, leaver, line, 'avatar-1', 'given', 'Gone'), (room, room, player, gen_random_uuid(), 'avatar-1', 'given', 'Here');
-  insert into public.removed_lines (line_id, user_id, text_key, audio_path, removed_by)
-    values (line, leaver, 'gone', leaver || '/' || line || '.wav', moderator);
+  insert into public.removed_lines (line_id, user_id, text_key, audio_path, removed_by, avatar_id, outcome, slot)
+    values (line, leaver, 'gone', leaver || '/' || line || '.wav', moderator, 'avatar-1', 'given', 0);
   insert into public.moderators (user_id) values (leaver);
   perform public.submit_player_report(report);
   perform public.submit_player_report(report || '{"subjectKey": "filed 2"}');
