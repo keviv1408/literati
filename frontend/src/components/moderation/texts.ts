@@ -81,7 +81,7 @@ export const TEXT = {
   isSuspended: '{name} is suspended, so voice and custom lines are off anyway.',
   guestAge: 'This works only from 18, and this page does not know the age of a guest.',
   isGuest: '{name} is a guest. This counts for this guest, and for an account they sign in to later on the same device.',
-  notSaved: 'Nothing was saved. The server did not accept this. Try again in a minute.',
+  notSaved: 'This try saved nothing. The server did not accept this. Try again in a minute.',
   unknown: 'No answer came. It may have been saved, so look under “Earlier actions” before you send it again.',
   refusedLater: 'The server did not accept this try. But an earlier one got no answer and may have been saved, so look under “Earlier actions” before you send it again.',
   needsCase: 'What you see may be out of date. Load the case before you send this.',

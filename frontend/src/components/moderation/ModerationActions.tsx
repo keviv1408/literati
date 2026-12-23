@@ -151,7 +151,7 @@ function Effect({ task, days, details }: { task: Task; days: Days | undefined; d
       {task.action === 'remove_line' && <Quote>{task.line.text}</Quote>}
       {lifted && (
         <p className="font-semibold">
-          {lifted.kind === 'name' ? fill(TEXT.removedName, { name: <Typed>{lifted.nameKey ?? ''}</Typed> }) : describeRestriction(lifted)}
+          {lifted.kind === 'name' ? fill(TEXT.removedName, { name: <Typed>{lifted.name ?? lifted.nameKey ?? ''}</Typed> }) : describeRestriction(lifted)}
         </p>
       )}
       {task.action === 'lift' ? (others > 0 ? <p>{describeOthers(others)}</p>

@@ -354,6 +354,11 @@ function _linesOf(db, playerId, { saved, played, reports, removed }) {
   return [...lines.values()];
 }
 
+/** A removed name as the player typed it, or null when no room has it anymore. */
+function _typedName(seats, nameKey) {
+  return seats.find((row) => textKey(row.display_name) === nameKey)?.display_name ?? null;
+}
+
 /** Everything about one player, or null for an ID that no record knows. Throws SafetyUnavailableError. */
 async function caseOf(db, playerId) {
   const _rows = (table, columns, column = 'player_id') => db.from(table).select(columns).eq(column, playerId);
@@ -380,7 +385,7 @@ async function caseOf(db, playerId) {
     lines: _linesOf(db, playerId, { saved, played, reports, removed }),
     reports: reports.map(toReport),
     restrictions: restrictions.filter((row) => !(Date.parse(row.expires_at) <= Date.now())).map((row) => ({
-      id: row.id, kind: row.kind, nameKey: row.name_key, expiresAt: row.expires_at, createdAt: row.created_at,
+      id: row.id, kind: row.kind, nameKey: row.name_key, name: _typedName(seats, row.name_key), expiresAt: row.expires_at, createdAt: row.created_at,
     })),
     log: log.map((row) => ({
       logId: row.id, action: row.action, note: row.note, createdAt: row.created_at,

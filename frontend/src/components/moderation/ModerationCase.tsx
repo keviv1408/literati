@@ -237,7 +237,7 @@ function ReportCard({ report, ...props }: PartProps & { report: Report }) {
       </p>
       {line && <Line {...props} line={line} isRemoved={isRemoved} />}
       {line && isRemoved && <p className="text-sm text-paper-muted">{LINE_STATES.removed}</p>}
-      {voice && (
+      {voice && voice.length > 0 && (
         <div className="text-sm">
           <p>{TEXT.inCall}</p>
           <ul className="list-disc ps-5">
@@ -292,7 +292,7 @@ function RestrictionRow({ restriction, onAsk }: { restriction: ActiveRestriction
     <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="min-w-0">
         <p id={`${id}-what`} className="font-semibold">
-          {restriction.kind === 'name' ? fill(TEXT.removedName, { name: <Typed>{restriction.nameKey ?? ''}</Typed> })
+          {restriction.kind === 'name' ? fill(TEXT.removedName, { name: <Typed>{restriction.name ?? restriction.nameKey ?? ''}</Typed> })
             : describeRestriction(restriction)}
         </p>
         <p className="text-sm text-paper-muted">{fill(TEXT.since, { time: <Time at={restriction.createdAt} /> })}</p>

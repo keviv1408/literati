@@ -49,6 +49,8 @@ export interface ActiveRestriction {
   id: string;
   kind: 'voice' | 'lines' | 'suspended' | 'name';
   nameKey: string | null;
+  /** A removed name as it was typed, or null when no room has it anymore. */
+  name: string | null;
   expiresAt: string | null;
   createdAt: string;
 }

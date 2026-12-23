@@ -129,7 +129,7 @@ async function _askToSuspend(note = 'Threats in voice') {
 
 function _expectMaybeSaved(message: HTMLElement) {
   expect(message).toHaveTextContent(/may have been saved/);
-  expect(message).not.toHaveTextContent('Nothing was saved');
+  expect(message).not.toHaveTextContent('This try saved nothing');
 }
 /** An answer that comes when the test says so. */
 function _later() {
@@ -403,7 +403,7 @@ describe('case', () => {
     replies.case = _ok({
       ...CASE, name: typed, reports: [hostile], names: [{ ...CASE.names[0], name: typed }],
       lines: [{ ...CASE.lines[0], text: link }],
-      restrictions: [{ id: 'r1', kind: 'name', nameKey: typed, expiresAt: null, createdAt: '2026-12-01T00:00:00Z' }],
+      restrictions: [{ id: 'r1', kind: 'name', nameKey: 'imgsrcx', name: typed, expiresAt: null, createdAt: '2026-12-01T00:00:00Z' }],
       log: [{ ...CASE.log[0], note: typed, moderator: typed }],
     });
     const { container } = await _open();
@@ -471,8 +471,8 @@ describe('case', () => {
 
   it('shows and lifts each restriction, also two of one kind', async () => {
     replies.case = _ok({ ...CASE, restrictions: [
-      { id: 'voice-7', kind: 'voice', nameKey: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
-      { id: 'voice-ever', kind: 'voice', nameKey: null, expiresAt: null, createdAt: '2026-12-20T14:00:00Z' },
+      { id: 'voice-7', kind: 'voice', nameKey: null, name: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
+      { id: 'voice-ever', kind: 'voice', nameKey: null, name: null, expiresAt: null, createdAt: '2026-12-20T14:00:00Z' },
     ] });
     await _openCase();
     const active = within(screen.getByRole('region', { name: 'In force now' }));
@@ -490,7 +490,7 @@ describe('case', () => {
 
   it('shows the age group and a guest where they matter, and clears only the age of an account', async () => {
     replies.case = _ok({ ...CASE, ageGroup: '13_to_17', restrictions: [
-      { id: 'voice', kind: 'voice', nameKey: null, expiresAt: null, createdAt: '2026-12-20T14:00:00Z' },
+      { id: 'voice', kind: 'voice', nameKey: null, name: null, expiresAt: null, createdAt: '2026-12-20T14:00:00Z' },
     ] });
     await _openCase();
     expect(screen.getByText('Account, 13 to 17')).toBeInTheDocument();
@@ -511,9 +511,30 @@ describe('case', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Sam is a guest.');
   });
 
+  it.each([
+    ['Bad Näme', 'as it was typed'],
+    [null, 'by its key when no room has it anymore'],
+  ])('shows the removed name %s (%s)', async name => {
+    replies.case = _ok({ ...CASE, restrictions: [{ id: 'r1', kind: 'name', nameKey: 'badname', name, expiresAt: null, createdAt: '2026-12-01T00:00:00Z' }] });
+    await _openCase();
+    const words = `Name removed: ${name ?? 'badname'}`;
+    const row = within(screen.getByRole('region', { name: 'In force now' })).getByRole('listitem');
+    expect(row).toHaveTextContent(words);
+    await _press(/^Lift/, within(row));
+    expect(screen.getByRole('dialog')).toHaveTextContent(words);
+  });
+
+  it('says who was in the call only when somebody was', async () => {
+    replies.case = _ok({ ...CASE, reports: [VOICE_REPORT, { ...VOICE_REPORT, id: 'no-call', evidence: { name: 'Aiko', voice: [] } }] });
+    await _openCase();
+    const [withCall, withoutCall] = screen.getAllByRole('article');
+    expect(withCall).toHaveTextContent('In the call:');
+    expect(withoutCall).not.toHaveTextContent('In the call:');
+  });
+
   describe('says what lifting does not change', () => {
     const _restriction = (kind: 'voice' | 'lines' | 'suspended' | 'name') =>
-      ({ id: kind, kind, nameKey: kind === 'name' ? 'badname' : null, expiresAt: null, createdAt: '2026-12-20T14:00:00Z' });
+      ({ id: kind, kind, nameKey: kind === 'name' ? 'badname' : null, name: null, expiresAt: null, createdAt: '2026-12-20T14:00:00Z' });
 
     it.each<[string, Partial<Case>, string, string]>([
       ['voice while suspended', { restrictions: [_restriction('voice'), _restriction('suspended')] },
@@ -631,7 +652,7 @@ describe('actions', () => {
     await _openCase();
     await _askToSuspend();
     replies.case = _ok({ ...CASE, reports: [], restrictions: [
-      { id: 'new', kind: 'suspended', nameKey: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
+      { id: 'new', kind: 'suspended', nameKey: null, name: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
     ] });
     replies.queue = _ok({ ...QUEUE, players: QUEUE.players.slice(1) });
     const send = _dialog().getByRole('button', { name: 'Suspend' });
@@ -746,7 +767,7 @@ describe('actions', () => {
   });
 
   it('warns loudly when no answer came but the restriction is there', async () => {
-    const old = { id: 'old', kind: 'suspended' as const, nameKey: null, expiresAt: '2026-12-24T14:00:00Z', createdAt: '2026-12-20T14:00:00Z' };
+    const old = { id: 'old', kind: 'suspended' as const, nameKey: null, name: null, expiresAt: '2026-12-24T14:00:00Z', createdAt: '2026-12-20T14:00:00Z' };
     replies.case = _ok({ ...CASE, restrictions: [old] });
     await _openCase();
     await _askToSuspend();
@@ -779,7 +800,7 @@ describe('actions', () => {
     await _press('Voice off');
     fireEvent.click(_dialog().getByRole('radio', { name: '30 days' }));
     _type('Second');
-    const day = { id: 'day', kind: 'voice' as const, nameKey: null, expiresAt: '2026-12-24T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' };
+    const day = { id: 'day', kind: 'voice' as const, nameKey: null, name: null, expiresAt: '2026-12-24T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' };
     replies.case = _ok({ ...CASE, restrictions: [day] });
     await _press('Load the case again', _dialog());
     replies.actions = { status: 500 };
@@ -809,7 +830,7 @@ describe('actions', () => {
     ['restriction_inactive', /^Lift/, 'This restriction is already over.'],
   ])('carries it into the 409 %s', async (code, action, text) => {
     replies.case = _ok({ ...CASE, restrictions: [
-      { id: 'voice', kind: 'voice', nameKey: null, expiresAt: null, createdAt: '2026-12-20T14:00:00Z' },
+      { id: 'voice', kind: 'voice', nameKey: null, name: null, expiresAt: null, createdAt: '2026-12-20T14:00:00Z' },
     ] });
     await _openCase();
     await _press(action);
@@ -836,7 +857,7 @@ describe('actions', () => {
     expect(_dialog().getByRole('button', { name: 'Cancel' })).toHaveFocus();
     expect(_dialog().queryByRole('button', { name: /Suspend/ })).not.toBeInTheDocument();
     replies.case = _ok({ ...CASE, reports: [{ ...VOICE_REPORT, status: 'actioned', closedAt: '2026-12-23T14:00:00Z' }, LINE_REPORT], restrictions: [
-      { id: 'new', kind: 'suspended', nameKey: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
+      { id: 'new', kind: 'suspended', nameKey: null, name: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
     ] });
     await _press('Load the case again', _dialog());
     expect(_dialog().getByRole('alert')).toHaveFocus();
@@ -863,7 +884,7 @@ describe('actions', () => {
     await _press('Cancel', _dialog());
     expect(_calls('case')).toHaveLength(4);
     await answer(_ok({ ...CASE, reports: [{ ...VOICE_REPORT, status: 'actioned', closedAt: '2026-12-23T14:00:00Z' }, LINE_REPORT], restrictions: [
-      { id: 'new', kind: 'suspended', nameKey: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
+      { id: 'new', kind: 'suspended', nameKey: null, name: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
     ] }));
     expect(_calls('actions')).toHaveLength(1);
     expect(_dialog().getByRole('alert')).toHaveFocus();
@@ -1006,7 +1027,7 @@ describe('when the session runs out', () => {
     await _press('Suspend', _dialog());
     expect(_dialog().getByText(ENDED, { exact: false })).toBeInTheDocument();
     Object.assign(replies, before, { case: _ok({ ...CASE, restrictions: [
-      { id: 'new', kind: 'suspended', nameKey: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
+      { id: 'new', kind: 'suspended', nameKey: null, name: null, expiresAt: '2026-12-30T14:00:00Z', createdAt: '2026-12-23T14:00:00Z' },
     ] }) });
     await _emit(_account('vivek', 'new-token'));
     _expectMaybeSaved(_dialog().getByRole('alert'));
@@ -1022,7 +1043,7 @@ describe('when the session runs out', () => {
     await _askToSuspend();
     replies.actions = { status: 404, body: { error: 'Not found' } };
     await _press('Suspend', _dialog());
-    expect(_dialog().getByRole('alert')).toHaveTextContent('Nothing was saved.');
+    expect(_dialog().getByRole('alert')).toHaveTextContent('This try saved nothing.');
     expect(screen.queryByText(ENDED, { exact: false })).not.toBeInTheDocument();
     expect(_note()).toHaveValue('Threats in voice');
   });

@@ -452,7 +452,10 @@ describe('a case', () => {
       db.player_restrictions.push(row);
       return row;
     };
-    const active = [_restrict('voice', 1), _restrict('voice', 2, { expires_at: _ago(-5) }), _restrict('name', 3, { name_key: 'beabefore' })];
+    const active = [
+      _restrict('voice', 1), _restrict('voice', 2, { expires_at: _ago(-5) }),
+      _restrict('name', 3, { name_key: textKey('Bea Before') }), _restrict('name', 4, { name_key: 'longago' }),
+    ];
     _restrict('suspended', 4, { expires_at: _ago(1) });
     _restrict('lines', 4, { lifted_at: _ago(1) });
     const deleted = randomUUID();
@@ -472,7 +475,10 @@ describe('a case', () => {
         { lineId: removed, text: 'Removed', avatarId: 'avatar-4', outcome: 'denied', state: 'removed', audioUrl: null },
       ],
       reports: [expect.objectContaining({ id: open.id, status: 'open' }), expect.objectContaining({ id: closed.id, status: 'dismissed', closedAt: closed.closed_at })],
-      restrictions: active.map(row => ({ id: row.id, kind: row.kind, nameKey: row.name_key, expiresAt: row.expires_at, createdAt: row.created_at })),
+      // Without the name as it was typed when no room has it anymore.
+      restrictions: active.map((row, i) => ({
+        id: row.id, kind: row.kind, nameKey: row.name_key, name: i === 2 ? 'Bea Before' : null, expiresAt: row.expires_at, createdAt: row.created_at,
+      })),
       log: [
         { logId: expect.any(String), action: 'voice_off', note: NOTE, createdAt: expect.any(String), moderator: mod.displayName, expiresAt: active[1].expires_at },
         { logId: expect.any(String), action: 'dismiss', note: NOTE, createdAt: expect.any(String), moderator: null, expiresAt: null },
