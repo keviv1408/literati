@@ -228,10 +228,12 @@ Do this only if player safety will not come back. It deletes every block, open r
 
 1. Confirm that the old backend runs. The new one lets nobody into a room without these functions. Then run the daily SQL above once more, at least a day after the rollback.
 2. Run **Back up Literati** with `pre-migration` and wait for it to succeed. See [Back up and recover](backup-recovery.md).
-3. Run all of this at once in the SQL editor. The order matters. It first restores the functions that use the new tables, because account deletion and the start of a game would fail without them.
+3. Run all of this at once in the SQL editor. The order matters. It first restores the functions that use the new tables, because account deletion and the start of a game would fail without them. If it stops with a lock timeout, nothing has changed. Run it again.
 
 ```sql
 begin;
+-- While this waits for a lock, the site waits behind it. It stops instead, changes nothing and can be run again.
+set local lock_timeout = '5s';
 
 -- Takes its trigger on auth.users along. "drop trigger" can be refused there.
 drop function public.forget_deleted_player() cascade;
