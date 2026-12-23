@@ -45,9 +45,9 @@ async function loadCall(db, playerId, players) {
   if (!await _loadBlocks(db, players)) throw new SafetyUnavailableError();
 }
 
-// Room key and player ID → { voiceRoomKey, isChanged, joined, told, wake }, for whoever Daily still has to be told about.
+// Room key and player ID → { voiceRoomKey, isChanged, joined, joinedAt, told, wake }, for whoever Daily still has to be told about.
 // `joined` is their last session, until Daily lists it. An earlier one has left, because Daily keeps one for each player.
-// `told` has the sessions with the limits of now.
+// `joinedAt` is when that one began, also after it was listed. `told` has the sessions with the limits of now.
 const _queues = new Map();
 
 const _queueKey = (voiceRoomKey, playerId) => `${voiceRoomKey} ${playerId}`;
@@ -111,16 +111,17 @@ async function _work(gs, playerId, queue) {
 
 /**
  * Sends these players of a game whom they may hear now, in the background and each on their own, so that nobody waits for
- * another one's session. `sessionId` is the first one's, when they just joined.
+ * another one's session. `joined` is { sessionId, joinedAt } of the first one, when they just joined.
  */
-function applyVoiceLimits(gs, playerIds, sessionId) {
+function applyVoiceLimits(gs, playerIds, joined) {
   const { voiceRoomKey } = gs;
   for (const [i, playerId] of playerIds.entries()) {
     const key = _queueKey(voiceRoomKey, playerId);
     const running = _queues.get(key);
-    const queue = running ?? { voiceRoomKey, joined: null, told: new Set(), wake: () => {} };
+    const queue = running ?? { voiceRoomKey, joined: null, joinedAt: 0, told: new Set(), wake: () => {} };
     queue.isChanged = true;
-    if (sessionId && i === 0) queue.joined = sessionId;
+    // The event of an earlier session can come after that of the last one.
+    if (joined && i === 0 && joined.joinedAt >= queue.joinedAt) [queue.joined, queue.joinedAt] = [joined.sessionId, joined.joinedAt];
     if (running) continue;
     _queues.set(key, queue);
     void _work(gs, playerId, queue);
@@ -166,14 +167,27 @@ async function _eject(voiceRoomKey, playerId) {
   }
 }
 
+/** For a try that failed, which can have worked all the same. Returns false when Daily does not say. */
+async function _hasLeft(voiceRoomKey, playerId) {
+  try {
+    const sessions = await sessionsIn(voiceRoomKey);
+    if (sessions.some(({ userId }) => userId === playerId)) return false;
+    _ejects.delete(_queueKey(voiceRoomKey, playerId));
+    return true;
+  } catch (error) {
+    _warn('Could not see who is in a call', error);
+    return false;
+  }
+}
+
 /**
  * Takes a player out of their calls, also out of one that an earlier try left them in. Load the policy that refuses them
- * voice first, or they can come back. Never throws. Returns false when Daily did not confirm it.
+ * voice first, or they can come back. Never throws. Returns false when they can still be in one.
  */
 async function stopVoice(playerId) {
   const calls = _callsOf(playerId).map(({ voiceRoomKey }) => voiceRoomKey);
   const _ejectAll = () => Promise.all([...new Set([...calls, ..._unconfirmedCalls(playerId)])]
-    .map((voiceRoomKey) => _eject(voiceRoomKey, playerId)));
+    .map(async (voiceRoomKey) => await _eject(voiceRoomKey, playerId) || _hasLeft(voiceRoomKey, playerId)));
   setTimeout(() => {
     // They can have got voice back since.
     if (!canUseVoice(getPolicy(playerId))) void _ejectAll();
@@ -216,7 +230,7 @@ async function onVoiceJoined({ roomName, playerId, sessionId, joinedAt }) {
     if (isLoaded && !canUseVoice(getPolicy(playerId))) await _eject(roomName, playerId);
     else if (gs) {
       const others = isLoaded ? silencedFor(playerId, players) : _accountsIn(players);
-      applyVoiceLimits(gs, [playerId, ...others], sessionId);
+      applyVoiceLimits(gs, [playerId, ...others], { sessionId, joinedAt });
     }
   } catch (error) {
     _warn('Could not check who joined voice', error);

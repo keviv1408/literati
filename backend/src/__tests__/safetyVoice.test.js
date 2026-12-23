@@ -124,16 +124,17 @@ function _database() {
 /**
  * Daily as the real call showed it: a room never says `sfu_switchover`. `held` is as in the database, by the end of the
  * path, or by the session of an update. Every answer takes `latency`. An update of a session in `gone` is refused with
- * `refusal`, and so is every token once that is set.
+ * `refusal`, and so is every token once that is set. `broken` has the ends of paths that answer with an error.
  */
 function _daily() {
-  const fake = { requests: [], present: [], isFailing: false, isRoomGone: false, held: new Map(), latency: 0, gone: new Set(), refusal: null };
+  const fake = { requests: [], present: [], isFailing: false, isRoomGone: false, held: new Map(), latency: 0, gone: new Set(), refusal: null, broken: new Set() };
   global.fetch = jest.fn(async (url, { method = 'GET', body } = {}) => {
     const path = String(url).replace(API, '');
     fake.requests.push({ method, path, ...(body && { body: JSON.parse(body) }) });
     if (fake.isFailing) throw new DOMException('Timed out', 'TimeoutError');
     if (fake.isRoomGone) return Response.json({ error: 'not-found' }, { status: 404 });
     const [, , name, action] = path.split('/');
+    if (fake.broken.has(action)) return Response.json({ error: 'server-error' }, { status: 500 });
     await _heldBack(fake.held, action);
     if (fake.latency) await new Promise(resolve => setTimeout(resolve, fake.latency));
     const named = action === 'update-permissions' ? Object.keys(JSON.parse(body).data) : [];
@@ -769,6 +770,18 @@ describe('the event that a player joined the call', () => {
       expect(_told()).toEqual(_inTurn({ [bea.session]: EVERYONE }, PAIR));
     });
 
+    it('covers their newest visit when the event of an older one comes late', async () => {
+      const older = { ...bea, session: randomUUID() };
+      await _joined(older, { joinedAt: 1797999990 }).expect(200);
+      await _until(() => _rows().length === 2);
+      await _settled();
+      await _block(ana, bea).expect(200);
+      await _until(() => _told()[ana.session]);
+      await _settled();
+      expect(_told()[bea.session].at(-1)).toEqual(_without(ana));
+      expect(_told()[older.session]).toBeUndefined();
+    });
+
     it('sends their limits once more when Daily lists them, and no more after that', async () => {
       await _pass(1_000);
       const before = _told()[bea.session].length;
@@ -1037,6 +1050,21 @@ describe('stopVoice', () => {
     _expectNoPlayerInLogs();
     jest.advanceTimersByTime(LATER);
     await _until(() => _ejects().length === 2);
+  });
+
+  it.each([
+    ['done when the player is not in the call', [cat], true],
+    ['not done while the player is in the call', [ana, cat], false],
+  ])('takes a try that Daily refused for %s', async (_what, present, isDone) => {
+    _start();
+    _enter(...present);
+    daily.broken.add('eject');
+    await expect(stopVoice(ana.id)).resolves.toBe(isDone);
+    _expectNoPlayerInLogs();
+    // The game is gone, so only a call that is not done is left to try.
+    _clearAll();
+    await stopVoice(ana.id);
+    expect(_ejects()).toHaveLength(isDone ? 1 : 2);
   });
 
   it('goes on until Daily confirms it, also when the game is gone', async () => {
