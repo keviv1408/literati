@@ -289,7 +289,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     setRoomLoad('loading');
   }, [roomLoad, roomDissolved, stopCode]);
 
-  useSafetyStop(stopCode, reconnectBearerToken, retrySession);
+  const isSuspensionOver = useSafetyStop(stopCode, reconnectBearerToken, retrySession);
 
   const guestName = isGuest ? guestSession?.displayName : undefined;
   const guestKey = isGuest ? guestSession?.sessionId : undefined;
@@ -922,7 +922,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
 
   const handleGoHome = useCallback(() => router.push('/'), [router]);
 
-  if (stopCode === 4016 || (stopCode === 4015 && needs === 'refused')) return <GameErrorView roomCode={roomCode} testId="safety-stop-view" emoji="🃏" title={stopCode === 4016 ? t('safety.suspended.title') : t('safety.refused')} body={null} onPrimary={handleGoHome} />;
+  if (stopCode === 4016 || (stopCode === 4015 && needs === 'refused')) return <GameErrorView roomCode={roomCode} testId="safety-stop-view" emoji="🃏" title={stopCode === 4015 ? t('safety.refused') : isSuspensionOver ? t('safety.suspended.over') : t('safety.suspended.title')} body={null} onPrimary={handleGoHome} />;
   if (reconnectStatus === 'session_expired') return <GameErrorView roomCode={roomCode} testId="session-expired-view" emoji="🔒" title={t('game.page.sessionExpired')} body={t('game.messages.signInAgainToReturnToYourSeat')} onPrimary={handleGoHome} />;
   if (invalidFormat) return <GameErrorView roomCode={roomCode} testId="invalid-format-view" emoji="🃏" title={t('game.page.invalidRoomCode')} body={<><Translate i18nKey="game.page.invalidCodeMessage" values={{ code: roomCode }} components={{ code: <span className="font-mono text-red-400" /> }} /></>} onPrimary={handleGoHome} />;
   if ((loading || awaitingAdmission) && serverUnreachable) return <GameErrorView roomCode={roomCode} testId="server-unreachable-view" emoji="📡" title={t('game.page.canTReachTheServer')} body={t('game.messages.stillTryingTheGameOpensAsSoonAs')} onPrimary={handleGoHome} />;

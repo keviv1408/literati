@@ -1074,6 +1074,22 @@ describe('GamePage — in_progress game view', () => {
     expect(await screen.findByTestId('safety-stop-view')).toHaveTextContent("You can't join rooms right now");
   });
 
+  it('tells that player that they can join rooms again once the suspension is over', async () => {
+    const stop = jest.spyOn(Safety, 'useSafetyStop').mockImplementation(stopCode => stopCode === 4016);
+    try {
+      render(<GamePage params={makeParams('ABC123')} />);
+      await screen.findByTestId('game-menu-toggle');
+      act(() => {
+        openWs();
+        sendWsMessage(makeGameInit('me', [makePlayer('me', 'Me', 1, 0)]));
+      });
+      act(() => sendWsMessage({ type: 'closing', code: 4016, reason: 'Suspended' }));
+      const view = await screen.findByTestId('safety-stop-view');
+      expect(view).toHaveTextContent('You can join rooms again');
+      expect(view).not.toHaveTextContent("You can't join rooms right now");
+    } finally { stop.mockRestore(); }
+  });
+
   it('opens game controls from the header and closes them with Escape', async () => {
     render(<GamePage params={makeParams('ABC123')} />);
     const button = await screen.findByTestId('game-menu-toggle');
