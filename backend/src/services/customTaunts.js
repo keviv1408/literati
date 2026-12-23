@@ -116,7 +116,7 @@ async function _dismissNotice({ userId, avatarId, outcome, slot }, deletedPath, 
   if (!error) return;
   // Without a deleted line, the notice may be all there was to remove.
   if (!deletedPath) throw _error('Could not save your custom taunt. Please try again.');
-  console.error('[taunts] Could not dismiss a notice:', error.message);
+  console.error('[taunts] Could not dismiss a notice:', error.code || 'no answer');
 }
 
 async function _cleanupOldAudio(userId, supabase) {

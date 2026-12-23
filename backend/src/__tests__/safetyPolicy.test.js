@@ -226,6 +226,12 @@ describe('loadPolicies', () => {
     expect(inspect([failure, console.error.mock.calls], { depth: null })).not.toContain('Dandelion');
   });
 
+  it('says so in the log when there was no answer at all', async () => {
+    const db = Object.assign(database(), { error: { code: '', message: 'TypeError: fetch failed' } });
+    await expect(policy.loadPolicies(db, [{ playerId: ANA }])).rejects.toThrow(policy.SafetyUnavailableError);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('[safety]'), 'no answer');
+  });
+
   it('gives up after three seconds', async () => {
     const before = await loaded({ blocked: [BEN] }, answer('adult'));
     const limit = new AbortController();

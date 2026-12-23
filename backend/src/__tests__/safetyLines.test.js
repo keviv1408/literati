@@ -94,7 +94,7 @@ function _from(table) {
     maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
     then: (resolve, reject) => {
       if (table === 'user_avatar_taunts') db.duringRead?.();
-      if (table === 'removed_lines' && db.removedFail) return Promise.resolve({ data: null, error: { message: 'down' } }).then(resolve, reject);
+      if (table === 'removed_lines' && db.removedFail) return Promise.resolve({ data: null, error: { code: '57P03', message: 'down' } }).then(resolve, reject);
       if (change) for (const row of rows) Object.assign(row, change);
       return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
     },
@@ -408,7 +408,7 @@ describe('the notice for a removed line', () => {
     expect(res.status).toBe(200);
     expect(res.body.slot).toMatchObject({ text: '', audioUrl: null });
     expect(db.lines).toEqual([]);
-    expect(console.error.mock.calls).toEqual([['[taunts] Could not dismiss a notice:', 'down']]);
+    expect(console.error.mock.calls).toEqual([['[taunts] Could not dismiss a notice:', '57P03']]);
   });
 
   it('gives way to a line saved in the same place, and does not come back after it', async () => {

@@ -120,7 +120,7 @@ async function loadPolicies(db, players) {
       waiting = waiting.filter((_player, i) => !changes[i]);
     }
   } catch (error) {
-    console.error('[safety] Could not load policies:', error.code || error.name);
+    console.error('[safety] Could not load policies:', error.code || error.name || 'no answer');
     throw new SafetyUnavailableError(error);
   }
 }
