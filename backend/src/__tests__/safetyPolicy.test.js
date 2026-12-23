@@ -285,6 +285,75 @@ describe.each([['new to the server', false], ['already loaded', true]])('what la
   });
 });
 
+describe('two loads of one player at the same time', () => {
+  const LINE = { lineId: 'line-1', textKey: 'one' };
+  const MUTE = { id: 'r-1', kind: 'voice', expiresAt: '2026-12-24T09:00:00Z' };
+  const SAVED = { restrictions: [MUTE], removedNames: ['bad'], removedLines: [LINE], blocked: [BEN] };
+  let db;
+
+  /** Holds a load that has read `saved`. */
+  function startLoad(saved, given) {
+    db.saved[ANA] = saved;
+    db.hold = true;
+    const load = policy.loadPolicies(db, [{ playerId: ANA, answer: given }]);
+    db.hold = false;
+    return async () => {
+      db.held.shift()();
+      await load;
+    };
+  }
+
+  beforeEach(async () => {
+    db = database({ [ANA]: SAVED });
+    await policy.loadPolicies(db, [{ playerId: ANA, answer: answer('adult') }]);
+    db.rpc.mockClear();
+  });
+
+  it('both end when they read what memory has', async () => {
+    const finish = startLoad(SAVED);
+    for (let i = 0; i < 3; i++) await policy.loadPolicies(db, [{ playerId: ANA }]);
+    await finish();
+    expect(db.rpc).toHaveBeenCalledTimes(4);
+  });
+
+  it.each([
+    ['the end of a restriction', { restrictions: [{ ...MUTE, expiresAt: '2026-12-25T09:00:00Z' }] }],
+    ['a restriction', { restrictions: [MUTE, { id: 'r-2', kind: 'suspended', expiresAt: null }] }],
+    ['a removed name', { removedNames: ['bad', 'worse'] }],
+    ['a removed line', { removedLines: [{ ...LINE, lineId: 'line-2' }] }],
+    ['the text of a removed line', { removedLines: [{ ...LINE, textKey: 'two' }] }],
+    ['a block', { blocked: [] }],
+  ])('the older one does not bring back %s', async (_what, older) => {
+    const before = policy.getPolicy(ANA);
+    const finish = startLoad({ ...SAVED, ...older });
+    db.saved[ANA] = SAVED;
+    await policy.loadPolicies(db, [{ playerId: ANA }]);
+    await finish();
+    expect(policy.getPolicy(ANA)).toEqual(before);
+    expect(db.rpc).toHaveBeenCalledTimes(3);
+  });
+
+  it('keep a newer answer that only one of them has', async () => {
+    const finish = startLoad(SAVED, answer('13_to_17', NOW + 1));
+    await policy.loadPolicies(db, [{ playerId: ANA }]);
+    await finish();
+    expect(policy.getPolicy(ANA).ageGroup).toBe('13_to_17');
+  });
+});
+
+it('gives a missing block to a first load that is running, without another read', async () => {
+  const db = database();
+  db.hold = true;
+  const load = policy.loadPolicies(db, [{ playerId: ANA }]);
+  for (let i = 0; i < 3; i++) expect(policy.addMissingBlocks([ANA, BEN], BEN)).toEqual([]);
+  db.held[0]();
+  await load;
+  expect(policy.getPolicy(ANA).blocked).toEqual(new Set([BEN]));
+  expect(db.rpc).toHaveBeenCalledTimes(1);
+  // The next load asks the database again.
+  expect((await loaded({})).blocked.size).toBe(0);
+});
+
 it('blocks and unblocks at once, and leaves policies read before as they were', async () => {
   const before = await loaded({}, answer('adult'));
   policy.setBlocked(ANA, BEN, true);

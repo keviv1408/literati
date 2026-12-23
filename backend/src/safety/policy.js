@@ -7,6 +7,7 @@
  * and a restriction is { id, expiresAt: number | null }. Times are Unix milliseconds.
  */
 
+const { isDeepStrictEqual } = require('node:util');
 const { generatedName, isGeneratedName } = require('./names');
 const { RULES_VERSION, TEEN_ANSWER_MS } = require('./rules');
 const { checkText, textKey } = require('./textRules');
@@ -29,6 +30,8 @@ const _players = new Map();
 let _lastVersion = 0;
 // The version of everyone not in the map, so that a load running across a sweep starts over.
 let _sweptVersion = 0;
+// One map for each read that runs: playerId → { version, blocks }, the version it began with and what addMissingBlocks found since.
+const _reads = new Set();
 let _testDefault = null;
 
 class SafetyUnavailableError extends Error {
@@ -93,16 +96,21 @@ async function loadPolicies(db, players) {
   const signal = AbortSignal.timeout(REQUEST_LIMIT_MS);
   try {
     while (waiting.length > 0) {
-      const versions = new Map(waiting.map(({ playerId }) => [playerId, _versionOf(playerId)]));
-      const saved = await _readPlayers(db, [...versions.keys()], signal);
-      const settled = waiting.filter(({ playerId }) => _versionOf(playerId) === versions.get(playerId));
-      const changes = settled.map(({ playerId, answer }) => {
-        const own = saved[playerId].ageGroup ? null : _newestAnswer(answer, _players.get(playerId)?.answer);
-        return [playerId, _policyFrom(playerId, saved[playerId], own), own];
+      const reads = new Map(waiting.map(({ playerId }) => [playerId, { version: _versionOf(playerId), blocks: [] }]));
+      _reads.add(reads);
+      const saved = await _readPlayers(db, [...reads.keys()], signal).finally(() => _reads.delete(reads));
+      const changes = waiting.map(({ playerId, answer }) => {
+        const { version, blocks } = reads.get(playerId);
+        const held = _players.get(playerId);
+        const own = saved[playerId].ageGroup ? null : _newestAnswer(answer, held?.answer);
+        const policy = _policyFrom(playerId, { ...saved[playerId], blocked: [...saved[playerId].blocked, ...blocks] }, own);
+        // Something else than memory has may be older, once the player changed or was loaded during this read.
+        const isSettled = version === _versionOf(playerId) || isDeepStrictEqual([policy, own], [held?.policy, held?.answer]);
+        return isSettled && [playerId, policy, own];
       });
-      for (const change of changes) _change(...change);
-      // What was read for the others may be older than what they have now.
-      waiting = waiting.filter((player) => !settled.includes(player));
+      // Also without a difference, so that a read which began earlier cannot bring back an older state.
+      for (const change of changes) if (change) _change(...change);
+      waiting = waiting.filter((_player, i) => !changes[i]);
     }
   } catch (error) {
     console.error('[safety] Could not load policies:', error);
@@ -168,9 +176,17 @@ async function loadBlockers(db, playerId) {
 
 /** Adds what loadBlockers found to the blockers in memory, and returns those who lacked it. */
 function addMissingBlocks(blockerIds, blockedId) {
-  // Whoever is not in memory gets the block with their first load.
-  const behind = blockerIds.filter((blockerId) => _players.get(blockerId)?.policy?.blocked.has(blockedId) === false);
-  for (const blockerId of behind) setBlocked(blockerId, blockedId, true);
+  const behind = [];
+  for (const blockerId of blockerIds) {
+    const policy = _players.get(blockerId)?.policy;
+    if (!policy) {
+      // Their first load may run now and have read too early. It is not started over, or many joins could hold it up.
+      for (const reads of _reads) reads.get(blockerId)?.blocks.push(blockedId);
+    } else if (!policy.blocked.has(blockedId)) {
+      setBlocked(blockerId, blockedId, true);
+      behind.push(blockerId);
+    }
+  }
   return behind;
 }
 

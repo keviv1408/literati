@@ -1047,6 +1047,73 @@ describe('taking a seat', () => {
     expect(policy.getPolicy(ana.id).blocked).toEqual(new Set([bea.id]));
   });
 
+  it('tells a blocker in another room only what memory lacked', async () => {
+    _addRoom('OTHER1');
+    _addRoom();
+    await _join(ana, 'OTHER1');
+    _saveUnseen(ana, bea);
+    await _join(bea);
+    await _arrived(ana);
+    expect(_lists(ana)).toEqual([_listOf([bea])]);
+  });
+
+  it.each(['me', 'people', null])('tells the blocker’s app also when memory has the block already (after /%s)', async (path) => {
+    const eve = _guest('Everlasting Typed');
+    await _fillLobby(ana, cat, dan);
+    await _block(ana, { playerId: dan.id });
+    await _drop(dan);
+    db.lost.add('merge_guest_safety');
+    await _post('merge-guest', bea, { guestRecoveryKey: dan.recoveryKey }).expect(503);
+    // An ordinary load, by the blocker or by anyone who sees them in a list.
+    if (path) await _send('get', path, path === 'me' ? ana : cat).expect(200);
+    expect(policy.getPolicy(ana.id).blocked.has(bea.id)).toBe(Boolean(path));
+    await _arrived(ana, cat);
+    _mark(ana, cat);
+    await _join(bea);
+    await _join(eve);
+    await _arrived(ana, cat, bea);
+    expect(_lists(ana)).toEqual([_listOf([dan, bea])]);
+    expect(ana.frames.join()).not.toContain(bea.displayName);
+    for (const other of [cat, bea, eve]) expect(_lists(other)).toEqual([]);
+  });
+
+  it('sends nothing to a blocker who is somewhere else, or when the player gets no seat', async () => {
+    _addRoom('OTHER1');
+    const room = _addRoom();
+    _saveBlock(ana, bea);
+    _saveBlock(dan, bea);
+    await _join(ana, 'OTHER1');
+    await _join(dan);
+    await _arrived(ana, dan);
+    _mark(ana, dan);
+    room.status = 'cancelled';
+    _open('room', bea);
+    expect(await bea.closed).toBe(4005);
+    await _arrived(ana, dan);
+    expect([ana, dan].map(_new)).toEqual([[], []]);
+    room.status = 'waiting';
+    await _join(bea);
+    await _arrived(ana, dan);
+    expect(_new(ana)).toEqual([]);
+    expect(_lists(dan)).toEqual([_listOf([bea])]);
+  });
+
+  it('covers a blocker whose first load read too early', async () => {
+    _addRoom();
+    _saveBlock(ana, dan);
+    const answer = _gate();
+    db.late.player_safety = answer.promise;
+    _open('room', ana);
+    await _until(() => db.calls.includes('player_safety') && !db.late.player_safety);
+    await _post('merge-guest', bea, { guestRecoveryKey: dan.recoveryKey }).expect(200);
+    await _join(bea);
+    answer.release();
+    const { blockedPlayerIds } = await _until(() => _new(ana).find(({ type }) => type === 'connected'));
+    expect(blockedPlayerIds.sort()).toEqual([bea.id, dan.id].sort());
+    await _arrived(ana);
+    expect(ana.frames.join()).not.toContain(bea.displayName);
+  });
+
   it('waits when that cannot be read, and nobody else notices', async () => {
     await _fillLobby(ana, dan);
     db.failing.add('player_blocks');
