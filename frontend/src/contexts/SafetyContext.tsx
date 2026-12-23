@@ -89,6 +89,9 @@ export interface SafetyValue {
   unblock: (playerId: string) => Promise<boolean>;
   toggleMute: (playerId: string) => void;
   heardLine: (playerId: string, line: HeardLine) => void;
+  /** Takes over the IDs of the custom lines that these players have now. */
+  syncLines: (lineIds: Readonly<Record<string, readonly string[]>>) => void;
+  /** The last line heard of this player, unless it was gone when their lines were last known. */
   lastLineOf: (playerId: string) => HeardLine | null;
   openReport: (target: SafetyTarget) => void;
   /** Recent and blocked people. Null for a visitor who has never played. */
@@ -118,6 +121,7 @@ export const NO_SAFETY_STEPS: SafetyValue = {
   unblock: async () => false,
   toggleMute: () => {},
   heardLine: () => {},
+  syncLines: () => {},
   lastLineOf: () => null,
   openReport: () => {},
   loadPeople: async () => null,
@@ -196,6 +200,7 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   const viewer = userId ?? guestSession?.sessionId ?? null;
   const [blocks, setBlocks] = useState<Blocks>({ viewer, saved: _NOBODY, sending: new Map(), failed: _NOBODY });
   const [lines, setLines] = useState<ReadonlyMap<string, HeardLine>>(new Map());
+  const [ownLines, setOwnLines] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [muted, setMuted] = useState<ReadonlySet<string>>(_loadMuted);
   const [prompts, setPrompts] = useState<BlockPrompt[]>([]);
   const answered = useRef(new WeakSet<BlockPrompt>());
@@ -518,7 +523,13 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   const heardLine = useCallback((playerId: string, line: HeardLine) => {
     setLines(current => new Map(current).set(playerId, line));
   }, []);
-  const lastLineOf = useCallback((playerId: string) => lines.get(playerId) ?? null, [lines]);
+  const syncLines = useCallback((lineIds: Readonly<Record<string, readonly string[]>>) => {
+    setOwnLines(current => ({ ...current, ...lineIds }));
+  }, []);
+  const lastLineOf = useCallback((playerId: string) => {
+    const line = lines.get(playerId);
+    return line && (ownLines[playerId]?.includes(line.lineId) ?? true) ? line : null;
+  }, [lines, ownLines]);
   const openReport = useCallback((target: SafetyTarget) => setReportTarget(target), []);
 
   const loadPeople = useCallback(async () => {
@@ -556,13 +567,13 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard,
-      restrictionOn, explainVoiceOff, blocked, failedBlocks: blocks.failed, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople,
+      restrictionOn, explainVoiceOff, blocked, failedBlocks: blocks.failed, muted, syncBlocked, block, unblock, toggleMute, heardLine, syncLines, lastLineOf, openReport, loadPeople,
     }),
     [needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard,
-      restrictionOn, explainVoiceOff, blocked, blocks.failed, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople],
+      restrictionOn, explainVoiceOff, blocked, blocks.failed, muted, syncBlocked, block, unblock, toggleMute, heardLine, syncLines, lastLineOf, openReport, loadPeople],
   );
   const prompt = prompts[0];
-  const heard = reportTarget?.playerId ? lines.get(reportTarget.playerId) : null;
+  const heard = reportTarget?.playerId ? lastLineOf(reportTarget.playerId) : null;
 
   return (
     <SafetyContext.Provider value={value}>

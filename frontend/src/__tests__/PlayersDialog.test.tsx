@@ -2,11 +2,13 @@ import type { Session } from '@supabase/supabase-js';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import PlayersDialog from '@/components/safety/PlayersDialog';
+import TableVoiceControl from '@/components/TableVoiceControl';
 import { GuestProvider } from '@/contexts/GuestContext';
 import { SafetyProvider, useSafety } from '@/contexts/SafetyContext';
 import { trackEvent } from '@/lib/analytics';
 import { saveGuestSession } from '@/lib/guestSession';
 import { i18n, type Language } from '@/lib/i18n';
+import { saveSafetyAnswer } from '@/lib/safetyAnswer';
 import type { GamePlayer } from '@/types/game';
 
 jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
@@ -20,6 +22,7 @@ type Reply = { status?: number; body?: unknown };
 const calls: { path: string; body: unknown; token: string | undefined }[] = [];
 let block: () => Reply | Promise<Reply>;
 let unblock: () => Reply | Promise<Reply>;
+let lines: () => Reply;
 const _blocks = () => calls.filter(call => call.path === '/api/safety/block');
 const _later = () => {
   let finish!: (reply: Reply) => void;
@@ -30,10 +33,13 @@ function _player(playerId: string, displayName: string, over: Partial<GamePlayer
   return { playerId, displayName, avatarId: 'avatar-1', teamId: 1, seatIndex: 0, cardCount: 4, isBot: false, isGuest: false, isCurrentTurn: false, ...over };
 }
 const SAM = '5d2e6f0a-0000-4000-8000-000000000001';
-const players = [
-  _player('me', 'Ada'), _player('kim', 'Kim'), _player('bot_1_2', 'Clever Fox', { isBot: true }), _player(SAM, 'Sam', { isBot: true }),
-];
 const LINE = { lineId: '7c9e6679-7425-40de-944b-e07fc1f90ae7', text: 'Not a chance', roomCode: 'ABC123' };
+const _clip = (lineId: string) => ({ text: 'Not a chance', avatarId: 'avatar-1', audioUrl: `https://clips.test/kim/${lineId}.wav` });
+const OTHER_CLIP = _clip('16fd2706-8baf-433b-82eb-8c7fada847da');
+const KIM = _player('kim', 'Kim', { customTaunts: { given: [OTHER_CLIP], denied: [_clip(LINE.lineId)] } });
+const players = [
+  _player('me', 'Ada'), KIM, _player('bot_1_2', 'Clever Fox', { isBot: true }), _player(SAM, 'Sam', { isBot: true }),
+];
 
 let safety!: ReturnType<typeof useSafety>;
 function Probe() {
@@ -61,6 +67,7 @@ beforeEach(() => {
   jest.mocked(trackEvent).mockClear();
   block = () => ({ body: { blocked: true } });
   unblock = () => ({ body: { blocked: false } });
+  lines = () => ({ body: { lines: [] } });
   // Like a browser, the first control in the dialog gets the focus.
   HTMLDialogElement.prototype.showModal = function () { this.open = true; this.querySelector('button')?.focus(); };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
@@ -69,6 +76,7 @@ beforeEach(() => {
     const path = url.replace(/^https?:\/\/[^/]+/, '');
     calls.push({ path, body: init.body && JSON.parse(init.body as string), token: (init.headers as Record<string, string>).Authorization });
     let reply: Reply = { body: {} };
+    if (path.startsWith('/api/safety/lines')) reply = lines();
     if (path === '/api/safety/unblock') reply = await unblock();
     if (path === '/api/safety/block') reply = await block();
     if (path === '/api/safety/me') reply = { body: { ageGroup: '18_plus', answeredAt: 1, needs: null, restrictions: [] } };
@@ -301,7 +309,7 @@ it('keeps Mute for someone who is reconnecting, and does not say that they left'
 });
 
 it('shows the last line of a player, and no longer quotes it after a block', () => {
-  render(_view());
+  const app = render(_view());
   act(() => safety.heardLine('kim', LINE));
   const kim = screen.getByRole('listitem', { name: 'Kim' });
   expect(kim).toHaveTextContent('Not a chance');
@@ -309,8 +317,118 @@ it('shows the last line of a player, and no longer quotes it after a block', () 
   expect(safety.lastLineOf('kim')).toEqual(LINE);
   expect(safety.lastLineOf(SAM)).toBeNull();
   act(() => safety.syncBlocked(['kim']));
+  // The server also stops sending the lines of a blocked player.
+  app.rerender(_view([players[0], _player('kim', 'Kim')]));
   expect(kim).not.toHaveTextContent('Not a chance');
   expect(within(kim).getByRole('button', { name: 'Report this line from Kim' })).toBeVisible();
+});
+
+it.each([
+  ['the other lines stay', { given: [OTHER_CLIP], denied: [] }],
+  ['no line stays', undefined],
+])('no longer shows or reports a line that was removed when %s', (_case, customTaunts) => {
+  const app = render(_view());
+  act(() => safety.heardLine('kim', LINE));
+  const kim = screen.getByRole('listitem', { name: 'Kim' });
+  expect(kim).toHaveTextContent('Not a chance');
+  app.rerender(_view([players[0], { ...KIM, customTaunts }]));
+  expect(kim).not.toHaveTextContent('Not a chance');
+  expect(within(kim).queryByRole('button', { name: 'Report this line from Kim' })).toBeNull();
+  expect(within(kim).getByRole('button', { name: 'Report Kim' })).toBeVisible();
+});
+
+it.each([
+  ['left', {}],
+  ['is reconnecting', { kim: {} }],
+])('still reports the last line of someone who %s, whose seat has no lines', (_case, reconnecting) => {
+  render(_view([players[0], _player('kim', 'Kim', { isBot: true })], false, reconnecting));
+  act(() => safety.heardLine('kim', LINE));
+  const kim = screen.getByRole('listitem', { name: 'Kim' });
+  expect(kim).toHaveTextContent('Not a chance');
+  expect(within(kim).getByRole('button', { name: 'Report this line from Kim' })).toBeVisible();
+});
+
+describe('the last line of a player at the table, where the list is not always open', () => {
+  const GONE = _player('kim', 'Kim', { customTaunts: { given: [OTHER_CLIP], denied: [] } });
+  const NO_LINES = _player('kim', 'Kim');
+  const BOT = _player('kim', 'Kim', { isBot: true });
+  let app: ReturnType<typeof render>;
+
+  function _table(kim: GamePlayer | null, { open = false, reconnecting = {} } = {}) {
+    return (
+      <GuestProvider><SafetyProvider>
+        <Probe />
+        {kim && <TableVoiceControl players={[players[0], kim]} bubble={null} muted roomCode="ABC123" move={null} declarationActive={false} getDisplayName={id => id} />}
+        {kim && open && <PlayersDialog players={[players[0], kim]} myPlayerId="me" roomCode="ABC123" reconnecting={reconnecting} onClose={onClose} />}
+      </SafetyProvider></GuestProvider>
+    );
+  }
+  const _send = (...table: Parameters<typeof _table>) => app.rerender(_table(...table));
+  const _expectLine = (isThere: boolean) => {
+    const kim = screen.getByRole('listitem', { name: 'Kim' });
+    expect(within(kim).queryAllByText('Not a chance')).toHaveLength(isThere ? 1 : 0);
+    expect(within(kim).queryAllByRole('button', { name: 'Report this line from Kim' })).toHaveLength(isThere ? 1 : 0);
+  };
+
+  beforeEach(() => {
+    saveSafetyAnswer('adult');
+    lines = () => ({ status: 500 });
+    app = render(_table(KIM));
+    act(() => safety.heardLine('kim', LINE));
+  });
+
+  it.each([['left', {}], ['is reconnecting', { kim: {} }]])('stays away when it was removed and then its player %s', (_case, reconnecting) => {
+    _send(KIM, { open: true });
+    _expectLine(true);
+    _send(GONE, { open: true });
+    _expectLine(false);
+    _send(BOT, { open: true, reconnecting });
+    _expectLine(false);
+  });
+
+  it('stays away when it was removed while the list was closed, also from the report form', async () => {
+    _send(NO_LINES);
+    _send(BOT);
+    _send(BOT, { open: true });
+    _expectLine(false);
+    await act(async () => _press('Report Kim'));
+    expect(screen.getByRole('radio', { name: 'Their name' })).toBeVisible();
+    expect(screen.queryByRole('radio', { name: 'A custom line' })).toBeNull();
+  });
+
+  it('can still be reported when nobody removed it and a bot has the seat', async () => {
+    _send(BOT);
+    _send(BOT, { open: true });
+    _expectLine(true);
+    await act(async () => _press('Report this line from Kim'));
+    expect(screen.getByRole('radio', { name: 'Not a chance' })).toBeChecked();
+  });
+
+  it('is back after a block and an unblock, however late the server sends it', async () => {
+    act(() => safety.syncBlocked(['kim']));
+    _send(NO_LINES);
+    act(() => safety.syncBlocked([]));
+    _send({ ...NO_LINES, cardCount: 3 });
+    _send({ ...KIM, cardCount: 3 }, { open: true });
+    _expectLine(true);
+    _send(BOT, { open: true });
+    _expectLine(true);
+  });
+
+  it('stays away when it was removed during a block', () => {
+    act(() => safety.syncBlocked(['kim']));
+    _send(NO_LINES);
+    act(() => safety.syncBlocked([]));
+    _send(BOT, { open: true });
+    _expectLine(false);
+  });
+
+  it('stays away when its player changed it before the next game', () => {
+    _send(null);
+    _send(GONE);
+    _send(BOT, { open: true });
+    _expectLine(false);
+  });
 });
 
 it.each<[Language, string]>([['en', 'Kim'], ['ja', 'Kim'], ['fr', 'Kim'], ['es', 'Kim'], ['pt-BR', 'Kim']])('names every control in %s', async (language, name) => {

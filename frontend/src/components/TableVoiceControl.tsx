@@ -6,6 +6,7 @@ import { useSafety } from '@/contexts/SafetyContext';
 import type { AskResultPayload, GamePlayer } from '@/types/game';
 import { getReplyReadMs } from '@/hooks/useReactionBubble';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useSyncLines } from '@/hooks/useSyncLines';
 import { AUDIO_SETTINGS_CHANGED, getTableAudioContext } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
 import { customLineId, hasTableVoice, isLineGone, tableSpeechClip, tableVoiceUrl } from '@/lib/tableVoice';
@@ -240,6 +241,7 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
   useEffect(() => {
     if (speakerId && lineId && lineText && !blocked.has(speakerId)) heardLine(speakerId, { lineId, text: lineText, roomCode });
   }, [speakerId, lineId, lineText, roomCode, blocked, heardLine]);
+  useSyncLines(players);
 
   return visible ? <AskSpeechBubbleOverlay bubble={visible} players={players} /> : null;
 }

@@ -4,6 +4,7 @@ import { useId } from 'react';
 import Avatar from '@/components/Avatar';
 import { useSafety } from '@/contexts/SafetyContext';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useSyncLines } from '@/hooks/useSyncLines';
 import { t } from '@/lib/i18n';
 import type { GamePlayer } from '@/types/game';
 import ModalDialog from './ModalDialog';
@@ -23,6 +24,8 @@ export default function PlayersDialog({ players, myPlayerId, roomCode, canMute =
   onClose: () => void;
 }) {
   useLanguage();
+  // The page of a finished game has this list, but no table.
+  useSyncLines(players);
   const id = useId();
   const others = players.filter(player => player.playerId !== myPlayerId && _isPerson(player));
   return (

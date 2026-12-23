@@ -536,6 +536,21 @@ describe('a blocked player’s custom line', () => {
     view.rerender(<TableVoiceControl {...props} bubble={stock} />);
     expect(heardLine).toHaveBeenCalledTimes(1);
   });
+
+  it('tells which lines each person has only when that changes, and nothing about a bot or a blocked player', () => {
+    const syncLines = jest.fn();
+    jest.mocked(useSafety).mockReturnValue({ ...NO_SAFETY_STEPS, syncLines, blocked: new Set(['Mo']) });
+    const _person = (playerId: string, changes: Partial<GamePlayer>): GamePlayer => ({ playerId, displayName: playerId, avatarId: 'avatar-3',
+      seatIndex: 0, teamId: 1, cardCount: 3, isBot: false, isGuest: false, isCurrentTurn: false, ...changes });
+    const customTaunts = { given: [{ text: 'Enjoy!', avatarId: 'avatar-3', audioUrl: clipUrl }], denied: [] };
+    const _list = (leo: Partial<GamePlayer>) => [_person('Leo', leo), _person('Mo', {}), _person('Zoe', { isBot: true })];
+    const view = render(<TableVoiceControl {..._props('SYNC')} players={_list({ customTaunts })} />);
+    view.rerender(<TableVoiceControl {..._props('SYNC')} players={_list({ customTaunts: { ...customTaunts }, cardCount: 2 })} />);
+    expect(syncLines.mock.calls).toEqual([[{ Leo: ['7c9e6679-7425-40de-944b-e07fc1f90ae7'] }]]);
+    view.rerender(<TableVoiceControl {..._props('SYNC')} players={_list({})} />);
+    view.rerender(<TableVoiceControl {..._props('SYNC')} players={_list({ cardCount: 1 })} />);
+    expect(syncLines.mock.calls.slice(1)).toEqual([[{ Leo: [] }]]);
+  });
 });
 
 describe('a custom line that leaves the player list', () => {
