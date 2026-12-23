@@ -3,8 +3,13 @@
 import { useId, useState, type FormEvent } from 'react';
 import Translate from '@/components/Translate';
 import { useLanguage } from '@/hooks/useLanguage';
+import { isAndroidBuild } from '@/lib/appPaths';
 import { t } from '@/lib/i18n';
+import { siteOrigin } from '@/lib/linkPreview';
 import { ageGroupOf, type AgeGroup } from '@/lib/safetyAnswer';
+
+// The app opens its own pages in place of this form, and the website in the phone's browser.
+const _rulesUrl = (path: string) => isAndroidBuild() ? new URL(path, siteOrigin).href : path;
 
 /** Asks for the age and shows the rules. The number stays in this form: only its group is handed on. */
 export default function AgeRulesForm({ onAnswer, notSaved = false }: {
@@ -51,9 +56,9 @@ export default function AgeRulesForm({ onAnswer, notSaved = false }: {
       </ul>
       <p className="text-sm text-paper-muted [&_a]:inline-block [&_a]:py-2 [&_a]:text-paper [&_a]:underline">
         <Translate i18nKey="safety.rules.links" components={{
-          terms: <a href="/terms.html" target="_blank" rel="noreferrer" hrefLang="en" />,
-          community: <a href="/terms.html#community-rules" target="_blank" rel="noreferrer" hrefLang="en" />,
-          privacy: <a href="/privacy.html" target="_blank" rel="noreferrer" hrefLang="en" />,
+          terms: <a href={_rulesUrl('/terms.html')} target="_blank" rel="noreferrer" hrefLang="en" />,
+          community: <a href={_rulesUrl('/terms.html#community-rules')} target="_blank" rel="noreferrer" hrefLang="en" />,
+          privacy: <a href={_rulesUrl('/privacy.html')} target="_blank" rel="noreferrer" hrefLang="en" />,
         }} />
       </p>
       {failed && <p role="alert" className="text-sm text-red-400">{t('safety.rules.saveFailed')}</p>}

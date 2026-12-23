@@ -20,14 +20,25 @@ it.each([['12', 'under_13'], ['13', '13_to_17'], ['17', '13_to_17'], ['18', 'adu
     expect(onAnswer.mock.calls[0]).toEqual([group]);
   });
 
-it('shows the four rules and the three links, and starts with an empty field', () => {
+it('shows the four rules, and starts with an empty field', () => {
   render(<AgeRulesForm onAnswer={jest.fn()} />);
   expect(_age()).toHaveValue('');
   expect(_age()).not.toHaveAttribute('name');
   expect(screen.getAllByRole('listitem')).toHaveLength(4);
-  expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms.html');
-  expect(screen.getByRole('link', { name: 'Community rules' })).toHaveAttribute('href', '/terms.html#community-rules');
-  expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy.html');
+});
+
+it.each([
+  ['a new tab on the web', undefined, ''],
+  ['the phone\'s browser from the app', 'android', 'https://literationline.com'],
+])('opens the rules in %s, so the typed age stays', (_where, target, site) => {
+  const env = jest.replaceProperty(process, 'env', { ...process.env, NEXT_PUBLIC_BUILD_TARGET: target });
+  render(<AgeRulesForm onAnswer={jest.fn()} />);
+  env.restore();
+  for (const [name, path] of [['Terms', '/terms.html'], ['Community rules', '/terms.html#community-rules'], ['Privacy', '/privacy.html']]) {
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', site + path);
+    expect(link).toHaveAttribute('target', '_blank');
+  }
 });
 
 it('says when the answer could not be saved and lets the player try again', async () => {
