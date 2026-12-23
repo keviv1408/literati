@@ -107,10 +107,11 @@ function _database() {
   };
   functions.complete_game_update = functions.save_game_update;
 
-  async function _answer(name, run) {
+  async function _answer(name, run, sent) {
     saved.calls.push(name);
     await saved.held[name];
-    if (saved.failing.has(name)) return { data: null, error: new Error(`${name} is down`) };
+    // As a real one, it quotes what was sent.
+    if (saved.failing.has(name)) return { data: null, error: Object.assign(new Error(`${name} is down: ${JSON.stringify(sent)}`), { code: '57P03' }) };
     const data = run();
     const wait = saved.late[name];
     delete saved.late[name];
@@ -119,7 +120,7 @@ function _database() {
     return { data, error: null };
   }
   saved.rpc = (name, args) => {
-    const reply = _answer(name, () => functions[name]?.(args) ?? null);
+    const reply = _answer(name, () => functions[name]?.(args) ?? null, args);
     return Object.assign(reply, { abortSignal: () => reply });
   };
   saved.from = (table) => {

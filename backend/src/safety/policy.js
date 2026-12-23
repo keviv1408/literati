@@ -36,7 +36,8 @@ let _testDefault = null;
 
 class SafetyUnavailableError extends Error {
   constructor(cause) {
-    super("We couldn't check your account. Please try again.", { cause });
+    // Only the code, because the rest of a database error can hold a name.
+    super("We couldn't check your account. Please try again.", { cause: cause && { code: cause.code } });
     this.name = 'SafetyUnavailableError';
     this.statusCode = 503;
     this.code = 'safety_unavailable';
@@ -98,7 +99,13 @@ async function loadPolicies(db, players) {
     while (waiting.length > 0) {
       const reads = new Map(waiting.map(({ playerId }) => [playerId, { version: _versionOf(playerId), blocks: [] }]));
       _reads.add(reads);
-      const saved = await _readPlayers(db, [...reads.keys()], signal).finally(() => _reads.delete(reads));
+      let saved;
+      try {
+        saved = await _readPlayers(db, [...reads.keys()], signal);
+      } finally {
+        // Not in a later step than the changes below, or a block that comes between them is lost.
+        _reads.delete(reads);
+      }
       const changes = waiting.map(({ playerId, answer }) => {
         const { version, blocks } = reads.get(playerId);
         const held = _players.get(playerId);
@@ -113,7 +120,7 @@ async function loadPolicies(db, players) {
       waiting = waiting.filter((_player, i) => !changes[i]);
     }
   } catch (error) {
-    console.error('[safety] Could not load policies:', error);
+    console.error('[safety] Could not load policies:', error.code || error.name);
     throw new SafetyUnavailableError(error);
   }
 }
@@ -122,7 +129,7 @@ async function loadPolicies(db, players) {
 async function runQuery(query) {
   const { data, error } = await query.abortSignal(AbortSignal.timeout(REQUEST_LIMIT_MS));
   if (!error) return data;
-  console.error('[safety] Database request failed:', error);
+  console.error('[safety] Database request failed:', error.code || 'no answer');
   throw new SafetyUnavailableError(error);
 }
 

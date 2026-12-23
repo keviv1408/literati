@@ -1,5 +1,6 @@
 'use strict';
 
+const { inspect } = require('node:util');
 const { generatedName } = require('../safety/names');
 const { RULES_VERSION, TEEN_ANSWER_MS } = require('../safety/rules');
 const { textKey } = require('../safety/textRules');
@@ -212,6 +213,19 @@ describe('loadPolicies', () => {
     expect(policy.getPolicy(ANA)).toBe(before);
   });
 
+  it.each([
+    ['the check', (error) => policy.loadPolicies(Object.assign(database(), { error }), [{ playerId: ANA }])],
+    ['another request', (error) => policy.runQuery({ abortSignal: async () => ({ data: null, error }) })],
+  ])('logs and passes on only the code when %s fails, because the rest can hold a name', async (_what, run) => {
+    const failure = await run({
+      code: '23514', message: 'violates "known_name_check": Dandelion', details: 'Failing row contains (Dandelion Typed).', hint: 'Dandelion',
+    }).catch((error) => error);
+    expect(failure).toBeInstanceOf(policy.SafetyUnavailableError);
+    expect(failure.cause).toEqual({ code: '23514' });
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('[safety]'), '23514');
+    expect(inspect([failure, console.error.mock.calls], { depth: null })).not.toContain('Dandelion');
+  });
+
   it('gives up after three seconds', async () => {
     const before = await loaded({ blocked: [BEN] }, answer('adult'));
     const limit = new AbortController();
@@ -352,6 +366,17 @@ it('gives a missing block to a first load that is running, without another read'
   expect(db.rpc).toHaveBeenCalledTimes(1);
   // The next load asks the database again.
   expect((await loaded({})).blocked.size).toBe(0);
+});
+
+it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('gives a missing block to a load that has just had its answer, %i steps later', async (steps) => {
+  const db = database();
+  db.hold = true;
+  const load = policy.loadPolicies(db, [{ playerId: ANA }]);
+  db.held[0]();
+  for (let i = 0; i < steps; i++) await null;
+  policy.addMissingBlocks([ANA], BEN);
+  await load;
+  expect(policy.getPolicy(ANA).blocked).toEqual(new Set([BEN]));
 });
 
 it('blocks and unblocks at once, and leaves policies read before as they were', async () => {

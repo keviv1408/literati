@@ -28,7 +28,7 @@ function recordRoomPlayers(db, { roomId, roomCode }, players) {
         .abortSignal(AbortSignal.timeout(10_000));
       if (error) throw error;
     } catch (error) {
-      if (wait === undefined) return console.warn(`[safety] Could not record who was in room ${roomCode}:`, error.message);
+      if (wait === undefined) return console.warn(`[safety] Could not record who was in room ${roomCode}:`, error.code || error.name);
       setTimeout(() => _try(laterWaits), wait).unref?.();
     }
   }
