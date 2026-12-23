@@ -2,6 +2,7 @@
 
 const { createGameState, serializePublicState, buildPersistedSnapshot, restoreGameState } = require('../game/gameState');
 const { applyAsk, applyDeclaration, applyForcedFailedDeclaration } = require('../game/gameEngine');
+const { viewFor } = require('../safety/views');
 
 function _game() {
   const gs = createGameState({ roomCode: 'MOVES1', roomId: 'moves', variant: 'remove_7s', playerCount: 6,
@@ -19,7 +20,7 @@ it('restores the latest public ask facts without hands or internal history field
   applyAsk(gs, 'p0', 'p1', '9_h');
   gs.moveHistory[0].privateNote = 'secret';
   const restored = restoreGameState(buildPersistedSnapshot(gs));
-  const details = serializePublicState(restored).lastMoveDetails;
+  const details = serializePublicState(restored, viewFor('viewer', restored.players)).lastMoveDetails;
   expect(details).toEqual({ type: 'ask', askerId: 'p0', targetId: 'p1', cardId: '9_h', success: true });
 });
 
@@ -28,7 +29,7 @@ it.each([false, true])('restores declaration facts with timedOut=%s without expo
   if (timedOut) applyForcedFailedDeclaration(gs, 'p0', 'low_s');
   else applyDeclaration(gs, 'p0', 'low_s', { '1_s': 'p0', '2_s': 'p0', '3_s': 'p0', '4_s': 'p0', '5_s': 'p2', '6_s': 'p2' });
   const restored = restoreGameState(buildPersistedSnapshot(gs));
-  expect(serializePublicState(restored).lastMoveDetails).toEqual({
+  expect(serializePublicState(restored, viewFor('viewer', restored.players)).lastMoveDetails).toEqual({
     type: 'declaration', declarerId: 'p0', halfSuitId: 'low_s', correct: false, winningTeam: 2, timedOut,
   });
 });
@@ -36,13 +37,13 @@ it.each([false, true])('restores declaration facts with timedOut=%s without expo
 it('falls back to the legacy string for old snapshots and exceptional messages', () => {
   const gs = _game();
   gs.lastMove = 'Legacy move';
-  expect(serializePublicState(gs).lastMoveDetails).toBeNull();
+  expect(serializePublicState(gs, viewFor('viewer', gs.players)).lastMoveDetails).toBeNull();
   applyAsk(gs, 'p0', 'p1', '9_h');
   gs.lastMove = 'All human players disconnected, so the game was abandoned.';
   gs.status = 'abandoned';
-  expect(serializePublicState(gs).lastMoveDetails).toBeNull();
+  expect(serializePublicState(gs, viewFor('viewer', gs.players)).lastMoveDetails).toBeNull();
   gs.status = 'active';
-  expect(serializePublicState(gs).lastMoveDetails).toBeNull();
+  expect(serializePublicState(gs, viewFor('viewer', gs.players)).lastMoveDetails).toBeNull();
 });
 
 it('restores a member nickname in the roster and last move without changing the saved hand', () => {
@@ -53,6 +54,6 @@ it('restores a member nickname in the roster and last move without changing the 
   expect(restored.players[0].displayName).toBe('New Nick');
   expect(restored.hands.get('p0')).toEqual(gs.hands.get('p0'));
   expect(restored.lastMove).toBe(gs.lastMove.replace('Player 0', 'New Nick'));
-  expect(serializePublicState(restored).lastMoveDetails).toEqual(serializePublicState(gs).lastMoveDetails);
+  expect(serializePublicState(restored, viewFor('viewer', restored.players)).lastMoveDetails).toEqual(serializePublicState(gs, viewFor('viewer', gs.players)).lastMoveDetails);
   expect(snapshot.players[0].displayName).toBe('Player 0');
 });

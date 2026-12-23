@@ -35,6 +35,7 @@ const {
   serializePublicState,
   restoreGameState,
 } = require('../game/gameState');
+const { viewFor } = require('../safety/views');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -437,20 +438,20 @@ describe('tiebreakerWinner in serialisation', () => {
   it('serializePublicState includes tiebreakerWinner = 2', () => {
     const gs = buildGame('remove_7s');
     gs.tiebreakerWinner = 2;
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub.tiebreakerWinner).toBe(2);
   });
 
   it('serializePublicState includes tiebreakerWinner = 1', () => {
     const gs = buildGame('remove_7s');
     gs.tiebreakerWinner = 1;
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub.tiebreakerWinner).toBe(1);
   });
 
   it('serializePublicState includes tiebreakerWinner = null when not yet set', () => {
     const gs = buildGame('remove_7s');
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub.tiebreakerWinner).toBeNull();
   });
 

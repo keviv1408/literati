@@ -28,6 +28,7 @@ const {
   _processNewlyEliminatedPlayers,
 } = require('../game/gameSocketServer');
 const { _clearAll, setGame, getGame } = require('../game/gameStore');
+const { viewFor } = require('../safety/views');
 
 // ── Shared test helpers ────────────────────────────────────────────────────
 
@@ -463,7 +464,7 @@ describe('serializePlayers — isEliminated flag', () => {
 
   test('isEliminated is false for all players when no one is eliminated', () => {
     const gs = buildGameState();
-    const serialized = serializePlayers(gs);
+    const serialized = serializePlayers(gs, viewFor('viewer', gs.players));
     serialized.forEach((p) => {
       expect(p.isEliminated).toBe(false);
     });
@@ -476,10 +477,10 @@ describe('serializePlayers — isEliminated flag', () => {
       ['p4', new Set(['2_s'])], ['p5', new Set(['2_h'])], ['p6', new Set(['2_d'])],
     ]);
     applyAsk(gs, 'p1', 'p4', '2_s');
-    expect(serializePlayers(gs).filter(p => p.isEliminated).map(p => p.playerId)).toEqual(['p4']);
+    expect(serializePlayers(gs, viewFor('viewer', gs.players)).filter(p => p.isEliminated).map(p => p.playerId)).toEqual(['p4']);
     const snapshot = JSON.parse(JSON.stringify(buildPersistedSnapshot(gs)));
     const restored = restoreGameState(snapshot, gs.roomCode, gs.roomId, new Map());
-    expect(serializePlayers(restored).filter(p => p.isEliminated).map(p => p.playerId)).toEqual(['p4']);
+    expect(serializePlayers(restored, viewFor('viewer', restored.players)).filter(p => p.isEliminated).map(p => p.playerId)).toEqual(['p4']);
   });
 
   test('an ask that empties a hand leaves the turn recipient choice to the next declaration', () => {
@@ -496,7 +497,7 @@ describe('serializePlayers — isEliminated flag', () => {
   test('isEliminated is false for non-eliminated players', () => {
     const gs = buildGameState();
     gs.hands.set('p1', new Set());
-    const serialized = serializePlayers(gs);
+    const serialized = serializePlayers(gs, viewFor('viewer', gs.players));
     const p2 = serialized.find((p) => p.playerId === 'p2');
     expect(p2.isEliminated).toBe(false);
   });

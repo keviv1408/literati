@@ -59,12 +59,16 @@ const { buildDeck, shuffleDeck, dealCards, cardLabel } = require('./deck');
 const { buildCardToHalfSuitMap, halfSuitLabel } = require('./halfSuits');
 const { isGeneratedName } = require('../safety/names');
 const { getPolicy } = require('../safety/policy');
+const { viewFor } = require('../safety/views');
 
 /** Default delay before a bot takes its turn (ms). Adjustable per game via `set_bot_speed`. */
 const MIN_BOT_DELAY_MS = 6_000;
 const MAX_BOT_DELAY_MS = 10_000;
 const BOT_TURN_DELAY_MS = MIN_BOT_DELAY_MS;
 const BOT_DIFFICULTIES = ['easy', 'medium', 'hard'];
+// The last move of an abandoned game. These name nobody, so every viewer gets them as they are.
+const EVERYONE_LEFT = 'All human players disconnected, so the game was abandoned.';
+const LAST_PLAYER_LEFT = 'The last player left the game.';
 
 /**
  * Create a brand-new game state from a lobby seat snapshot.
@@ -247,13 +251,14 @@ function isHalfSuitDeclared(gs, halfSuitId) {
 // ---------------------------------------------------------------------------
 
 /**
- * Build the public game-state snapshot sent to ALL clients.
+ * Build the public game-state snapshot for everyone who shares this view.
  * Does NOT include any player's hand.
  *
  * @param {Object} gs - GameState
+ * @param {Object} view - From viewFor
  * @returns {Object}
  */
-function serializePublicState(gs) {
+function serializePublicState(gs, view) {
   // Declared suits as plain object array
   const declaredSuitsArr = Array.from(gs.declaredSuits.entries()).map(
     ([halfSuitId, info]) => ({ halfSuitId, teamId: info.teamId, declaredBy: info.declaredBy })
@@ -270,7 +275,7 @@ function serializePublicState(gs) {
     moveCount:           (gs.moveHistory ?? []).length,
     ...(gs.askHandoff && { askHandoffFrom: gs.askHandoff.askerId }),
     scores:              { ...gs.scores },
-    lastMove:            gs.lastMove,
+    lastMove:            describeLastMove(gs, view),
     lastMoveDetails:     _latestPublicMove(gs),
     winner:              gs.winner,
     tiebreakerWinner:    gs.tiebreakerWinner,
@@ -286,21 +291,23 @@ function serializePublicState(gs) {
  * - cardCount: total cards held
  *
  * @param {Object} gs
+ * @param {Object} view - From viewFor
  * @returns {Array}
  */
-function serializePlayers(gs) {
+function serializePlayers(gs, { nameOf, linesOf }) {
   return gs.players.map((p) => {
     const hand = getHand(gs, p.playerId);
+    const customTaunts = p.isBot || p.isGuest ? undefined : linesOf(p);
 
     return {
       playerId:      p.playerId,
-      displayName:   p.displayName,
+      displayName:   nameOf(p),
       avatarId:      p.avatarId,
       teamId:        p.teamId,
       seatIndex:     p.seatIndex,
       isBot:         p.isBot,
       isGuest:       p.isGuest,
-      ...(p.customTaunts && !p.isBot && !p.isGuest ? { customTaunts: p.customTaunts } : {}),
+      ...(customTaunts && { customTaunts }),
       cardCount:     hand.size,
       isCurrentTurn: p.playerId === gs.currentTurnPlayerId,
       // eliminatedPlayerIds only advances on declarations, because only those hand the turn to a teammate.
@@ -319,6 +326,7 @@ function serializePlayers(gs) {
  */
 function serializeForPlayer(gs, playerId) {
   const hand = Array.from(getHand(gs, playerId));
+  const view = viewFor(playerId, gs.players);
 
   return {
     type:        'game_init',
@@ -327,9 +335,10 @@ function serializeForPlayer(gs, playerId) {
     playerCount: gs.playerCount,
     myPlayerId:  playerId,
     myHand:      hand,
-    players:     serializePlayers(gs),
-    gameState:   serializePublicState(gs),
+    players:     serializePlayers(gs, view),
+    gameState:   serializePublicState(gs, view),
     askHistory:  serializeAskHistory(gs),
+    blockedPlayerIds: [...getPolicy(playerId).blocked],
   };
 }
 
@@ -359,28 +368,33 @@ function _publicMove(move) {
   return null;
 }
 
-function _serializeMove(gs, record) {
-  const move = _publicMove(record);
-  const _playerName = (playerId) => gs.players.find(player => player.playerId === playerId)?.displayName ?? playerId;
-  let message = 'Unknown move';
-  if (move?.type === 'ask') {
-    message = `${_playerName(move.askerId)} asked ${_playerName(move.targetId)} for ${cardLabel(move.cardId)} — ${move.success ? 'got it' : 'denied'}`;
-  } else if (move?.type === 'declaration') {
-    const teamScore = `Team ${move.winningTeam} scores`;
-    const suitName = halfSuitLabel(move.halfSuitId);
-    message = move.timedOut
-      ? `${_playerName(move.declarerId)} ran out of time declaring ${suitName} — ${teamScore}`
-      : `${_playerName(move.declarerId)} declared ${suitName} — ${move.correct ? 'correct!' : 'incorrect!'} ${teamScore}`;
+function _describeMove(gs, move, nameOf) {
+  const _playerName = (playerId) => {
+    const player = gs.players.find(seat => seat.playerId === playerId);
+    return (player && nameOf(player)) ?? playerId;
+  };
+  if (move.type === 'ask') {
+    return `${_playerName(move.askerId)} asked ${_playerName(move.targetId)} for ${cardLabel(move.cardId)} — ${move.success ? 'got it' : 'denied'}`;
   }
-  return { type: record.type ?? 'unknown', ts: record.ts ?? Date.now(), message, move };
+  const teamScore = `Team ${move.winningTeam} scores`;
+  const suitName = halfSuitLabel(move.halfSuitId);
+  return move.timedOut
+    ? `${_playerName(move.declarerId)} ran out of time declaring ${suitName} — ${teamScore}`
+    : `${_playerName(move.declarerId)} declared ${suitName} — ${move.correct ? 'correct!' : 'incorrect!'} ${teamScore}`;
 }
 
 function _latestPublicMove(gs) {
-  const record = gs.moveHistory?.[gs.moveHistory.length - 1];
-  if (!record || !gs.lastMove || gs.status === 'abandoned') return null;
-  const entry = _serializeMove(gs, record);
+  if (!gs.lastMove || gs.status === 'abandoned') return null;
+  const move = _publicMove(gs.moveHistory?.at(-1));
   // Exceptional messages can supersede history without recording a game action.
-  return entry.message === gs.lastMove ? entry.move : null;
+  return move && _describeMove(gs, move, player => player.displayName) === gs.lastMove ? move : null;
+}
+
+/** The last move as this viewer may read it. `gs.lastMove` has the saved names, so it never goes to a client. */
+function describeLastMove(gs, { nameOf }) {
+  if (gs.lastMove === EVERYONE_LEFT || gs.lastMove === LAST_PLAYER_LEFT) return gs.lastMove;
+  const move = _latestPublicMove(gs);
+  return move && _describeMove(gs, move, nameOf);
 }
 
 function _serializeNestedMap(entries) {
@@ -551,7 +565,7 @@ function restoreGameState(snapshot, roomCode, roomId, seatNames) {
     const move = _latestPublicMove(gs);
     gs.players = gs.players.map(p => ({ ...p, displayName: seatNames.get(p.playerId) ?? p.displayName }));
     // Free-text legacy moves can include a previous name that no longer appears in the roster.
-    gs.lastMove = move ? _serializeMove(gs, gs.moveHistory.at(-1)).message : null;
+    gs.lastMove = move && _describeMove(gs, move, player => player.displayName);
   }
   return gs;
 }
@@ -589,6 +603,8 @@ function _voiceRoomKey(roomCode, roomId, seats) {
 
 module.exports = {
   BOT_DIFFICULTIES,
+  EVERYONE_LEFT,
+  LAST_PLAYER_LEFT,
   GAME_SNAPSHOT_FIELDS,
   readGameSnapshot,
   findPlayerSeat,
@@ -606,6 +622,7 @@ module.exports = {
   serializePublicState,
   serializePlayers,
   serializeForPlayer,
+  describeLastMove,
   buildPersistedSnapshot,
   persistGameState,
   restoreGameState,

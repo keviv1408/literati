@@ -10,6 +10,7 @@ const { getGame, registerConnection, _clearAll: clearGames } = require('../game/
 const { enableCompactUpdates, sendGameInit } = require('../game/gameBroadcast');
 const { clearRematch, getVoteSummary } = require('../game/rematchStore');
 const { createGameState, serializePlayers, buildPersistedSnapshot, restoreGameState, readGameSnapshot } = require('../game/gameState');
+const { viewFor } = require('../safety/views');
 
 it('persists one authoritative taunt snapshot for players and reconnects', () => {
   const customTaunts = {
@@ -22,15 +23,15 @@ it('persists one authoritative taunt snapshot for players and reconnects', () =>
     ...(i === 0 && { customTaunts }),
   }));
   const game = createGameState({ roomCode: 'TAUNT1', roomId: 'room', variant: 'remove_7s', playerCount: 6, seats });
-  expect(serializePlayers(game)[0].customTaunts).toEqual(customTaunts);
-  expect(serializePlayers(game)[1]).not.toHaveProperty('customTaunts');
+  expect(serializePlayers(game, viewFor('viewer', game.players))[0].customTaunts).toEqual(customTaunts);
+  expect(serializePlayers(game, viewFor('viewer', game.players))[1]).not.toHaveProperty('customTaunts');
   const snapshot = buildPersistedSnapshot(game);
   snapshot.players[0].customTaunts = {
     ...customTaunts,
     denied: [{ text: 'Another avatar', avatarId: 'avatar-4', audioUrl: 'https://media.example/other.wav' }],
   };
   const restored = restoreGameState(snapshot, 'TAUNT1', 'room');
-  expect(serializePlayers(restored)[0].customTaunts).toEqual(customTaunts);
+  expect(serializePlayers(restored, viewFor('viewer', restored.players))[0].customTaunts).toEqual(customTaunts);
 });
 
 const owner = '11111111-1111-4111-8111-111111111111';
@@ -170,7 +171,7 @@ it('recovers a published recording before any move has checkpointed it, even if 
   await flush();
   expect(reads).toHaveLength(1);
   expect(messages.at(-1)).toMatchObject({ type: 'game_delta', players: [{ playerId: owner, customTaunts: frozen[0].customTaunts }] });
-  expect(serializePlayers(restored)[0].customTaunts).toEqual(frozen[0].customTaunts);
+  expect(serializePlayers(restored, viewFor('viewer', restored.players))[0].customTaunts).toEqual(frozen[0].customTaunts);
 });
 
 it.each([200, 403, 404])('recovers the hand and saves a turn without retrying a missing or inaccessible snapshot (HTTP %i)', async status => {
@@ -187,7 +188,7 @@ it.each([200, 403, 404])('recovers the hand and saves a turn without retrying a 
   await jest.advanceTimersByTimeAsync(3000);
   expect(snapshotReads).toHaveLength(1);
   expect(getGame(code)).toBe(game);
-  expect(serializePlayers(game)[0]).not.toHaveProperty('customTaunts');
+  expect(serializePlayers(game, viewFor('viewer', game.players))[0]).not.toHaveProperty('customTaunts');
   expect(reads).toHaveLength(1);
 });
 
@@ -205,7 +206,7 @@ it('stops attempting snapshot recovery after three transient failures', async ()
   await jest.advanceTimersByTimeAsync(8000);
   expect(snapshotReads).toHaveLength(3);
   expect(getGame(code)).toBe(game);
-  expect(serializePlayers(game)[0]).not.toHaveProperty('customTaunts');
+  expect(serializePlayers(game, viewFor('viewer', game.players))[0]).not.toHaveProperty('customTaunts');
 });
 
 it('drops a scheduled recovery read when a new generation replaces the room', async () => {
@@ -223,7 +224,7 @@ it('drops a scheduled recovery read when a new generation replaces the room', as
   reads[1](Response.json([]));
   await jest.advanceTimersByTimeAsync(3000);
   expect(snapshotReads).toHaveLength(1);
-  expect(serializePlayers(replacement)[0]).not.toHaveProperty('customTaunts');
+  expect(serializePlayers(replacement, viewFor('viewer', replacement.players))[0]).not.toHaveProperty('customTaunts');
 });
 
 it('ignores the old read when a voted rematch selects a new avatar', async () => {
@@ -258,7 +259,7 @@ it('keeps the original deal and default taunts if the optional read fails', asyn
   expect(getGame(code)).toBe(game);
   expect(writes).toHaveLength(1);
   expect(messages.map(frame => frame.type)).toEqual(['game_init']);
-  expect(serializePlayers(game)[0]).not.toHaveProperty('customTaunts');
+  expect(serializePlayers(game, viewFor('viewer', game.players))[0]).not.toHaveProperty('customTaunts');
 });
 
 it.each(['denied', 'closed generation'])('keeps the deal playable if capture returns %s', async reason => {
@@ -268,7 +269,7 @@ it.each(['denied', 'closed generation'])('keeps the deal playable if capture ret
   captures[0].reply(reason === 'denied' ? new Response(null, { status: 403 }) : Response.json(null));
   await flush();
   expect(messages.map(frame => frame.type)).toEqual(['game_init']);
-  expect(serializePlayers(game)[0]).not.toHaveProperty('customTaunts');
+  expect(serializePlayers(game, viewFor('viewer', game.players))[0]).not.toHaveProperty('customTaunts');
   await _giveTurnToBot(socket);
   expect(writes[1].p_event.changes).toEqual([[['currentTurnPlayerId'], 'bot-2']]);
 });
@@ -286,8 +287,8 @@ it('discards a capture acknowledgement after a different deal takes over the sam
   await flush();
   expect(messages.map(frame => frame.type)).toEqual(['game_init']);
   expect(writes.map(write => write.p_generation)).toEqual([generation, nextGeneration]);
-  expect(serializePlayers(game)[0]).not.toHaveProperty('customTaunts');
-  expect(serializePlayers(replacement)[0]).not.toHaveProperty('customTaunts');
+  expect(serializePlayers(game, viewFor('viewer', game.players))[0]).not.toHaveProperty('customTaunts');
+  expect(serializePlayers(replacement, viewFor('viewer', replacement.players))[0]).not.toHaveProperty('customTaunts');
   reads[1](Response.json([]));
   await flush();
 });
@@ -300,5 +301,5 @@ it('keeps recordings off a mismatched player or avatar', async () => {
   captures[0].reply(Response.json([{ ...seat, avatarId: 'avatar-16' }, { ...seat, playerId: 'different-player' }]));
   await flush();
   expect(messages.map(frame => frame.type)).toEqual(['game_init']);
-  expect(serializePlayers(game).some(player => player.customTaunts)).toBe(false);
+  expect(serializePlayers(game, viewFor('viewer', game.players)).some(player => player.customTaunts)).toBe(false);
 });

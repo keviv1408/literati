@@ -158,7 +158,7 @@ export interface AskResultPayload {
   botAskNarration?: BotAskNarration;
   success: boolean;
   newTurnPlayerId: string;
-  lastMove: string;
+  lastMove: string | null;
 }
 
 /** Result of a declaration. */
@@ -172,7 +172,7 @@ export interface DeclarationResultPayload {
   winningTeam: 1 | 2;
   newTurnPlayerId: string;
   assignment: Record<CardId, string>; // cardId → playerId
-  lastMove: string;
+  lastMove: string | null;
   /**
    * IDs of all non-eliminated players who still have at least one
    * card remaining after the declaration, ordered by seatIndex.
@@ -236,7 +236,7 @@ export interface DeclarationFailedPayload {
    * cardId → actual playerId (captured before cards were removed from hands).
    */
   actualHolders: Record<CardId, string>;
-  lastMove: string;
+  lastMove: string | null;
 }
 
 export type DeclarationReveal = DeclarationResultPayload | DeclarationFailedPayload;

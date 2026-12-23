@@ -43,6 +43,7 @@ const { setGame, getGame, registerConnection, removeConnection, _clearAll: clear
 const { createGameState, serializePublicState } = require('../game/gameState');
 const { getPartialSelection, _clearAll: clearDrafts } = require('../game/partialSelectionStore');
 const guestSessionStore = require('../sessions/guestSessionStore');
+const { viewFor } = require('../safety/views');
 
 const ROOM = 'DRAFT1';
 
@@ -128,7 +129,7 @@ describe('selection draft with a fake clock', () => {
 
   it('ignores updates and clears stamped for an older turn', () => {
     gs.moveHistory.push({ type: 'ask' });
-    const current = serializePublicState(gs).moveCount;
+    const current = serializePublicState(gs, viewFor('viewer', gs.players)).moveCount;
     expect(current).toBe(1);
 
     handlePartialSelection(ROOM, 'p1', 'ask', 'high_s', '8_s', undefined, current - 1);

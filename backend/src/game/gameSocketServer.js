@@ -117,7 +117,7 @@ const { resolveSocketIdentity } = require('../sessions/socketIdentity');
 const { readForSocket, withReadSignal } = require('../ws/socketRead');
 const { attachSocketRoute } = require('../ws/socketRoute');
 const {
-  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
+  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastToViews, broadcastStateUpdate,
   sendGameInit,
 } = require('./gameBroadcast');
 const url = require('url');
@@ -139,6 +139,7 @@ const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
 const { getPolicy, isAdult, loadPolicies, seatRefusal } = require('../safety/policy');
 const { closeRefused, newSeatRefusal, returningSeatRefusal } = require('../safety/requireSeat');
 const { RULES_VERSION } = require('../safety/rules');
+const { viewFor } = require('../safety/views');
 const {
   setGame,
   deleteGame,
@@ -150,6 +151,8 @@ const {
   getConnection,
 } = require('./gameStore');
 const {
+  EVERYONE_LEFT,
+  LAST_PLAYER_LEFT,
   BOT_TURN_DELAY_MS,
   MIN_BOT_DELAY_MS,
   MAX_BOT_DELAY_MS,
@@ -157,6 +160,7 @@ const {
   persistGameState,
   restoreGameState,
   finishedSeats,
+  describeLastMove,
   readGameSnapshot,
   GAME_SNAPSHOT_FIELDS,
   findPlayerSeat,
@@ -799,7 +803,7 @@ const _abandonGameIfAllBots = _serializeAction(async (roomCode) => {
 
   await _commitDraft(gs, {
     status: 'abandoned',
-    lastMove: 'All human players disconnected, so the game was abandoned.',
+    lastMove: EVERYONE_LEFT,
   });
   _finishAbandonedGame(gs);
 });
@@ -829,7 +833,7 @@ const _abandonSeat = _serializeAction(async (roomCode, playerId, ws) => {
   const changes = { players };
   if (!remaining.length) {
     changes.status = 'abandoned';
-    changes.lastMove = 'The last player left the game.';
+    changes.lastMove = LAST_PLAYER_LEFT;
   } else if (gs.hostPlayerId === playerId) {
     changes.hostPlayerId = remaining[crypto.randomInt(remaining.length)].playerId;
   }
@@ -1169,7 +1173,7 @@ const _reclaimSeat = _serializeAction(async (roomCode, gs, playerId, event, iden
   delete player.botReplacedAt;
   removeFromReclaimQueue(roomCode, playerId);
   if (event === 'seat_reclaimed' && !getConnection(roomCode, playerId)) _startSeatHold(roomCode, playerId);
-  broadcastToGame(roomCode, { type: event, playerId, displayName: player.displayName },
+  broadcastToViews(gs, ({ nameOf }) => ({ type: event, playerId, displayName: nameOf(player) }),
     event === 'player_reconnected' ? playerId : undefined);
   broadcastStateUpdate(gs, undefined, event === 'seat_reclaimed' ? 'game_players' : undefined);
   if (gs.currentTurnPlayerId === playerId && !_turnTimers.has(roomCode) &&
@@ -1946,7 +1950,7 @@ async function _handleAskCard(
   }
 
   const draft = _moveDraft(gs);
-  const { success, newTurnPlayerId, lastMove } = applyAsk(draft, askerId, targetId, cardId);
+  const { success, newTurnPlayerId } = applyAsk(draft, askerId, targetId, cardId);
   updateKnowledgeAfterAsk(draft, askerId, targetId, cardId, success);
   updateTeamIntentAfterAsk(draft, askerId, cardId, success);
   await _commitDraft(gs, draft);
@@ -1956,7 +1960,7 @@ async function _handleAskCard(
   const animation = _holdTurnForAsk(gs, askerId, targetId, cardId, publicBatchCardIds, success, botBatch);
   const voiceEventId = crypto.randomUUID();
   const serverTime = Date.now();
-  broadcastToGame(roomCode, {
+  broadcastToViews(gs, view => ({
     type:            'ask_result',
     voiceEventId, serverTime,
     animation,
@@ -1967,8 +1971,8 @@ async function _handleAskCard(
     ...(isBot && botAskNarration ? { botAskNarration } : {}),
     success,
     newTurnPlayerId,
-    lastMove,
-  });
+    lastMove: describeLastMove(gs, view),
+  }));
 
   // Broadcast updated state + personalized hands
   broadcastStateUpdate(gs, changedHands);
@@ -2020,12 +2024,12 @@ function _processNewlyEliminatedPlayers(gs, newlyEliminated) {
     // Broadcast elimination to all connected clients (included in game_players
     // too via isEliminated flag, but this explicit event helps clients animate
     // and display a toast immediately).
-    broadcastToGame(roomCode, {
+    broadcastToViews(gs, ({ nameOf }) => ({
       type:        'player_eliminated',
       playerId:    eliminatedId,
-      displayName: eliminatedPlayer.displayName,
+      displayName: nameOf(eliminatedPlayer),
       teamId:      eliminatedPlayer.teamId,
-    });
+    }));
 
     // Find eligible teammates: same team, not eliminated, still have cards.
     const eligibleTeammates = getTeamPlayers(gs, eliminatedPlayer.teamId).filter(
@@ -2040,12 +2044,13 @@ function _processNewlyEliminatedPlayers(gs, newlyEliminated) {
       if (eligibleTeammates.length > 0) {
         const ws = getConnection(roomCode, eliminatedId);
         if (ws) {
+          const { nameOf } = viewFor(eliminatedId, gs.players);
           sendJson(ws, {
             type:              'choose_turn_recipient_prompt',
             eliminatedPlayerId: eliminatedId,
             eligibleTeammates:  eligibleTeammates.map((p) => ({
               playerId:    p.playerId,
-              displayName: p.displayName,
+              displayName: nameOf(p),
             })),
           });
         }
@@ -2253,7 +2258,7 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
   const draft = _moveDraft(gs);
 
   // Apply forced failure (mutates gs)
-  const { winningTeam, newTurnPlayerId, lastMove, newlyEliminated } = applyForcedFailedDeclaration(
+  const { winningTeam, newTurnPlayerId, newlyEliminated } = applyForcedFailedDeclaration(
     draft, declarerId, halfSuitId
   );
 
@@ -2271,7 +2276,7 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
   const eligibleNextTurnPlayerIds = getEligibleNextTurnPlayers(gs);
 
   // Broadcast declaration result
-  broadcastToGame(roomCode, {
+  broadcastToViews(gs, view => ({
     type:                     'declaration_result',
     declarerId,
     halfSuitId,
@@ -2280,11 +2285,11 @@ async function _handleForcedFailedDeclaration(roomCode, declarerId, halfSuitId) 
     winningTeam,
     newTurnPlayerId,
     assignment:               null,
-    lastMove,
+    lastMove:                 describeLastMove(gs, view),
     // IDs of all non-eliminated players with cards remaining,
     // ordered by seatIndex.
     eligibleNextTurnPlayerIds,
-  });
+  }));
 
   // Broadcast updated state + personalized hands
   broadcastStateUpdate(gs, changedHands);
@@ -2355,7 +2360,7 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
   const draft = _moveDraft(gs);
 
   // Apply declaration (mutates gs)
-  const { correct, winningTeam, lastMove, actualHolders, wrongAssignmentDiffs, newlyEliminated } =
+  const { correct, winningTeam, actualHolders, wrongAssignmentDiffs, newlyEliminated } =
     applyDeclaration(draft, declarerId, halfSuitId, assignment);
 
   // Update bot knowledge
@@ -2382,7 +2387,7 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
     !getTeamPlayers(gs, winningTeam).some((p) => !p.isBot && getCardCount(gs, p.playerId) > 0)));
 
   // Broadcast declaration result (always sent — correct or incorrect)
-  broadcastToGame(roomCode, {
+  broadcastToViews(gs, view => ({
     type:                     'declaration_result',
     declarerId,
     halfSuitId,
@@ -2390,17 +2395,17 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
     winningTeam,
     newTurnPlayerId: gs.currentTurnPlayerId,
     assignment,
-    lastMove,
+    lastMove: describeLastMove(gs, view),
     // IDs of all non-eliminated players with cards remaining,
     // ordered by seatIndex. Includes declarant if they still hold cards.
     // Clients offer a turn choice whenever a correct result carries this list.
     ...(opensNoChoice ? {} : { eligibleNextTurnPlayerIds }),
-  });
+  }));
 
   // On a failed declaration, also broadcast the detailed diff so clients can
   // highlight exactly which assignments were wrong and who actually held each card.
   if (!correct) {
-    broadcastToGame(roomCode, {
+    broadcastToViews(gs, view => ({
       type:                 'declarationFailed',
       declarerId,
       halfSuitId,
@@ -2408,8 +2413,8 @@ async function _handleDeclare(roomCode, declarerId, halfSuitId, assignment, ws, 
       assignment,
       wrongAssignmentDiffs, // [{ card, claimedPlayerId, actualPlayerId }, ...]
       actualHolders,        // { [cardId]: actualPlayerId } for all 6 half-suit cards
-      lastMove,
-    });
+      lastMove:             describeLastMove(gs, view),
+    }));
   }
   if (hardBotDeclaration && correct && gs.status === 'active') {
     broadcastToGame(roomCode, {
@@ -2515,6 +2520,15 @@ const _rematchHostTimers = new WeakMap();
 /** A host who reloads the results keeps the start button. */
 const REMATCH_HOST_GRACE_MS = 10_000;
 
+function _voteFrame(summary, { nameOf }) {
+  const playerVotes = summary.playerVotes.map(vote => ({ ...vote, displayName: nameOf(vote) }));
+  return { type: 'rematch_vote_update', ...summary, playerVotes };
+}
+
+function _broadcastVotes(roomCode, summary) {
+  broadcastToViews({ roomCode, players: summary.playerVotes }, view => _voteFrame(summary, view));
+}
+
 /** Gives the start of an approved rematch to a player at the table when the host stays away. */
 function _watchRematchHost(gs) {
   const { roomCode } = gs;
@@ -2533,7 +2547,7 @@ function _watchRematchHost(gs) {
     const next = present.find(player => votes[player.playerId]) ?? present[0];
     if (!next) return;
     gs.hostPlayerId = next.playerId;
-    broadcastToGame(roomCode, { type: 'rematch_vote_update', ...setRematchHost(roomCode, next.playerId) });
+    _broadcastVotes(roomCode, setRematchHost(roomCode, next.playerId));
   }, REMATCH_HOST_GRACE_MS).unref());
 }
 
@@ -2557,7 +2571,7 @@ function _openRematchVote(gs) {
     botDifficulty: gs.botDifficulty,
     roomId: gs.roomId, variant: gs.variant, playerCount: gs.playerCount, ...window,
   });
-  broadcastToGame(gs.roomCode, { type: 'rematch_vote_update', ...summary });
+  _broadcastVotes(gs.roomCode, summary);
 }
 
 /**
@@ -2828,10 +2842,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
   }
 
   // Broadcast updated tally to everyone in the game
-  broadcastToGame(roomCode, {
-    type: 'rematch_vote_update',
-    ...summary,
-  });
+  _broadcastVotes(roomCode, summary);
 
   if (summary.majorityReached && gs) {
     _watchRematchHost(gs);
@@ -3494,7 +3505,7 @@ function attachGameSocketServer(httpServer) {
     if (gs.status === 'completed' && !_isBotSeat(playerInGame)) {
       if (playerInGame.isGuest) _deliverRewards(gs,new Map([[playerId,ws]]));
       const summary = getVoteSummary(roomCode);
-      if (summary && !_closingVote.has(gs)) sendJson(ws, { type: 'rematch_vote_update', ...summary });
+      if (summary && !_closingVote.has(gs)) sendJson(ws, _voteFrame(summary, viewFor(playerId, summary.playerVotes)));
       else if (!summary && gs.rematchWindow && !_startingRooms.has(roomCode)) {
         if (!gs.rematchWindow.approvedVotes && gs.rematchWindow.expiresAt <= Date.now()) {
           sendJson(ws, { type: 'rematch_declined', reason: 'timeout' });

@@ -9,8 +9,11 @@ const {
   serializePlayers,
   serializePublicState,
 } = require('./gameState');
+const { viewFor } = require('../safety/views');
 
+// What each compact client has now. Its next delta must build on exactly this.
 const _compactViews = new WeakMap();
+// game → view key → what the clients with that key were sent last, so that they can share a delta.
 const _lastView = new WeakMap();
 const _legacyTimerEvents = new Set([
   'timer_start', 'timer_tick', 'timer_threshold', 'bot_declaration_timer_tick', 'reconnect_tick',
@@ -42,20 +45,35 @@ function broadcastToGame(roomCode, data, excludePlayerId, legacyOnly = _legacyTi
   }
 }
 
-function _initView(gs, ws, payload) {
-  if (_compactViews.has(ws)) {
-    const view = { state: payload.gameState, players: payload.players };
-    const previous = _lastView.get(gs);
-    // Clients initialized between broadcasts may have seen different versions of the room.
-    const shared = previous && isDeepStrictEqual(previous, view) ? previous : view;
-    _compactViews.set(ws, shared);
-    _lastView.set(gs, shared);
+/** Sends every player their own version of a frame. `buildFrame(view)` runs once for all who share a view. */
+function broadcastToViews(gs, buildFrame, excludePlayerId) {
+  const frames = new Map();
+  for (const [pid, ws] of getRoomConnections(gs.roomCode)) {
+    if (pid === excludePlayerId || ws.readyState !== WebSocket.OPEN) continue;
+    const view = viewFor(pid, gs.players);
+    if (!frames.has(view.key)) frames.set(view.key, JSON.stringify(buildFrame(view)));
+    sendFrame(ws, frames.get(view.key));
   }
-  sendJson(ws, payload);
+}
+
+function _lastViewsOf(gs) {
+  if (!_lastView.has(gs)) _lastView.set(gs, new Map());
+  return _lastView.get(gs);
 }
 
 function sendGameInit(gs, playerId, ws) {
-  _initView(gs, ws, serializeForPlayer(gs, playerId));
+  const payload = serializeForPlayer(gs, playerId);
+  if (_compactViews.has(ws)) {
+    const { key } = viewFor(playerId, gs.players);
+    const lastViews = _lastViewsOf(gs);
+    const sent = { state: payload.gameState, players: payload.players };
+    const previous = lastViews.get(key);
+    // Clients initialized between broadcasts may have seen different versions of the room.
+    const shared = previous && isDeepStrictEqual(previous, sent) ? previous : sent;
+    _compactViews.set(ws, shared);
+    lastViews.set(key, shared);
+  }
+  sendJson(ws, payload);
 }
 
 function _changedFields(previous, next) {
@@ -85,43 +103,43 @@ function _publicDelta(previous, next) {
   });
 }
 
-function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
-  const connections = getRoomConnections(gs.roomCode);
-  if (!connections.size) return;
-  const next = {
-    state: serializePublicState(gs),
-    players: serializePlayers(gs),
-  };
-  const publicDeltas = new Map();
-  let legacyState, legacyPlayers;
+function _legacyFrames(next, singleLegacyFrame) {
+  return [
+    singleLegacyFrame !== 'game_players' && JSON.stringify({ type: 'game_state', state: next.state }),
+    singleLegacyFrame !== 'game_state' && JSON.stringify({ type: 'game_players', players: next.players }),
+  ].filter(Boolean);
+}
 
-  for (const [pid, ws] of connections) {
+function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
+  const updates = new Map();
+
+  for (const [pid, ws] of getRoomConnections(gs.roomCode)) {
     if (ws.readyState !== WebSocket.OPEN) continue;
     if (!gs.players.some(player => player.playerId === pid)) continue;
+    const view = viewFor(pid, gs.players);
+    if (!updates.has(view.key)) {
+      const next = { state: serializePublicState(gs, view), players: serializePlayers(gs, view) };
+      updates.set(view.key, { next, deltas: new Map(), legacyFrames: null });
+    }
+    const update = updates.get(view.key);
     const previous = _compactViews.get(ws);
     if (previous) {
-      if (!publicDeltas.has(previous)) publicDeltas.set(previous, _publicDelta(previous, next));
-      const frame = publicDeltas.get(previous);
+      if (!update.deltas.has(previous)) update.deltas.set(previous, _publicDelta(previous, update.next));
+      const frame = update.deltas.get(previous);
       if (frame) sendFrame(ws, frame);
-      _compactViews.set(ws, next);
+      _compactViews.set(ws, update.next);
     } else {
-      if (singleLegacyFrame !== 'game_players') {
-        legacyState ??= JSON.stringify({ type: 'game_state', state: next.state });
-        sendFrame(ws, legacyState);
-      }
-      if (singleLegacyFrame !== 'game_state') {
-        legacyPlayers ??= JSON.stringify({ type: 'game_players', players: next.players });
-        sendFrame(ws, legacyPlayers);
-      }
+      update.legacyFrames ??= _legacyFrames(update.next, singleLegacyFrame);
+      for (const frame of update.legacyFrames) sendFrame(ws, frame);
     }
     if (changedHands.has(pid)) {
       sendJson(ws, { type: 'hand_update', hand: Array.from(getHand(gs, pid)) });
     }
   }
-  _lastView.set(gs, next);
+  if (updates.size) _lastView.set(gs, new Map(Array.from(updates, ([key, { next }]) => [key, next])));
 }
 
 module.exports = {
-  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastStateUpdate,
+  enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastToViews, broadcastStateUpdate,
   sendGameInit,
 };
