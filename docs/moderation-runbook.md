@@ -159,7 +159,7 @@ Then delete it:
    - **The player asked:** do not suspend them, because that leaves new records about someone who wants their data gone. Ask them to press **Abandon game** if they are in one, and to close the app on every device. Go on when they confirm.
    - **Someone else asked, or the player is clearly under 13:** suspend them for 1 day, or until lifted as the list above says. Untick the open reports in that question, because step 2 deals with them. Wait until no "Not confirmed yet" box is left.
 
-   Do not delete an account that still has a seat in a running game. If the host leaves that game, it can pick the deleted player as the next host. That cannot be saved, so everyone at the table is disconnected and goes back to the last saved state. The end of the game and the stats of the others are not affected. If a late event still writes a room or voice record with the player's ID, the daily cleanup deletes it after 30 days.
+   Do not delete an account that still has a seat in a running game, because that game can then fail to save. If a late event still writes a room or voice record with the player's ID, the daily cleanup deletes it after 30 days.
 2. Close their open reports. The 90 days only start when a report closes. If a report about them is about danger to someone, finish that first.
 3. In Supabase, open **Storage → custom-taunts** and delete the folder with the player ID as its name. Nothing deletes these recordings for you. Do this before step 4.
 4. Open **Authentication → Users**, find the ID and delete the user.
