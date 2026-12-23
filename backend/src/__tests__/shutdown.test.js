@@ -137,5 +137,6 @@ test('SIGTERM drops every player at once, finishes requests and saves, and write
   const answered = Date.now();
   expect(await exited).toEqual([0, null]);
   expect(Date.now() - answered).toBeLessThan(2_000);
-  expect(saves.map(save => [save.p_room_id, save.p_status])).toEqual([['BOTS01', 'in_progress'], ['SAVING', 'in_progress']]);
+  // The two games connect at the same moment, so either save can come first.
+  expect(saves.map(save => [save.p_room_id, save.p_status]).sort()).toEqual([['BOTS01', 'in_progress'], ['SAVING', 'in_progress']]);
 }, 10_000);
