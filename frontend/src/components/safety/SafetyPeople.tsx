@@ -16,27 +16,27 @@ export default function SafetyPeople() {
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
-    loadPeople().then(lists => setPeople(lists ?? _NONE), () => setFailed(true));
+    loadPeople().then(lists => { setPeople(lists ?? _NONE); setFailed(false); }, () => setFailed(true));
   }, [loadPeople]);
   useEffect(load, [load]);
 
-  if (failed) {
-    return (
-      <div className="space-y-3">
-        <p role="alert">{t('safety.page.failed')}</p>
-        <button type="button" onClick={() => { setFailed(false); load(); }}
-          className="min-h-11 rounded-lg border border-sage px-4 font-semibold hover:bg-felt-hover">{t('safety.page.retry')}</button>
-      </div>
-    );
-  }
-  if (!people) return <p role="status">{t('shared.loading')}</p>;
+  const failure = failed && (
+    <div className="mb-6 space-y-3">
+      <p role="alert">{t('safety.page.failed')}</p>
+      <button type="button" onClick={() => { setFailed(false); load(); }}
+        className="min-h-11 rounded-lg border border-sage px-4 font-semibold hover:bg-felt-hover">{t('safety.page.retry')}</button>
+    </div>
+  );
+  if (!people) return failure || <p role="status">{t('shared.loading')}</p>;
 
   const known = new Map<string, Person>();
   for (const person of [...people.blocked, ...people.recent]) {
-    if (!known.has(person.playerId)) known.set(person.playerId, person);
+    // The name from the blocked list, with the room only the recent list has.
+    known.set(person.playerId, { ...person, ...known.get(person.playerId) });
   }
   return (
     <>
+      {failure}
       <PeopleSection title={t('safety.page.recent')} help={t('safety.page.recentHelp')} empty={t('safety.page.noRecent')}
         people={people.recent.filter(person => !blocked.has(person.playerId))} />
       <PeopleSection title={t('safety.page.blocked')} empty={t('safety.page.noBlocked')}

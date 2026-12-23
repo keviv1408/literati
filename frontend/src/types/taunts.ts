@@ -10,6 +10,8 @@ export type TauntSlot = TauntAllowance & {
   text: string;
   avatarId: string | null;
   audioUrl: string | null;
+  /** The line was removed or its text is refused now, so nobody hears it. */
+  hidden?: boolean;
 };
 
 export type TauntLibrary = TauntAllowance & { slots: TauntSlot[] };

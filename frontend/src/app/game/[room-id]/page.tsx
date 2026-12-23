@@ -136,7 +136,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   const { guestSession } = useGuest();
   const { refresh: refreshRewards } = useRewards();
   const { status: reconnectStatus, sessionId, bearerToken: reconnectBearerToken, isGuest, refusal, retry: retrySession } = useReconnect();
-  const { needs } = useSafety();
+  const { needs, ageGroup, loading: safetyLoading, refresh: refreshSafety } = useSafety();
   const [playersOpen, setPlayersOpen] = useState(false);
   const sessionRetriesRef = useRef(0);
 
@@ -325,6 +325,10 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     // Someone who came back during the game and never votes keeps the seat in a rematch too.
     if (isRematchWanted) void _checkGuest();
   }, [isRematchWanted, _checkGuest]);
+  useEffect(() => {
+    // Without this, one failed check on opening the page would hide voice from an adult for the whole game.
+    if (wsStatus === 'connected' && !safetyLoading && ageGroup === null) void refreshSafety();
+  }, [wsStatus, safetyLoading, ageGroup, refreshSafety]);
   /** Sends also when the check fails, because the server decides about the rematch and says so. */
   function _afterGuestCheck(send: () => void) {
     const check = _checkGuest();
@@ -1086,7 +1090,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
   const effectiveVariant = resolvedVariant;
   const effectivePlayerCount = playerCount ?? room.player_count;
   const hasVoiceSeat = Boolean(
-    gameState?.voiceEnabled === true && gameState.status === 'active' && room.code === roomCode &&
+    ageGroup === 'adult' && gameState?.voiceEnabled === true && gameState.status === 'active' && room.code === roomCode &&
     myPlayer && !myPlayer.isBot && hasEnoughVoicePlayers(players),
   );
   const guestVoiceSeat = hasVoiceSeat && (isGuest || Boolean(myPlayer?.isGuest));

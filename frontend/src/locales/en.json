@@ -1422,9 +1422,7 @@
       "unavailable": "Couldn't get a name. Try again."
     },
     "suspended": {
-      "title": "You can't join rooms right now",
-      "until": "You can join again on {{date}}.",
-      "contact": "If you have a question, write to <mail>{{email}}</mail>."
+      "title": "You can't join rooms right now"
     },
     "close": "Close",
     "block": {
@@ -1449,7 +1447,38 @@
       "player": "Report {{name}}",
       "name": "Report this name",
       "line": "Report this line",
-      "lineFrom": "Report this line from {{name}}"
+      "lineFrom": "Report this line from {{name}}",
+      "what": "What is it about?",
+      "kinds": {
+        "name": "Their name",
+        "line": "A custom line",
+        "voice": "Voice",
+        "other": "Something else"
+      },
+      "which": "Which line?",
+      "why": "Why?",
+      "reasons": {
+        "harassment": "Harassment",
+        "hate": "Hate",
+        "threats": "Threats",
+        "sexual": "Sexual content",
+        "personal_info": "Personal information",
+        "other": "Other"
+      },
+      "note": "Note (optional, up to 500 characters)",
+      "send": "Send report",
+      "sending": "Sending…",
+      "linesFailed": "Couldn't load their custom lines.",
+      "errors": {
+        "notShared": "You can only report people you shared a room with in the last 30 days.",
+        "gone": "We couldn't find this player.",
+        "lineUnknown": "We couldn't find that line. Pick another one or something else.",
+        "limit": "You've sent too many reports for now. Try again later.",
+        "failed": "Couldn't send your report. Try again."
+      },
+      "sent": "Report sent",
+      "thanks": "Thanks. We look at reports within 72 hours. We won't tell {{name}}.",
+      "done": "Done"
     },
     "players": {
       "title": "Players",
@@ -1467,6 +1496,20 @@
       "failed": "Couldn't load this list.",
       "retry": "Try again",
       "rules": "Community rules"
+    },
+    "notice": {
+      "voice": "Voice chat is off for you",
+      "lines": "Custom lines are off for you",
+      "until": "This lasts until {{date}}.",
+      "noEnd": "This lasts until we lift it.",
+      "appeal": "If you think this is a mistake, write to <mail>{{email}}</mail>. We answer within 7 days."
+    },
+    "lines": {
+      "refused": "You can't use that text. Try something else.",
+      "limited": "Too many tries. Try again in an hour.",
+      "hidden": "This line was removed.",
+      "replace": "You can write a new one.",
+      "remove": "Remove this line"
     }
   }
 }

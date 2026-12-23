@@ -17,7 +17,7 @@ jest.mock('@/contexts/AccountContext', () => ({
 
 const calls: { path: string; body: unknown }[] = [];
 let failing: string | null;
-type People = { recent: { playerId: string; name: string }[]; blocked: { playerId: string; name: string }[] };
+type People = { recent: { playerId: string; name: string; roomCode?: string }[]; blocked: { playerId: string; name: string }[] };
 let people: People;
 const PEOPLE = {
   recent: [
@@ -149,4 +149,29 @@ it.each<Language>(['en', 'ja', 'fr', 'es', 'pt-BR'])('names every control in %s'
   const controls = [...screen.getAllByRole('button'), ...screen.getAllByRole('link')];
   expect(controls.length).toBeGreaterThan(7);
   for (const control of controls) expect(control).toHaveAccessibleName(/^(?!.*safety\.).+$/);
+});
+
+it('keeps the lists it has when loading them again fails, and says so until it works', async () => {
+  await _render();
+  failing = '/api/safety/people';
+  await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: 'Unblock Sam' })[0]); });
+  expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load this list.");
+  expect(_rows('Recent people')).toEqual(['Kim', 'Gus']);
+  expect(_rows('Blocked people')).toEqual(['Sam']);
+  failing = null;
+  people = { ...PEOPLE, blocked: PEOPLE.blocked.slice(1) };
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Unblock Sam' })); });
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('offers a report only for someone from a room of the last 30 days, with that room', async () => {
+  people = { recent: PEOPLE.recent, blocked: [{ playerId: 'kim', name: 'Kim' }, { playerId: 'sam', name: 'Sam' }] };
+  await _render();
+  const blocked = within(_section('Blocked people'));
+  expect(blocked.queryByRole('button', { name: 'Report Sam' })).toBeNull();
+  fireEvent.click(blocked.getByRole('button', { name: 'Report Kim' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Their name' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Hate' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Send report' })); });
+  expect(calls.at(-1)).toEqual({ path: '/api/safety/reports', body: { playerId: 'kim', roomCode: 'ABC123', kind: 'name', reason: 'hate' } });
 });

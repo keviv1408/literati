@@ -282,10 +282,15 @@ describe('ProfilePage — /profile/[username]', () => {
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block Alice' })); });
       expect(block).toHaveBeenCalledWith({ username: 'alice', name: 'Alice' });
       expect(screen.queryByText('Blocked')).toBeNull();
-      block.mockResolvedValueOnce(true);
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block Alice' })); });
+    });
+
+    it('shows a block, also one made from the report form', async () => {
+      saveGuestSession('Ada');
+      safety.mockReturnValue({ ...Safety.NO_SAFETY_STEPS, block, openReport, blocked: new Set(['alice']) });
+      await renderProfile('alice');
       expect(screen.getByText('Blocked')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Block Alice' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Report this name' })).toBeTruthy();
     });
 
     it('sends the name from the address when the page shows another one', async () => {

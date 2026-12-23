@@ -968,6 +968,46 @@ describe('GamePage — in_progress game view', () => {
     }
   });
 
+  describe('at a voice table, a player who is not known to be an adult', () => {
+    let safety: jest.SpyInstance;
+    const refresh = jest.fn().mockResolvedValue(undefined);
+    const _as = (state: Partial<Safety.SafetyValue>) => { safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, refresh, ...state }); };
+    const _openTable = async (isGuest: boolean) => {
+      mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'token', isGuest, displayName: 'Me', errorMessage: null, retry: jest.fn() };
+      const init = makeGameInit('me', [
+        { ...makePlayer('me', 'Me', 1, 0), isGuest },
+        { ...makePlayer('other', 'Ada', 2, 1), isGuest: false },
+        { ...makePlayer('another', 'Lin', 1, 2), isGuest: false },
+      ]);
+      render(<GamePage params={makeParams('ABC123')} />);
+      await screen.findByTestId('game-view');
+      act(() => { openWs(); sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }); });
+    };
+    beforeEach(() => refresh.mockClear());
+    afterEach(() => safety.mockRestore());
+
+    it.each([['guest', true], ['member', false]] as const)('sees nothing about voice as a teenage %s', async (_kind, isGuest) => {
+      _as({ ageGroup: '13_to_17' });
+      await _openTable(isGuest);
+      expect(screen.queryByRole('button', { name: /voice/i })).toBeNull();
+      expect(within(screen.getByRole('banner')).queryByText(/voice/i)).toBeNull();
+      expect(screen.queryByTestId('voice-audio-layer')).toBeNull();
+      fireEvent.click(screen.getByTestId('game-menu-toggle'));
+      fireEvent.click(screen.getByRole('button', { name: 'Players' }));
+      const list = within(screen.getByRole('dialog', { name: 'Players' }));
+      expect(list.getByRole('button', { name: 'Report Ada' })).toBeVisible();
+      expect(list.queryByRole('button', { name: /^Mute/ })).toBeNull();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('is checked again when the first check failed', async () => {
+      _as({ ageGroup: null });
+      await _openTable(false);
+      expect(screen.queryByRole('button', { name: /voice/i })).toBeNull();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it.each([1, 2] as const)('shows team %i first for a player on that team', async (teamId) => {
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BlockDialog, UnblockFailedDialog } from '@/components/safety/BlockDialog';
+import ReportDialog from '@/components/safety/ReportDialog';
 import SafetyDialog, { type SafetyStep } from '@/components/safety/SafetyDialog';
 import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
@@ -14,7 +15,7 @@ import {
 } from '@/lib/safetyAnswer';
 import {
   blockPlayer, getSafetyPeople, getSafetyState, mergeGuestSafety, saveAccountAnswer, unblockPlayer,
-  type SafetyNeed, type SafetyPeopleLists, type SafetyState, type SafetyTarget,
+  type Restriction, type RestrictionKind, type SafetyNeed, type SafetyPeopleLists, type SafetyState, type SafetyTarget,
 } from '@/lib/safetyApi';
 import type { GuestSession } from '@/types/user';
 
@@ -67,6 +68,10 @@ export interface SafetyValue {
   /** The server asked for an answer. Resolves to true when it is worth trying again. */
   answerAgain: () => Promise<boolean>;
   showSuspension: (token: string | null) => Promise<void>;
+  /** What keeps this player from voice or from custom lines right now. A suspension keeps them from both. */
+  restrictionOn: (use: 'voice' | 'lines') => Restriction | null;
+  /** Reads the account's state again and tells the player that voice is off. False when it is not. */
+  explainVoiceOff: () => Promise<boolean>;
   /** Runs a room request and handles every safety refusal. Null means it did not go through and the player knows why. */
   guard: <T>(send: () => Promise<T>) => Promise<T | null>;
   blocked: ReadonlySet<string>;
@@ -98,6 +103,8 @@ export const NO_SAFETY_STEPS: SafetyValue = {
   refresh: async () => {},
   answerAgain: async () => false,
   showSuspension: async () => {},
+  restrictionOn: () => null,
+  explainVoiceOff: async () => false,
   guard: send => send(),
   blocked: _NOBODY,
   muted: _NOBODY,
@@ -134,10 +141,13 @@ function _accountNeeds(state: SafetyState | null): SafetyNeed {
   return state?.needs === 'rules' && isRefusedOnDevice() ? 'refused' : state?.needs ?? null;
 }
 
-/** The end of a running suspension, null for one without an end, undefined for none. */
-function _suspendedUntil(state: SafetyState | null): number | null | undefined {
-  return state?.restrictions.find(({ kind, expiresAt }) =>
-    kind === 'suspended' && (expiresAt === null || expiresAt > Date.now()))?.expiresAt;
+/** The first of these kinds that is running. */
+function _restriction(state: SafetyState | null, ...kinds: RestrictionKind[]): Restriction | null {
+  for (const kind of kinds) {
+    const running = state?.restrictions.find(entry => entry.kind === kind && (entry.expiresAt === null || entry.expiresAt > Date.now()));
+    if (running) return { kind, until: running.expiresAt };
+  }
+  return null;
 }
 
 const _status = (error: unknown) => (error as { status?: number } | null)?.status;
@@ -183,10 +193,11 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   const [prompts, setPrompts] = useState<BlockPrompt[]>([]);
   const answered = useRef(new WeakSet<BlockPrompt>());
   const lastRequest = useRef<Promise<unknown>>(Promise.resolve());
-  const [, setReportTarget] = useState<SafetyTarget | null>(null);
+  const [reportTarget, setReportTarget] = useState<SafetyTarget | null>(null);
   if (blocks.viewer !== viewer) {
     setBlocks({ viewer, saved: _NOBODY, sending: new Map() });
     setLines(new Map());
+    setReportTarget(null);
   }
 
   useLayoutEffect(() => { shownStep.current = step; }, [step]);
@@ -267,7 +278,8 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   const _check = useCallback(async (): Promise<boolean> => {
     const account = signedIn.current;
     let state = latest.current?.id === account?.id ? latest.current?.state ?? null : null;
-    if (account && !state) {
+    // A suspension may be over by now, and only the server knows.
+    if (account && (!state || _restriction(state, 'suspended'))) {
       let first = opening.current;
       try {
         const answered = await _repeat(() => {
@@ -286,10 +298,9 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
       setStep({ kind: needs });
       return needs === 'rules' && new Promise(resolve => { waiting.current.push(resolve); });
     }
-    const until = _suspendedUntil(state);
-    if (until === undefined) return true;
-    setStep({ kind: 'suspended', until });
-    return false;
+    const suspension = _restriction(state, 'suspended');
+    if (suspension) setStep(suspension);
+    return !suspension;
   }, [_load, _repeat]);
 
   const requireReady = useCallback((): Promise<boolean> => {
@@ -328,11 +339,20 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   }, [requireReady]);
 
   const showSuspension = useCallback(async (bearer: string | null) => {
-    setStep({ kind: 'suspended', until: null });
+    setStep({ kind: 'suspended', until: undefined });
     const state = bearer ? await getSafetyState(bearer).catch(() => null) : null;
-    const until = _suspendedUntil(state) ?? null;
-    setStep(current => current?.kind === 'suspended' ? { ...current, until } : current);
-  }, []);
+    if (!state || shownStep.current?.kind !== 'suspended') return;
+    const suspension = _restriction(state, 'suspended');
+    setStep(suspension);
+    if (!suspension) _settle(false);
+  }, [_settle]);
+
+  const explainVoiceOff = useCallback(async () => {
+    await refresh();
+    const off = _restriction(latest.current?.state ?? null, 'suspended', 'voice');
+    if (off) setStep(off);
+    return !!off;
+  }, [refresh]);
 
   const guard = useCallback(async <T,>(send: () => Promise<T>): Promise<T | null> => {
     for (let asked = false; ; asked = true) {
@@ -344,7 +364,7 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
         // The name step is already open.
         if (isNameRefusal(error)) return null;
         if (code === 'under_13') setStep({ kind: 'refused' });
-        else if (code === 'suspended') setStep({ kind: 'suspended', until: (error as { body: { until?: number | null } }).body.until ?? null });
+        else if (code === 'suspended') setStep({ kind: 'suspended', until: (error as { body: { until?: number | null } }).body.until });
         else if (code !== 'rules_required' || asked) throw error;
         else if (await answerAgain()) continue;
         return null;
@@ -427,7 +447,8 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
 
   async function _confirmBlock(prompt: Extract<BlockPrompt, { kind: 'block' }>) {
     if (!_closePrompt(prompt)) return;
-    const saved = await _change(prompt.target.playerId, true, bearer => blockPlayer(bearer, prompt.target));
+    // The profile page only knows the username, so the mark goes there.
+    const saved = await _change(prompt.target.playerId ?? prompt.target.username, true, bearer => blockPlayer(bearer, prompt.target));
     if (saved) prompt.done(true);
     else setPrompts(current => [...current, { ...prompt, failed: true }]);
   }
@@ -480,21 +501,30 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     needs = _guestNeeds(guestSession);
     ageGroup = loadSafetyAnswer()?.ageGroup ?? null;
   }
-  const ready = (!needs || needs === 'name') && (!userId || (!!mine?.state && _suspendedUntil(mine.state) === undefined));
+  const ready = (!needs || needs === 'name') && (!userId || (!!mine?.state && !_restriction(mine.state, 'suspended')));
+  const state = mine?.state ?? null;
+  const restrictionOn = useCallback((use: 'voice' | 'lines') => _restriction(state, 'suspended', use), [state]);
   const value = useMemo(
     () => ({
       needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard,
-      blocked, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople,
+      restrictionOn, explainVoiceOff, blocked, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople,
     }),
     [needs, ageGroup, answeredAt, loading, ready, requireReady, answer, refresh, answerAgain, showSuspension, guard,
-      blocked, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople],
+      restrictionOn, explainVoiceOff, blocked, muted, syncBlocked, block, unblock, toggleMute, heardLine, lastLineOf, openReport, loadPeople],
   );
   const prompt = prompts[0];
+  const heard = reportTarget?.playerId ? lines.get(reportTarget.playerId) : null;
 
   return (
     <SafetyContext.Provider value={value}>
       {children}
       {step && <SafetyDialog key={step.kind} step={step} onAnswer={_answerInDialog} onClose={_close} />}
+      {reportTarget && <ReportDialog key={`${reportTarget.playerId ?? reportTarget.username}-${reportTarget.roomCode}-${reportTarget.lineId}`}
+        target={reportTarget} isAdult={ageGroup === 'adult'} send={_sendAsViewer}
+        heard={heard && (heard.roomCode ?? reportTarget.roomCode) === reportTarget.roomCode ? heard : null}
+        isBlocked={blocked.has(reportTarget.playerId ?? reportTarget.username ?? '')}
+        onBlock={() => { setReportTarget(null); void block(reportTarget); }}
+        onClose={() => setReportTarget(null)} />}
       {prompt?.kind === 'block' && <BlockDialog key={`${prompt.target.playerId ?? prompt.target.username}-${!!prompt.failed}`}
         name={prompt.target.name} failed={prompt.failed} onBlock={() => _confirmBlock(prompt)}
         onClose={() => { if (_closePrompt(prompt)) prompt.done(false); }} />}

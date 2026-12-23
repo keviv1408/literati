@@ -61,20 +61,19 @@ export function LoadingState() {
 
 /**
  * `username` is the name in the address, which is the one the server can look up. `name` is only what this visitor sees.
- * The page knows no player ID, so it learns of a block from its own button.
+ * The page knows no player ID, so a block is marked under the username.
  */
 function ProfileSafety({ username, name }: { username: string; name: string }) {
-  const { block, openReport } = useSafety();
+  const { blocked, block, openReport } = useSafety();
   const { session, displayName, loading } = useAccount();
-  const [blocked, setBlocked] = useState(false);
   if (loading || (!session && !loadGuestSession()) || displayName?.toLowerCase() === username.toLowerCase()) return null;
   const target = { username, name };
   const button = 'min-h-11 rounded-lg border border-slate-600 px-4 text-sm font-semibold text-slate-100 hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-emerald-300';
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {blocked ? <BlockedTag /> : (
+      {blocked.has(username) ? <BlockedTag /> : (
         <button type="button" className={button} aria-label={t('safety.block.player', { name })}
-          onClick={async () => { if (await block(target)) setBlocked(true); }}>
+          onClick={() => void block(target)}>
           {t('safety.block.action')}
         </button>
       )}

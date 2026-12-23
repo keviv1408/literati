@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useSafety } from '@/contexts/SafetyContext';
 import { t } from '@/lib/i18n';
 import type { SafetyTarget } from '@/lib/safetyApi';
@@ -18,11 +18,18 @@ export function SafetyActions({ target, canMute = false, onUnblocked }: {
   const isMuted = muted.has(playerId);
   const group = useRef<HTMLDivElement>(null);
   const blockButton = useRef<HTMLButtonElement>(null);
+  const [closed, setClosed] = useState(0);
 
   useLayoutEffect(() => {
     // The dialog gives the focus back to this button, where a second Enter would undo the block without a question.
     if (isBlocked && document.activeElement === blockButton.current) group.current?.focus({ preventScroll: true });
-  }, [isBlocked]);
+    // Another tab may have blocked the player while the question was open, so its end counts too.
+  }, [isBlocked, blocked, closed]);
+
+  async function _block() {
+    await block(target);
+    setClosed(count => count + 1);
+  }
 
   async function _unblock() {
     if (await unblock(playerId)) onUnblocked?.();
@@ -37,15 +44,16 @@ export function SafetyActions({ target, canMute = false, onUnblocked }: {
           {t(isMuted ? 'safety.mute.undo' : 'safety.mute.action')}
         </button>
       )}
-      <button ref={blockButton} type="button" onClick={() => { if (isBlocked) void _unblock(); else void block(target); }}
+      <button ref={blockButton} type="button" onClick={() => { if (isBlocked) void _unblock(); else void _block(); }}
         className={isBlocked ? _PLAIN : `${_BUTTON} border-copper/70 text-copper hover:bg-felt-hover`}
         aria-label={t(isBlocked ? 'safety.block.undoPlayer' : 'safety.block.player', { name })}>
         {t(isBlocked ? 'safety.block.undo' : 'safety.block.action')}
       </button>
-      <button type="button" className={_PLAIN} onClick={() => openReport(target)}
+      {/* The server only takes a report about someone from a shared room. */}
+      {target.roomCode && <button type="button" className={_PLAIN} onClick={() => openReport(target)}
         aria-label={t('safety.report.player', { name })}>
         {t('safety.report.action')}
-      </button>
+      </button>}
     </div>
   );
 }

@@ -19,14 +19,15 @@ const CustomTaunts = lazy(() => import('./CustomTaunts'));
 export default function AccountPreferences() {
   const account = useAccountProfile();
   const { progress } = useRewards();
-  const { ageGroup, ready, requireReady } = useSafety();
+  const { ageGroup, needs, ready, restrictionOn, requireReady } = useSafety();
   const [openedTaunts, setOpenedTaunts] = useState(false);
   if (!account) return null;
   if (account.failed) return <button type="button" onClick={account.retry}>{t('account.retrySettings')}</button>;
   if (!account.profile) return <p role="status">{t('shared.loading')}</p>;
 
   async function _openTaunts(details: HTMLDetailsElement) {
-    if (ready || await requireReady()) setOpenedTaunts(true);
+    // A suspension keeps the player from writing lines, never from clearing one.
+    if (ready || ((!needs || needs === 'name') && restrictionOn('lines')) || await requireReady()) setOpenedTaunts(true);
     else details.open = false;
   }
 

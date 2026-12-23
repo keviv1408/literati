@@ -1,8 +1,10 @@
 'use client';
 
+import { useSafety } from '@/contexts/SafetyContext';
 import { useLocalizedMessage } from '@/hooks/useLocalizedMessage';
 import { t } from '@/lib/i18n';
 import { playerError } from '@/lib/playerError';
+import { safetyCode } from '@/lib/safetyAnswer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DailyCall,
@@ -105,6 +107,7 @@ export function useDailyVoice({
   isGuest,
   canJoin,
 }: UseDailyVoiceOptions): UseDailyVoiceReturn {
+  const { restrictionOn, explainVoiceOff } = useSafety();
   const eligible = Boolean(roomCode && bearerToken && !isGuest && canJoin);
   const session = useRef<AbortController | null>(null);
   const callObjectRef = useRef<DailyCall | null>(null);
@@ -133,6 +136,8 @@ export function useDailyVoice({
   }, []);
 
   const joinVoice = useCallback(async () => {
+    // Asked before the microphone opens.
+    if (restrictionOn('voice') && await explainVoiceOff()) return;
     if (session.current) return;
     if (!eligible || !roomCode || !bearerToken) {
       setError(() => t(isGuest ? 'voice.guestHint' : 'voice.seatRequired'));
@@ -213,11 +218,16 @@ export function useDailyVoice({
       if (!attempt.signal.aborted) setStatus('joined');
     } catch (cause) {
       if (attempt.signal.aborted) return;
+      if (safetyCode(cause) === 'voice_off') {
+        await endCall();
+        if (!await explainVoiceOff()) setError(() => t('voice.unavailable'));
+        return;
+      }
       setError(() => cause instanceof Error && cause.name === 'NotAllowedError'
         ? t('voice.microphoneUnavailable') : playerError(cause, 'voice.unavailable'));
       await endCall();
     }
-  }, [eligible, roomCode, bearerToken, isGuest, endCall, setError]);
+  }, [eligible, roomCode, bearerToken, isGuest, endCall, setError, restrictionOn, explainVoiceOff]);
 
   const leaveVoice = useCallback(() => {
     setError(null);

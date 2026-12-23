@@ -131,7 +131,9 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     refusal,
     retry: retryReconnect,
   } = useReconnect(hostSession, !hostSession && !previousSeat);
-  const { needs, ageGroup, loading: safetyLoading, requireReady } = useSafety();
+  const { needs, ageGroup, loading: safetyLoading, requireReady, restrictionOn, explainVoiceOff } = useSafety();
+  const isAdult = ageGroup === 'adult';
+  const voiceOff = isAdult && restrictionOn('voice');
   const rulesFirst = needs === 'rules' || needs === 'refused';
 
   const { session: account } = useAccount();
@@ -242,7 +244,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   }, [sharedInvite, myWsPlayer, previousSeat, room, isKicked, kickedOnEntry, wsStatus]);
 
   const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
-  const canUseLobbyVoice = lobbyWaiting && wsStatus === 'connected' && voiceEnabled &&
+  const canUseLobbyVoice = isAdult && lobbyWaiting && wsStatus === 'connected' && voiceEnabled &&
     hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isKicked;
   const { balance: myVoiceBalance } = useVoiceBalance(canUseLobbyVoice ? bearerToken : null);
   let voiceHelp = t('voice.lobbyHelp');
@@ -827,7 +829,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           <LobbyHeading roomCode={room.code} />
           <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
           {myWsPlayer?.isGuest && <LanguageControl />}
-          {lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
+          {isAdult && lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
             <LobbyGuestBanner key={room.code} />
           )}
           {lobbyWaiting && wsStatus === 'connected' && (
@@ -839,16 +841,19 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
               onChange={amIHostLive ? changeMemoryHints : undefined}
             />
           )}
-          {lobbyWaiting && wsPlayers.length > 0 && voiceEnabled != null && (
+          {/* A host sets voice for the room, also without a part in it. */}
+          {(isAdult || amIHostLive) && lobbyWaiting && wsPlayers.length > 0 && voiceEnabled != null && (
             <LobbySetting
               label={t('voice.lobbyToggle')}
-              description={myWsPlayer?.isGuest ? t(isAndroidBuild() ? 'voice.androidBrowserSeat' : 'voice.guestHelp') : hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
+              description={!isAdult || voiceOff ? t('voice.needsPlayers') : myWsPlayer?.isGuest ? t(isAndroidBuild() ? 'voice.androidBrowserSeat' : 'voice.guestHelp') : hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
               showStatus={!myWsPlayer?.isGuest || (amIHostLive && hasVoicePlayers)}
               enabled={hasVoicePlayers && voiceEnabled}
               disabled={!hasVoicePlayers || savingSetting || wsStatus !== 'connected' || isStarting || lobbyStarting}
               onChange={amIHostLive ? changeVoiceEnabled : undefined}
             >
-              {myWsPlayer?.isGuest && <LobbyVoiceSignIn roomCode={roomCode} isHost={amIHostLive}
+              {voiceOff && <button type="button" aria-haspopup="dialog" onClick={() => void explainVoiceOff()}
+                className="min-h-11 text-left text-sm font-semibold text-gold underline underline-offset-4">{t('safety.notice.voice')}</button>}
+              {isAdult && myWsPlayer?.isGuest && <LobbyVoiceSignIn roomCode={roomCode} isHost={amIHostLive}
                 disabled={wsStatus !== 'connected' || isStarting || lobbyStarting} />}
             </LobbySetting>
           )}

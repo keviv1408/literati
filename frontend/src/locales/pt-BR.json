@@ -1507,9 +1507,7 @@
       "unavailable": "Não foi possível obter um nome. Tente novamente."
     },
     "suspended": {
-      "title": "Você não pode entrar em salas agora",
-      "until": "Você poderá entrar de novo em {{date}}.",
-      "contact": "Se tiver alguma dúvida, escreva para <mail>{{email}}</mail>."
+      "title": "Você não pode entrar em salas agora"
     },
     "close": "Fechar",
     "block": {
@@ -1534,7 +1532,38 @@
       "player": "Denunciar {{name}}",
       "name": "Denunciar este nome",
       "line": "Denunciar esta fala",
-      "lineFrom": "Denunciar esta fala de {{name}}"
+      "lineFrom": "Denunciar esta fala de {{name}}",
+      "what": "Do que se trata?",
+      "kinds": {
+        "name": "O nome",
+        "line": "Uma fala personalizada",
+        "voice": "O chat de voz",
+        "other": "Outra coisa"
+      },
+      "which": "Qual fala?",
+      "why": "Por quê?",
+      "reasons": {
+        "harassment": "Assédio",
+        "hate": "Ódio",
+        "threats": "Ameaças",
+        "sexual": "Conteúdo sexual",
+        "personal_info": "Informações pessoais",
+        "other": "Outro motivo"
+      },
+      "note": "Observação (opcional, até 500 caracteres)",
+      "send": "Enviar denúncia",
+      "sending": "Enviando…",
+      "linesFailed": "Não foi possível carregar as falas personalizadas dessa pessoa.",
+      "errors": {
+        "notShared": "Você só pode denunciar pessoas que estiveram na mesma sala que você nos últimos 30 dias.",
+        "gone": "Não encontramos essa pessoa.",
+        "lineUnknown": "Não encontramos essa fala. Escolha outra fala ou outra coisa.",
+        "limit": "Você enviou denúncias demais por enquanto. Tente novamente mais tarde.",
+        "failed": "Não foi possível enviar sua denúncia. Tente novamente."
+      },
+      "sent": "Denúncia enviada",
+      "thanks": "Obrigado. Analisamos as denúncias em até 72 horas. Não vamos contar para {{name}}.",
+      "done": "Concluir"
     },
     "players": {
       "title": "Jogadores",
@@ -1552,6 +1581,20 @@
       "failed": "Não foi possível carregar esta lista.",
       "retry": "Tentar novamente",
       "rules": "Regras da comunidade"
+    },
+    "notice": {
+      "voice": "O chat de voz está desativado para você",
+      "lines": "As falas personalizadas estão desativadas para você",
+      "until": "Isso vale até {{date}}.",
+      "noEnd": "Isso vale até removermos a restrição.",
+      "appeal": "Se você acha que é um engano, escreva para <mail>{{email}}</mail>. Respondemos em até 7 dias."
+    },
+    "lines": {
+      "refused": "Você não pode usar esse texto. Tente outro.",
+      "limited": "Tentativas demais. Tente novamente em uma hora.",
+      "hidden": "Esta fala foi removida.",
+      "replace": "Você pode escrever uma nova.",
+      "remove": "Excluir esta fala"
     }
   }
 }

@@ -338,3 +338,33 @@ describe('the settings of an account that is not known to be an adult’s', () =
     expect(lines.open).toBe(true);
   });
 });
+
+describe('voice on the settings page', () => {
+  let account: jest.SpyInstance;
+  let safety: jest.SpyInstance;
+  const _open = (session: Session | null, ageGroup: Safety.SafetyValue['ageGroup']) => {
+    account = jest.spyOn(Account, 'useAccount').mockReturnValue({ session, loading: false, displayName: 'Ada' } as ReturnType<typeof Account.useAccount>);
+    safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, ageGroup });
+    render(<PlayerSettingsPage />);
+  };
+  const member = { access_token: 'member-token', user: { id: 'member' } } as Session;
+  afterEach(() => {
+    account.mockRestore();
+    safety.mockRestore();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it.each(['13_to_17', null] as const)('shows no voice time for %s', async group => {
+    jest.mocked(getVoiceBalance).mockClear();
+    _open(member, group);
+    expect(document.body).not.toHaveTextContent(/voice/i);
+    expect(getVoiceBalance).not.toHaveBeenCalled();
+  });
+
+  it.each([['13_to_17', false], [null, false], ['adult', true]] as const)('offers voice to a visitor from a room when the answer is %s: %s', (group, offers) => {
+    window.history.replaceState({}, '', '/settings?room=ABC123');
+    _open(null, group);
+    expect(!!screen.queryByText(/play with voice/)).toBe(offers);
+    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
+  });
+});

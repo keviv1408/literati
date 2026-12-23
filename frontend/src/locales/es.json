@@ -1466,9 +1466,7 @@
       "unavailable": "No se pudo obtener un nombre. Inténtalo de nuevo."
     },
     "suspended": {
-      "title": "Ahora no puedes unirte a salas",
-      "until": "Podrás volver a unirte el {{date}}.",
-      "contact": "Si tienes alguna pregunta, escribe a <mail>{{email}}</mail>."
+      "title": "Ahora no puedes unirte a salas"
     },
     "close": "Cerrar",
     "block": {
@@ -1493,7 +1491,38 @@
       "player": "Denunciar a {{name}}",
       "name": "Denunciar este nombre",
       "line": "Denunciar esta frase",
-      "lineFrom": "Denunciar esta frase de {{name}}"
+      "lineFrom": "Denunciar esta frase de {{name}}",
+      "what": "¿De qué se trata?",
+      "kinds": {
+        "name": "Su nombre",
+        "line": "Una frase personalizada",
+        "voice": "El chat de voz",
+        "other": "Otra cosa"
+      },
+      "which": "¿Qué frase?",
+      "why": "¿Por qué?",
+      "reasons": {
+        "harassment": "Acoso",
+        "hate": "Odio",
+        "threats": "Amenazas",
+        "sexual": "Contenido sexual",
+        "personal_info": "Información personal",
+        "other": "Otro motivo"
+      },
+      "note": "Nota (opcional, hasta 500 caracteres)",
+      "send": "Enviar denuncia",
+      "sending": "Enviando…",
+      "linesFailed": "No se pudieron cargar sus frases personalizadas.",
+      "errors": {
+        "notShared": "Solo puedes denunciar a personas que estuvieron en la misma sala que tú en los últimos 30 días.",
+        "gone": "No encontramos a esta persona.",
+        "lineUnknown": "No encontramos esa frase. Elige otra frase u otra cosa.",
+        "limit": "Has enviado demasiadas denuncias por ahora. Inténtalo más tarde.",
+        "failed": "No se pudo enviar tu denuncia. Inténtalo de nuevo."
+      },
+      "sent": "Denuncia enviada",
+      "thanks": "Gracias. Revisamos las denuncias en un plazo de 72 horas. No le diremos nada a {{name}}.",
+      "done": "Listo"
     },
     "players": {
       "title": "Jugadores",
@@ -1511,6 +1540,20 @@
       "failed": "No se pudo cargar esta lista.",
       "retry": "Intentar de nuevo",
       "rules": "Reglas de la comunidad"
+    },
+    "notice": {
+      "voice": "El chat de voz está desactivado para ti",
+      "lines": "Las frases personalizadas están desactivadas para ti",
+      "until": "Esto dura hasta el {{date}}.",
+      "noEnd": "Esto dura hasta que quitemos la restricción.",
+      "appeal": "Si crees que es un error, escribe a <mail>{{email}}</mail>. Respondemos en un plazo de 7 días."
+    },
+    "lines": {
+      "refused": "No puedes usar ese texto. Prueba con otro.",
+      "limited": "Demasiados intentos. Inténtalo de nuevo en una hora.",
+      "hidden": "Esta frase se eliminó.",
+      "replace": "Puedes escribir una nueva.",
+      "remove": "Eliminar esta frase"
     }
   }
 }

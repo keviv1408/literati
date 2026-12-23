@@ -3,6 +3,7 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
+import * as Safety from '@/contexts/SafetyContext';
 import { useDailyVoice } from '@/hooks/useDailyVoice';
 import { ApiError } from '@/lib/api';
 
@@ -247,4 +248,44 @@ it('destroys the active call on pagehide', async () => {
   await act(async () => { window.dispatchEvent(new Event('pagehide')); });
   expect(mockCall.destroy).toHaveBeenCalledTimes(1);
   expect(result.current.isJoined).toBe(false);
+});
+
+describe('when voice is off for this player', () => {
+  const explainVoiceOff = jest.fn();
+  let safety: jest.SpyInstance;
+  const _known = (isKnown: boolean) => safety.mockReturnValue({
+    ...Safety.NO_SAFETY_STEPS, explainVoiceOff, restrictionOn: () => isKnown ? { kind: 'voice', until: null } : null,
+  });
+  beforeEach(() => { safety = jest.spyOn(Safety, 'useSafety'); });
+  afterEach(() => safety.mockRestore());
+
+  it('opens no microphone and says why', async () => {
+    _known(true);
+    explainVoiceOff.mockResolvedValueOnce(true);
+    const { result } = renderHook(() => useDailyVoice(options));
+    await act(() => result.current.joinVoice());
+    expect(explainVoiceOff).toHaveBeenCalledTimes(1);
+    expect(mockCreateCallObject).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ error: null, isJoining: false });
+  });
+
+  it('joins when it is back on by now', async () => {
+    _known(true);
+    explainVoiceOff.mockResolvedValue(false);
+    const { result } = renderHook(() => useDailyVoice(options));
+    await act(async () => { await Promise.all([result.current.joinVoice(), result.current.joinVoice()]); });
+    expect(mockCreateCallObject).toHaveBeenCalledTimes(1);
+    expect(result.current.isJoined).toBe(true);
+  });
+
+  it.each([[true, null], [false, 'Voice unavailable']])('ends the call on a refusal, explained: %s', async (isExplained, error) => {
+    _known(false);
+    explainVoiceOff.mockResolvedValueOnce(isExplained);
+    mockJoinRoomVoice.mockRejectedValueOnce(new ApiError(403, 'Server text', { error: 'Server text', code: 'voice_off' }));
+    const { result } = renderHook(() => useDailyVoice(options));
+    await act(() => result.current.joinVoice());
+    expect(mockCall.destroy).toHaveBeenCalledTimes(1);
+    expect(explainVoiceOff).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ error, isJoined: false, isJoining: false });
+  });
 });

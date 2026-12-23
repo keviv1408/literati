@@ -310,6 +310,23 @@ describe('an account', () => {
     expect(screen.getByRole('link', { name: 'literati.support@gmail.com' })).toHaveAttribute('href', 'mailto:literati.support@gmail.com');
   });
 
+  it('that was suspended is checked again on each try, and goes on once that is over', async () => {
+    _signIn();
+    replies['/api/safety/me'] = () => ({ body: { ...ADULT, restrictions: [{ kind: 'suspended', expiresAt: null }] } });
+    render(view);
+    await waitFor(() => expect(safety.loading).toBe(false));
+    await expect((await _ask()).result).resolves.toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    replies['/api/safety/me'] = () => ({ status: 403, body: { error: 'No' } });
+    await expect((await _ask()).result).resolves.toBe(false);
+    expect(screen.getByRole('dialog', { name: "You can't join rooms right now" })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    replies['/api/safety/me'] = () => ({ body: ADULT });
+    await expect((await _ask()).result).resolves.toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(safety.ready).toBe(true);
+  });
+
   it('hands over the guest key on each open, before it asks for its own state', async () => {
     const { sessionId } = saveGuestSession('Ada');
     _signIn();
@@ -434,5 +451,68 @@ describe('making a room', () => {
     render(view);
     await expect((await _guard()).result).resolves.toBeNull();
     expect(screen.getByRole('dialog')).toHaveTextContent(text);
+  });
+});
+
+describe('what is off for an account', () => {
+  beforeEach(() => _signIn());
+
+  it.each([
+    [[{ kind: 'voice', expiresAt: null }], { kind: 'voice', until: null }, null],
+    [[{ kind: 'lines', expiresAt: null }], null, { kind: 'lines', until: null }],
+    [[{ kind: 'voice', expiresAt: 5 }], null, null],
+    // A suspension covers both.
+    [[{ kind: 'voice', expiresAt: null }, { kind: 'suspended', expiresAt: null }], { kind: 'suspended', until: null }, { kind: 'suspended', until: null }],
+  ])('reads %j', async (restrictions, voice, lines) => {
+    replies['/api/safety/me'] = () => ({ body: { ...ADULT, restrictions } });
+    render(view);
+    await waitFor(() => expect(safety.loading).toBe(false));
+    expect(safety.restrictionOn('voice')).toEqual(voice);
+    expect(safety.restrictionOn('lines')).toEqual(lines);
+  });
+
+  it('is asked for again before it is explained', async () => {
+    render(view);
+    await waitFor(() => expect(safety.loading).toBe(false));
+    replies['/api/safety/me'] = () => ({ body: { ...ADULT, restrictions: [{ kind: 'voice', expiresAt: null }] } });
+    let explained: boolean | undefined;
+    await act(async () => { explained = await safety.explainVoiceOff(); });
+    expect(explained).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Voice chat is off for you' })).toHaveTextContent('This lasts until we lift it.');
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    replies['/api/safety/me'] = () => ({ body: ADULT });
+    await act(async () => { explained = await safety.explainVoiceOff(); });
+    expect(explained).toBe(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('claims no end while the end is not known', async () => {
+    render(view);
+    await waitFor(() => expect(safety.loading).toBe(false));
+    let finish!: (reply: Reply) => void;
+    replies['/api/safety/me'] = () => new Promise(resolve => { finish = resolve; });
+    await act(async () => { void safety.showSuspension('member-token'); });
+    const dialog = screen.getByRole('dialog', { name: "You can't join rooms right now" });
+    expect(dialog).not.toHaveTextContent('This lasts');
+    await act(async () => finish(BUSY));
+    expect(dialog).not.toHaveTextContent('This lasts');
+    await act(async () => { void safety.showSuspension('member-token'); });
+    await act(async () => finish({ body: { ...ADULT, restrictions: [{ kind: 'suspended', expiresAt: null }] } }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('This lasts until we lift it.');
+  });
+
+  it('takes the notice away when the suspension is over by now, and leaves nothing waiting behind it', async () => {
+    replies['/api/safety/me'] = () => ({ body: UNANSWERED });
+    render(view);
+    await waitFor(() => expect(safety.loading).toBe(false));
+    const { result } = await _ask();
+    let finish!: (reply: Reply) => void;
+    replies['/api/safety/me'] = () => new Promise(resolve => { finish = resolve; });
+    await act(async () => { void safety.showSuspension('member-token'); });
+    expect(screen.getByRole('dialog', { name: "You can't join rooms right now" })).toBeVisible();
+    await act(async () => finish({ body: ADULT }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await expect(result).resolves.toBe(false);
   });
 });

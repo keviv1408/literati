@@ -1466,9 +1466,7 @@
       "unavailable": "Impossible d’obtenir un nom. Réessaie."
     },
     "suspended": {
-      "title": "Tu ne peux pas rejoindre de salon pour le moment",
-      "until": "Tu pourras de nouveau en rejoindre un le {{date}}.",
-      "contact": "Si tu as une question, écris à <mail>{{email}}</mail>."
+      "title": "Tu ne peux pas rejoindre de salon pour le moment"
     },
     "close": "Fermer",
     "block": {
@@ -1493,7 +1491,38 @@
       "player": "Signaler {{name}}",
       "name": "Signaler ce nom",
       "line": "Signaler cette réplique",
-      "lineFrom": "Signaler cette réplique de {{name}}"
+      "lineFrom": "Signaler cette réplique de {{name}}",
+      "what": "De quoi s’agit-il ?",
+      "kinds": {
+        "name": "Son nom",
+        "line": "Une réplique personnalisée",
+        "voice": "Le chat vocal",
+        "other": "Autre chose"
+      },
+      "which": "Quelle réplique ?",
+      "why": "Pourquoi ?",
+      "reasons": {
+        "harassment": "Harcèlement",
+        "hate": "Haine",
+        "threats": "Menaces",
+        "sexual": "Contenu sexuel",
+        "personal_info": "Informations personnelles",
+        "other": "Autre"
+      },
+      "note": "Note (facultatif, 500 caractères maximum)",
+      "send": "Envoyer le signalement",
+      "sending": "Envoi…",
+      "linesFailed": "Impossible de charger ses répliques personnalisées.",
+      "errors": {
+        "notShared": "Tu peux seulement signaler les personnes qui étaient dans le même salon que toi ces 30 derniers jours.",
+        "gone": "Impossible de trouver cette personne.",
+        "lineUnknown": "Impossible de trouver cette réplique. Choisis-en une autre ou autre chose.",
+        "limit": "Tu as envoyé trop de signalements pour le moment. Réessaie plus tard.",
+        "failed": "Impossible d’envoyer ton signalement. Réessaie."
+      },
+      "sent": "Signalement envoyé",
+      "thanks": "Merci. Nous examinons les signalements sous 72 heures. Nous ne dirons rien à {{name}}.",
+      "done": "Terminé"
     },
     "players": {
       "title": "Joueurs",
@@ -1511,6 +1540,20 @@
       "failed": "Impossible de charger cette liste.",
       "retry": "Réessayer",
       "rules": "Règles de la communauté"
+    },
+    "notice": {
+      "voice": "Le chat vocal est désactivé pour toi",
+      "lines": "Les répliques personnalisées sont désactivées pour toi",
+      "until": "Cela dure jusqu’au {{date}}.",
+      "noEnd": "Cela dure jusqu’à ce que nous levions cette restriction.",
+      "appeal": "Si tu penses que c’est une erreur, écris à <mail>{{email}}</mail>. Nous répondons sous 7 jours."
+    },
+    "lines": {
+      "refused": "Tu ne peux pas utiliser ce texte. Essaie autre chose.",
+      "limited": "Trop d’essais. Réessaie dans une heure.",
+      "hidden": "Cette réplique a été supprimée.",
+      "replace": "Tu peux en écrire une nouvelle.",
+      "remove": "Supprimer cette réplique"
     }
   }
 }

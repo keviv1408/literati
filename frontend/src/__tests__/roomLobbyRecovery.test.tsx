@@ -13,7 +13,7 @@ import type { Room } from '@/types/room';
 import { cacheCreatedRoom, createPrivateLobby } from '@/components/CreateRoomModal';
 import GuestNameModal from '@/components/GuestNameModal';
 import { GuestProvider } from '@/contexts/GuestContext';
-import { SafetyProvider } from '@/contexts/SafetyContext';
+import * as Safety from '@/contexts/SafetyContext';
 import { trackEvent } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
 import { takeOpeningDeal } from '@/lib/openingDeal';
@@ -819,6 +819,45 @@ describe('room lobby controls', () => {
     expect(screen.getByTestId('start-game-btn')).toBeEnabled();
   });
 
+  describe('for a teenager', () => {
+    let safety: jest.SpyInstance;
+    beforeEach(() => {
+      safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, ageGroup: '13_to_17' });
+      mockVoice.voiceEnabled = true;
+    });
+    afterEach(() => safety.mockRestore());
+
+    it.each([['guest', true], ['member', false]] as const)('says nothing about voice or custom lines to a %s', async (_kind, isGuest) => {
+      await _renderLobby([{ ..._player('p-ada', 'Ada', false), isGuest }, ...['p-asha', 'p-lin'].map(id => ({ ..._player(id, 'Asha', id === 'p-asha'), isGuest: false }))]);
+      await screen.findByTestId('waiting-for-host');
+      expect(document.body).not.toHaveTextContent(/voice|taunt/i);
+      expect(mockGetVoiceBalance).not.toHaveBeenCalled();
+    });
+
+    it('keeps the room’s voice switch for a host, for the others, without an offer to join', async () => {
+      await _renderLobby([_player('p-ada', 'Ada', true), ...['p-asha', 'p-lin'].map(id => ({ ..._player(id, 'Asha', false), isGuest: false }))]);
+      const toggle = screen.getByRole('switch', { name: 'Voice chat' });
+      expect(toggle).toHaveAccessibleDescription('Voice chat needs at least two signed-in players.');
+      fireEvent.click(toggle);
+      expect(mockVoice.changeVoiceEnabled).toHaveBeenCalledWith(false);
+      expect(document.body).not.toHaveTextContent(/sign in/i);
+    });
+  });
+
+  it('tells a player whose voice is off about that instead of the minutes, and explains it', async () => {
+    const explainVoiceOff = jest.fn().mockResolvedValue(true);
+    const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, explainVoiceOff, restrictionOn: () => ({ kind: 'voice', until: null }) });
+    try {
+      mockVoice.voiceEnabled = true;
+      await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)].map(player => ({ ...player, isGuest: false })));
+      expect(screen.queryByText(/Only time in the call counts/)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Voice chat is off for you' }));
+      expect(explainVoiceOff).toHaveBeenCalledTimes(1);
+    } finally {
+      safety.mockRestore();
+    }
+  });
+
   it('shows a read-only voice setting to a non-host', async () => {
     await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]);
     expect(screen.getByText('Voice chat')).toBeVisible();
@@ -1119,10 +1158,10 @@ describe('an invite before the player gave age and rules', () => {
 
   function _open() {
     return render(
-      <GuestProvider><SafetyProvider>
+      <GuestProvider><Safety.SafetyProvider>
         <RoomLobbyPage params={Promise.resolve({ roomCode: 'ABC123' })} />
         <GuestNameModal />
-      </SafetyProvider></GuestProvider>,
+      </Safety.SafetyProvider></GuestProvider>,
     );
   }
   async function _join(age: string) {

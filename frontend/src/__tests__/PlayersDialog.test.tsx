@@ -153,6 +153,19 @@ it.each(['while the block is on its way', 'after it is saved'])('does not unbloc
   expect(within(kim).getByText('Blocked')).toBeVisible();
 });
 
+it.each(['Cancel', 'Block'])('does not unblock on a second Enter after %s when another tab blocked the player meanwhile', async answer => {
+  render(_view());
+  const trigger = screen.getByRole('button', { name: 'Block Kim' });
+  trigger.focus();
+  fireEvent.click(trigger);
+  act(() => safety.syncBlocked(['kim']));
+  await act(async () => _press(answer));
+  const kim = screen.getByRole('listitem', { name: 'Kim' });
+  expect(kim).toContainElement(document.activeElement as HTMLElement);
+  expect(document.activeElement!.tagName).not.toBe('BUTTON');
+  expect(within(kim).getByRole('button', { name: 'Unblock Kim' })).toBeVisible();
+});
+
 it('takes the mark back when the block fails, says so, and can try again', async () => {
   block = () => ({ status: 500, body: { error: 'Broken' } });
   render(_view());
