@@ -327,6 +327,18 @@ describe('an account', () => {
     expect(safety.ready).toBe(true);
   });
 
+  it('that was suspended sees the known notice at once when the server cannot answer', async () => {
+    _signIn();
+    replies['/api/safety/me'] = () => ({ body: { ...ADULT, restrictions: [{ kind: 'suspended', expiresAt: null }] } });
+    render(view);
+    await waitFor(() => expect(safety.loading).toBe(false));
+    replies['/api/safety/me'] = () => BUSY;
+    const asked = _sent('/api/safety/me').length;
+    await expect((await _ask()).result).resolves.toBe(false);
+    expect(screen.getByRole('dialog', { name: "You can't join rooms right now" })).toHaveTextContent('This lasts until we lift it.');
+    expect(_sent('/api/safety/me')).toHaveLength(asked + 1);
+  });
+
   it('hands over the guest key on each open, before it asks for its own state', async () => {
     const { sessionId } = saveGuestSession('Ada');
     _signIn();
@@ -485,6 +497,40 @@ describe('what is off for an account', () => {
     await act(async () => { explained = await safety.explainVoiceOff(); });
     expect(explained).toBe(false);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  describe('when voice is known to be off', () => {
+    const OFF = { ...ADULT, restrictions: [{ kind: 'voice', expiresAt: null }] };
+    let finish!: (reply: Reply) => void;
+    let explained: Promise<boolean>;
+    beforeEach(async () => {
+      replies['/api/safety/me'] = () => ({ body: OFF });
+      render(view);
+      await waitFor(() => expect(safety.loading).toBe(false));
+      replies['/api/safety/me'] = () => new Promise(resolve => { finish = resolve; });
+      await act(async () => { explained = safety.explainVoiceOff(); });
+    });
+    const _notice = () => screen.queryByRole('dialog', { name: 'Voice chat is off for you' });
+
+    it('says so at once and brings the end up to date', async () => {
+      expect(_notice()).toHaveTextContent('This lasts until we lift it.');
+      await act(async () => finish({ body: { ...ADULT, restrictions: [{ kind: 'voice', expiresAt: Date.now() + 86_400_000 }] } }));
+      expect(_notice()).not.toHaveTextContent('until we lift it');
+      await expect(explained).resolves.toBe(true);
+    });
+
+    it('closes by itself when it is over by now', async () => {
+      await act(async () => finish({ body: ADULT }));
+      expect(_notice()).toBeNull();
+      await expect(explained).resolves.toBe(false);
+    });
+
+    it.each([['still off', OFF], ['over', ADULT]])('stays closed once the player closed it, and starts nothing, when it is %s', async (_name, body) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await act(async () => finish({ body }));
+      expect(_notice()).toBeNull();
+      await expect(explained).resolves.toBe(true);
+    });
   });
 
   it('claims no end while the end is not known', async () => {

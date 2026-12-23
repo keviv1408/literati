@@ -179,6 +179,7 @@ function OutcomeEditor({ outcome, slots, remaining, canWrite, token, avatarId, o
 }) {
   const id = useId();
   const { refresh } = useSafety();
+  const group = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const active = useRef(true);
@@ -198,7 +199,7 @@ function OutcomeEditor({ outcome, slots, remaining, canWrite, token, avatarId, o
 
   function _focusAfterUpdate() {
     requestAnimationFrame(() => {
-      if (active.current && document.activeElement === document.body) (addButton.current ?? input.current)?.focus();
+      if (active.current && document.activeElement === document.body) (addButton.current ?? input.current ?? group.current)?.focus();
     });
   }
 
@@ -251,7 +252,8 @@ function OutcomeEditor({ outcome, slots, remaining, canWrite, token, avatarId, o
     }
   }
 
-  return <div role="group" aria-labelledby={`${id}-heading`} className="rounded-xl bg-felt-inset/70 px-3 pt-3 pb-1">
+  return <div ref={group} role="group" aria-labelledby={`${id}-heading`} tabIndex={-1}
+    className="rounded-xl bg-felt-inset/70 px-3 pt-3 pb-1 focus-visible:outline-2 focus-visible:outline-gold">
     <h3 id={`${id}-heading`} className="mb-2 text-balance font-semibold text-paper">{t(`taunts.${outcome}`)}</h3>
     {slots.length > 0 && <ul className="divide-y divide-sage/20">
       {slots.map(slot => <li key={slot.slot} className="flex items-center gap-1">

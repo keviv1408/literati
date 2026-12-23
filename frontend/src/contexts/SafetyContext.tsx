@@ -70,7 +70,7 @@ export interface SafetyValue {
   showSuspension: (token: string | null) => Promise<void>;
   /** What keeps this player from voice or from custom lines right now. A suspension keeps them from both. */
   restrictionOn: (use: 'voice' | 'lines') => Restriction | null;
-  /** Reads the account's state again and tells the player that voice is off. False when it is not. */
+  /** Tells the player that voice is off, at once when that is known, and reads the account's state again. False when it is not off. */
   explainVoiceOff: () => Promise<boolean>;
   /** Runs a room request and handles every safety refusal. Null means it did not go through and the player knows why. */
   guard: <T>(send: () => Promise<T>) => Promise<T | null>;
@@ -198,6 +198,7 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     setBlocks({ viewer, saved: _NOBODY, sending: new Map() });
     setLines(new Map());
     setReportTarget(null);
+    setPrompts([]);
   }
 
   useLayoutEffect(() => { shownStep.current = step; }, [step]);
@@ -279,18 +280,19 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     const account = signedIn.current;
     let state = latest.current?.id === account?.id ? latest.current?.state ?? null : null;
     // A suspension may be over by now, and only the server knows.
-    if (account && (!state || _restriction(state, 'suspended'))) {
+    const wasSuspended = !!_restriction(state, 'suspended');
+    if (account && (!state || wasSuspended)) {
       let first = opening.current;
       try {
         const answered = await _repeat(() => {
           const attempt = first ?? _load();
           first = null;
           return attempt;
-        }, _isPassing, _SLOW_CHECK_MS);
+        }, error => !wasSuspended && _isPassing(error), _SLOW_CHECK_MS);
         if (answered === _GIVEN_UP) return false;
         state = answered;
       } catch {
-        // The server refused to say. It decides again when the player joins.
+        // What is known so far stands. The server decides again when the player joins.
       }
     }
     const needs = account ? _accountNeeds(state) : _guestNeeds(null);
@@ -348,9 +350,17 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   }, [_settle]);
 
   const explainVoiceOff = useCallback(async () => {
+    const _off = () => _restriction(latest.current?.state ?? null, 'suspended', 'voice');
+    const known = _off();
+    if (known) {
+      setStep(known);
+      shownStep.current = known;
+    }
     await refresh();
-    const off = _restriction(latest.current?.state ?? null, 'suspended', 'voice');
-    if (off) setStep(off);
+    // Closed meanwhile. The microphone must not open after that.
+    if (known && shownStep.current !== known) return true;
+    const off = _off();
+    if (known || off) setStep(off);
     return !!off;
   }, [refresh]);
 

@@ -465,6 +465,12 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper" data-testid="safety-stop">
         <h1 className="text-2xl font-bold">{stopCode === 4016 ? t('safety.suspended.title') : t('safety.refused')}</h1>
+        {stopCode === 4016 && (
+          <button type="button" onClick={retryReconnect}
+            className="min-h-11 rounded-xl bg-copper px-6 py-3 font-semibold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-sage">
+            {t('lobby.tryAgain')}
+          </button>
+        )}
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
       </main>
     );

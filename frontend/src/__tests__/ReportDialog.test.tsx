@@ -78,8 +78,14 @@ beforeEach(() => {
   AbortSignal.timeout ??= () => new AbortController().signal;
   global.fetch = jest.fn(async (url: string, init: RequestInit) => {
     const path = new URL(url, 'http://localhost').pathname;
+    // Like a browser, a stopped request is not sent, or fails at once.
+    init.signal?.throwIfAborted();
+    const stopped = new Promise<never>((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError')));
+    });
+    stopped.catch(() => {});
     calls.push({ path, body: init.body && JSON.parse(init.body as string), token: (init.headers as Record<string, string>).Authorization });
-    const { status = 200, body } = await replies[path]();
+    const { status = 200, body } = await Promise.race([replies[path](), stopped]);
     return { ok: status < 400, status, json: async () => body };
   }) as unknown as typeof fetch;
 });
@@ -159,22 +165,51 @@ describe('while a report is on its way', () => {
     await _press('Send report');
   }
 
-  it('stays open, so a failure has a place to show', async () => {
+  it.each([
+    ['Cancel', () => _press('Cancel')],
+    ['Escape', async () => { fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true })); }],
+  ])('%s stops it and closes the form at once', async (_name, leave) => {
     await _open();
     await _sendOne();
-    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Report Kim' });
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute('aria-disabled', 'true');
-    await _press('Cancel');
-    fireEvent(dialog, new Event('cancel', { cancelable: true }));
-    expect(dialog).toBeVisible();
-    // What a browser does on a second Escape.
-    dialog.close();
-    fireEvent(dialog, new Event('close'));
-    expect(dialog.open).toBe(true);
-    await act(async () => answer.finish({ status: 500, body: {} }));
-    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't send your report. Try again.");
-    await _press('Cancel');
+    const { signal } = jest.mocked(global.fetch).mock.lastCall![1]!;
+    expect(signal!.aborted).toBe(false);
+    await act(leave);
+    expect(signal!.aborted).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus();
+    expect(trackEvent).not.toHaveBeenCalled();
+    await _openNow();
+    expect(screen.queryByRole('alert')).toBeNull();
+    replies['/api/safety/reports'] = () => ({ status: 201, body: { received: true } });
+    await _sendOne();
+    expect(screen.getByRole('dialog', { name: 'Report sent' })).toBeVisible();
+  });
+
+  it('is not sent later when the player left while the guest token was on its way', async () => {
+    const token = _later();
+    const register = replies['/api/auth/guest'];
+    replies['/api/auth/guest'] = () => token.reply;
+    replies['/api/safety/lines'] = () => ({ body: { lines: [] } });
+    await _open();
+    await _sendOne();
+    await _press('Cancel');
+    await act(async () => token.finish(await register()));
+    expect(_sent()).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trackEvent).not.toHaveBeenCalled();
+  });
+
+  it('gives up after 15 seconds and says so', async () => {
+    jest.useFakeTimers();
+    try {
+      await _open();
+      await _sendOne();
+      await act(async () => { await jest.advanceTimersByTimeAsync(15_000); });
+      expect(screen.getByRole('alert')).toHaveTextContent("Couldn't send your report. Try again.");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('does not count for the next player', async () => {

@@ -55,15 +55,25 @@ const _TIMEOUT_MS = 15_000;
 const _MERGE_TIMEOUT_MS = 4_000;
 
 /** Every safety request goes through here, so none of them reaches the analytics. */
-function _send<T>(method: 'GET' | 'POST', path: string, token?: string, body?: object, timeout = _TIMEOUT_MS): Promise<T> {
+function _send<T>(method: 'GET' | 'POST', path: string, token?: string, body?: object, signal = AbortSignal.timeout(_TIMEOUT_MS)): Promise<T> {
   return apiFetch<T>(`/api/safety/${path}`, {
     method,
     token,
     cache: 'no-store',
     report: ignoreRetryFailure,
-    signal: AbortSignal.timeout(timeout),
+    signal,
     ...(body && { body: JSON.stringify(body) }),
   });
+}
+
+/** `AbortSignal.any` does this too, but not in older phones' browsers. */
+function _untilTimeoutOr(stop: AbortSignal): AbortSignal {
+  const request = new AbortController();
+  const _abort = () => request.abort();
+  setTimeout(_abort, _TIMEOUT_MS);
+  stop.addEventListener('abort', _abort, { once: true });
+  if (stop.aborted) _abort();
+  return request.signal;
 }
 
 export const getSafetyState = (token: string) => _send<SafetyState>('GET', 'me', token);
@@ -75,7 +85,7 @@ export const saveAccountName = (token: string, displayName: string) =>
   _send<{ displayName: string }>('POST', 'name', token, { displayName });
 
 export const mergeGuestSafety = (token: string, guestRecoveryKey: string) =>
-  _send<unknown>('POST', 'merge-guest', token, { guestRecoveryKey }, _MERGE_TIMEOUT_MS);
+  _send<unknown>('POST', 'merge-guest', token, { guestRecoveryKey }, AbortSignal.timeout(_MERGE_TIMEOUT_MS));
 
 export const getSafetyPeople = (token: string) => _send<SafetyPeopleLists>('GET', 'people', token);
 
@@ -85,8 +95,8 @@ export const blockPlayer = (token: string, { playerId, username }: SafetyTarget)
 export const unblockPlayer = (token: string, playerId: string) =>
   _send<{ blocked: boolean }>('POST', 'unblock', token, { playerId });
 
-export const sendReport = (token: string, { playerId, username, roomCode }: SafetyTarget, details: ReportDetails) =>
-  _send<{ received: boolean }>('POST', 'reports', token, { ...(playerId ? { playerId } : { username }), roomCode, ...details });
+export const sendReport = (token: string, { playerId, username, roomCode }: SafetyTarget, details: ReportDetails, stop: AbortSignal) =>
+  _send<{ received: boolean }>('POST', 'reports', token, { ...(playerId ? { playerId } : { username }), roomCode, ...details }, _untilTimeoutOr(stop));
 
 export const getReportableLines = async (token: string, { playerId, roomCode }: SafetyTarget) =>
   (await _send<{ lines: ReportableLine[] }>('POST', 'lines', token, { playerId, roomCode })).lines;

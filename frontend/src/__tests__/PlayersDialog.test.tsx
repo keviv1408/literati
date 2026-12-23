@@ -190,6 +190,16 @@ it('unblocks without a question and leaves an earlier mute in place', async () =
   expect([...safety.muted]).toEqual(['kim']);
 });
 
+it('drops an open block question when someone else signs in', async () => {
+  const app = render(_view());
+  _press('Block Kim');
+  expect(screen.getByRole('alertdialog', { name: 'Block Kim?' })).toBeVisible();
+  mockSession = { user: { id: 'other' }, access_token: 'account-token' } as Session;
+  await act(async () => app.rerender(_view()));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(_blocks()).toEqual([]);
+});
+
 it('sends an account’s own token', async () => {
   mockSession = { user: { id: 'me' }, access_token: 'account-token' } as Session;
   render(_view());

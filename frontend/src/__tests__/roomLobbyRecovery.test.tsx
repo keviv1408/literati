@@ -1275,6 +1275,22 @@ describe('an invite before the player gave age and rules', () => {
     expect(screen.getByTestId('safety-stop')).toHaveTextContent("You can't join rooms right now");
   });
 
+  it('lets the player join again from the stop, and says so when it still holds', async () => {
+    mockGetGuestBearerToken.mockReset().mockResolvedValue('token-1');
+    saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    const attempts = mockOpenedWith.length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try Again' })); });
+    await waitFor(() => expect(mockOpenedWith.length).toBe(attempts + 1));
+    expect(screen.queryByTestId('safety-stop')).toBeNull();
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    expect(await screen.findByRole('dialog', { name: "You can't join rooms right now" })).toBeVisible();
+  });
+
   it('gives the name step back when the server refuses the name, and does not keep asking', async () => {
     saveRoomMembership('ABC123', 'sid-1', 'player');
     const { sessionId } = saveGuestSession('Ada');

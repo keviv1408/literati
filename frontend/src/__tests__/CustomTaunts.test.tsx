@@ -454,6 +454,17 @@ describe('who may write lines', () => {
     expect(screen.queryByRole('button', { name: 'Add another line' })).toBeNull();
   });
 
+  it('keeps the keyboard focus in the section after the last line is removed with lines off', async () => {
+    _as({ restrictionOn: () => ({ kind: 'lines', until: null }) });
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [sly] });
+    jest.mocked(saveMyTaunt).mockResolvedValueOnce({ slot: { ...sly, text: '', avatarId: null, audioUrl: null } });
+    render(<CustomTaunts avatarId="avatar-13" />);
+    const remove = await screen.findByRole('button', { name: 'Remove “Take it!”' });
+    remove.focus();
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.getByRole('group', { name: given })).toHaveFocus());
+  });
+
   it('checks once whether they are still off, and lets the player write when they are not', async () => {
     _as({ restrictionOn: () => ({ kind: 'lines', until: null }) });
     const app = render(<CustomTaunts avatarId="avatar-13" />);

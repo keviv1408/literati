@@ -52,7 +52,7 @@ function ReportForm({ target, isAdult, heard, send, onSent, onClose }: Omit<Repo
   const [note, setNote] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const sending = useRef(false);
+  const sending = useRef<AbortController | null>(null);
   const whatGroup = useRef<HTMLFieldSetElement>(null);
 
   const _loadLines = useCallback(() => {
@@ -69,24 +69,25 @@ function ReportForm({ target, isAdult, heard, send, onSent, onClose }: Omit<Repo
   async function _submit(event: FormEvent) {
     event.preventDefault();
     if (!isComplete || sending.current) return;
-    sending.current = true;
+    const attempt = new AbortController();
+    sending.current = attempt;
     setIsSending(true);
     setFailure(null);
     try {
       await send(token => sendReport(token, target, {
         kind, reason, note: note.trim() || undefined, lineId: kind === 'line' ? lineId : undefined,
-      }));
+      }, attempt.signal));
       onSent();
     } catch (error) {
       setFailure(error);
       setIsSending(false);
-      sending.current = false;
+      sending.current = null;
     }
   }
 
   function _cancel() {
-    // The report is on its way, and a failure needs this form to show up in.
-    if (!sending.current) onClose();
+    sending.current?.abort();
+    onClose();
   }
 
   return (
@@ -95,7 +96,7 @@ function ReportForm({ target, isAdult, heard, send, onSent, onClose }: Omit<Repo
         <h2 id={`${id}-title`} className="min-w-0 pt-2 text-xl font-bold leading-snug wrap-anywhere">
           {isNameOnly ? t('safety.report.name') : t('safety.report.player', { name: target.name })}
         </h2>
-        <button type="button" onClick={_cancel} aria-disabled={isSending} className={`${_BUTTON} shrink-0 aria-disabled:opacity-60`}>{t('lobby.cancel')}</button>
+        <button type="button" onClick={_cancel} className={`${_BUTTON} shrink-0`}>{t('lobby.cancel')}</button>
       </div>
       <form onSubmit={_submit} className="space-y-4">
         {isNameOnly ? <p className="font-semibold wrap-anywhere">{target.name}</p> : (

@@ -17,12 +17,8 @@ export default function ModalDialog({ role = 'dialog', labelledBy, describedBy, 
   useLayoutEffect(() => {
     const dialog = dialogRef.current!;
     const trigger = document.activeElement as HTMLElement | null;
-    // Chrome closes it on a second Escape in a row, even when `onClose` kept it on the page.
-    const _reopen = () => { if (!dialog.open) dialog.showModal(); };
     dialog.showModal();
-    dialog.addEventListener('close', _reopen);
     return () => {
-      dialog.removeEventListener('close', _reopen);
       dialog.close();
       trigger?.focus({ preventScroll: true });
     };
