@@ -12,7 +12,7 @@ function _nameAt(adjective, animal, number) {
   return `${adjectives[adjective % adjectives.length]} ${animals[animal % animals.length]} ${NUMBERS[number % NUMBERS.length]}`;
 }
 
-// Never add, drop or move a word in the lists: the names players already have depend on every place in them.
+// Never add, drop or move a word in the lists, or change SKIPPED_NUMBERS: that gives almost everyone another name.
 function generatedName(playerId) {
   const hash = createHash('sha256').update(playerId).digest();
   return _nameAt(hash.readUInt32BE(0), hash.readUInt32BE(4), hash.readUInt32BE(8));
