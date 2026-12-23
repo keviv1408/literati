@@ -63,6 +63,7 @@ async function _startWithPendingTaunts() {
         writes.push(JSON.parse(options.body));
         return Response.json(true);
       case 'approve_game_rematch': return Response.json(true);
+      case 'record_room_players': return Response.json(null);
       default: throw new Error(`Unexpected ${options.method} ${url}`);
     }
   };

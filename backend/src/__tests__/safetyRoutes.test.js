@@ -38,23 +38,24 @@ function _reply(name, params) {
   return { data: {}, error: null };
 }
 
-/** The one profile a query names, or null. */
+/** The one profile a query names, or none. */
 function _profiles() {
   let change;
   let id;
   let limit;
+  async function _run() {
+    if (stuck === 'user_profiles') return _untilAborted(limit);
+    if (failing === 'user_profiles') return { data: null, error: { message: 'down' } };
+    if (!(id in names)) return { data: [], error: null };
+    if (change) names[id] = change.display_name;
+    return { data: [{ id, display_name: names[id] }], error: null };
+  }
   const query = {
     select: () => query,
     abortSignal: (signal) => { limit = signal; return query; },
     update: (values) => { change = values; return query; },
     eq: (_column, value) => { id = value; return query; },
-    maybeSingle: async () => {
-      if (stuck === 'user_profiles') return _untilAborted(limit);
-      if (failing === 'user_profiles') return { data: null, error: { message: 'down' } };
-      if (!(id in names)) return { data: null, error: null };
-      if (change) names[id] = change.display_name;
-      return { data: { id, display_name: names[id] }, error: null };
-    },
+    then: (resolve, reject) => _run().then(resolve, reject),
   };
   return query;
 }

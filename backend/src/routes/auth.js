@@ -19,13 +19,12 @@ const {
   updateGuestAnswer,
   guestIdOf,
   displayNameErrors,
+  recoveryKeyErrors,
   VALID_AVATAR_IDS,
-  MIN_RECOVERY_KEY_LENGTH,
-  MAX_RECOVERY_KEY_LENGTH,
   SESSION_TTL_MS,
 } = require('../sessions/guestSessionStore');
-const { isPlainText } = require('../sessions/plainText');
 const { getSupabaseClient } = require('../db/supabase');
+const { refreshPlayer } = require('../safety/live');
 const { getPolicy, loadPolicies, nameRefusal, setAnswer } = require('../safety/policy');
 const { UNDER_13_REFUSAL, answerErrors, newAnswer } = require('../safety/rules');
 
@@ -105,17 +104,7 @@ router.post('/guest', guestCreateLimiter, async (req, res) => {
     }
   }
 
-  if (recoveryKey !== undefined && recoveryKey !== null) {
-    if (typeof recoveryKey !== 'string') {
-      errors.push('recoveryKey must be a string');
-    } else if (recoveryKey.trim().length < MIN_RECOVERY_KEY_LENGTH) {
-      errors.push(`recoveryKey must be at least ${MIN_RECOVERY_KEY_LENGTH} characters`);
-    } else if (recoveryKey.trim().length > MAX_RECOVERY_KEY_LENGTH) {
-      errors.push(`recoveryKey must be at most ${MAX_RECOVERY_KEY_LENGTH} characters`);
-    } else if (!isPlainText(recoveryKey.trim())) {
-      errors.push('recoveryKey must be plain text');
-    }
-  }
+  if (recoveryKey !== undefined && recoveryKey !== null) errors.push(...recoveryKeyErrors(recoveryKey));
 
   const hasAnswer = ageGroup != null || rulesVersion != null;
   if (hasAnswer) errors.push(...answerErrors({ ageGroup, rulesVersion }));
@@ -142,8 +131,11 @@ router.post('/guest', guestCreateLimiter, async (req, res) => {
   // Nothing below waits, so two registrations of one guest cannot leave them with two answers.
   const answer = hasAnswer ? newAnswer({ ageGroup, rulesVersion }) : null;
   if (guestId && answer) {
+    const before = getPolicy(guestId);
     updateGuestAnswer(guestId, answer);
     setAnswer(guestId, answer);
+    // The app registers again whenever it opens, mostly with the answer from before.
+    if (before.ageGroup !== answer.ageGroup || before.rulesVersion !== answer.rulesVersion) refreshPlayer(guestId);
   }
   if (ageGroup === 'under_13') return res.status(403).json(UNDER_13_REFUSAL);
 

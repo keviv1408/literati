@@ -294,6 +294,13 @@ it('blocks and unblocks at once, and leaves policies read before as they were', 
   expect(before.blocked.size).toBe(0);
 });
 
+it('adds a missing block only to players in memory, and names those', async () => {
+  await loaded({});
+  expect(policy.addMissingBlocks([ANA, BEN], BEN)).toEqual([ANA]);
+  expect(policy.getPolicy(ANA).blocked).toEqual(new Set([BEN]));
+  expect(policy.addMissingBlocks([ANA, BEN], BEN)).toEqual([]);
+});
+
 it('drops the policies of players who are gone', async () => {
   await policy.loadPolicies(database(), [ANA, BEN].map((playerId) => ({ playerId, answer: answer('adult') })));
   policy.dropIdlePolicies(new Set([BEN]));

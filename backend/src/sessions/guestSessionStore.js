@@ -101,6 +101,15 @@ function displayNameErrors(displayName) {
   return isPlainText(trimmed) ? [] : ['displayName must be plain text'];
 }
 
+/** The same for a recovery key. */
+function recoveryKeyErrors(recoveryKey) {
+  if (typeof recoveryKey !== 'string') return ['recoveryKey must be a string'];
+  const trimmed = recoveryKey.trim();
+  if (trimmed.length < MIN_RECOVERY_KEY_LENGTH) return [`recoveryKey must be at least ${MIN_RECOVERY_KEY_LENGTH} characters`];
+  if (trimmed.length > MAX_RECOVERY_KEY_LENGTH) return [`recoveryKey must be at most ${MAX_RECOVERY_KEY_LENGTH} characters`];
+  return isPlainText(trimmed) ? [] : ['recoveryKey must be plain text'];
+}
+
 /**
  * Create a new guest session.
  *
@@ -305,6 +314,7 @@ module.exports = {
   updateGuestAnswer,
   guestIdOf,
   displayNameErrors,
+  recoveryKeyErrors,
   deleteGuestSession,
   cleanupExpiredSessions,
 

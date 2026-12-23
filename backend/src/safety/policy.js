@@ -11,7 +11,7 @@ const { generatedName, isGeneratedName } = require('./names');
 const { RULES_VERSION, TEEN_ANSWER_MS } = require('./rules');
 const { checkText, textKey } = require('./textRules');
 
-const LOAD_LIMIT_MS = 3000;
+const REQUEST_LIMIT_MS = 3000;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const NOTHING_SAVED = {
   ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
@@ -90,7 +90,7 @@ async function loadPolicies(db, players) {
   if (_testDefault) return;
   // A bot's ID is not a UUID, and one of those would fail the whole call.
   let waiting = players.filter(({ playerId }) => UUID.test(playerId));
-  const signal = AbortSignal.timeout(LOAD_LIMIT_MS);
+  const signal = AbortSignal.timeout(REQUEST_LIMIT_MS);
   try {
     while (waiting.length > 0) {
       const versions = new Map(waiting.map(({ playerId }) => [playerId, _versionOf(playerId)]));
@@ -108,6 +108,14 @@ async function loadPolicies(db, players) {
     console.error('[safety] Could not load policies:', error);
     throw new SafetyUnavailableError(error);
   }
+}
+
+/** The rows of one other safety request. A policy needs loadPolicies. */
+async function runQuery(query) {
+  const { data, error } = await query.abortSignal(AbortSignal.timeout(REQUEST_LIMIT_MS));
+  if (!error) return data;
+  console.error('[safety] Database request failed:', error);
+  throw new SafetyUnavailableError(error);
 }
 
 function _isMissing({ playerId, answer }) {
@@ -144,6 +152,26 @@ function setBlocked(playerId, otherId, blocked) {
   if (blocked) others.add(otherId);
   else others.delete(otherId);
   _change(playerId, policy && { ...policy, blocked: others }, _players.get(playerId)?.answer);
+}
+
+/** The players in memory who blocked this one. */
+function blockersOf(playerId) {
+  return [..._players].filter(([, { policy }]) => policy?.blocked.has(playerId)).map(([blockerId]) => blockerId);
+}
+
+/** Everyone who blocked this player, from the database, because memory can lack a block. Throws SafetyUnavailableError. */
+async function loadBlockers(db, playerId) {
+  if (_testDefault) return [];
+  const rows = await runQuery(db.from('player_blocks').select('blocker_id').eq('blocked_id', playerId));
+  return rows.map((row) => row.blocker_id);
+}
+
+/** Adds what loadBlockers found to the blockers in memory, and returns those who lacked it. */
+function addMissingBlocks(blockerIds, blockedId) {
+  // Whoever is not in memory gets the block with their first load.
+  const behind = blockerIds.filter((blockerId) => _players.get(blockerId)?.policy?.blocked.has(blockedId) === false);
+  for (const blockerId of behind) setBlocked(blockerId, blockedId, true);
+  return behind;
 }
 
 function dropIdlePolicies(inUse) {
@@ -203,9 +231,13 @@ function _setTestDefault(policy) {
 module.exports = {
   loadPolicies,
   loadMissingPolicies,
+  runQuery,
   getPolicy,
   setAnswer,
   setBlocked,
+  blockersOf,
+  loadBlockers,
+  addMissingBlocks,
   dropIdlePolicies,
   seatRefusal,
   isAdult,

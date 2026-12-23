@@ -15,6 +15,9 @@
  * Sent immediately after a valid connection is established.
  * `blockedPlayerIds` holds everyone this player blocked.
  *
+ * { type: 'blocked_players', blockedPlayerIds: string[] }
+ * Sent to one player when their blocks change. It replaces the list from `connected`.
+ *
  * { type: 'room_players', players: RoomPlayer[], reconnecting: RoomPlayer[] }
  * Broadcast to ALL clients in the room whenever the player list or
  * team assignments change (join, leave, kick, change_team).
@@ -91,7 +94,9 @@ const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRo
 const { getGame } = require('../game/gameStore');
 const { BOT_DIFFICULTIES } = require('../game/gameState');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
-const { getPolicy, loadPolicies } = require('../safety/policy');
+const live = require('../safety/live');
+const { SafetyUnavailableError, addMissingBlocks, getPolicy, loadBlockers, loadPolicies } = require('../safety/policy');
+const { recordRoomPlayers } = require('../safety/records');
 const { closeRefused, newSeatRefusal } = require('../safety/requireSeat');
 const { viewFor } = require('../safety/views');
 const {
@@ -172,7 +177,7 @@ function getSupabase() {
 const roomClients = new Map();
 
 /**
- * Map<roomCode, { playerCount: number }>
+ * Map<roomCode, { playerCount: number, roomId: string }>
  * Stores room metadata fetched from DB on first join.
  */
 const roomMeta = new Map();
@@ -390,16 +395,51 @@ function _named({ userId, displayName }) {
   return { playerId: userId, displayName };
 }
 
-function _broadcastRoster(roomCode) {
-  const clients = roomClients.get(roomCode);
-  if (!clients) return;
+function _rosterOf(roomCode, clients) {
   // Held seats go in a field of their own, because older pages count everyone in `players` as connected.
   const held = [...seatedPlayers(roomCode, clients).values()].filter(({ userId }) => !clients.has(userId));
   const connected = [...clients.values()];
-  broadcastToViews(roomCode, [...connected, ...held].map(_named), (view) => ({
-    type: 'room_players', players: _toPublicPlayers(connected, view), reconnecting: _toPublicPlayers(held, view),
-  }));
+  return {
+    named: [...connected, ...held].map(_named),
+    messageFor: (view) => ({
+      type: 'room_players', players: _toPublicPlayers(connected, view), reconnecting: _toPublicPlayers(held, view),
+    }),
+  };
 }
+
+function _broadcastRoster(roomCode) {
+  const clients = roomClients.get(roomCode);
+  if (!clients) return;
+  const { named, messageFor } = _rosterOf(roomCode, clients);
+  broadcastToViews(roomCode, named, messageFor);
+}
+
+function _sendOwnView(roomCode, userId) {
+  const clients = roomClients.get(roomCode);
+  const ws = clients.get(userId)?.ws;
+  if (ws?.readyState !== 1 /* OPEN */) return;
+  ws.send(JSON.stringify({ type: 'blocked_players', blockedPlayerIds: [...getPolicy(userId).blocked] }));
+  const { named, messageFor } = _rosterOf(roomCode, clients);
+  ws.send(JSON.stringify(messageFor(viewFor(userId, named))));
+}
+
+function _lobbiesOf(userId) {
+  return [...roomClients.keys()].filter((roomCode) => seatedPlayers(roomCode).has(userId));
+}
+
+live.register({
+  refresh(userId, onlyTheirs) {
+    for (const roomCode of _lobbiesOf(userId)) {
+      if (onlyTheirs) _sendOwnView(roomCode, userId);
+      else _broadcastRoster(roomCode);
+    }
+  },
+  inUse: () => [...roomClients.keys(), ...departedLobbies.keys()].flatMap((roomCode) => [..._occupiedLobbySeats(roomCode).keys()]),
+  roomsOf: (userId) => _lobbiesOf(userId).map((roomCode) => ({
+    roomId: roomMeta.get(roomCode)?.roomId, roomCode,
+    players: [...seatedPlayers(roomCode).values()].map((entry) => ({ ..._named(entry), isGuest: entry.isGuest })),
+  })),
+});
 
 // ---------------------------------------------------------------------------
 // Host authority transfer
@@ -1736,10 +1776,22 @@ function attachRoomSocketServer(httpServer) {
     // ── Check that this player may take a seat ──────────────────────────────
     // Before the room lookup, because the row would be out of date after a slow check.
     let failedCheck;
+    let hasEveryBlock = () => true;
+    let blockers = [];
     // Whoever still has a seat is in memory, so a failed check cannot cost them the seat or the crown.
-    if (!seatedPlayers(roomCode).has(userInfo.userId) || newSeatRefusal(userInfo.userId)) {
+    // A sign-in always asks, because the guest can bring blocks and a suspension.
+    if (previousGuestId || !seatedPlayers(roomCode).has(userInfo.userId) || newSeatRefusal(userInfo.userId)) {
       try {
-        await loadPolicies(getSupabase(), [{ playerId: userInfo.userId, answer: userInfo.answer }]);
+        const db = getSupabase();
+        if (previousGuestId) {
+          hasEveryBlock = await live.mergeGuest(db, previousGuestId, userInfo.userId);
+          blockers = await loadBlockers(db, userInfo.userId);
+        } else {
+          [blockers] = await Promise.all([
+            loadBlockers(db, userInfo.userId),
+            loadPolicies(db, [{ playerId: userInfo.userId, answer: userInfo.answer }]),
+          ]);
+        }
       } catch (err) {
         failedCheck = err;
       }
@@ -1781,7 +1833,12 @@ function attachRoomSocketServer(httpServer) {
         }
         Object.assign(dbRoom, columns);
       }
-      if (_admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder, failedCheck) && signIn) {
+      // Nothing may wait between this and the seat, or a block could still slip in.
+      if (!hasEveryBlock()) failedCheck ??= new SafetyUnavailableError();
+      const behind = addMissingBlocks(blockers, userId);
+      const isSeated = _admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder, failedCheck);
+      for (const blockerId of behind) live.refreshOwnView(blockerId);
+      if (isSeated && signIn) {
         Object.assign(lookup.changes, hostColumns(userId, false));
         _hostSignIns.delete(roomCode);
       }
@@ -1870,7 +1927,7 @@ function attachRoomSocketServer(httpServer) {
         }
       }
     }
-    roomMeta.set(roomCode, { playerCount });
+    roomMeta.set(roomCode, { playerCount, roomId: dbRoom.id });
 
     // ── Determine host status ───────────────────────────────────────────────
     // A reconnecting player keeps the crown the lobby gave them, even after a transfer the row may not reflect yet.
@@ -1900,6 +1957,7 @@ function attachRoomSocketServer(httpServer) {
     });
     ws.once('close', _onClose);
     console.log(`[RoomWS] join room=${roomCode} user=${userId} players=${clients.size}`);
+    recordRoomPlayers(getSupabase(), { roomId: dbRoom.id, roomCode }, [{ playerId: userId, displayName, isGuest }]);
 
     // ── Cancel any pending host-transfer timer for this room ─────────────────
     if (hostTransferTimers.has(roomCode) && _hasConnectedHost(clients)) {

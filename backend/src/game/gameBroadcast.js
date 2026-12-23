@@ -2,7 +2,7 @@
 
 const { isDeepStrictEqual } = require('node:util');
 const { WebSocket } = require('ws');
-const { getRoomConnections } = require('./gameStore');
+const { getConnection, getRoomConnections } = require('./gameStore');
 const {
   getHand,
   serializeForPlayer,
@@ -110,6 +110,10 @@ function _legacyFrames(next, singleLegacyFrame) {
   ].filter(Boolean);
 }
 
+function _tableFor(gs, view) {
+  return { state: serializePublicState(gs, view), players: serializePlayers(gs, view) };
+}
+
 function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
   const updates = new Map();
 
@@ -118,8 +122,7 @@ function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
     if (!gs.players.some(player => player.playerId === pid)) continue;
     const view = viewFor(pid, gs.players);
     if (!updates.has(view.key)) {
-      const next = { state: serializePublicState(gs, view), players: serializePlayers(gs, view) };
-      updates.set(view.key, { next, deltas: new Map(), legacyFrames: null });
+      updates.set(view.key, { next: _tableFor(gs, view), deltas: new Map(), legacyFrames: null });
     }
     const update = updates.get(view.key);
     const previous = _compactViews.get(ws);
@@ -139,7 +142,18 @@ function broadcastStateUpdate(gs, changedHands = new Set(), singleLegacyFrame) {
   if (updates.size) _lastView.set(gs, new Map(Array.from(updates, ([key, { next }]) => [key, next])));
 }
 
+/** Sends one player the table again, after a change that only they see. */
+function sendStateUpdate(gs, playerId) {
+  const ws = getConnection(gs.roomCode, playerId);
+  if (ws?.readyState !== WebSocket.OPEN) return;
+  const next = _tableFor(gs, viewFor(playerId, gs.players));
+  const previous = _compactViews.get(ws);
+  const frames = previous ? [_publicDelta(previous, next)].filter(Boolean) : _legacyFrames(next);
+  for (const frame of frames) sendFrame(ws, frame);
+  if (previous) _compactViews.set(ws, next);
+}
+
 module.exports = {
   enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastToViews, broadcastStateUpdate,
-  sendGameInit,
+  sendStateUpdate, sendGameInit,
 };

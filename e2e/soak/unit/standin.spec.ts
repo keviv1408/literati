@@ -236,6 +236,14 @@ test('every player has an empty safety entry', async () => {
   expect((await db.rpc('player_safety', { p_player_ids: [...players, 'bot_1_2'] })).error?.code).toBe('22P02');
 });
 
+test('nobody blocked a player, and any other question about blocks is unknown', async () => {
+  const { data, error } = await db.from('player_blocks').select('blocker_id').eq('blocked_id', randomUUID());
+  expect(error).toBeNull();
+  expect(data).toEqual([]);
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
+  expect((await db.from('player_blocks').select('blocked_id').eq('blocker_id', randomUUID())).status).toBe(501);
+});
+
 test('recording who is in a room is accepted', async () => {
   const { data, error } = await db.rpc('record_room_players', {
     p_room_id: randomUUID(), p_room_code: 'ABCDEF', p_players: [{ playerId: randomUUID(), isGuest: true, displayName: 'Alice' }],

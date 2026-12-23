@@ -9,7 +9,7 @@ const express = require('express');
 const { optionalAuth } = require('../middleware/auth');
 const { getPlayerIdentifier } = require('../rooms/roomBlocklist');
 const { namesFor } = require('../safety/views');
-const { getPublicSeatNames } = require('../sessions/accountProfile');
+const { accountNamePattern, getPublicSeatNames } = require('../sessions/accountProfile');
 const { getSupabaseClient } = require('../db/supabase');
 
 const router = express.Router();
@@ -112,12 +112,13 @@ async function _getProfile(req, res) {
   if (username !== undefined && !username.trim()) {
     return res.status(400).json({ error: 'Username is required' });
   }
-  if (username?.includes('*')) return res.status(404).json({ error: 'Profile not found' });
+  const namePattern = userId ? null : accountNamePattern(username);
+  if (!userId && !namePattern) return res.status(404).json({ error: 'Profile not found' });
   const supabase = getSupabaseClient();
 
   try {
     const query = supabase.from('user_profiles').select('id, display_name, avatar_id');
-    const lookup = userId ? query.eq('id', userId) : query.ilike('display_name', username.trim().replace(/[\\%_]/g, '\\$&'));
+    const lookup = userId ? query.eq('id', userId) : query.ilike('display_name', namePattern);
     const { data: profileRow, error: profileError } = await lookup.maybeSingle();
 
     if (profileError) {

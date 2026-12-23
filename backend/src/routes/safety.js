@@ -4,14 +4,22 @@ const express = require('express');
 const { requireAuth, requireRegisteredUser } = require('../middleware/auth');
 const { getSupabaseClient } = require('../db/supabase');
 const { getPlayerIdentifier } = require('../rooms/roomBlocklist');
-const { displayNameErrors } = require('../sessions/guestSessionStore');
-const { isGeneratedName, suggestNames } = require('../safety/names');
-const { SafetyUnavailableError, getPolicy, isAdult, loadPolicies, nameRefusal, seatRefusal } = require('../safety/policy');
+const { displayNameErrors, guestIdOf, recoveryKeyErrors } = require('../sessions/guestSessionStore');
+const { mergeGuest, refreshOwnView, refreshPlayer, saveBlock } = require('../safety/live');
+const { generatedName, isGeneratedName, suggestNames } = require('../safety/names');
+const {
+  SafetyUnavailableError, getPolicy, isAdult, loadPolicies, nameRefusal, runQuery, seatRefusal,
+} = require('../safety/policy');
+const { playerIdFrom, recentPlayers, resolveTarget } = require('../safety/records');
 const { UNDER_13_REFUSAL, answerErrors, newAnswer } = require('../safety/rules');
+const { namesFor } = require('../safety/views');
 
-const REQUEST_LIMIT_MS = 3000;
 const NEEDS = { under_13: 'refused', rules_required: 'rules' };
 const NO_ACCOUNT = { error: 'Account not found.', code: 'account_not_found' };
+// The body of any address that does not exist, so that it tells nothing about the player.
+const NOT_FOUND = { error: 'Not found' };
+const MAX_BLOCKS = 500;
+const TOO_MANY_BLOCKS = { error: `You can block up to ${MAX_BLOCKS} players.`, code: 'block_limit' };
 
 const router = express.Router();
 router.use((_req, res, next) => {
@@ -19,20 +27,13 @@ router.use((_req, res, next) => {
   next();
 });
 
-function _unavailable(error) {
-  console.error('[safety] Database request failed:', error);
-  return new SafetyUnavailableError(error);
-}
-
 async function _needs(db, user, policy) {
   // A suspension has its own notice and does not replace the age or rules step.
   const missing = NEEDS[seatRefusal({ ...policy, restrictions: {} })];
   if (missing) return missing;
   if (user.isGuest || isAdult(policy)) return null;
-  const { data, error } = await db.from('user_profiles').select('display_name').eq('id', user.id)
-    .abortSignal(AbortSignal.timeout(REQUEST_LIMIT_MS)).maybeSingle();
-  if (error) throw _unavailable(error);
-  return isGeneratedName(data?.display_name) ? null : 'name';
+  const [profile] = await runQuery(db.from('user_profiles').select('display_name').eq('id', user.id));
+  return isGeneratedName(profile?.display_name) ? null : 'name';
 }
 
 async function _status(db, user) {
@@ -45,6 +46,28 @@ async function _status(db, user) {
     needs: await _needs(db, user, policy),
     restrictions: Object.entries(policy.restrictions).map(([kind, { expiresAt }]) => ({ kind, expiresAt })),
   };
+}
+
+// playerId → their last block or unblock, once it has settled.
+const _lastChanges = new Map();
+
+/** Runs a player's changes one after the other, so that the last one counts in the database and in memory. */
+async function _inTurn(playerId, change) {
+  const result = Promise.resolve(_lastChanges.get(playerId)).then(change);
+  const settled = result.catch(() => {});
+  _lastChanges.set(playerId, settled);
+  try {
+    return await result;
+  } finally {
+    if (_lastChanges.get(playerId) === settled) _lastChanges.delete(playerId);
+  }
+}
+
+/** The name the blocker knew this player by, as far as they may still see it. */
+function _knownName(viewerId, { blocked_id: playerId, known_name: name }) {
+  const mayRead = isAdult(getPolicy(viewerId)) || isGeneratedName(name);
+  const { removedNames } = getPolicy(playerId);
+  return mayRead && !nameRefusal(name, { removedNames }) ? name : generatedName(playerId);
 }
 
 // Public, because a guest picks a name before they have a token.
@@ -66,14 +89,15 @@ router.post('/agree', requireRegisteredUser, async (req, res, next) => {
   const { ageGroup, rulesVersion } = newAnswer(req.body);
   try {
     const db = getSupabaseClient();
-    const { error } = await db.rpc('save_safety_answer', {
+    await runQuery(db.rpc('save_safety_answer', {
       p_user_id: req.user.id, p_age_group: ageGroup, p_rules_version: rulesVersion,
-    }).abortSignal(AbortSignal.timeout(REQUEST_LIMIT_MS));
-    if (error?.code === 'P0002') return res.status(404).json(NO_ACCOUNT);
-    if (error) throw _unavailable(error);
+    }));
     // Read back, because an answer that was saved earlier can stand.
-    res.json(await _status(db, req.user));
+    const status = await _status(db, req.user);
+    refreshPlayer(req.user.id);
+    res.json(status);
   } catch (error) {
+    if (error.cause?.code === 'P0002') return res.status(404).json(NO_ACCOUNT);
     next(error);
   }
 });
@@ -90,11 +114,90 @@ router.post('/name', requireRegisteredUser, async (req, res, next) => {
     if (policy.ageGroup === 'under_13') return res.status(403).json(UNDER_13_REFUSAL);
     const refusal = nameRefusal(name, policy);
     if (refusal) return res.status(400).json(refusal);
-    const { data, error } = await db.from('user_profiles').update({ display_name: name })
-      .eq('id', req.user.id).select('id').abortSignal(AbortSignal.timeout(REQUEST_LIMIT_MS)).maybeSingle();
-    if (error) throw _unavailable(error);
-    if (!data) return res.status(404).json(NO_ACCOUNT);
+    const [profile] = await runQuery(db.from('user_profiles').update({ display_name: name }).eq('id', req.user.id).select('id'));
+    if (!profile) return res.status(404).json(NO_ACCOUNT);
+    refreshPlayer(req.user.id);
     res.json({ displayName: name });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/people', requireAuth, async (req, res, next) => {
+  const viewerId = getPlayerIdentifier(req.user);
+  try {
+    const db = getSupabaseClient();
+    const [recent, blocks] = await Promise.all([
+      recentPlayers(db, viewerId),
+      runQuery(db.from('player_blocks').select('blocked_id, known_name').eq('blocker_id', viewerId)
+        .order('created_at', { ascending: false })),
+    ]);
+    const others = [...recent.map(({ playerId }) => playerId), ...blocks.map((block) => block.blocked_id)];
+    await loadPolicies(db, [{ playerId: viewerId, answer: req.user.answer }, ...others.map((playerId) => ({ playerId }))]);
+    const names = await namesFor(db, viewerId, recent, req.user.answer);
+    res.json({
+      recent: recent.map(({ playerId, roomCode, lastSeenAt }) => ({ playerId, name: names.get(playerId), roomCode, lastSeenAt })),
+      blocked: blocks.map((block) => ({ playerId: block.blocked_id, name: _knownName(viewerId, block) })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+async function _block(db, user, body) {
+  const blockerId = getPlayerIdentifier(user);
+  await loadPolicies(db, [{ playerId: blockerId, answer: user.answer }]);
+  const target = await resolveTarget(db, blockerId, body);
+  if (!target) return [404, NOT_FOUND];
+  const { blocked } = getPolicy(blockerId);
+  if (blocked.has(target.playerId)) {
+    // The load above can have found a block whose first answer got lost.
+    refreshOwnView(blockerId);
+    return [200, { blocked: true }];
+  }
+  if (blocked.size >= MAX_BLOCKS) return [409, TOO_MANY_BLOCKS];
+  await saveBlock(db, db.from('player_blocks').upsert({
+    blocker_id: blockerId, blocked_id: target.playerId, blocker_is_guest: user.isGuest, known_name: target.name,
+  }, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true }), { blockerId, blockedId: target.playerId, blocked: true });
+  return [200, { blocked: true }];
+}
+
+router.post('/block', requireAuth, async (req, res, next) => {
+  try {
+    const [status, reply] = await _inTurn(getPlayerIdentifier(req.user),
+      () => _block(getSupabaseClient(), req.user, req.body || {}));
+    res.status(status).json(reply);
+  } catch (error) {
+    next(error);
+  }
+});
+
+async function _unblock(db, blockerId, blockedId) {
+  await saveBlock(db, db.from('player_blocks').delete().eq('blocker_id', blockerId).eq('blocked_id', blockedId),
+    { blockerId, blockedId, blocked: false });
+}
+
+router.post('/unblock', requireAuth, async (req, res, next) => {
+  const blockerId = getPlayerIdentifier(req.user);
+  const blockedId = playerIdFrom(req.body?.playerId);
+  try {
+    if (blockedId) await _inTurn(blockerId, () => _unblock(getSupabaseClient(), blockerId, blockedId));
+    res.json({ blocked: false });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// The key alone proves whose guest it was, so this works after a restart has forgotten the guest's token.
+router.post('/merge-guest', requireRegisteredUser, async (req, res, next) => {
+  const { guestRecoveryKey } = req.body || {};
+  const errors = recoveryKeyErrors(guestRecoveryKey);
+  if (errors.length > 0) return res.status(400).json({ error: 'Validation failed', details: errors });
+  const _merge = () => mergeGuest(getSupabaseClient(), guestIdOf(guestRecoveryKey), req.user.id);
+  try {
+    const hasEveryBlock = await _merge();
+    if (!hasEveryBlock()) await _merge();
+    res.json({ merged: true });
   } catch (error) {
     next(error);
   }

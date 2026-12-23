@@ -47,6 +47,8 @@
  * { type: 'game_init', roomCode, variant, playerCount, myPlayerId,
  * myHand: string[], players: [...], gameState: {...} }
  * { type: 'hand_update', hand: string[] } — sent after hand changes
+ * { type: 'blocked_players', blockedPlayerIds: string[] } - sent when this player's blocks change,
+ * and replaces the list from game_init
  * { type: 'error', message, code }
  *
  * ── Server → Room (broadcast) ─────────────────────────────────────────────
@@ -118,7 +120,7 @@ const { readForSocket, withReadSignal } = require('../ws/socketRead');
 const { attachSocketRoute } = require('../ws/socketRoute');
 const {
   enableCompactUpdates, sendFrame, sendJson, broadcastToGame, broadcastToViews, broadcastStateUpdate,
-  sendGameInit,
+  sendStateUpdate, sendGameInit,
 } = require('./gameBroadcast');
 const url = require('url');
 const GAME_SOCKET_PATH = /^\/ws\/game\/([A-Za-z0-9]{6})$/;
@@ -136,7 +138,9 @@ const { loadGameTaunts } = require('../services/customTaunts');
 const { getSupabaseClient } = require('../db/supabase');
 const { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _claimRoomStart, _releaseFailedStart, hostColumns } = require('../rooms/roomHost');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
+const live = require('../safety/live');
 const { getPolicy, isAdult, loadPolicies, seatRefusal } = require('../safety/policy');
+const { recordRoomPlayers } = require('../safety/records');
 const { closeRefused, newSeatRefusal, returningSeatRefusal } = require('../safety/requireSeat');
 const { RULES_VERSION } = require('../safety/rules');
 const { viewFor, withAllowedLines } = require('../safety/views');
@@ -144,6 +148,7 @@ const {
   setGame,
   deleteGame,
   getGame,
+  allGames,
   hasGame,
   registerConnection,
   removeConnection,
@@ -2531,6 +2536,40 @@ function _broadcastVotes(gs, summary) {
   broadcastToViews(gs, view => _voteFrame(gs, summary, view));
 }
 
+/** Sends the games of this player again after their policy changed: to the whole table, or only to them. */
+function _refreshViews(playerId, onlyTheirs) {
+  for (const gs of _gamesOf(playerId)) {
+    const summary = _closingVote.has(gs) ? null : getVoteSummary(gs.roomCode);
+    if (onlyTheirs) {
+      const ws = getConnection(gs.roomCode, playerId);
+      sendJson(ws, { type: 'blocked_players', blockedPlayerIds: [...getPolicy(playerId).blocked] });
+      sendStateUpdate(gs, playerId);
+      if (summary) sendJson(ws, _voteFrame(gs, summary, viewFor(playerId, gs.players)));
+    } else {
+      broadcastStateUpdate(gs);
+      if (summary) _broadcastVotes(gs, summary);
+    }
+  }
+}
+
+function _gamesOf(playerId) {
+  return allGames().filter(({ players }) => players.some(seat => seat.playerId === playerId));
+}
+
+/** Every person's seat, also of those who left. Bots have no UUID. */
+function _peopleIn({ players }) {
+  return players.filter(({ playerId }) => isUuid(playerId));
+}
+
+live.register({
+  refresh: _refreshViews,
+  inUse: () => allGames().flatMap(_peopleIn).map(({ playerId }) => playerId),
+  roomsOf: playerId => _gamesOf(playerId).map(gs => ({
+    roomId: gs.roomId, roomCode: gs.roomCode,
+    players: _peopleIn(gs).map(({ playerId: id, displayName, isGuest, agreed, adult }) => ({ playerId: id, displayName, isGuest, agreed, adult })),
+  })),
+});
+
 /** Gives the start of an approved rematch to a player at the table when the host stays away. */
 function _watchRematchHost(gs) {
   const { roomCode } = gs;
@@ -3094,6 +3133,7 @@ async function startGame(options, db) {
   _openingDeals.add(roomCode);
   try {
     const gs = await _saveOpeningDeal({ ...options, seats }, db);
+    recordRoomPlayers(db, gs, _peopleIn(gs));
     void _loadOpeningTaunts(gs, db).catch(error => console.warn('[game-ws] Could not load custom taunts:', error.message));
     return gs;
   } finally {

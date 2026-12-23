@@ -330,6 +330,13 @@ function createStandin() {
         ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
       }]))];
     }
+    if (line === 'GET /rest/v1/player_blocks') {
+      const query = url.searchParams;
+      const blocked = query.get('blocked_id');
+      if (query.size !== 2 || query.get('select') !== 'blocker_id' || !blocked?.startsWith('eq.') || !UUID.test(blocked.slice(3)))
+        throw _unknown('this block query');
+      return [200, []];
+    }
     if (line === 'POST /rest/v1/rpc/record_room_players') return [200, null];
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
     if (line === 'POST /rest/v1/rpc/close_game_rematch' || line === 'POST /rest/v1/rpc/approve_game_rematch') {

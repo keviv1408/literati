@@ -103,7 +103,8 @@ describe('lobby socket lifecycle', () => {
       return nextLookup ? nextLookup() : Promise.resolve({ data: ROOM_ROW, error: null });
     });
     supabase = {
-      rpc: rewardRpc,
+      rpc: (name, args) => name === 'reward_progress' ? rewardRpc(name, args)
+        : { abortSignal: async () => ({ data: null, error: null }) },
       from: jest.fn(table => table === 'user_profiles'
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: memberProfile }) }) }) }
         : chain),
