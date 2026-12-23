@@ -320,11 +320,11 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
       guestCheck.current = null;
     } else if (wsStatus === 'connected') _checkOnResults();
   }, [wsStatus]);
-  const isRematchWanted = (rematchVote?.yesCount ?? 0) > 0;
+  const yesCount = rematchVote?.yesCount ?? 0;
   useEffect(() => {
     // Someone who came back during the game and never votes keeps the seat in a rematch too.
-    if (isRematchWanted) void _checkGuest();
-  }, [isRematchWanted, _checkGuest]);
+    if (yesCount > 0) void _checkGuest();
+  }, [yesCount, _checkGuest]);
   useEffect(() => {
     // Without this, one failed check on opening the page would hide voice from an adult for the whole game.
     if (wsStatus === 'connected' && !safetyLoading && ageGroup === null) void refreshSafety();

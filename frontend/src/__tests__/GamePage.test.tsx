@@ -2911,6 +2911,17 @@ describe('GamePage — rematch vote UI and room_dissolved', () => {
     expect(lastMockWsInstance!.send).toHaveBeenCalledWith(vote);
   });
 
+  it('checks a guest again with each new Yes until a check succeeds', async () => {
+    await setupCompletedGame();
+    mockSendAsGuest.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    await _reconnect();
+    await act(async () => {});
+    for (const [yesCount, checks] of [[1, 2], [2, 3], [3, 3]]) {
+      await act(async () => { sendWsMessage(makeVoteUpdate({ yesCount })); });
+      expect(mockSendAsGuest).toHaveBeenCalledTimes(checks);
+    }
+  });
+
   it('checks no more once a guest’s check has succeeded', async () => {
     await setupCompletedGame();
     await _reconnect();
