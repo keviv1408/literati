@@ -765,8 +765,38 @@ describe('GamePage — completed room', () => {
     });
     expect(await screen.findByRole('heading', {name: /team 1 wins/i})).toBeTruthy();
     await waitFor(() => {
-      expect(mockGetGameSummary).toHaveBeenCalledWith('ABC123', expect.any(Function));
+      expect(mockGetGameSummary).toHaveBeenLastCalledWith('ABC123', expect.any(Function));
     });
+  });
+
+  it('loads the results again with a new token, and keeps the old ones until the new ones arrive', async () => {
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('completed') });
+    const session = { sessionId: 'me', isGuest: true, displayName: 'Me', errorMessage: null, refusal: null, retry: jest.fn() };
+    const _as = (bearerToken: string | null) => {
+      mockReconnect = { ...session, status: bearerToken ? 'ready' : 'reconnecting', bearerToken };
+    };
+    const first = await mockGetGameSummary();
+    mockGetGameSummary.mockClear();
+    _as(null);
+    const { rerender } = render(<GamePage params={makeParams('ABC123')} />);
+    const _next = (bearerToken: string | null) => act(async () => {
+      _as(bearerToken);
+      rerender(<GamePage params={makeParams('ABC123')} />);
+    });
+    expect(await screen.findByRole('heading', { name: /team 1 wins/i })).toBeVisible();
+    expect(mockGetGameSummary).toHaveBeenCalledTimes(1);
+
+    let arrive: (summary: unknown) => void = () => {};
+    mockGetGameSummary.mockReturnValue(new Promise(resolve => { arrive = resolve; }));
+    await _next('new-token');
+    expect(mockGetGameSummary).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading', { name: /team 1 wins/i })).toBeVisible();
+    await act(async () => arrive({ ...first, winner: 2, scores: { team1: 3, team2: 5 } }));
+    expect(screen.getByRole('heading', { name: /team 2 wins/i })).toBeVisible();
+
+    await _next(null);
+    await _next('new-token');
+    expect(mockGetGameSummary).toHaveBeenCalledTimes(2);
   });
 
   it('waits for the final score before announcing a result', async () => {

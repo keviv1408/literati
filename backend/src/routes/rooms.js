@@ -33,7 +33,7 @@ const { getPendingRematch } = require('../game/pendingRematchStore');
 const { hasRematch } = require('../game/rematchStore');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const { roomClients, isLobbyFullFor, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
-const { requireAuth, extractBearerToken } = require('../middleware/auth');
+const { requireAuth, optionalAuth, extractBearerToken } = require('../middleware/auth');
 const {
   blockPlayer,
   isBlocked,
@@ -42,7 +42,9 @@ const {
 } = require('../rooms/roomBlocklist');
 const { toPublicSeat } = require('../game/gameInitService');
 const roomHost = require('../rooms/roomHost');
+const { loadMissingPolicies } = require('../safety/policy');
 const { admitsNewSeat, newSeatRefusal, requireSeat, returningSeatRefusal } = require('../safety/requireSeat');
+const { viewFor } = require('../safety/views');
 
 const MAX_ROOM_CODE_ATTEMPTS = 10;
 
@@ -312,7 +314,14 @@ router.post('/', requireAuth, requireSeat, roomCreationLimiter, async (req, res)
 
 router.get('/active', (_req, res) => res.sendStatus(404));
 
-router.get('/:code', async (req, res) => {
+/**
+ * GET /api/rooms/:code
+ *
+ * Public. A token is optional, and decides which names the caller sees.
+ *
+ * Response 200: { room, inviteLink, viewerKnown: boolean }
+ */
+router.get('/:code', optionalAuth, async (req, res) => {
   const { code } = req.params;
 
   if (!code || typeof code !== 'string' || code.length !== 6) {
@@ -341,9 +350,13 @@ router.get('/:code', async (req, res) => {
 
     const { is_matchmaking, ...details } = room;
     const { getRoomPlayers } = require('../ws/roomSocketServer');
+    const viewerId = getPlayerIdentifier(req.user);
+    // A caller who cannot be loaded has no known age, so they still get app-made names.
+    if (viewerId) await loadMissingPolicies(supabase, [{ playerId: viewerId, answer: req.user.answer }]);
     return res.status(200).json({
-      room: { ..._withLiveRoomStatus(details), players: getRoomPlayers(room.code) },
+      room: { ..._withLiveRoomStatus(details), players: getRoomPlayers(room.code, viewerId) },
       inviteLink: _inviteLink(room.code),
+      viewerKnown: Boolean(req.user),
     });
   } catch (err) {
     console.error('Unexpected error fetching room:', err);
@@ -683,7 +696,7 @@ router.post('/:code/start', requireAuth, requireSeat, async (req, res) => {
     buildSeatsFromClients,
     seatedPlayers,
     dropRefusedSeats,
-    broadcast: broadcastToRoomClients,
+    broadcastToViews,
     _seatedHost,
   } = require('../ws/roomSocketServer');
 
@@ -758,13 +771,15 @@ router.post('/:code/start', requireAuth, requireSeat, async (req, res) => {
     roomHost._startingRooms.delete(roomCode);
   }
 
+  const seatsFor = (view) => allSeats.map((seat) => toPublicSeat(seat, view));
+
   // ── Broadcast game_starting to all WebSocket clients ──────────────────────
-  broadcastToRoomClients(roomCode, {
+  broadcastToViews(roomCode, allSeats, (view) => ({
     type:      'game_starting',
     roomCode,
-    seats:     allSeats.map(toPublicSeat),
+    seats:     seatsFor(view),
     botsAdded: bots.map((b) => b.playerId),
-  });
+  }));
 
   // ── Schedule first bot turn if opening player is a bot ────────────────────
   if (gameState && gameState.status === 'active') {
@@ -786,7 +801,7 @@ router.post('/:code/start', requireAuth, requireSeat, async (req, res) => {
   return res.status(200).json({
     started:   true,
     roomCode,
-    seats:     allSeats.map(toPublicSeat),
+    seats:     seatsFor(viewFor(getPlayerIdentifier(req.user), allSeats)),
     botsAdded: bots.map((b) => b.playerId),
   });
 });

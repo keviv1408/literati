@@ -285,6 +285,50 @@ describe('optionalAuth middleware', () => {
     expect(res.status).toBe(200);
     expect(res.body.user).toBeNull();
   });
+
+  it('goes on without a caller when Supabase does not answer within 3 seconds, and leaves later reads alone', async () => {
+    const mock = buildMockSupabase({});
+    let checkSignal;
+    mock.auth.getUser.mockImplementation(() => {
+      const { fetchWithSocketSignal } = require('../ws/socketRead');
+      return fetchWithSocketSignal('https://auth.example');
+    });
+    const { auth } = freshModules(mock);
+    const { fetchWithSocketSignal } = require('../ws/socketRead');
+    const fetch = jest.spyOn(global, 'fetch').mockImplementation((_url, init) => {
+      checkSignal ??= init.signal;
+      return new Promise(() => {});
+    });
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    jest.useFakeTimers();
+    try {
+      const req = { headers: { authorization: 'Bearer an-account-token' } };
+      const next = jest.fn(() => { void fetchWithSocketSignal('https://db.example'); });
+      const checked = auth.optionalAuth(req, {}, next);
+      await jest.advanceTimersByTimeAsync(2999);
+      expect(next).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      await checked;
+      expect(next.mock.calls).toEqual([[]]);
+      expect(req.user).toBeNull();
+      expect(checkSignal.aborted).toBe(true);
+      expect(fetch).toHaveBeenLastCalledWith('https://db.example', undefined);
+    } finally {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    }
+  });
+
+  it('knows a forgotten guest token by its form, without asking Supabase', async () => {
+    const mock = buildMockSupabase({ data: { user: null }, error: { status: 401, message: 'bad' } });
+    const { auth } = freshModules(mock);
+
+    const res = await request(buildTestApp(auth.optionalAuth)).get('/test').set('Authorization', `Bearer ${'0f'.repeat(32)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toBeNull();
+    expect(mock.auth.getUser).not.toHaveBeenCalled();
+  });
 });
 
 // =============================================================================

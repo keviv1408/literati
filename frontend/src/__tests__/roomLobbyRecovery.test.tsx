@@ -1159,11 +1159,13 @@ describe('an invite before the player gave age and rules', () => {
   it('keeps a known guest off the socket until they answered, and asks for no second name', async () => {
     const guest = saveGuestSession('Ada');
     saveToken('before', Date.now() + 3_600_000, 'Ada', guest.sessionId);
-    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, players: [{ userId: 'h', displayName: 'Asha', isHost: true }] } });
+    mockGetRoomByCode.mockResolvedValue({
+      room: { ...ROOM, players: [{ userId: 'h', displayName: 'Asha', isHost: true }] }, viewerKnown: true,
+    });
     _open();
     expect(await screen.findByRole('heading', { name: 'Asha invited you' })).toBeVisible();
     expect(screen.getByTestId('join-roster')).toHaveTextContent('Asha');
-    expect(mockGetRoomByCode).toHaveBeenCalledWith('ABC123', expect.anything(), expect.any(Function), 'before');
+    expect(mockGetRoomByCode).toHaveBeenCalledWith('ABC123', expect.anything(), expect.any(Function), { asCaller: true });
     expect(mockSocketCalls.every(call => call.roomCode === null)).toBe(true);
     await _join('30');
     expect(getCachedToken('Ada', guest.sessionId)).toBeNull();
@@ -1171,6 +1173,19 @@ describe('an invite before the player gave age and rules', () => {
     await waitFor(() => expect(mockSocketCalls.at(-1)?.roomCode).toBe('ABC123'));
     await waitFor(() => expect(mockOpenedWith).toEqual(['token-1']));
     expect(mockGetGuestBearerToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('names nobody to a guest whose token the server no longer knows', async () => {
+    const guest = saveGuestSession('Ada');
+    saveToken('forgotten', Date.now() + 3_600_000, 'Ada', guest.sessionId);
+    mockGetRoomByCode.mockResolvedValue({
+      room: { ...ROOM, players: [{ userId: 'h', displayName: 'Asha', isHost: true }] }, viewerKnown: false,
+    });
+    _open();
+    await screen.findByTestId('join-room-btn');
+    expect(mockGetRoomByCode).toHaveBeenCalledWith('ABC123', expect.anything(), expect.any(Function), { asCaller: true });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('You’re invited');
+    expect(screen.getByTestId('no-session-screen').innerHTML).not.toContain('Asha');
   });
 
   it('goes from the answer to the name picker in one press for a known guest under 18', async () => {

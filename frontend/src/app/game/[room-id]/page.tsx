@@ -359,6 +359,11 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
     (room?.status === 'completed' || gameState?.status === 'completed' || gameOver),
   );
 
+  // A new token only loads the results again. It can be a leftover guest's, so getGameSummary finds out who asks.
+  // A reconnect has no token for a moment, and that must not load them.
+  const [summaryToken, setSummaryToken] = useState(gameBearerToken);
+  if (gameBearerToken && gameBearerToken !== summaryToken) setSummaryToken(gameBearerToken);
+
   useEffect(() => {
     if (!roomCode || !shouldLoadGameSummary) return;
 
@@ -387,7 +392,7 @@ function PlayerGame({ roomCode, openingRoom }: GameEntry) {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [roomCode, shouldLoadGameSummary]);
+  }, [roomCode, shouldLoadGameSummary, summaryToken]);
 
   const { muted, playDealSound, playAskSuccess, playAskFail, playDeclarationSuccess, playDeclarationFail } = useAudio();
   const [audioBlocked, setAudioBlocked] = useState(false);

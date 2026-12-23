@@ -16,8 +16,10 @@
 import { captureApiError, ignoreRetryFailure, type ApiErrorSink } from './apiErrorReport';
 import { getCachedToken, saveToken, clearToken } from './backendSession';
 import { rememberCreatedRoomSession } from './createdRoomSession';
-import { reportGuestNameRefusal } from './guestSession';
+import { loadGuestSession, reportGuestNameRefusal } from './guestSession';
 import { isNameRefusal, loadSafetyAnswer } from './safetyAnswer';
+import { isGameSignInSource } from './signInReturn';
+import { getSupabaseBrowserClient } from './supabase/client';
 import type {
   CreateRoomPayload,
   CreateRoomResponse,
@@ -401,6 +403,24 @@ export async function createRoom(
   return _withGuestRetry(token, { displayName, recoveryKey }, submitCreateRoom);
 }
 
+// A public page must not wait for a sign-in service that is slow or down.
+const _ACCOUNT_CHECK_MS = 2_500;
+
+/** The token of whoever uses this browser, if any. The server needs it to pick the names they may see. */
+async function _callerToken(): Promise<string | undefined> {
+  if (!isGameSignInSource(window.location.pathname)) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooSlow = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), _ACCOUNT_CHECK_MS); });
+    const account = await Promise.race([getSupabaseBrowserClient().auth.getSession(), tooSlow]).catch(() => null);
+    clearTimeout(timer);
+    // Not the guest, whose blocks may have moved to the account that could not be read.
+    if (!account || account.error) return undefined;
+    if (account.data.session) return account.data.session.access_token;
+  }
+  const guest = loadGuestSession();
+  return (guest && getCachedToken(guest.displayName, guest.sessionId)) ?? undefined;
+}
+
 /**
  * GET /api/stats/game-summary/:roomCode
  *
@@ -408,7 +428,7 @@ export async function createRoom(
  */
 export async function getGameSummary(roomCode: string, report?: ApiErrorSink): Promise<GameSummaryResponse> {
   return apiFetch<GameSummaryResponse>(`/api/stats/game-summary/${roomCode.toUpperCase()}`, {
-    method: 'GET', report,
+    method: 'GET', report, token: await _callerToken(),
   });
 }
 
@@ -418,14 +438,16 @@ export async function abandonLobby(code: string, token: string): Promise<void> {
 
 /**
  * GET /api/rooms/:code — Fetch room details by 6-char room code.
- * Public endpoint — a token is optional and tells the server who is asking.
+ * Public endpoint. A page that shows names passes `asCaller`, which tells the server who is asking.
+ * `viewerKnown` is true when the server knows the caller, so the names are the ones they may see.
  */
 export async function getRoomByCode(
   code: string,
   signal?: AbortSignal,
   report?: ApiErrorSink,
-  token?: string,
-): Promise<{ room: Room; inviteLink?: string }> {
+  { asCaller = false } = {},
+): Promise<{ room: Room; inviteLink?: string; viewerKnown?: boolean }> {
+  const token = asCaller ? await _callerToken() : undefined;
   return apiFetch(`/api/rooms/${code.toUpperCase()}`, { method: 'GET', signal, report, token });
 }
 
@@ -583,7 +605,7 @@ export async function getPublicProfile(userId: string): Promise<ProfileResponse>
 export async function getProfileByUsername(username: string): Promise<ProfileResponse> {
   return apiFetch<ProfileResponse>(
     `/api/stats/profile/by-username/${encodeURIComponent(username)}`,
-    { method: 'GET' }
+    { method: 'GET', token: await _callerToken() }
   );
 }
 

@@ -24,6 +24,10 @@ const { getAccountProfile } = require('../sessions/accountProfile');
 const { verifyAccountToken } = require('../sessions/verifyAccountToken');
 const { getSupabaseClient } = require('../db/supabase');
 const { getGuestSession } = require('../sessions/guestSessionStore');
+const { readForSocket, withReadSignal } = require('../ws/socketRead');
+
+const OPTIONAL_AUTH_LIMIT_MS = 3000;
+const GUEST_TOKEN = /^[0-9a-f]{64}$/;
 
 // ---------------------------------------------------------------------------
 // Helper: extract Bearer token from the Authorization header
@@ -122,17 +126,23 @@ async function requireAuth(req, res, next) {
 
 /**
  * Resolves the session if one is present but does NOT reject unauthenticated
- * requests. Sets `req.user` to `null` when no valid session exists.
+ * requests. Sets `req.user` to `null` when no valid session exists, and when
+ * the session cannot be checked within 3 seconds.
  *
  * @type {import('express').RequestHandler}
  */
 async function optionalAuth(req, res, next) {
+  const token = extractBearerToken(req);
+  // Supabase cannot know a guest token that this server forgot.
+  const isForgotten = GUEST_TOKEN.test(token) && !getGuestSession(token);
   try {
-    req.user = (await resolveUser(req)) || null;
-    next();
+    req.user = isForgotten ? null
+      : await readForSocket(null, signal => withReadSignal(signal, () => resolveUser(req)), OPTIONAL_AUTH_LIMIT_MS);
   } catch (err) {
-    next(err);
+    console.error('[auth] Answered without knowing the caller:', err.message);
+    req.user = null;
   }
+  next();
 }
 
 // ---------------------------------------------------------------------------

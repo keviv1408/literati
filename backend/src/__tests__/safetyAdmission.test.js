@@ -17,6 +17,7 @@ const rematches = require('../game/rematchStore');
 const { generatedName } = require('../safety/names');
 const policy = require('../safety/policy');
 const { RULES_VERSION, UNDER_13_REFUSAL } = require('../safety/rules');
+const { viewFor } = require('../safety/views');
 const guests = require('../sessions/guestSessionStore');
 const lobby = require('../ws/roomSocketServer');
 
@@ -627,7 +628,8 @@ describe('the two private flags of a seat', () => {
   });
 
   it('are not in the public form of a seat', () => {
-    expect(toPublicSeat({ playerId: 'a', agreed: true, adult: true, guestRecoveryKey: 'key' })).toEqual({ playerId: 'a' });
+    const seat = { playerId: 'a', displayName: 'Typed', agreed: true, adult: true, guestRecoveryKey: 'key' };
+    expect(toPublicSeat(seat, viewFor(null, [seat]))).toEqual({ playerId: 'a', displayName: generatedName('a') });
   });
 
   it('are not in the updates saved between two checkpoints', async () => {
@@ -779,7 +781,10 @@ describe('what a finished game keeps', () => {
     await _finish(gs);
     _restart();
     await _connect('game', room, typedAdult).frame('game_init');
-    const nameOf = ({ id, displayName }) => policy.publicName({ playerId: id, displayName }, policy.getPolicy(id));
+    const { players } = getGame(room.code);
+    policy.setAnswer(ACCOUNT, { ...ADULT, answeredAt: Date.now() });
+    await _load({ id: ACCOUNT });
+    const nameOf = ({ id }) => viewFor(ACCOUNT, players).nameOf(_seat(players, { id }));
     expect(nameOf(typedAdult)).toBe('Alice');
     expect(nameOf(typedTeen)).toBe(generatedName(typedTeen.id));
     expect(nameOf(namedTeen)).toBe(namedTeen.displayName);

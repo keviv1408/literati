@@ -2520,13 +2520,15 @@ const _rematchHostTimers = new WeakMap();
 /** A host who reloads the results keeps the start button. */
 const REMATCH_HOST_GRACE_MS = 10_000;
 
-function _voteFrame(summary, { nameOf }) {
-  const playerVotes = summary.playerVotes.map(vote => ({ ...vote, displayName: nameOf(vote) }));
+function _voteFrame({ players }, summary, { nameOf }) {
+  // The seat gives the name, because clients get a vote row whole and must not see the seat's private fields.
+  const names = new Map(players.map(seat => [seat.playerId, nameOf(seat)]));
+  const playerVotes = summary.playerVotes.map(vote => ({ ...vote, displayName: names.get(vote.playerId) }));
   return { type: 'rematch_vote_update', ...summary, playerVotes };
 }
 
-function _broadcastVotes(roomCode, summary) {
-  broadcastToViews({ roomCode, players: summary.playerVotes }, view => _voteFrame(summary, view));
+function _broadcastVotes(gs, summary) {
+  broadcastToViews(gs, view => _voteFrame(gs, summary, view));
 }
 
 /** Gives the start of an approved rematch to a player at the table when the host stays away. */
@@ -2547,7 +2549,7 @@ function _watchRematchHost(gs) {
     const next = present.find(player => votes[player.playerId]) ?? present[0];
     if (!next) return;
     gs.hostPlayerId = next.playerId;
-    _broadcastVotes(roomCode, setRematchHost(roomCode, next.playerId));
+    _broadcastVotes(gs, setRematchHost(roomCode, next.playerId));
   }, REMATCH_HOST_GRACE_MS).unref());
 }
 
@@ -2571,7 +2573,7 @@ function _openRematchVote(gs) {
     botDifficulty: gs.botDifficulty,
     roomId: gs.roomId, variant: gs.variant, playerCount: gs.playerCount, ...window,
   });
-  _broadcastVotes(gs.roomCode, summary);
+  _broadcastVotes(gs, summary);
 }
 
 /**
@@ -2842,7 +2844,7 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
   }
 
   // Broadcast updated tally to everyone in the game
-  _broadcastVotes(roomCode, summary);
+  _broadcastVotes(gs, summary);
 
   if (summary.majorityReached && gs) {
     _watchRematchHost(gs);
@@ -3214,10 +3216,9 @@ function _admitReturningSeat(ws, roomCode, players, playerId, recoveryKey) {
 
 /** An answer from a seat is as old as its game, so that one the guest gave since then wins. */
 function _seatAnswer({ status, startedAt }, { isGuest, agreed, adult }) {
-  // An account's own answer is in the database, where a moderator can clear it.
-  if (!isGuest || !agreed) return undefined;
-  const ageGroup = adult ? 'adult' : '13_to_17';
-  return { ageGroup: status === 'active' ? ageGroup : null, rulesVersion: RULES_VERSION, answeredAt: startedAt };
+  // An account's own answer is in the database, where a moderator can clear it. A finished game holds no ages.
+  if (status !== 'active' || !isGuest || !agreed) return undefined;
+  return { ageGroup: adult ? 'adult' : '13_to_17', rulesVersion: RULES_VERSION, answeredAt: startedAt };
 }
 
 async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
@@ -3505,7 +3506,7 @@ function attachGameSocketServer(httpServer) {
     if (gs.status === 'completed' && !_isBotSeat(playerInGame)) {
       if (playerInGame.isGuest) _deliverRewards(gs,new Map([[playerId,ws]]));
       const summary = getVoteSummary(roomCode);
-      if (summary && !_closingVote.has(gs)) sendJson(ws, _voteFrame(summary, viewFor(playerId, summary.playerVotes)));
+      if (summary && !_closingVote.has(gs)) sendJson(ws, _voteFrame(gs, summary, viewFor(playerId, gs.players)));
       else if (!summary && gs.rematchWindow && !_startingRooms.has(roomCode)) {
         if (!gs.rematchWindow.approvedVotes && gs.rematchWindow.expiresAt <= Date.now()) {
           sendJson(ws, { type: 'rematch_declined', reason: 'timeout' });

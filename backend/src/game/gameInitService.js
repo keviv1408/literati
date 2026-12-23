@@ -138,10 +138,13 @@ function buildGameSeats(playerCount, occupiedSeats) {
   return { allSeats, botSeats, emptySlots };
 }
 
-/** The recovery key is a guest's credential and the flags hint at an age, so no seat sent to clients carries them. */
-function toPublicSeat(seat) {
+/**
+ * A seat the way one viewer may see it. The recovery key is a guest's credential and the flags hint at an age,
+ * so no seat sent to clients carries them.
+ */
+function toPublicSeat(seat, view) {
   const { guestRecoveryKey, agreed, adult, ...publicSeat } = seat;
-  return publicSeat;
+  return { ...publicSeat, displayName: view.nameOf(seat) };
 }
 
 // ---------------------------------------------------------------------------

@@ -532,7 +532,7 @@ describe('lobby socket lifecycle', () => {
     expect(denied.messages).toContainEqual({ type: 'closing', code: 4009, reason: 'Room is full' });
     expect(has(denied, 'room_players')).toBe(false);
     expect(last.filter(client => has(client, 'connected'))).toHaveLength(1);
-    const seats = room.getRoomPlayers(ROOM_CODE);
+    const seats = room.getRoomPlayers(ROOM_CODE, MEMBER_ID);
     expect(seats).toHaveLength(count);
     expect(seats.filter(player => player.teamId === 1)).toHaveLength(count / 2);
     for (const token of [hostToken, MEMBER_TOKEN]) {

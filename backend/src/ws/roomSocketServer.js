@@ -11,8 +11,9 @@
  * then against Supabase JWT (same order as auth middleware).
  *
  * Server → Client messages:
- * { type: 'connected', userId: string }
+ * { type: 'connected', userId: string, blockedPlayerIds: string[] }
  * Sent immediately after a valid connection is established.
+ * `blockedPlayerIds` holds everyone this player blocked.
  *
  * { type: 'room_players', players: RoomPlayer[], reconnecting: RoomPlayer[] }
  * Broadcast to ALL clients in the room whenever the player list or
@@ -90,8 +91,9 @@ const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRo
 const { getGame } = require('../game/gameStore');
 const { BOT_DIFFICULTIES } = require('../game/gameState');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
-const { loadPolicies } = require('../safety/policy');
+const { getPolicy, loadPolicies } = require('../safety/policy');
 const { closeRefused, newSeatRefusal } = require('../safety/requireSeat');
+const { viewFor } = require('../safety/views');
 const {
   HOST_RECONNECT_WINDOW_MS,
   startHostDisconnectTimer,
@@ -366,16 +368,26 @@ function recentlyLeftLobby(playerId, roomCode) {
 }
 
 /**
- * Build the serialisable player list for a room.
+ * Build the serialisable player list for a room, with the names this viewer may see.
+ * Without a viewer, every name is app-made.
  * @param {string} roomCode
+ * @param {string|null} [viewerId]
  * @returns {Array<{userId, displayName, isGuest, isHost, teamId}>}
  */
-function getRoomPlayers(roomCode) {
-  return Array.from(roomClients.get(roomCode)?.values() ?? [], _toPublicPlayer);
+function getRoomPlayers(roomCode, viewerId) {
+  return _toPublicPlayers([...roomClients.get(roomCode)?.values() ?? []], viewFor(viewerId, []));
 }
 
-function _toPublicPlayer({ userId, displayName, avatarId, isGuest, isHost, teamId }) {
-  return { userId, displayName, avatarId: avatarId ?? null, isGuest, isHost, teamId };
+function _toPublicPlayers(entries, view) {
+  return entries.map((entry) => {
+    const { userId, avatarId, isGuest, isHost, teamId } = entry;
+    return { userId, displayName: view.nameOf(_named(entry)), avatarId: avatarId ?? null, isGuest, isHost, teamId };
+  });
+}
+
+/** A lobby entry in the form that views know. */
+function _named({ userId, displayName }) {
+  return { playerId: userId, displayName };
 }
 
 function _broadcastRoster(roomCode) {
@@ -383,7 +395,10 @@ function _broadcastRoster(roomCode) {
   if (!clients) return;
   // Held seats go in a field of their own, because older pages count everyone in `players` as connected.
   const held = [...seatedPlayers(roomCode, clients).values()].filter(({ userId }) => !clients.has(userId));
-  broadcast(roomCode, { type: 'room_players', players: getRoomPlayers(roomCode), reconnecting: held.map(_toPublicPlayer) });
+  const connected = [...clients.values()];
+  broadcastToViews(roomCode, [...connected, ...held].map(_named), (view) => ({
+    type: 'room_players', players: _toPublicPlayers(connected, view), reconnecting: _toPublicPlayers(held, view),
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -512,8 +527,8 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
   return true;
 }
 
-function _hostChanged({ userId, displayName }) {
-  return { type: 'host_changed', newHostId: userId, newHostName: displayName };
+function _hostChanged(host, view) {
+  return { type: 'host_changed', newHostId: host.userId, newHostName: view.nameOf(_named(host)) };
 }
 
 function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
@@ -531,7 +546,7 @@ function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
   _cancelHostTransferTimer(roomCode);
 
   // Notify all connected clients of the authority change.
-  broadcast(roomCode, _hostChanged(newHostEntry));
+  broadcastToViews(roomCode, [_named(newHostEntry)], (view) => _hostChanged(newHostEntry, view));
 
   // Broadcast the updated player list so all isHost crown icons refresh.
   _broadcastRoster(roomCode);
@@ -565,7 +580,24 @@ async function _restoreGuestHost(roomCode, signIn) {
 }
 
 /**
- * Send a JSON message to every connected lobby player.
+ * Send every connected lobby player their own version of a message that names `players`.
+ *
+ * @param {string} roomCode
+ * @param {Array<{ playerId: string, displayName: string }>} players Everyone the message names.
+ * @param {(view: Object) => Object} buildMessage Runs once for all who share a view.
+ */
+function broadcastToViews(roomCode, players, buildMessage) {
+  const payloads = new Map();
+  for (const { userId, ws } of roomClients.get(roomCode)?.values() ?? []) {
+    if (ws.readyState !== 1 /* OPEN */) continue;
+    const view = viewFor(userId, players);
+    if (!payloads.has(view.key)) payloads.set(view.key, JSON.stringify(buildMessage(view)));
+    ws.send(payloads.get(view.key));
+  }
+}
+
+/**
+ * Send a JSON message to every connected lobby player. A message with a name goes through broadcastToViews.
  *
  * @param {string} roomCode
  * @param {Object} message
@@ -773,8 +805,9 @@ function handleKickPlayer(ctx, message) {
 
   // Notify and disconnect target
   if (targetEntry.ws.readyState === 1 /* OPEN */) {
+    const host = { playerId: userId, displayName };
     targetEntry.ws.send(
-      JSON.stringify({ type: 'kicked', by: displayName }),
+      JSON.stringify({ type: 'kicked', by: viewFor(targetId, [host]).nameOf(host) }),
     );
     closeWithNotice(targetEntry.ws, 4010, 'Kicked by host');
   }
@@ -1374,12 +1407,12 @@ async function handleStartGame(ctx, { botDifficulty } = {}) {
     // ── Broadcast 'lobby-starting' to all players ──────
     // This event triggers navigation to /game/<roomCode> in all connected
 
-    broadcast(roomCode, {
+    broadcastToViews(roomCode, allSeats, (view) => ({
       type:      'lobby-starting',
       roomCode,
-      seats:     allSeats.map(toPublicSeat),
+      seats:     allSeats.map((seat) => toPublicSeat(seat, view)),
       botsAdded: bots.map((b) => b.playerId),
-    });
+    }));
 
     if (gameState) {
       // ── Schedule first bot turn if opening player is a bot ──────────────────
@@ -1598,13 +1631,13 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     }
 
     // ── Broadcast lobby-starting to all connected clients ─────────────────────
-    broadcast(code, {
+    broadcastToViews(code, allSeats, (view) => ({
       type:      'lobby-starting',
       roomCode:  code,
-      seats:     allSeats.map(toPublicSeat),
+      seats:     allSeats.map((seat) => toPublicSeat(seat, view)),
       botsAdded: botSeats.map((b) => b.playerId),
       isRematch: true,
-    });
+    }));
 
     console.log(
       `[RoomWS] Rematch room ${code}: new game started — ` +
@@ -1880,6 +1913,7 @@ function attachRoomSocketServer(httpServer) {
       botDifficulty: getPendingRematch(roomCode)?.botDifficulty,
       memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true,
       voiceEnabled: dbRoom.voice_enabled,
+      blockedPlayerIds: [...getPolicy(userId).blocked],
     }));
 
     // ── Broadcast updated player list to all players ──
@@ -1890,7 +1924,7 @@ function attachRoomSocketServer(httpServer) {
     if (!host) {
       _startHostTransferTimer(roomCode, storedHostId(dbRoom), Boolean(dbRoom.host_guest_id));
     } else if (wasHost && !isHost) {
-      ws.send(JSON.stringify(_hostChanged(host)));
+      ws.send(JSON.stringify(_hostChanged(host, viewFor(userId, [_named(host)]))));
     }
 
     // ── Notify rematch gathering countdown ─────────────────────
@@ -2155,6 +2189,7 @@ module.exports = {
   HOST_RECONNECT_WINDOW_MS,
   getRoomPlayers,
   broadcast,
+  broadcastToViews,
   handleKickPlayer,
   handleChangeTeam,
   handleSetAvatar,

@@ -6,10 +6,19 @@
  */
 
 const express = require('express');
+const { optionalAuth } = require('../middleware/auth');
+const { getPlayerIdentifier } = require('../rooms/roomBlocklist');
+const { namesFor } = require('../safety/views');
 const { getPublicSeatNames } = require('../sessions/accountProfile');
 const { getSupabaseClient } = require('../db/supabase');
 
 const router = express.Router();
+// Public routes. A token is optional, and decides which names the caller sees.
+router.use(optionalAuth);
+
+function _namesFor({ user }, rows) {
+  return namesFor(getSupabaseClient(), getPlayerIdentifier(user), rows, user?.answer);
+}
 
 /**
  * GET /api/stats/leaderboard
@@ -18,7 +27,7 @@ const router = express.Router();
  * Sorted by wins DESC, then games_completed DESC, then user_id ASC for stability.
  *
  * Query params:
- *   limit  {number}  Max results to return (default 20)
+ *   limit  {number}  Max results to return (default 20, at most 100)
  *   offset {number}  Pagination offset (default 0)
  *
  * Response 200:
@@ -33,7 +42,7 @@ const router = express.Router();
  *   500 — Failed to load leaderboard
  */
 router.get('/leaderboard', async (req, res) => {
-  const limit = Math.max(1, parseInt(req.query.limit, 10) || 20);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
   const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
 
   const supabase = getSupabaseClient();
@@ -48,6 +57,7 @@ router.get('/leaderboard', async (req, res) => {
       return res.status(500).json({ error: 'Failed to load leaderboard' });
     }
 
+    const names = await _namesFor(req, (data || []).map((row) => ({ playerId: row.user_id, displayName: row.display_name })));
     const leaderboard = (data || []).map((row, index) => {
       const gamesCompleted = row.games_completed || 0;
       const wins = row.wins || 0;
@@ -57,7 +67,7 @@ router.get('/leaderboard', async (req, res) => {
 
       return {
         rank: offset + index + 1,
-        displayName: row.display_name,
+        displayName: names.get(row.user_id),
         avatarId: row.avatar_id,
         wins,
         losses: row.losses || 0,
@@ -143,8 +153,9 @@ async function _getProfile(req, res) {
       ? statsRow.declarations_attempted
       : declarationsCorrect + declarationsIncorrect;
 
+    const names = await _namesFor(req, [{ playerId: profileRow.id, displayName: profileRow.display_name }]);
     const profile = {
-      displayName: profileRow.display_name,
+      displayName: names.get(profileRow.id),
       avatarId: profileRow.avatar_id || null,
       wins,
       losses: (statsRow && statsRow.losses) || 0,
@@ -247,11 +258,17 @@ router.get('/game-summary/:roomCode', async (req, res) => {
     // Build a lookup map of playerId → player info from the players array
     const players = Array.isArray(gs.players) ? gs.players : [];
     const nicknames = await getPublicSeatNames(supabase, players);
+    const names = await _namesFor(req, players.map((p) => ({
+      playerId: p.playerId,
+      displayName: nicknames.get(p.playerId) ?? (p.displayName || null),
+      isGuest: p.isGuest,
+      agreed: p.agreed,
+    })));
     const playerMap = {};
     for (const p of players) {
       playerMap[p.playerId] = {
         playerId: p.playerId,
-        displayName: nicknames.get(p.playerId) ?? (p.displayName || null),
+        displayName: names.get(p.playerId),
         avatarId: p.avatarId || null,
         teamId: p.teamId,
         seatIndex: typeof p.seatIndex === 'number' ? p.seatIndex : Number.MAX_SAFE_INTEGER,

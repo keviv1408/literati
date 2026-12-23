@@ -54,8 +54,6 @@ function _heldPolicy(playerId) {
 
 function _newestAnswer(given, held) {
   if (!given || !held) return given ?? held ?? null;
-  // A finished game knows only that its players agreed, and that must not replace an age.
-  if (!given.ageGroup !== !held.ageGroup) return given.ageGroup ? given : held;
   return given.answeredAt > held.answeredAt ? given : held;
 }
 
@@ -109,6 +107,25 @@ async function loadPolicies(db, players) {
   } catch (error) {
     console.error('[safety] Could not load policies:', error);
     throw new SafetyUnavailableError(error);
+  }
+}
+
+function _isMissing({ playerId, answer }) {
+  const policy = _heldPolicy(playerId);
+  if (!policy) return true;
+  // A finished game that came back after a restart loads its guests without their answers.
+  return Boolean(answer) && !policy.ageGroup;
+}
+
+/** Like loadPolicies, but asks only for what memory does not hold. Returns false when that fails. */
+async function loadMissingPolicies(db, players) {
+  try {
+    const missing = players.filter(_isMissing);
+    if (missing.length > 0) await loadPolicies(db, missing);
+    return true;
+  } catch {
+    // loadPolicies has logged it.
+    return false;
   }
 }
 
@@ -185,6 +202,7 @@ function _setTestDefault(policy) {
 
 module.exports = {
   loadPolicies,
+  loadMissingPolicies,
   getPolicy,
   setAnswer,
   setBlocked,

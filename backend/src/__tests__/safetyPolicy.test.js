@@ -238,17 +238,6 @@ describe('loadPolicies', () => {
     expect(await loaded({}, answer('13_to_17', NOW + 1))).toMatchObject({ ageGroup: '13_to_17' });
     expect(await loaded({}, answer('adult'))).toMatchObject({ ageGroup: '13_to_17' });
   });
-
-  it('never replaces an answer that has an age with one that has none, whichever is newer', async () => {
-    await loaded({}, answer('13_to_17'));
-    const held = await loaded({}, answer(null, NOW + 1));
-    expect(held).toMatchObject(answer('13_to_17'));
-    expect(policy.publicName({ playerId: ANA, displayName: 'Aiko' }, held)).toBe(generatedName(ANA));
-
-    policy.dropIdlePolicies(new Set());
-    await loaded({}, answer(null, NOW + 1));
-    expect(await loaded({}, answer('13_to_17'))).toMatchObject(answer('13_to_17'));
-  });
 });
 
 describe.each([['new to the server', false], ['already loaded', true]])('what lands during a slow load for a player %s', (_case, known) => {

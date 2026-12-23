@@ -45,7 +45,6 @@ import NotFoundPage from '@/components/NotFoundPage';
 import BackToHomeButton from '@/components/BackToHomeButton';
 import { abandonLobby, getRoomByCode, ApiError } from '@/lib/api';
 import { createApiErrorReport } from '@/lib/apiErrorReport';
-import { getCachedToken } from '@/lib/backendSession';
 import { takeCreatedRoomSession, type CreatedRoomSession } from '@/lib/createdRoomSession';
 import { backoffDelayMs, retryWithBackoff } from '@/lib/backoff';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
@@ -136,12 +135,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   const rulesFirst = needs === 'rules' || needs === 'refused';
 
   const { session: account } = useAccount();
-  const { guestSession, setGuestName, requireGuestName } = useGuest();
-  const callerToken = useRef<string>(undefined);
-  useEffect(() => {
-    callerToken.current = account?.access_token
-      ?? (guestSession ? getCachedToken(guestSession.displayName, guestSession.sessionId) ?? undefined : undefined);
-  }, [account, guestSession]);
+  const { setGuestName, requireGuestName } = useGuest();
   const abandonDialog = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useLocalizedMessage();
@@ -397,7 +391,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     const errors = createApiErrorReport();
     return retryWithBackoff(async signal => {
       try {
-        const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal, errors.record, callerToken.current);
+        const { room: fetched, inviteLink, viewerKnown } = await getRoomByCode(roomCode, signal, errors.record, { asCaller: true });
         if (signal.aborted || navigatingToGame.current) return true;
         // The results page of a finished game also holds the rematch vote.
         if (fetched.status === 'in_progress' || (fetched.status === 'completed' && previousSeat)) {
@@ -405,7 +399,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           return true;
         }
         setRoom(fetched);
-        setKnowsHost(!!callerToken.current);
+        setKnowsHost(!!viewerKnown);
         setInviteLink(inviteLink);
         setLookup('ready');
         return true;
