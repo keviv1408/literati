@@ -7,6 +7,18 @@ const ROOM_COLUMNS = [
   'card_removal_variant', 'memory_hints_enabled', 'voice_enabled', 'status', 'game_state', 'is_matchmaking', 'legacy_public_code', 'created_at', 'updated_at',
   'game_start_id', 'game_generation', 'game_sequence', 'checkpoint_sequence', 'game_write_id',
 ];
+const COLUMNS = {
+  rooms: ROOM_COLUMNS,
+  player_blocks: ['blocker_id', 'blocked_id', 'blocker_is_guest', 'known_name', 'created_at', 'copied_to'],
+  room_players: ['room_id', 'room_code', 'player_id', 'is_guest', 'display_name', 'first_seen_at', 'last_seen_at'],
+  room_lines: ['room_id', 'generation', 'player_id', 'line_id', 'avatar_id', 'outcome', 'text', 'recorded_at'],
+  player_reports: [
+    'id', 'reporter_id', 'reporter_is_guest', 'reported_id', 'reported_is_guest', 'kind', 'reason', 'note', 'room_id', 'room_code',
+    'subject_key', 'evidence', 'status', 'created_at', 'closed_at', 'closed_by',
+  ],
+};
+const REPORT_KINDS = ['name', 'line', 'voice', 'other'];
+const REPORT_REASONS = ['harassment', 'hate', 'threats', 'sexual', 'personal_info', 'other'];
 const STATUSES = ['waiting', 'starting', 'in_progress', 'completed', 'cancelled', 'abandoned'];
 const VARIANTS = ['remove_2s', 'remove_7s', 'remove_8s'];
 const NULLABLE = ['spectator_token', 'host_user_id', 'host_guest_id', 'game_state', 'game_start_id', 'game_generation', 'game_write_id'];
@@ -14,6 +26,7 @@ const NOT_NULL = ROOM_COLUMNS.filter((c) => !NULLABLE.includes(c));
 const UPDATES = 'game_updates(sequence,event)';
 const UNIQUE = ['id', 'code', 'invite_code', 'spectator_token'];
 const UUID_COLUMNS = ['id', 'host_user_id', 'host_guest_id', 'game_start_id', 'game_generation', 'game_write_id'];
+const SAFETY_IDS = ['blocker_id', 'blocked_id', 'room_id', 'generation', 'player_id', 'line_id', 'reporter_id', 'reported_id', 'closed_by'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SINGLE = 'application/vnd.pgrst.object+json';
 const PREFER = ['return=representation', 'return=minimal', 'missing=default'];
@@ -26,9 +39,20 @@ function _unknown(what) {
   return _error(501, 'STANDIN', `the stand-in does not serve ${what}`);
 }
 
-function _column(name) {
-  if (!ROOM_COLUMNS.includes(name)) throw _error(400, '42703', `column rooms.${name} does not exist`);
+function _column(table, name) {
+  if (!COLUMNS[table].includes(name)) throw _error(400, '42703', `column ${table}.${name} does not exist`);
   return name;
+}
+
+function _requireUuid(value) {
+  if (!UUID.test(value)) throw _error(400, '22P02', `invalid input syntax for type uuid: "${value}"`);
+}
+
+/** Like Postgres, which reads every ID before it looks for missing values. */
+function _requireValues(table, row, columns) {
+  for (const c of SAFETY_IDS) if (row[c] != null) _requireUuid(row[c]);
+  const missing = columns.find((c) => row[c] == null);
+  if (missing) throw _error(400, '23502', `null value in column "${missing}" of relation "${table}" violates not-null constraint`);
 }
 
 function _text(value) {
@@ -38,31 +62,38 @@ function _text(value) {
 
 function _filter(column, expr) {
   const [, op, arg] = /^([a-z]+)\.(.*)$/s.exec(expr) ?? [];
-  if (op === 'eq') return (row) => _text(row[column]) === arg;
+  const isId = UUID_COLUMNS.includes(column) || SAFETY_IDS.includes(column);
+  if (op === 'eq') {
+    if (isId) _requireUuid(arg);
+    return (row) => _text(row[column]) === arg;
+  }
+  if (op === 'gte' && column.endsWith('_at')) return (row) => Date.parse(row[column]) >= Date.parse(arg);
   if (op === 'in' && /^\(.*\)$/s.test(arg)) {
     const values = [...arg.slice(1, -1).matchAll(/"([^"]*)"|([^,]+)/g)].map((m) => m[1] ?? m[2]);
+    if (isId) values.forEach(_requireUuid);
     return (row) => values.includes(_text(row[column]));
   }
   throw _unknown(`the filter ${column}=${op}`);
 }
 
-function _query(url, method) {
-  const q = { columns: ROOM_COLUMNS, filters: [], order: [], limit: null };
+function _query(table, url, method) {
+  const known = COLUMNS[table];
+  const q = { columns: known, filters: [], order: [], limit: null };
   for (const [key, value] of url.searchParams) {
     if (key === 'select') {
       const columns = value.split(/,(?![^()]*\))/);
       q.columns = columns.flatMap((column) => {
-        if (column === '*') return ROOM_COLUMNS;
-        return column === UPDATES ? UPDATES : _column(column);
+        if (column === '*') return known;
+        return table === 'rooms' && column === UPDATES ? UPDATES : _column(table, column);
       });
     } else if (key === 'limit' && method === 'GET') q.limit = Number(value);
     else if (key === 'order' && method === 'GET') {
       q.order = value.split(',').map((term) => {
         const [column, dir, ...rest] = term.split('.');
         if (!['asc', 'desc'].includes(dir) || rest.length) throw _unknown(`the order ${term}`);
-        return { column: _column(column), desc: dir === 'desc' };
+        return { column: _column(table, column), desc: dir === 'desc' };
       });
-    } else if (ROOM_COLUMNS.includes(key) && method !== 'POST') q.filters.push(_filter(key, value));
+    } else if (known.includes(key) && method !== 'POST') q.filters.push(_filter(key, value));
     else throw _unknown(`the parameter ${key} on ${method}`);
   }
   return q;
@@ -78,6 +109,7 @@ function _compare(a, b) {
 
 function createStandin() {
   const rows = [];
+  const tables = { rooms: rows, player_blocks: [], room_players: [], room_lines: [], player_reports: [] };
   const updates = new Map();
   const guestFinishes = new Map();
   const tauntSnapshots = new Map();
@@ -92,13 +124,13 @@ function createStandin() {
     return new Date(lastStamp).toISOString();
   }
 
-  function _checkKeys(values) {
+  function _checkKeys(table, values) {
     if (values === null || typeof values !== 'object' || Array.isArray(values)) {
       throw _error(400, 'PGRST102', 'Empty or invalid json');
     }
     for (const key of Object.keys(values)) {
-      if (!ROOM_COLUMNS.includes(key)) {
-        throw _error(400, 'PGRST204', `Could not find the '${key}' column of 'rooms' in the schema cache`);
+      if (!COLUMNS[table].includes(key)) {
+        throw _error(400, 'PGRST204', `Could not find the '${key}' column of '${table}' in the schema cache`);
       }
     }
   }
@@ -132,7 +164,7 @@ function createStandin() {
   function _insert(body) {
     const created = [];
     for (const values of Array.isArray(body) ? body : [body]) {
-      _checkKeys(values);
+      _checkKeys('rooms', values);
       const stamp = _now();
       const row = {
         ...Object.fromEntries(ROOM_COLUMNS.map((c) => [c, null])),
@@ -148,7 +180,7 @@ function createStandin() {
   }
 
   function _update(body, q) {
-    _checkKeys(body);
+    _checkKeys('rooms', body);
     const targets = rows.filter((row) => q.filters.every((f) => f(row)));
     const stamp = _now();
     // The table's trigger sets updated_at on every update, whatever the request says.
@@ -158,8 +190,8 @@ function createStandin() {
     return targets;
   }
 
-  function _select(q) {
-    const found = rows.filter((row) => q.filters.every((f) => f(row)));
+  function _select(table, q) {
+    const found = tables[table].filter((row) => q.filters.every((f) => f(row)));
     found.sort((a, b) => {
       for (const { column, desc } of q.order) {
         const order = _compare(a[column], b[column]);
@@ -183,9 +215,9 @@ function createStandin() {
     if (!['GET', 'POST', 'PATCH'].includes(method)) throw _unknown('this method');
     const prefer = (req.headers.prefer ?? '').split(',').map((p) => p.trim()).filter(Boolean);
     for (const p of prefer) if (!PREFER.includes(p)) throw _unknown(`Prefer: ${p}`);
-    const q = _query(url, method);
+    const q = _query('rooms', url, method);
     let found;
-    if (method === 'GET') found = _select(q);
+    if (method === 'GET') found = _select('rooms', q);
     else if (method === 'POST') found = _insert(_body(raw));
     else found = _update(_body(raw), q);
 
@@ -199,6 +231,79 @@ function createStandin() {
       throw _error(406, 'PGRST116', 'Cannot coerce the result to a single JSON object', `The result contains ${data.length} rows`);
     }
     return [ok, data[0]];
+  }
+
+  /** A new time in the form that Postgres prints. */
+  function _stamp() {
+    return _now().replace('Z', '+00:00');
+  }
+
+  function _saveBlock(values) {
+    _checkKeys('player_blocks', values);
+    const block = { created_at: _stamp(), copied_to: [], ...values };
+    _requireValues('player_blocks', block, COLUMNS.player_blocks);
+    if (block.blocker_id === block.blocked_id) {
+      throw _error(400, '23514', 'new row for relation "player_blocks" violates check constraint "player_blocks_check"');
+    }
+    const blocks = tables.player_blocks;
+    if (!blocks.some((row) => row.blocker_id === block.blocker_id && row.blocked_id === block.blocked_id)) blocks.push(block);
+  }
+
+  /** The safety tables, only in the forms that the backend uses. */
+  function _safetyTable(table, { method, headers }, url, raw) {
+    const isUpsert = table === 'player_blocks' && method === 'POST' &&
+      url.searchParams.size === 1 && url.searchParams.get('on_conflict') === 'blocker_id,blocked_id';
+    if (!isUpsert && method !== 'GET' && !(table === 'player_blocks' && method === 'DELETE')) throw _unknown('this change');
+    if ((headers.prefer ?? '') !== (isUpsert ? 'resolution=ignore-duplicates' : '')) throw _unknown(`Prefer: ${headers.prefer}`);
+    if ((headers.accept ?? '').includes(SINGLE)) throw _unknown('a single object here');
+    if (isUpsert) {
+      _saveBlock(_body(raw));
+      return [201];
+    }
+    const q = _query(table, url, method);
+    if (method === 'GET') {
+      return [200, _select(table, q).map((row) => Object.fromEntries(q.columns.map((column) => [column, row[column]])))];
+    }
+    if (!q.filters.length) throw _unknown('a delete without a filter');
+    tables[table] = tables[table].filter((row) => !q.filters.every((f) => f(row)));
+    return [204];
+  }
+
+  function _recordPlayers({ p_room_id: roomId, p_room_code: roomCode, p_players: players }) {
+    const stamp = _stamp();
+    _requireUuid(roomId);
+    // A bot's ID is not a UUID.
+    const seats = players.filter((player) => UUID.test(player.playerId)).map(({ playerId, displayName, isGuest }) => ({
+      room_id: roomId, room_code: roomCode, player_id: playerId, is_guest: isGuest, display_name: displayName,
+      first_seen_at: stamp, last_seen_at: stamp,
+    }));
+    for (const seat of seats) _requireValues('room_players', seat, COLUMNS.room_players);
+    for (const seat of seats) {
+      const saved = tables.room_players.find((row) =>
+        ['room_id', 'player_id', 'display_name'].every((column) => row[column] === seat[column]));
+      if (saved) saved.last_seen_at = stamp;
+      else tables.room_players.push(seat);
+    }
+    return [204];
+  }
+
+  function _submitReport(report) {
+    if (!report.reporterId) throw _error(400, '22023', 'A report needs a reporter');
+    const row = {
+      id: randomUUID(), reporter_id: report.reporterId, reporter_is_guest: report.reporterIsGuest, reported_id: report.reportedId,
+      reported_is_guest: report.reportedIsGuest, kind: report.kind, reason: report.reason, note: report.note ?? null,
+      room_id: report.roomId ?? null, room_code: report.roomCode ?? null, subject_key: report.subjectKey, evidence: report.evidence ?? {},
+      status: 'open', created_at: _stamp(), closed_at: null, closed_by: null,
+    };
+    _requireValues('player_reports', row, ['reporter_is_guest', 'reported_id', 'reported_is_guest', 'kind', 'reason', 'subject_key']);
+    if (!REPORT_KINDS.includes(row.kind) || !REPORT_REASONS.includes(row.reason) || [...(row.note ?? '')].length > 500) {
+      throw _error(400, '23514', 'new row for relation "player_reports" violates check constraint');
+    }
+    const isOpen = tables.player_reports.some((other) =>
+      ['reporter_id', 'reported_id', 'kind', 'subject_key', 'status'].every((column) => other[column] === row[column]));
+    if (isOpen) return 'duplicate';
+    tables.player_reports.push(row);
+    return 'created';
   }
 
   function _saveGameUpdate({
@@ -325,20 +430,15 @@ function createStandin() {
     }
     if (line === 'POST /rest/v1/rpc/player_safety') {
       const { p_player_ids: ids } = _body(raw);
-      for (const id of ids) if (!UUID.test(id)) throw _error(400, '22P02', `invalid input syntax for type uuid: "${id}"`);
+      ids.forEach(_requireUuid);
       return [200, Object.fromEntries(ids.map(id => [id, {
-        ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
+        ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [],
+        blocked: tables.player_blocks.filter(block => block.blocker_id === id).map(block => block.blocked_id),
       }]))];
     }
-    if (line === 'GET /rest/v1/player_blocks') {
-      const query = url.searchParams;
-      const blocked = query.get('blocked_id');
-      if (query.size !== 2 || query.get('select') !== 'blocker_id' || !blocked?.startsWith('eq.') || !UUID.test(blocked.slice(3)))
-        throw _unknown('this block query');
-      return [200, []];
-    }
-    if (line === 'POST /rest/v1/rpc/record_room_players') return [200, null];
-    if (line === 'POST /rest/v1/rpc/purge_player_safety') return [200, null];
+    if (line === 'POST /rest/v1/rpc/record_room_players') return _recordPlayers(_body(raw));
+    if (line === 'POST /rest/v1/rpc/submit_player_report') return [200, _submitReport(_body(raw).p_report)];
+    if (line === 'POST /rest/v1/rpc/purge_player_safety') return [204];
     if (line === 'POST /rest/v1/rpc/mark_stale_games_abandoned') return [200, 0];
     if (line === 'POST /rest/v1/rpc/close_game_rematch' || line === 'POST /rest/v1/rpc/approve_game_rematch') {
       const { p_room_id, p_round_id, p_votes } = _body(raw);
@@ -363,6 +463,8 @@ function createStandin() {
     }
     if (line === 'POST /rest/v1/rpc/save_game_update') return _saveGameUpdate(_body(raw));
     if (url.pathname === '/rest/v1/rooms') return _rooms(req, url, raw);
+    const table = url.pathname.replace('/rest/v1/', '');
+    if (Object.hasOwn(tables, table)) return _safetyTable(table, req, url, raw);
     throw _unknown('this route');
   }
 
