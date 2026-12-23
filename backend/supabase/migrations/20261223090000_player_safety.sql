@@ -420,6 +420,33 @@ language sql security invoker set search_path = '' as $$
   delete from public.player_blocks where blocker_is_guest and created_at < now() - interval '180 days';
 $$;
 
+-- A game that ends here keeps what any finished game keeps: nobody's age, and "agreed" only for an adult.
+-- Rows in game_updates hold only what changed since the deal, which the two flags never do.
+create or replace function public.mark_stale_games_abandoned(stale_after interval default '2 hours')
+returns integer
+language plpgsql security definer set search_path = public
+as $$
+declare
+  updated_count integer;
+begin
+  update public.rooms
+  set    status = (case when status = 'waiting' then 'cancelled' else 'abandoned' end)::public.room_status,
+         game_state = case when status <> 'waiting' and jsonb_typeof(game_state->'players') = 'array' then
+           jsonb_set(game_state, '{players}', (
+             select coalesce(jsonb_agg(case
+                 when seat.value->'adult' = 'true' then seat.value - 'adult'
+                 when jsonb_typeof(seat.value) = 'object' then seat.value - '{adult,agreed}'::text[]
+                 else seat.value end order by seat.place), '[]')
+             from jsonb_array_elements(game_state->'players') with ordinality as seat(value, place)))
+           else game_state end
+  where  (status in ('in_progress', 'starting') and updated_at < now() - stale_after)
+     or  (status = 'waiting' and updated_at < now() - interval '24 hours');
+
+  get diagnostics updated_count = row_count;
+  return updated_count;
+end;
+$$;
+
 -- Supabase Auth deletes the user with a role that has no rights on these tables.
 create function public.forget_deleted_player() returns trigger
 language plpgsql security definer set search_path = '' as $$

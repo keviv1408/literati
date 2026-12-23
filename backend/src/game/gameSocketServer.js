@@ -128,6 +128,7 @@ const { validate: isUuid } = require('uuid');
 const rateLimiter = require('../ws/rateLimiter');
 const { getAskTiming } = require('./askTiming');
 const { chooseBotAskContinuation } = require('./botAskBatch');
+const { fillWithBots } = require('./botFiller');
 const { closeWithNotice, rejectSpectatorConnection } = require('../ws/closeWs');
 const { checkpointRecoveredGame, gameGeneration } = require('./gameJournal');
 const { isRewardAvatar, validateGameAvatars, rematchPreferences, deliverGuestReceipts } = require('../services/rewards');
@@ -135,6 +136,9 @@ const { loadGameTaunts } = require('../services/customTaunts');
 const { getSupabaseClient } = require('../db/supabase');
 const { settleStartClaim, readRoomWithStartRecovery, _startingRooms, _claimRoomStart, _releaseFailedStart, hostColumns } = require('../rooms/roomHost');
 const { clearRoom: clearBlocklistRoom } = require('../rooms/roomBlocklist');
+const { getPolicy, isAdult, loadPolicies, seatRefusal } = require('../safety/policy');
+const { closeRefused, newSeatRefusal, returningSeatRefusal } = require('../safety/requireSeat');
+const { RULES_VERSION } = require('../safety/rules');
 const {
   setGame,
   deleteGame,
@@ -152,6 +156,7 @@ const {
   createGameState,
   persistGameState,
   restoreGameState,
+  finishedSeats,
   readGameSnapshot,
   GAME_SNAPSHOT_FIELDS,
   findPlayerSeat,
@@ -540,6 +545,9 @@ function _moveDraft(gs) {
 }
 
 async function _commitDraft(gs, changes) {
+  if (gs.status === 'active' && ['completed', 'abandoned'].includes(changes.status)) {
+    changes.players = finishedSeats(changes.players ?? gs.players);
+  }
   if (gs.status === 'active' && changes.status === 'completed') {
     if (gs.startedAt != null) changes.matchDurationMs = Math.max(0, Date.now() - gs.startedAt);
     changes.rematchWindow = { roundId: crypto.randomUUID(), expiresAt: Date.now() + REMATCH_VOTE_TIMEOUT_MS };
@@ -2846,6 +2854,23 @@ async function handleRematchVote(roomCode, playerId, vote, ws) {
   }
 }
 
+/** The same seats and teams again, with a new bot for every player who left for good or may not play. */
+function _rematchSeats(players, playerCount) {
+  const staying = players.filter(p => !p.abandoned && (_isBotSeat(p) || !newSeatRefusal(p.playerId)));
+  const taken = new Map(staying.map(p => [p.seatIndex, p]));
+  const newBots = new Map(fillWithBots(playerCount, taken).map(bot => [bot.seatIndex, bot]));
+  return players.map(p => newBots.has(p.seatIndex) ? { ...newBots.get(p.seatIndex), teamId: p.teamId } : {
+    seatIndex:   p.seatIndex,
+    playerId:    p.playerId,
+    displayName: p.displayName,
+    avatarId:    p.avatarId ?? null,
+    teamId:      p.teamId,
+    isBot:       _isBotSeat(p),
+    isGuest:     p.isGuest,
+    ...(p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
+  });
+}
+
 async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
   const summary = getVoteSummary(roomCode);
   if (!summary?.majorityReached || summary.roundId !== roundId || _closingVote.has(getGame(roomCode))) {
@@ -2857,26 +2882,23 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
     return;
   }
   if (_startingRooms.has(roomCode)) return;
+  // A rematch cannot start without its host. Once this socket is closed, the start goes to another player.
+  const hostRefusal = newSeatRefusal(playerId);
+  if (hostRefusal) {
+    closeRefused(ws, hostRefusal);
+    return;
+  }
   const config = getRematchGameConfig(roomCode);
 
   // Build the seat list. Prefer the config from the rematch store (captured
   // at game-over time) and fall back to the live game state if needed.
   const finishedGs = getGame(roomCode);
   const sourcePlayers = config?.players ?? finishedGs?.players ?? [];
-  const seats = sourcePlayers.map((p) => ({
-    seatIndex:   p.seatIndex,
-    playerId:    p.abandoned ? `bot_${p.seatIndex}` : p.playerId,
-    displayName: p.displayName,
-    avatarId:    p.avatarId ?? null,
-    teamId:      p.teamId,
-    isBot:       _isBotSeat(p),
-    isGuest:     !p.abandoned && p.isGuest,
-    ...(!p.abandoned && p.guestRecoveryKey ? { guestRecoveryKey: p.guestRecoveryKey } : {}),
-  }));
 
   const rematchRoomId      = config?.roomId      ?? finishedGs?.roomId;
   const rematchVariant     = config?.variant     ?? finishedGs?.variant;
   const rematchPlayerCount = config?.playerCount ?? finishedGs?.playerCount;
+  const seats = _rematchSeats(sourcePlayers, rematchPlayerCount);
 
   if (!finishedGs || !rematchRoomId || !rematchVariant || !rematchPlayerCount || seats.length === 0) {
     console.error(
@@ -2903,12 +2925,18 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
       broadcastToGame(roomCode, { type: 'rematch_declined', reason: 'room_unavailable' });
       return;
     }
-    const rematchSeats = await rematchPreferences(supabase, seats, summary.roundId);
+    const preferredSeats = await rematchPreferences(supabase, seats, summary.roundId);
     // The host may have left or reconnected while the claim and avatar choices were read.
     const hostWs = getConnection(roomCode, playerId);
     if (getVoteSummary(roomCode)?.hostPlayerId !== playerId || hostWs?.readyState !== 1) {
       await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
       sendJson(hostWs, { type: 'error', code: 'HOST_ONLY', message: 'Only the host can start the game' });
+      return;
+    }
+    const lateRefusal = newSeatRefusal(playerId);
+    if (lateRefusal) {
+      await _releaseFailedStart(supabase, roomCode, claimed.game_start_id, 'completed');
+      closeRefused(hostWs, lateRefusal);
       return;
     }
     ws = hostWs;
@@ -2927,7 +2955,8 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
       memoryHintsEnabled: claimed.memory_hints_enabled,
       voiceEnabled: finishedGs?.voiceEnabled === true && claimed.voice_enabled === true,
       playerCount: rematchPlayerCount,
-      seats: rematchSeats,
+      // Again, because a player can be refused while the claim is on its way.
+      seats: _rematchSeats(preferredSeats, rematchPlayerCount),
     }, supabase);
 
     console.log(
@@ -2946,7 +2975,9 @@ async function handleRematchInitiate(roomCode, playerId, roundId, ws) {
     // We reuse the existing open connections — no page reload required.
     const connections = getRoomConnections(roomCode);
     for (const [pid, connWs] of connections) {
+      const refusal = newSeatRefusal(pid);
       if (newGs.players.some(player => player.playerId === pid)) sendGameInit(newGs, pid, connWs);
+      else if (refusal) closeRefused(connWs, refusal);
       else closeWithNotice(connWs, 4003, 'Player not in game');
     }
 
@@ -3032,8 +3063,16 @@ async function _restoreCapturedTaunts(gs, db) {
   }
 }
 
+/** Notes on the seat what this player answered, because a restart forgets a guest's answer. */
+function _withAnswerFlags(seat) {
+  if (seat.isBot) return seat;
+  const policy = getPolicy(seat.playerId);
+  return { ...seat, agreed: !seatRefusal({ ...policy, restrictions: {} }), adult: isAdult(policy) };
+}
+
 async function startGame(options, db) {
-  const { roomCode, hostPlayerId, seats } = options;
+  const { roomCode, hostPlayerId } = options;
+  const seats = options.seats.map(_withAnswerFlags);
   // Only the host can start a rematch, so a dealt roster with people in it must seat the host.
   if (hostPlayerId && seats.some(seat => !seat.isBot) && !seats.some(seat => seat.playerId === hostPlayerId)) {
     throw new Error('The host is not seated in this roster');
@@ -3041,7 +3080,7 @@ async function startGame(options, db) {
   if (_openingDeals.has(roomCode)) throw new Error('Another deal is already being saved');
   _openingDeals.add(roomCode);
   try {
-    const gs = await _saveOpeningDeal(options, db);
+    const gs = await _saveOpeningDeal({ ...options, seats }, db);
     void _loadOpeningTaunts(gs, db).catch(error => console.warn('[game-ws] Could not load custom taunts:', error.message));
     return gs;
   } finally {
@@ -3137,13 +3176,24 @@ function recoverGame(roomCode, roomId, snapshot, seatNames, db) {
 
 const _pendingRecoveries = new Map();
 
-function _admitReturningSeat(ws, players, playerId, recoveryKey) {
+function _admitReturningSeat(ws, roomCode, players, playerId, recoveryKey) {
   const seat = findPlayerSeat(players, playerId, recoveryKey);
+  const refusal = seat && returningSeatRefusal(seat.playerId);
+  if (refusal) {
+    // Without the player's ID, because the code can tell an age.
+    console.warn(`[game-ws] Refusing a player in room ${roomCode}: ${refusal.code}`);
+    closeRefused(ws, refusal);
+    return;
+  }
   if (seat?.abandoned) {
     closeWithNotice(ws, 4014, 'You abandoned this game');
     return;
   }
   if (!seat) {
+    console.warn(
+      `[game-ws] Rejecting non-member player connection for room ${roomCode}: ` +
+      `playerId=${playerId}, guestRecoveryKey=${Boolean(recoveryKey)}`
+    );
     sendJson(ws, { type: 'error', code: 'PLAYER_NOT_IN_GAME', message: 'You are not a player in this game' });
     closeWithNotice(ws, 4003, 'Player not in game');
     return;
@@ -3151,11 +3201,20 @@ function _admitReturningSeat(ws, players, playerId, recoveryKey) {
   return seat;
 }
 
+/** An answer from a seat is as old as its game, so that one the guest gave since then wins. */
+function _seatAnswer({ status, startedAt }, { isGuest, agreed, adult }) {
+  // An account's own answer is in the database, where a moderator can clear it.
+  if (!isGuest || !agreed) return undefined;
+  const ageGroup = adult ? 'adult' : '13_to_17';
+  return { ageGroup: status === 'active' ? ageGroup : null, rulesVersion: RULES_VERSION, answeredAt: startedAt };
+}
+
 async function _recoverSavedGame(db, roomCode, roomId, snapshot) {
   if (_openingDeals.has(roomCode)) throw new Error('Opening deal is still being confirmed');
   if (_pendingRecoveries.has(roomCode)) return _pendingRecoveries.get(roomCode);
-  const recovery = getPublicSeatNames(db, snapshot.players)
-    .then(async seatNames => {
+  const checks = loadPolicies(db, snapshot.players.map(seat => ({ playerId: seat.playerId, answer: _seatAnswer(snapshot, seat) })));
+  const recovery = Promise.all([getPublicSeatNames(db, snapshot.players), checks])
+    .then(async ([seatNames]) => {
       if (snapshot.status !== 'active') return recoverGame(roomCode, roomId, snapshot, seatNames, db);
       snapshot.players = snapshot.players.map(player =>
         player.isBot && !player.botReplacedAt && !_isBotSeat(player) ? { ...player, isBot: false } : player);
@@ -3283,7 +3342,7 @@ function attachGameSocketServer(httpServer) {
           if (!gs) {
             const snapshot = readGameSnapshot(room);
             snapshot.hostPlayerId ??= room.host_user_id ?? room.host_guest_id;
-            if (!_admitReturningSeat(ws, snapshot.players, playerId, user.isGuest && guestRecoveryKey)) return;
+            if (!_admitReturningSeat(ws, roomCode, snapshot.players, playerId, user.isGuest && guestRecoveryKey)) return;
             gs = await _recoverSavedGame(supabase, roomCode, room.id, snapshot);
           }
         } else {
@@ -3312,12 +3371,9 @@ function attachGameSocketServer(httpServer) {
       return;
     }
 
-    const playerInGame = _admitReturningSeat(ws, gs.players, playerId, user.isGuest && guestRecoveryKey);
+    const playerInGame = _admitReturningSeat(ws, roomCode, gs.players, playerId, user.isGuest && guestRecoveryKey);
     if (!playerInGame) {
-      console.warn(
-        `[game-ws] Rejecting non-member player connection for room ${roomCode}: ` +
-        `playerId=${playerId}, tokenProvided=${Boolean(token)}, guestRecoveryKey=${Boolean(guestRecoveryKey)}`
-      );
+      _releaseIdleResults(gs);
       return;
     }
     const recoveredIdentity = playerInGame.playerId !== playerId;
@@ -3406,8 +3462,11 @@ function attachGameSocketServer(httpServer) {
       closeWithNotice(ws, 1011, 'Seat change in progress');
       return;
     }
-    const seat = _admitReturningSeat(ws, gs.players, playerId);
-    if (!seat) return;
+    const seat = _admitReturningSeat(ws, roomCode, gs.players, playerId);
+    if (!seat) {
+      holdIfUnclaimed();
+      return;
+    }
     // Register the connection
     if (superseded()) {
       closeWithNotice(ws, 4006, 'This game was opened in another tab or window');

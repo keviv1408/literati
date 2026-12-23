@@ -47,6 +47,8 @@
  * isBot: boolean,
  * isGuest: boolean,
  * guestRecoveryKey?: string,
+ * agreed?: boolean, // Not on a bot. Private, like adult: no client may see either
+ * adult?: boolean,
  * }
  */
 
@@ -55,6 +57,8 @@ const { isVoicePlayer, hasEnoughVoicePlayers } = require('../lib/voicePlayers');
 const { GAME_SNAPSHOT_FIELDS, readGameSnapshot, startGameJournal, resumeGameJournal, saveGameSnapshot } = require('./gameJournal');
 const { buildDeck, shuffleDeck, dealCards, cardLabel } = require('./deck');
 const { buildCardToHalfSuitMap, halfSuitLabel } = require('./halfSuits');
+const { isGeneratedName } = require('../safety/names');
+const { getPolicy } = require('../safety/policy');
 
 /** Default delay before a bot takes its turn (ms). Adjustable per game via `set_bot_speed`. */
 const MIN_BOT_DELAY_MS = 6_000;
@@ -128,6 +132,7 @@ function createGameState({ roomCode, roomId, variant, playerCount, seats, botDif
       isGuest:     s.isGuest,
       ...(s.customTaunts ? { customTaunts: s.customTaunts } : {}),
       ...(s.guestRecoveryKey ? { guestRecoveryKey: s.guestRecoveryKey } : {}),
+      ...(s.isBot ? {} : { agreed: s.agreed, adult: s.adult }),
     })),
 
     hands,
@@ -436,9 +441,19 @@ function persistGameState(gs, supabase, draft = gs) {
   return saveGameSnapshot(gs, supabase, buildPersistedSnapshot(draft));
 }
 
+/** The seats a finished game keeps. Nobody's age stays, and `agreed` only where the name may still be shown. */
+function finishedSeats(players) {
+  return players.map(({ agreed, adult, ...seat }) => {
+    const { ageGroup } = getPolicy(seat.playerId);
+    const wasAdult = ageGroup ? ageGroup === 'adult' : adult;
+    return agreed && (wasAdult || isGeneratedName(seat.displayName)) ? { ...seat, agreed } : seat;
+  });
+}
+
 async function markRoomAbandoned(roomCode, supabase, snapshotSource = null) {
   if (snapshotSource) {
-    const draft = Object.assign(Object.create(snapshotSource), { status: 'abandoned' });
+    const players = finishedSeats(snapshotSource.players);
+    const draft = Object.assign(Object.create(snapshotSource), { status: 'abandoned', players });
     return persistGameState(snapshotSource, supabase, draft);
   }
   const { error } = await supabase.from('rooms').update({ status: 'abandoned' })
@@ -594,6 +609,7 @@ module.exports = {
   buildPersistedSnapshot,
   persistGameState,
   restoreGameState,
+  finishedSeats,
   // AC 52: abandoned-game cleanup
   markRoomAbandoned,
   markStaleGamesAbandoned,

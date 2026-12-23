@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: sleep } = require('node:timers/promises');
 const WebSocket = require('ws');
+const { RULES_VERSION } = require('../safety/rules');
 
 const saves = [];
 const held = {};
@@ -56,6 +57,11 @@ async function _answer(req, res) {
     if (save.p_room_id === 'SAVING') return held.save(() => reply(null));
     return reply(null);
   }
+  if (pathname.endsWith('/player_safety')) {
+    return reply(Object.fromEntries(JSON.parse(body).p_player_ids.map(id => [id, {
+      ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
+    }])));
+  }
   if (!pathname.endsWith('/rooms')) return reply([]);
   if (!searchParams.has('code')) return held.request(() => reply(_rooms(searchParams)));
   reply(_rooms(searchParams));
@@ -89,7 +95,7 @@ beforeAll(async () => {
   });
   await _until(() => fetch(`${origin}/health`).then(response => response.ok, () => false));
   const guest = await fetch(`${origin}/api/auth/guest`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: 'Player' }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: 'Player', ageGroup: 'adult', rulesVersion: RULES_VERSION }),
   }).then(response => response.json());
   token = guest.token;
   playerId = guest.session.sessionId;

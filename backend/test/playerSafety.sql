@@ -736,6 +736,42 @@ begin
 end $$;
 
 reset role;
+do $$
+declare
+  dealt constant jsonb := '{"status": "active", "scores": {"1": 2}, "players": [
+    {"playerId": "grown", "displayName": "Alice", "isBot": false, "agreed": true, "adult": true},
+    {"playerId": "teen", "displayName": "Brave Otter", "isBot": false, "agreed": true, "adult": false},
+    {"playerId": "bot", "displayName": "Ziggy", "isBot": true}]}';
+  state jsonb;
+begin
+  -- An update would set updated_at to now(), so the ages go in with the rows.
+  insert into public.rooms (code, invite_code, spectator_token, player_count, card_removal_variant, status, game_state, updated_at)
+  select code, 'ended-' || code, 'spectate-' || code, 6, 'remove_7s', status::public.room_status, game_state, now() - age::interval
+    from (values
+      ('OLD001', 'in_progress', '3 hours', dealt), ('NEW001', 'in_progress', '1 hour', dealt),
+      ('LOBBY1', 'waiting', '25 hours', null), ('ODD001', 'starting', '3 hours', null),
+      ('ODD002', 'in_progress', '3 hours', '"text"'), ('ODD003', 'in_progress', '3 hours', '{"players": {"adult": true}}'),
+      ('ODD004', 'in_progress', '3 hours', '{"players": []}'), ('ODD005', 'in_progress', '3 hours', '{"status": "active"}'),
+      ('ODD006', 'in_progress', '3 hours', '{"players": [null, 1, "adult", ["adult"], {"adult": "yes", "agreed": true}]}')
+    ) room(code, status, age, game_state);
+  insert into public.game_updates (room_id, sequence, event)
+    select id, 1, '{"changes": [[["scores", "1"], 3]]}' from public.rooms where code in ('OLD001', 'NEW001');
+
+  assert public.mark_stale_games_abandoned() = 8;
+
+  select game_state into state from public.rooms where code = 'OLD001' and status = 'abandoned';
+  assert state = jsonb_set(dealt, '{players}', '[
+    {"playerId": "grown", "displayName": "Alice", "isBot": false, "agreed": true},
+    {"playerId": "teen", "displayName": "Brave Otter", "isBot": false},
+    {"playerId": "bot", "displayName": "Ziggy", "isBot": true}]'), 'only the flags go from a game that ends: ' || coalesce(state::text, 'null');
+  assert (select game_state = dealt and status = 'in_progress' from public.rooms where code = 'NEW001'), 'a running game stays as it is';
+  assert (select count(*) from public.game_updates join public.rooms on id = room_id where code in ('OLD001', 'NEW001')) = 2;
+  assert (select game_state is null and status = 'cancelled' from public.rooms where code = 'LOBBY1');
+  assert (select jsonb_object_agg(code, game_state) from public.rooms where code like 'ODD%' and status = 'abandoned') = '{
+    "ODD001": null, "ODD002": "text", "ODD003": {"players": {"adult": true}}, "ODD004": {"players": []},
+    "ODD005": {"status": "active"}, "ODD006": {"players": [null, 1, "adult", ["adult"], {}]}}', 'an odd state must not stop the clean-up';
+end $$;
+
 -- Supabase Auth deletes a user with its own role, which has no rights on these tables.
 grant usage on schema auth to supabase_auth_admin;
 grant select, delete on auth.users to supabase_auth_admin;

@@ -138,9 +138,9 @@ function buildGameSeats(playerCount, occupiedSeats) {
   return { allSeats, botSeats, emptySlots };
 }
 
-/** The recovery key is a guest's credential, so no seat sent to clients carries it. */
+/** The recovery key is a guest's credential and the flags hint at an age, so no seat sent to clients carries them. */
 function toPublicSeat(seat) {
-  const { guestRecoveryKey, ...publicSeat } = seat;
+  const { guestRecoveryKey, agreed, adult, ...publicSeat } = seat;
   return publicSeat;
 }
 

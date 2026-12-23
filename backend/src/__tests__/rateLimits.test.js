@@ -2,6 +2,7 @@
 
 const request = require('supertest');
 const { _setSupabaseClient } = require('../db/supabase');
+const { createGuestSession } = require('../sessions/guestSessionStore');
 const app = require('../index');
 
 const originalTrustProxy = app.get('trust proxy');
@@ -69,7 +70,7 @@ it.each([
     body: { error: 'Too Many Requests', message: 'Too many guest sessions created from this IP. Please try again later.' },
   },
   {
-    path: '/api/rooms', limit: 5, seconds: 60, status: 401,
+    path: '/api/rooms', limit: 5, seconds: 60, status: 400, token: createGuestSession('Host').token,
     label: 'room-create POST /api/rooms',
     body: { error: 'Too many room creation attempts, please wait' },
   },
@@ -78,13 +79,14 @@ it.each([
     label: 'voice-join POST /api/rooms/:roomCode/voice/join',
     body: { error: 'Too many voice join attempts, please wait' },
   },
-])('preserves the $limit-request window and rejection for $path', async ({ path, limit, seconds, status, label, body }) => {
+])('preserves the $limit-request window and rejection for $path', async ({ path, limit, seconds, status, label, body, token }) => {
+  if (token) client.set('Authorization', `Bearer ${token}`);
   for (let count = 0; count < limit; count++) {
     await client.post(path).expect(status);
   }
   const limited = await client.post(path)
     .query({ token: 'private' })
-    .set('Authorization', 'Bearer private')
+    .set('Authorization', `Bearer ${token ?? 'private'}`)
     .expect(429);
   expect(limited.headers['ratelimit-policy']).toBe(`${limit};w=${seconds}`);
   expect(limited.body).toEqual(body);
