@@ -18,3 +18,9 @@ it.each(['_not-found', '/_not-found'])('preserves the localized missing-page tit
   expect(document.documentElement.lang).toBe('fr');
   expect(document.querySelector('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.fr.json');
 });
+
+it('gives the review page the title of a missing page', () => {
+  jest.mocked(useSelectedLayoutSegment).mockReturnValue('moderation');
+  render(<TranslationProvider><div /></TranslationProvider>);
+  expect(document.title).toBe('404: This page could not be found.');
+});
