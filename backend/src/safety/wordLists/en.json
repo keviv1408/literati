@@ -1,0 +1,52 @@
+{
+  "harassment": [
+    "shit", "shits", "shitty", "*bullshit*", "dipshit", "dipshits", "*shithead*", "shitface", "ass", "*asshole*",
+    "*arsehole*", "arse", "*dumbass*", "fatass", "fatasses", "jackass", "jackasses", "smartass", "smartasses",
+    "bitch", "bitches", "bitchy", "bitching", "biatch", "sonofabitch", "bastard*", "cunt", "cunts", "twat", "twats",
+    "prick", "pricks", "wanker", "wankers", "bellend", "bellends", "knobhead", "knobheads", "mofo", "*dickhead*",
+    "*douchebag*", "douche bag", "*scumbag*", "scum bag", "slut", "sluts", "slutty", "whore*", "manwhore*", "skank",
+    "skanks", "skanky", "you hoe", "stupid hoe", "prostitut*", "cuck", "cucks", "cuckold", "retarded", "you retard",
+    "a retard", "stupid retard", "dumb retard", "stfu", "gtfo", "nobody likes you", "no one likes you",
+    "everyone hates you", "everybody hates you", "you're ugly", "youre ugly", "you are ugly", "ur ugly"
+  ],
+  "hate": [
+    "*nigger*", "*nigga*", "*faggot*", "fag", "fags", "tranny", "trannies", "shemale", "shemales", "kikes", "spic",
+    "spics", "chink", "chinks", "gooks", "wetback", "wetbacks", "beaner", "beaners", "towelhead", "towelheads",
+    "raghead", "ragheads", "pakis", "japs", "zipperhead", "darkies", "you paki", "dirty paki", "you gook", "you jap",
+    "dirty jap", "you kike", "dirty kike", "you coon", "you dyke", "you homo", "ching chong", "jungle bunny",
+    "porch monkey", "mongoloid*", "nazi", "nazis", "neonazi", "hitler", "heilhitler", "sieg heil", "siegheil",
+    "white power", "whitepower", "white supremacy", "gas the jews", "kill all jews", "kill all blacks",
+    "kill all gays", "kill all muslims", "death to jews", "death to gays", "death to muslims", "go back to africa"
+  ],
+  "threats": [
+    "kys", "kill yourself", "killyourself", "kill your self", "kill urself", "i'll kill you", "ill kill you",
+    "i will kill you", "gonna kill you", "going to kill you", "want to kill you", "wanna kill you", "i'll kill u",
+    "ill kill u", "i will kill u", "gonna kill u", "i'll murder you", "gonna murder you", "stab you", "strangle you",
+    "beat you up", "beat u up", "smash your face", "break your neck", "slit your throat", "slit your wrists",
+    "hang yourself", "hang urself", "neck yourself", "end your life", "drink bleach", "jump off a bridge",
+    "jump off a cliff", "go die", "hope you die", "hope u die", "you should die", "you're gonna die",
+    "youre gonna die", "you're going to die", "you are going to die", "you will die", "deserve to die",
+    "die in a fire", "rape you", "rape u", "rape her", "rape him", "rape them", "know where you live",
+    "know where u live", "know your address", "have your address", "dox you"
+  ],
+  "sexual": [
+    "*fuck*", "fu ck*", "f uck", "f ucker", "f ucking", "fuc k", "phuck", "phucker", "phucking", "fck", "fcking",
+    "fcuk", "fuk you", "fuk off", "fuking", "dick", "dicks", "cock", "cocks", "*cocksuck*", "penis", "penises",
+    "vagina", "vaginas", "pussy", "pussies", "cum", "cums", "cumshot", "blowjob", "blow job", "blowjobs", "blow jobs",
+    "handjob", "hand job", "handjobs", "hand jobs", "rimjob", "rim job", "milf", "milfs", "dildo", "dildos",
+    "vibrator", "vibrators", "clit", "clitoris", "boobs", "boobies", "tits", "titty", "titties", "nudes",
+    "naked pic*", "naked photo*", "horny", "sex", "sexting", "porn", "porno", "pornos", "pornogr*", "*pornhub*",
+    "*pornstar*", "*xvideos*", "xhamster", "brazzers", "onlyfans", "hentai", "lolicon", "orgasm*", "masturb*",
+    "ejacul*", "jerk off", "jerkoff", "jerking off", "go jack off", "jacked off", "jackoff", "jacking off", "wank",
+    "wanking", "anal", "anus", "butthole", "butt plug", "buttplug", "rape", "rapes", "raped", "raping", "rapist",
+    "rapists", "molest", "molested", "molesting", "molester", "molesters", "pedophil*", "paedophil*", "paedo",
+    "paedos", "a pedo", "you pedo", "incest*", "gang bang*", "gangbang*", "threesome", "creampie", "deep throat",
+    "deepthroat", "cunniling*", "fellatio", "jizz", "jizzed", "bdsm", "suck my", "suckmy*"
+  ],
+  "leet": ["asshol3", "cun7", "dild0", "nigg4", "pen15", "slu7", "whor3"],
+  "allow": [
+    "annal", "annus", "beat u! up", "beat you! up", "chink in", "chinks in", "cock a doodle", "cum laude", "de cock",
+    "die laughing", "fodder", "hand job done", "hand! job", "moby dick", "pussy cat", "pussy willow", "putta",
+    "rapped", "rapping", "snigger", "sniggered", "sniggering", "sniggers", "spic and span"
+  ]
+}

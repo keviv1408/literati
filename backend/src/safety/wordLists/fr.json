@@ -1,0 +1,37 @@
+{
+  "harassment": [
+    "connard", "connards", "connarde", "connasse", "connasses", "conne", "connes", "gros con", "petit con",
+    "pauvre con", "vieux con", "espèce de con", "quel con", "t'es con", "bande de cons", "salope", "salopes",
+    "salaud", "salauds", "salopard", "salopards", "pute", "putes", "putain", "enculé", "enculés", "enculée",
+    "enculer", "fdp", "fils de pu", "ntm", "nique ta", "nique sa", "nique ton", "nik ta mère", "nik ta race",
+    "niquer", "va te faire foutre", "vtff", "ta gueule", "ftg", "trou du cul", "trous du cul", "trouduc", "trouducul",
+    "mon cul", "ton cul", "gros cul", "lèche cul", "branleur", "branleurs", "pouffiasse", "poufiasse", "pétasse",
+    "pétasses", "grognasse", "garce", "bâtard", "bâtards", "attardé mental", "attardée mentale", "triso", "va chier",
+    "merde", "merdes", "merdeux", "personne ne t'aime", "tout le monde te déteste", "t'es moche", "tu es moche",
+    "grosse vache", "gros porc", "grosse truie"
+  ],
+  "hate": [
+    "pédé", "pédés", "sale pd", "gros pd", "tantouze", "tantouzes", "tarlouze", "tarlouzes", "tafiole", "tafioles",
+    "fiotte", "fiottes", "gouine", "gouines", "travelo", "travelos", "sale tapette", "grosse tapette", "bougnoul*",
+    "sale bicot", "youpin", "youpins", "youtre", "chinetoque", "chinetoques", "niakoué", "niakoués", "bamboula",
+    "bamboulas", "sale arabe", "sales arabes", "sale noir", "sales noirs", "sale juif", "sales juifs", "sale chinois",
+    "sale race", "nègre", "nègres", "négresse", "mongolien", "mongoliens", "mongolienne", "mort aux juifs",
+    "mort aux arabes", "mort aux noirs", "mort aux gays", "retourne dans ton pays", "rentre dans ton pays"
+  ],
+  "threats": [
+    "vais te tuer", "veux te tuer", "on va te tuer", "vais vous tuer", "je te tue", "te buter", "je te bute",
+    "tue toi", "suicide toi", "te suicider", "va te pendre", "pends toi", "va crever", "tu vas crever",
+    "tu vas mourir", "t'égorger", "te violer", "te casser la gueule", "te péter la gueule", "te défoncer la gueule",
+    "sais où tu habites", "une balle dans la tête"
+  ],
+  "sexual": [
+    "ma bite", "ta bite", "sa bite", "la bite", "une bite", "des bites", "grosse bite", "suce", "me sucer",
+    "te sucer", "suceuse", "couille", "couilles", "branler", "branlette", "branlettes", "m'en branle", "te branle",
+    "se branle", "baise moi", "baise ta", "te baise", "te baiser", "me baiser", "ta chatte", "partouze", "partouzes",
+    "sodomie", "sodomise", "sodomiser", "nichon", "nichons", "tes seins", "zob", "teub", "godemiché", "plan cul",
+    "sexe", "fellation", "fellations", "tailler une pipe", "faire une pipe", "levrette", "violeur", "violeurs",
+    "viol", "viols"
+  ],
+  "leet": ["encul3", "merd3", "put3", "salop3"],
+  "allow": ["mourir de rire", "p'tits", "rappe", "rappes", "râpe", "râpes", "râpé", "râpée", "râpées", "râpés"]
+}

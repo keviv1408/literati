@@ -1,0 +1,16 @@
+{
+  "adjectives": [
+    "Agile", "Alert", "Bold", "Brave", "Bright", "Brisk", "Calm", "Cheerful", "Clever", "Cosmic", "Daring", "Epic",
+    "Fearless", "Festive", "Friendly", "Gentle", "Happy", "Heroic", "Hopeful", "Joyful", "Kind", "Lively", "Loyal",
+    "Lucky", "Majestic", "Mighty", "Nimble", "Noble", "Peaceful", "Polite", "Quiet", "Radiant", "Royal", "Serene",
+    "Sincere", "Smart", "Splendid", "Sporty", "Starry", "Steady", "Stellar", "Superb", "Swift", "Thankful", "Trusty",
+    "Valiant", "Wise", "Witty"
+  ],
+  "animals": [
+    "Alpaca", "Axolotl", "Bilby", "Bobcat", "Capybara", "Coati", "Cricket", "Dolphin", "Eagle", "Falcon", "Fennec",
+    "Finch", "Firefly", "Gecko", "Iguana", "Jaguar", "Jerboa", "Kangaroo", "Kestrel", "Koala", "Leopard", "Lion",
+    "Lorikeet", "Lynx", "Marlin", "Marten", "Meerkat", "Mustang", "Ocelot", "Okapi", "Otter", "Owl", "Panda",
+    "Pelican", "Penguin", "Petrel", "Platypus", "Quokka", "Raven", "Serval", "Skylark", "Sparrow", "Squirrel",
+    "Starling", "Sunbird", "Swan", "Tiger", "Wallaby"
+  ]
+}
