@@ -7,6 +7,7 @@ import Translate from '@/components/Translate';
 import { t } from '@/lib/i18n';
 import CardFan from '@/components/CardFan';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useGuestSession } from '@/hooks/useGuestSession';
 import { useHydrated } from '@/hooks/useHydrated';
@@ -15,12 +16,15 @@ import HomeRewards from '@/components/home/HomeRewards';
 import PlayOnPhone from '@/components/home/PlayOnPhone';
 import ProfilePanel from '@/components/home/ProfilePanel';
 import { useGuest } from '@/contexts/GuestContext';
+import { useSafety } from '@/contexts/SafetyContext';
 import { recentPlayerRoomCodes } from '@/lib/roomMembership';
 import { isKickedFromRoom } from '@/lib/kickedRooms';
 import { HTTP_API_URL, getReturningRoom, type ReturningRoom } from '@/lib/api';
 import { gamePath, isAndroidBuild, roomPath } from '@/lib/appPaths';
 import { retryWithBackoff } from '@/lib/backoff';
-import { loadGuestSession } from '@/lib/guestSession';
+import { loadGuestSession, needsGuestName } from '@/lib/guestSession';
+import { loadSafetyAnswer } from '@/lib/safetyAnswer';
+import { getSuggestedNames } from '@/lib/safetyApi';
 import { markSharedInvite, parseRoomJoinInput } from '@/lib/roomJoinInput';
 import TableGuide from '@/components/home/TableGuide';
 import GuideCard from '@/components/home/GuideCard';
@@ -38,7 +42,8 @@ export default function Home() {
   const router = useRouter();
   const { guestSession, hasName, ensureGuestName } = useGuestSession();
   const { session: account, loading: accountLoading, displayName: accountName } = useAccount();
-  const { clearGuest, setGuestName } = useGuest();
+  const { openModal, setGuestName } = useGuest();
+  const { ready, requireReady, guard } = useSafety();
 
   const [pickerIdentity, setPickerIdentity] = useState<string | null>(null);
   const [isWakingServer, setIsWakingServer] = useState(false);
@@ -167,9 +172,16 @@ export default function Home() {
   }, []);
 
   async function _createPrivateRoom() {
-    const named = account || !guestSession?.placeholder ? identity : undefined;
+    if (!ready && !(await requireReady())) return;
+    const named = account || !needsGuestName(guestSession) ? identity : undefined;
     const hostIdentity = named ?? (await ensureGuestName())?.sessionId;
     if (hostIdentity) setPickerIdentity(hostIdentity);
+  }
+
+  async function _botGameGuest() {
+    const saved = guestSession ?? loadGuestSession();
+    if (loadSafetyAnswer()?.ageGroup !== '13_to_17') return saved ?? setGuestName(t('home.guest'), true);
+    return saved?.appMade ? saved : setGuestName((await getSuggestedNames())[0], true, true);
   }
 
   async function _playWithBots() {
@@ -181,24 +193,32 @@ export default function Home() {
       return;
     }
     if (returning && !window.confirm(t('home.startABotGameAndLeaveYour'))) return;
+    const pressed = document.activeElement as HTMLElement | null;
     setStartingBots(true);
     setBotError(null);
+    if (!ready && !(await requireReady())) {
+      // The closed form could not give the focus back to a button that was still off.
+      flushSync(() => setStartingBots(false));
+      pressed?.focus({ preventScroll: true });
+      return;
+    }
     try {
-      const guest = account ? null : guestSession ?? loadGuestSession() ?? setGuestName(t('home.guest'), true);
-      const room = await createPrivateLobby(6, accountName ?? guest!.displayName, {
+      const guest = account ? null : await _botGameGuest();
+      const room = await guard(() => createPrivateLobby(6, accountName ?? guest!.displayName, {
         bearerToken: account?.access_token,
         recoveryKey: guest?.sessionId ?? null,
         startWithBots: true,
         botDifficulty: 'hard',
-      });
-      router.push(roomPath(room.code));
+      }));
+      if (room) router.push(roomPath(room.code));
+      else setStartingBots(false);
     } catch (error) {
       setBotError(() => playerError(error, 'home.botStartFailed'));
       setStartingBots(false);
     }
   }
 
-  function _joinPrivateRoom(event: FormEvent<HTMLFormElement>) {
+  async function _joinPrivateRoom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const origin = isAndroidBuild() ? undefined : window.location.origin;
     const join = parseRoomJoinInput(roomInput, origin);
@@ -208,6 +228,8 @@ export default function Home() {
     }
     const { code, shared } = join;
     if (returning && returning.code !== code && !window.confirm(t('home.joinAnotherRoomAndLeaveYourCurrent'))) return;
+    // Until the room check is done, the code can be the player's running game. The room page asks then.
+    if (!ready && !checking && !checkFailed && returning?.code !== code && !(await requireReady())) return;
     const lobby = roomPath(code);
     router.push(returning?.code === code && returning.destination === 'game' ? gamePath(code) : shared ? markSharedInvite(lobby) : lobby);
   }
@@ -263,9 +285,7 @@ export default function Home() {
           <ProfilePanel
             guestName={mounted && !accountLoading && !account && hasName ? guestSession?.displayName : undefined}
             changeDisabled={checking || checkFailed}
-            onChangeName={() => {
-              if (!returning || window.confirm(t('home.changingYourNameStartsANewGuest'))) clearGuest();
-            }}
+            onChangeName={openModal}
           />
         </div>
       </nav>

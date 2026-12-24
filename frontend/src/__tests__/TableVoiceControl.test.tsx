@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
+import { NO_SAFETY_STEPS, useSafety } from '@/contexts/SafetyContext';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import type { GamePlayer } from '@/types/game';
 import mangoCaptions from '@/locales/en-mango.json';
@@ -11,6 +12,10 @@ import { soundManager } from '@/lib/soundManager';
 import { i18n } from '@/lib/i18n';
 import { AVATAR_VOICES } from '../../test/avatarVoices';
 
+jest.mock('@/contexts/SafetyContext', () => {
+  const actual = jest.requireActual('@/contexts/SafetyContext');
+  return { ...actual, useSafety: jest.fn(() => actual.NO_SAFETY_STEPS) };
+});
 jest.mock('@/hooks/useLanguage', () => ({ useLanguage: jest.fn(() => 'en') }));
 jest.mock('@/lib/audio', () => ({ AUDIO_SETTINGS_CHANGED: 'audio-settings-changed', getTableAudioContext: jest.fn(), unlockGameAudio: jest.fn() }));
 jest.mock('@/lib/soundManager', () => ({ soundManager: { volume: 1 } }));
@@ -428,5 +433,308 @@ describe('decoded clip memory', () => {
     await act(async () => { slow.resolve(); });
     expect(fetches('1_s')).toBe(1);
     expect(_clipLabels().at(-1)).toBe(clipUrl('1_s'));
+  });
+});
+
+describe('a blocked player’s custom line', () => {
+  const clipUrl = 'https://media.test/user/7c9e6679-7425-40de-944b-e07fc1f90ae7.wav';
+  const custom = { seat, variant: 'given' as const, text: 'Enjoy!', replyLine: 'Enjoy!', replyAudioUrl: clipUrl, replySpeakerId: 'Leo' };
+  const stock = { seat, variant: 'given' as const, text: 'Here', replyClip: 'amuro/given/given_lines1' };
+  const _block = (...ids: string[]) => jest.mocked(useSafety).mockReturnValue({ ...NO_SAFETY_STEPS, blocked: new Set(ids) });
+  const heardLine = jest.fn();
+  let table: HTMLElement;
+
+  beforeEach(() => {
+    heardLine.mockClear();
+    jest.mocked(useSafety).mockReturnValue({ ...NO_SAFETY_STEPS, heardLine });
+    table = document.createElement('div');
+    table.className = 'game-table-space';
+    table.append(seat);
+    document.body.append(table);
+  });
+  afterEach(() => { table.remove(); jest.mocked(useSafety).mockReturnValue(NO_SAFETY_STEPS); });
+
+  it('stops while it plays, and nothing replaces it', async () => {
+    const props = { ..._props('STOP'), ..._ask('STOP', 'event', '4_d') };
+    const view = render(<TableVoiceControl {...props} bubble={custom} />);
+    await act(async () => {});
+    expect(_clipLabels()).toEqual([clipUrl]);
+    _block('Leo');
+    view.rerender(<TableVoiceControl {...props} bubble={custom} />);
+    expect(sources[0].stop).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('given-speech-bubble')).toBeNull();
+    view.rerender(<TableVoiceControl {...props} bubble={null} />);
+    await act(async () => { sources[0].onended?.(); });
+    expect(sources).toHaveLength(1);
+    expect(screen.queryByTestId('given-speech-bubble')).toBeNull();
+  });
+
+  it.each(['queued', 'still loading'])('never starts when it is %s, while the question of another player goes on', async state => {
+    const props = { ..._props('QUEUE'), ..._ask('QUEUE', 'event', '4_d') };
+    const onReply = jest.fn();
+    const view = render(<TableVoiceControl {...props} onReply={onReply} />);
+    await act(async () => {});
+    let finish = () => {};
+    if (state === 'still loading') {
+      fetchMock.mockImplementationOnce((url: string) => new Promise(resolve => {
+        finish = () => resolve({ ok: true, arrayBuffer: () => Uint8Array.from(Buffer.from(url)).buffer });
+      }));
+    }
+    view.rerender(<TableVoiceControl {...props} onReply={onReply} bubble={custom} />);
+    await act(async () => {});
+    _block('Leo');
+    view.rerender(<TableVoiceControl {...props} onReply={onReply} bubble={custom} />);
+    // An undone block must not bring the line back in the middle of the move.
+    _block();
+    view.rerender(<TableVoiceControl {...props} onReply={onReply} bubble={null} />);
+    expect(sources[0].stop).not.toHaveBeenCalled();
+    await act(async () => { finish(); });
+    await act(async () => { sources[0].onended?.(); });
+    expect(_clipLabels()).toEqual(['/sounds/table/en/amuro/ask/4_d.mp3']);
+    expect(onReply).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('given-speech-bubble')).toBeNull();
+  });
+
+  it('says the new name in a question that is still being spoken', async () => {
+    const props = { ..._props('NAME'), ..._ask('NAME', 'event', '4_d') };
+    const view = render(<TableVoiceControl {...props} getDisplayName={() => 'Leo'} />);
+    await act(async () => {});
+    expect(screen.getByTestId('ask-speech-bubble')).toHaveTextContent('Leo');
+    _block('Leo');
+    view.rerender(<TableVoiceControl {...props} bubble={null} getDisplayName={() => 'Quiet Otter 41'} />);
+    expect(screen.getByTestId('ask-speech-bubble')).toHaveTextContent('Quiet Otter 41');
+    expect(document.body.innerHTML).not.toContain('Leo');
+    expect(sources).toHaveLength(1);
+  });
+
+  it('leaves the clips of everyone else alone', async () => {
+    const props = { ..._props('OTHER'), ..._ask('OTHER', 'event', '4_d') };
+    const view = render(<TableVoiceControl {...props} bubble={custom} />);
+    await act(async () => {});
+    _block('Mia');
+    view.rerender(<TableVoiceControl {...props} bubble={custom} />);
+    await act(async () => {});
+    expect(sources).toHaveLength(1);
+    expect(sources[0].stop).not.toHaveBeenCalled();
+    expect(screen.getByTestId('given-speech-bubble')).toBeVisible();
+  });
+
+  it('still plays a game voice of a blocked player', async () => {
+    _block('Leo');
+    render(<TableVoiceControl {..._props('STOCK')} {..._ask('STOCK', 'event', '4_d')} bubble={stock} />);
+    await act(async () => {});
+    expect(_clipLabels()).toEqual(['/sounds/table/en/amuro/given/given_lines1.mp3']);
+  });
+
+  it.each([1, 0])('remembers the line it showed, for a report (volume %i)', async volume => {
+    soundManager.volume = volume;
+    const props = { ..._props('HEARD'), ..._ask('HEARD', 'event', '4_d') };
+    const view = render(<TableVoiceControl {...props} bubble={custom} />);
+    await act(async () => {});
+    view.rerender(<TableVoiceControl {...props} bubble={{ ...custom }} />);
+    expect(heardLine.mock.calls).toEqual([['Leo', { lineId: '7c9e6679-7425-40de-944b-e07fc1f90ae7', text: 'Enjoy!', roomCode: 'HEARD' }]]);
+    view.rerender(<TableVoiceControl {...props} bubble={stock} />);
+    expect(heardLine).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells which lines each person has only when that changes, and nothing about a bot or a blocked player', () => {
+    const syncLines = jest.fn();
+    jest.mocked(useSafety).mockReturnValue({ ...NO_SAFETY_STEPS, syncLines, blocked: new Set(['Mo']) });
+    const _person = (playerId: string, changes: Partial<GamePlayer>): GamePlayer => ({ playerId, displayName: playerId, avatarId: 'avatar-3',
+      seatIndex: 0, teamId: 1, cardCount: 3, isBot: false, isGuest: false, isCurrentTurn: false, ...changes });
+    const customTaunts = { given: [{ text: 'Enjoy!', avatarId: 'avatar-3', audioUrl: clipUrl }], denied: [] };
+    const _list = (leo: Partial<GamePlayer>) => [_person('Leo', leo), _person('Mo', {}), _person('Zoe', { isBot: true })];
+    const view = render(<TableVoiceControl {..._props('SYNC')} players={_list({ customTaunts })} />);
+    view.rerender(<TableVoiceControl {..._props('SYNC')} players={_list({ customTaunts: { ...customTaunts }, cardCount: 2 })} />);
+    expect(syncLines.mock.calls).toEqual([[{ Leo: ['7c9e6679-7425-40de-944b-e07fc1f90ae7'] }]]);
+    view.rerender(<TableVoiceControl {..._props('SYNC')} players={_list({})} />);
+    view.rerender(<TableVoiceControl {..._props('SYNC')} players={_list({ cardCount: 1 })} />);
+    expect(syncLines.mock.calls.slice(1)).toEqual([[{ Leo: [] }]]);
+  });
+});
+
+describe('a custom line that leaves the player list', () => {
+  const _line = (text: string, clip = text) => ({ text, avatarId: 'avatar-3', audioUrl: `https://media.test/${clip}.wav` });
+  const first = _line('First!');
+  const second = _line('Second!');
+  const READ_MS = 2400;
+
+  type TableProps = { lines?: (typeof first)[]; id?: string; reacting?: boolean; seat?: Partial<GamePlayer> } & Partial<Props>;
+
+  function _player(playerId: string, avatarId: string, changes?: Partial<GamePlayer>): GamePlayer {
+    return { playerId, displayName: playerId, avatarId, seatIndex: 0, teamId: 1, cardCount: 3,
+      isBot: false, isGuest: false, isCurrentTurn: false, ...changes };
+  }
+
+  const moves = new Map<string, NonNullable<Props['move']>>();
+  function _move(id: string) {
+    if (!moves.has(id)) moves.set(id, { ..._ask('Ann', id, '4_d').move!, success: false });
+    return moves.get(id)!;
+  }
+
+  function Table({ lines = [], id = 'turn-j', reacting = true, seat: changes, ...control }: TableProps) {
+    const move = _move(id);
+    const customTaunts = lines.length ? { given: [], denied: lines } : undefined;
+    const players = [_player('Ann', 'avatar-1'), _player('Leo', 'avatar-3', { customTaunts, ...changes })];
+    const reaction = useReactionBubble(reacting ? move : null, null, players, 6000);
+    return <TableVoiceControl {..._props('ROOM')} {..._ask('Ann', id, '4_d')} move={move} players={players} botDelayMs={6000}
+      bubble={reaction ?? (reacting ? null : _ask('Ann', id, '4_d').bubble!)} {...control} />;
+  }
+
+  const _reply = () => screen.queryByTestId('denied-speech-bubble-text');
+  const _wait = async (ms: number) => { await act(async () => { jest.advanceTimersByTime(ms); }); await act(async () => {}); };
+  const _end = async (index: number) => { await act(async () => { sources[index].onended?.(); }); };
+  const _show = async (props: TableProps) => {
+    const view = render(<Table {...props} />);
+    await _wait(0);
+    return view;
+  };
+  let table: HTMLElement;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    table = document.createElement('div');
+    table.className = 'game-table-space';
+    table.innerHTML = '<div data-player-id="Ann"></div><div data-player-id="Leo"></div>';
+    table.append(seat);
+    document.body.append(table);
+  });
+  afterEach(() => {
+    table.remove();
+    jest.useRealTimers();
+  });
+
+  it.each<[string, TableProps]>([
+    ['it was the only one', { lines: [] }],
+    ['another one stays', { lines: [second] }],
+    ['a changed one takes its place', { lines: [_line('First!', 'new')] }],
+    ['a bot takes the seat', { lines: [], seat: { isBot: true } }],
+  ])('stops while it plays, and nothing replaces it for that move (%s)', async (_, after) => {
+    // This move picks the first line from one line and from two.
+    const id = 'turn-d';
+    const lines = after.lines?.includes(second) ? [first, second] : [first];
+    const view = await _show({ id, lines });
+    expect(_clipLabels()).toEqual([first.audioUrl]);
+    expect(_reply()).toHaveTextContent('First!');
+
+    view.rerender(<Table id={id} {...after} />);
+    expect(sources[0].stop).toHaveBeenCalledTimes(1);
+    expect(_reply()).toBeNull();
+    await _end(0);
+    // Not even when it comes back in the middle of the move.
+    view.rerender(<Table id={id} lines={lines} />);
+    await _wait(0);
+    expect(_reply()).toBeNull();
+    await _wait(READ_MS);
+    expect(_reply()).toBeNull();
+    expect(sources).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['queued', 'still loading', 'queued past its reading time'])('never starts when it is %s, while the question goes on', async state => {
+    const onReply = jest.fn();
+    const view = await _show({ lines: [first], reacting: false, onReply });
+    expect(sources).toHaveLength(1);
+    let finish = () => {};
+    if (state === 'still loading') {
+      fetchMock.mockImplementationOnce((url: string) => new Promise(resolve => {
+        finish = () => resolve({ ok: true, arrayBuffer: () => Uint8Array.from(Buffer.from(url)).buffer });
+      }));
+    }
+    view.rerender(<Table lines={[first]} onReply={onReply} />);
+    await _wait(0);
+    if (state === 'queued past its reading time') await _wait(READ_MS);
+    expect(fetchMock).toHaveBeenLastCalledWith(first.audioUrl);
+
+    view.rerender(<Table onReply={onReply} />);
+    await act(async () => { finish(); });
+    expect(sources[0].stop).not.toHaveBeenCalled();
+    expect(screen.getByTestId('ask-speech-bubble')).toBeVisible();
+    await _end(0);
+    await _wait(READ_MS);
+    expect(_reply()).toBeNull();
+    expect(sources).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onReply).not.toHaveBeenCalled();
+  });
+
+  it('gets no other reply after it when it had just ended', async () => {
+    const view = await _show({ lines: [first] });
+    await _wait(1000);
+    await _end(0);
+    expect(_reply()).toHaveTextContent('First!');
+    view.rerender(<Table />);
+    expect(_reply()).toBeNull();
+    await _wait(READ_MS);
+    expect(_reply()).toBeNull();
+    expect(sources).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['muted', 'volume', 'locked', 'hidden', 'batch'])('takes its text away when no clip plays (%s)', async reason => {
+    if (reason === 'volume') soundManager.volume = 0;
+    if (reason === 'locked') jest.mocked(getTableAudioContext).mockReturnValue(null);
+    if (reason === 'hidden') jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const props = { muted: reason === 'muted', isBatch: reason === 'batch' };
+    const view = await _show({ lines: [first], ...props });
+    expect(_reply()).toHaveTextContent('First!');
+    view.rerender(<Table {...props} />);
+    expect(_reply()).toBeNull();
+    await _wait(100);
+    expect(_reply()).toBeNull();
+    expect(sources).toHaveLength(0);
+  });
+
+  it.each([1, 0])('plays on through a new list that still has it (volume %i)', async volume => {
+    soundManager.volume = volume;
+    // Each of these moves would pick something else from the shorter list.
+    for (const [id, line, other] of [['turn-e', second, first], ['turn-k', first, second]] as const) {
+      const view = await _show({ id, lines: [first, second] });
+      const playing = sources.length;
+      expect(_reply()).toHaveTextContent(line.text);
+      const text = _reply()!.textContent;
+      for (const lines of [[first, second], [line], [_line(other.text, 'new'), line]]) {
+        view.rerender(<Table id={id} lines={lines.map(item => ({ ...item }))} seat={{ cardCount: 1, isCurrentTurn: true }} />);
+        await _wait(10);
+        expect(_reply()?.textContent).toBe(text);
+      }
+      if (volume) {
+        expect(sources.at(-1)!.buffer?.label).toBe(line.audioUrl);
+        expect(sources.at(-1)!.stop).not.toHaveBeenCalled();
+        await _end(playing - 1);
+      }
+      expect(sources).toHaveLength(playing);
+      view.unmount();
+    }
+  });
+
+  it.each([['turn-a', [first], []], ['turn-j', [], [first]]])('leaves a game line alone when the lines change (%s)', async (id, before, after) => {
+    const view = await _show({ id, lines: before });
+    const text = _reply()!.textContent;
+    expect(_clipLabels()).toEqual([expect.stringContaining('/sounds/table/en/frog/deny/')]);
+    view.rerender(<Table id={id} lines={after} />);
+    await _wait(100);
+    expect(_reply()?.textContent).toBe(text);
+    expect(sources[0].stop).not.toHaveBeenCalled();
+    await _end(0);
+    expect(_reply()?.textContent).toBe(text);
+    expect(sources).toHaveLength(1);
+  });
+
+  it('leaves the next reply to a line that is still there', async () => {
+    const view = await _show({ lines: [first] });
+    view.rerender(<Table />);
+    await _end(0);
+    await _wait(READ_MS);
+    view.rerender(<Table id="turn-a" />);
+    await _wait(0);
+    expect(_clipLabels()).toEqual([first.audioUrl, expect.stringContaining('/sounds/table/en/frog/deny/')]);
+    expect(replies.frog.denied).toContain(_reply()!.textContent);
+    await _end(1);
+    await _wait(READ_MS);
+    view.rerender(<Table id="turn-d" lines={[second]} />);
+    await _wait(0);
+    expect(_clipLabels().at(-1)).toBe(second.audioUrl);
+    expect(_reply()).toHaveTextContent('Second!');
   });
 });

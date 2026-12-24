@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 test('a delayed room check offers Resume without changing the selected player count', async ({ page }) => {
   await page.goto('/');

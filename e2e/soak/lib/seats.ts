@@ -1,5 +1,6 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { findFrame, routeGameSocket, type GameSocket, type Msg, type Wire } from '../../tests/helpers/gameWire';
+import { seedAnswer } from '../../tests/helpers/safety';
 import { installPageObserver } from './checks';
 import { failure } from './fail';
 import { BACKEND_URL, FIRST_SAVE_MS, FRONTEND_URL, LOBBY_WAIT_MS, LOG_TAIL_LINES } from './limits';
@@ -46,6 +47,7 @@ export async function openTable(
     for (let index = 0; index < _SEATS; index++) {
       const context = await browser.newContext();
       contexts.push(context);
+      await seedAnswer(context);
       context.setDefaultTimeout(LOBBY_WAIT_MS);
       await opts.onContext?.(context, index);
       const page = await context.newPage();

@@ -62,6 +62,7 @@ describe('signed-in socket admission through the Supabase SDK', () => {
     if (pathname === AUTH) return Response.json(authStatus === 200 ? { id: ACCOUNT, user_metadata: {} } : { message: 'Auth unavailable' }, { status: authStatus });
     if (pathname === PROFILE) return Response.json([{ display_name: 'Member', avatar_id: null }]);
     if (pathname === ROOMS) return Response.json([{ code: CODE, status: 'waiting', player_count: 6, host_user_id: ACCOUNT, is_matchmaking: false }]);
+    if (/\/rpc\/(merge_guest_safety|record_room_players)$/.test(pathname)) return Response.json(null);
     throw Error('Unexpected test request ' + pathname);
   }
 

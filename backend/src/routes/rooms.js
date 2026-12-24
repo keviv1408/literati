@@ -27,13 +27,13 @@ const {
   generateRoomCode,
   generateInviteCode,
 } = require('../utils/roomCode');
-const { BOT_DIFFICULTIES, findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
+const { BOT_DIFFICULTIES, findPlayerSeat, findReturningSeat, GAME_SNAPSHOT_FIELDS, readGameSnapshot } = require('../game/gameState');
 const { getGame, getRoomConnections } = require('../game/gameStore');
 const { getPendingRematch } = require('../game/pendingRematchStore');
 const { hasRematch } = require('../game/rematchStore');
 const { getGuestSession } = require('../sessions/guestSessionStore');
 const { roomClients, isLobbyFullFor, recentlyLeftLobby, closeCancelledLobby, reconcileLobbyClosure } = require('../ws/roomSocketServer');
-const { requireAuth, extractBearerToken } = require('../middleware/auth');
+const { requireAuth, optionalAuth, extractBearerToken } = require('../middleware/auth');
 const {
   blockPlayer,
   isBlocked,
@@ -42,6 +42,9 @@ const {
 } = require('../rooms/roomBlocklist');
 const { toPublicSeat } = require('../game/gameInitService');
 const roomHost = require('../rooms/roomHost');
+const { loadMissingPolicies } = require('../safety/policy');
+const { admitsNewSeat, newSeatRefusal, requireSeat, returningSeatRefusal } = require('../safety/requireSeat');
+const { viewFor } = require('../safety/views');
 
 const MAX_ROOM_CODE_ATTEMPTS = 10;
 
@@ -202,10 +205,13 @@ router.post('/return', requireAuth, async (req, res) => {
  *
  * Errors:
  * 400 — invalid input
+ * 403 — the player may not take a seat: { error, code, until? }
  * 409 — host already has an active game
  * 500 — internal error
+ * 503 — the safety check failed
  */
-router.post('/', roomCreationLimiter, requireAuth, async (req, res) => {
+// The limiter comes last, so that a page retrying a failed check does not use up its rooms.
+router.post('/', requireAuth, requireSeat, roomCreationLimiter, async (req, res) => {
   const { playerCount, cardRemovalVariant } = req.body;
   const hostUserId = req.user.isGuest ? req.user.sessionId : req.user.id;
   const hostIds = roomHost.hostColumns(hostUserId, req.user.isGuest);
@@ -308,7 +314,14 @@ router.post('/', roomCreationLimiter, requireAuth, async (req, res) => {
 
 router.get('/active', (_req, res) => res.sendStatus(404));
 
-router.get('/:code', async (req, res) => {
+/**
+ * GET /api/rooms/:code
+ *
+ * Public. A token is optional, and decides which names the caller sees.
+ *
+ * Response 200: { room, inviteLink, viewerKnown: boolean }
+ */
+router.get('/:code', optionalAuth, async (req, res) => {
   const { code } = req.params;
 
   if (!code || typeof code !== 'string' || code.length !== 6) {
@@ -337,9 +350,13 @@ router.get('/:code', async (req, res) => {
 
     const { is_matchmaking, ...details } = room;
     const { getRoomPlayers } = require('../ws/roomSocketServer');
+    const viewerId = getPlayerIdentifier(req.user);
+    // A caller who cannot be loaded has no known age, so they still get app-made names.
+    if (viewerId) await loadMissingPolicies(supabase, [{ playerId: viewerId, answer: req.user.answer }]);
     return res.status(200).json({
-      room: { ..._withLiveRoomStatus(details), players: getRoomPlayers(room.code) },
+      room: { ..._withLiveRoomStatus(details), players: getRoomPlayers(room.code, viewerId) },
       inviteLink: _inviteLink(room.code),
+      viewerKnown: Boolean(req.user),
     });
   } catch (err) {
     console.error('Unexpected error fetching room:', err);
@@ -362,10 +379,11 @@ router.get('/:code', async (req, res) => {
  * Response 200: { allowed: true, roomCode: string }
  * Response 400: { error: 'Invalid room code format' }
  * Response 401: unauthenticated
- * Response 403: { error: 'You have been removed from this room and cannot rejoin' }
+ * Response 403: { error: 'You have been removed from this room and cannot rejoin' }, or { error, code, until? }
  * Response 404: { error: 'Room not found' }
  * Response 409: { error: 'Room is full' }
  * Response 410: { error: 'This room is no longer accepting players' }
+ * Response 503: the safety check failed, or the game is starting
  */
 router.post('/:code/join', requireAuth, async (req, res) => {
   const { code } = req.params;
@@ -415,13 +433,18 @@ router.post('/:code/join', requireAuth, async (req, res) => {
         game = data?.game_state && readGameSnapshot(data);
       }
       const recoveryKey = req.user.isGuest && getGuestSession(extractBearerToken(req))?.recoveryKey;
-      if (!game || !findReturningSeat(game.players, playerId, recoveryKey)) {
+      const seat = game && findPlayerSeat(game.players, playerId, recoveryKey);
+      const refusal = seat && returningSeatRefusal(seat.playerId);
+      if (refusal) return res.status(403).json(refusal);
+      if (!seat || seat.abandoned) {
         return res.status(403).json({ error: 'You are not a player in this game' });
       }
     } else if (room.status === ROOM_STATUS.STARTING) {
       return res.status(503).json({ error: 'Game start is pending' });
     } else if (room.status !== ROOM_STATUS.WAITING) {
       return res.status(410).json({ error: 'This room is no longer accepting players' });
+    } else if (!await admitsNewSeat(req, res)) {
+      return;
     } else if (isLobbyFullFor(roomCode, room.player_count, playerId)) {
       return res.status(409).json({ error: 'Room is full' });
     }
@@ -601,12 +624,12 @@ router.get('/:code/blocklist', requireAuth, async (req, res) => {
  *
  * Errors:
  * 400 — player count / team balance validation failed
- * 403 — not the host (or guest user)
+ * 403 — not the host (or guest user), or the player may not take a seat: { error, code, until? }
  * 404 — room not found
  * 409 — room is not in 'waiting' status
  * 500 — internal error
  */
-router.post('/:code/start', requireAuth, async (req, res) => {
+router.post('/:code/start', requireAuth, requireSeat, async (req, res) => {
   const { code } = req.params;
   const botDifficulty = req.body?.botDifficulty;
   if (botDifficulty !== undefined && !BOT_DIFFICULTIES.includes(botDifficulty)) {
@@ -672,7 +695,8 @@ router.post('/:code/start', requireAuth, async (req, res) => {
     validateStartGame,
     buildSeatsFromClients,
     seatedPlayers,
-    broadcast: broadcastToRoomClients,
+    dropRefusedSeats,
+    broadcastToViews,
     _seatedHost,
   } = require('../ws/roomSocketServer');
 
@@ -691,23 +715,11 @@ router.post('/:code/start', requireAuth, async (req, res) => {
   const humanSeats  = buildSeatsFromClients(seated, playerCount);
   const occupiedMap = new Map(humanSeats.map((s) => [s.seatIndex, s]));
 
-  // ── Detect empty seats and auto-fill with bots (gameInitService) ──────────
-  // buildGameSeats() calls detectEmptySeats() internally and fills each empty
-  // slot with a bot player, then returns the merged sorted seat array.
-  const { buildGameSeats } = require('../game/gameInitService');
-  const { allSeats, botSeats, emptySlots } = buildGameSeats(playerCount, occupiedMap);
-  const bots = botSeats; // alias kept for the botsAdded response field
-
-  if (emptySlots.length > 0) {
-    console.log(
-      `[rooms/start] ${emptySlots.length} empty seat(s) detected in room ` +
-      `${roomCode} — filling with bots at indices: ${emptySlots.join(', ')}`
-    );
-  }
-
   if (roomHost._startingRooms.has(roomCode)) return res.status(409).json({ error: 'A start is already in progress.' });
   roomHost._startingRooms.add(roomCode);
   let gameState;
+  let allSeats;
+  let bots;
   let claimed = false;
   try {
     claimed = await roomHost._claimRoomStart(supabase, roomCode, 'waiting', 'host_user_id', getPlayerIdentifier(req.user));
@@ -715,6 +727,25 @@ router.post('/:code/start', requireAuth, async (req, res) => {
     if (!hostSeated()) {
       await roomHost._releaseFailedStart(supabase, roomCode, claimed.game_start_id);
       return res.status(409).json({ error: 'Room or host changed before the game could start.' });
+    }
+    const refusal = newSeatRefusal(getPlayerIdentifier(req.user));
+    if (refusal) {
+      await roomHost._releaseFailedStart(supabase, roomCode, claimed.game_start_id);
+      return res.status(403).json(refusal);
+    }
+
+    // ── Detect empty seats and auto-fill with bots (gameInitService) ────────
+    // After the claim, because a player can be refused while it is on its way.
+    dropRefusedSeats(roomCode, occupiedMap);
+    const { buildGameSeats } = require('../game/gameInitService');
+    const filled = buildGameSeats(playerCount, occupiedMap);
+    allSeats = filled.allSeats;
+    bots = filled.botSeats;
+    if (filled.emptySlots.length > 0) {
+      console.log(
+        `[rooms/start] ${filled.emptySlots.length} empty seat(s) detected in room ` +
+        `${roomCode} — filling with bots at indices: ${filled.emptySlots.join(', ')}`
+      );
     }
     const { startGame, clearPendingRematchSettings } = require('../game/gameSocketServer');
     gameState = await startGame({
@@ -740,13 +771,15 @@ router.post('/:code/start', requireAuth, async (req, res) => {
     roomHost._startingRooms.delete(roomCode);
   }
 
+  const seatsFor = (view) => allSeats.map((seat) => toPublicSeat(seat, view));
+
   // ── Broadcast game_starting to all WebSocket clients ──────────────────────
-  broadcastToRoomClients(roomCode, {
+  broadcastToViews(roomCode, allSeats, (view) => ({
     type:      'game_starting',
     roomCode,
-    seats:     allSeats.map(toPublicSeat),
+    seats:     seatsFor(view),
     botsAdded: bots.map((b) => b.playerId),
-  });
+  }));
 
   // ── Schedule first bot turn if opening player is a bot ────────────────────
   if (gameState && gameState.status === 'active') {
@@ -768,7 +801,7 @@ router.post('/:code/start', requireAuth, async (req, res) => {
   return res.status(200).json({
     started:   true,
     roomCode,
-    seats:     allSeats.map(toPublicSeat),
+    seats:     seatsFor(viewFor(getPlayerIdentifier(req.user), allSeats)),
     botsAdded: bots.map((b) => b.playerId),
   });
 });

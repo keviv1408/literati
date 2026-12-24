@@ -3,6 +3,7 @@
 const express = require('express');
 const request = require('supertest');
 const statsRouter = require('../routes/stats');
+const { generatedName } = require('../safety/names');
 
 let mockProfileRow = null;
 
@@ -59,7 +60,7 @@ describe('GET /api/stats/profile/:userId — declarationsAttempted ', () => {
       .expect(200);
 
     expect(res.body.profile).toEqual({
-      displayName: 'Alice', avatarId: null, wins: 5, losses: 3, gamesCompleted: 8, gamesPlayed: 10,
+      displayName: generatedName('uuid-abc'), avatarId: null, wins: 5, losses: 3, gamesCompleted: 8, gamesPlayed: 10,
       declarationsCorrect: 6, declarationsIncorrect: 2, declarationsAttempted: 8, winRate: 0.63,
     });
     expect(res.body.profile).toHaveProperty('declarationsCorrect', 6);

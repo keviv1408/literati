@@ -49,7 +49,8 @@
 
 import { BOT_DIFFICULTIES, type BotDifficulty } from '@/types/game';
 import { t } from '@/lib/i18n';
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useCallback } from 'react';
+import { useSafety } from '@/contexts/SafetyContext';
 import { addKickedRoom } from '@/lib/kickedRooms';
 import { loadGuestSession } from '@/lib/guestSession';
 import { getCachedToken } from '@/lib/backendSession';
@@ -164,6 +165,8 @@ export interface UseRoomSocketResult {
    * `isHost` flags, so callers may also derive host status directly from `players`.
    */
   hostChangedEvent: HostChangedEvent | null;
+  /** True while the server cannot check this player and has not let them in yet. */
+  checkingAccount: boolean;
   /**
    * Emit a 'kick-player' event for the given targetPlayerId.
    * Server enforces that only the host may kick; non-hosts receive an error.
@@ -277,8 +280,11 @@ export function useRoomSocket({
   const [errorSeq, setErrorSeq] = useState(0);
   const [stopCode, setStopCode] = useState<number | null>(null);
   const [hostChangedEvent, setHostChangedEvent] = useState<HostChangedEvent | null>(null);
+  const [checkingAccount, setCheckingAccount] = useState(false);
 
   // Stable ref to the live socket so emit/kickPlayer don't need re-creation.
+  const { syncBlocked } = useSafety();
+  const _handleBlocked = useEffectEvent((playerIds: unknown) => { if (Array.isArray(playerIds)) syncBlocked(playerIds); });
   const socketRef = useRef<ReconnectingSocket | null>(null);
   const tokenRef = useRef(bearerToken);
   const hasToken = Boolean(bearerToken);
@@ -367,7 +373,11 @@ export function useRoomSocket({
           if (difficulty) setRematchBotDifficulty(difficulty);
           break;
         }
+        case 'blocked_players':
+          _handleBlocked(msg.blockedPlayerIds);
+          break;
         case 'connected': {
+          _handleBlocked(msg.blockedPlayerIds);
           setRematchBotDifficulty(BOT_DIFFICULTIES.find(mode => mode === msg.botDifficulty));
           setMemoryHintsEnabled(msg.memoryHintsEnabled !== false);
           setHintsSaving(false);
@@ -546,7 +556,9 @@ export function useRoomSocket({
       getUrl: () => `${roomUrl}?token=${encodeURIComponent(tokenRef.current ?? '')}${guestToken ? '&resumeGuest=1' : ''}`,
       getInitialMessage: () => guestToken ? { guestToken } : null,
       onMessage,
+      onUnchecked: () => setCheckingAccount(true),
       onStatus: (status, stop) => {
+        if (status !== 'reconnecting') setCheckingAccount(false);
         if (status === 'error' && stop) failWith(stop.code, stop.reason);
         else {
           setStopCode(null);
@@ -562,6 +574,7 @@ export function useRoomSocket({
       // close() is silent, so nothing else marks the hook as unconnected.
       setWsStatus('idle');
       setStopCode(null);
+      setCheckingAccount(false);
     };
   }, [roomCode, sessionId, hasToken]);
 
@@ -651,5 +664,6 @@ export function useRoomSocket({
     errorSeq,
     stopCode,
     hostChangedEvent,
+    checkingAccount,
   };
 }

@@ -1,8 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 function _team(page: Page, team: number) {
   return page.getByRole('region', { name: `Team ${team} column` });
 }
+
+/** The cards a player can drag. Every other player also has a "More about ..." button in the same column. */
+const _cards = (page: Page, team: number) => _team(page, team).getByRole('button', { name: /^(?!More about )/ });
 
 async function _drag(page: Page, player: RegExp, team: number, opponent?: string) {
   await page.bringToFront();
@@ -46,6 +52,7 @@ test('hosts and guests move teams using their player cards', async ({ page: host
   }
   await expect(host.getByRole('button', { name: /switch to team/i })).toHaveCount(0);
   const guest = await browser.newPage();
+  await seedAnswer(guest.context());
   try {
     await guest.goto(host.url());
     await guest.getByTestId('join-name-input').fill('Finch');
@@ -74,14 +81,15 @@ test('only the host can swap two chosen players in a full lobby', async ({ page:
   try {
     for (const name of ['Finch', 'Owl', 'Fox', 'Jay', 'Lark']) {
       const guest = await browser.newPage();
+      await seedAnswer(guest.context());
       guests.push(guest);
       await guest.goto(host.url());
       await guest.getByTestId('join-name-input').fill(name);
       await guest.getByTestId('join-room-btn').click();
       await expect(host.getByTestId('lobby-player-count')).toHaveText(`${guests.length + 1}/6 seated`, { ignoreCase: true });
     }
-    const firstTeam = _team(host, 1).getByRole('button');
-    const secondTeam = _team(host, 2).getByRole('button');
+    const firstTeam = _cards(host, 1);
+    const secondTeam = _cards(host, 2);
     await expect(firstTeam).toHaveCount(3);
     await expect(secondTeam).toHaveCount(3);
     const firstRoster = await firstTeam.allTextContents();
@@ -95,7 +103,7 @@ test('only the host can swap two chosen players in a full lobby', async ({ page:
       await expect(_team(page, 2).getByText('Robin', { exact: true })).toBeVisible();
       await expect(page.getByLabel('3 of 3 seats filled')).toHaveCount(2);
     }
-    await expect(_team(guests[0], 1).getByRole('button')).toHaveCount(0);
+    await expect(_cards(guests[0], 1)).toHaveCount(0);
   } finally {
     await Promise.all(guests.map(guest => guest.close()));
   }
@@ -145,6 +153,7 @@ test.describe('on a phone', () => {
   test('two fast taps on Kick only ask, and the picture of a dragged player stays under the finger', async ({ page: host, browser }) => {
     await _createRoom(host);
     const guest = await browser.newPage();
+    await seedAnswer(guest.context());
     try {
       await guest.goto(host.url());
       await guest.getByTestId('join-name-input').fill('Finch');

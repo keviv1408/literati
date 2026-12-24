@@ -434,7 +434,6 @@
     "mainNavigation": "Main navigation",
     "literatiHome": "Literati home",
     "literati": "Literati",
-    "changingYourNameStartsANewGuest": "Changing your name starts a new guest session. Leave your current seat?",
     "literature": "Literature",
     "returnToYourHostedLobbyAndLeave": "Return to your hosted lobby and leave your current seat?",
     "couldnTCheckYourRoomRetry": "Couldn’t check your room. Retry",
@@ -1400,5 +1399,119 @@
     "creditsUnavailable": "Literati is out of recording credits. Try again later. Your recordings and allowance are unchanged.",
     "rateLimited": "Too many save attempts. Try again in an hour. Your recording allowance is unchanged.",
     "guestPrompt": "Sign up to give your avatar its own spoken taunts."
+  },
+  "safety": {
+    "rules": {
+      "title": "Before you play",
+      "age": "How old are you?",
+      "kind": "Be kind. No harassment, hate, threats or sexual content.",
+      "private": "Use a nickname. Never share your full name, address, school, phone number or accounts.",
+      "control": "You can mute, block or report anyone from the Players list.",
+      "consequence": "Breaking the rules can cost you voice, custom lines or your place.",
+      "links": "<terms>Terms</terms>, <community>Community rules</community>, <privacy>Privacy</privacy>",
+      "agree": "I agree",
+      "saveFailed": "Couldn't save your answer. Try again."
+    },
+    "refused": "You can't play Literati.",
+    "checking": "Checking your account. Trying again.",
+    "uncheckedAccount": "Couldn't check your account. Try again.",
+    "name": {
+      "another": "Another one",
+      "use": "Use this name",
+      "refused": "You can't use that name. Try something else.",
+      "unavailable": "Couldn't get a name. Try again."
+    },
+    "suspended": {
+      "title": "You can't join rooms right now",
+      "over": "You can join rooms again"
+    },
+    "close": "Close",
+    "block": {
+      "action": "Block",
+      "player": "Block {{name}}",
+      "title": "Block {{name}}?",
+      "help": "You won't see their name or custom lines. You won't hear each other in voice. They won't be told.",
+      "failed": "Couldn't block {{name}}. Try again.",
+      "tag": "Blocked",
+      "undo": "Unblock",
+      "undoPlayer": "Unblock {{name}}",
+      "undoFailed": "Couldn't unblock this player. Try again.",
+      "voiceLeft": "We turned voice off because we couldn't confirm the block."
+    },
+    "mute": {
+      "action": "Mute",
+      "player": "Mute {{name}}",
+      "undo": "Unmute",
+      "undoPlayer": "Unmute {{name}}"
+    },
+    "report": {
+      "action": "Report",
+      "player": "Report {{name}}",
+      "name": "Report this name",
+      "line": "Report this line",
+      "lineFrom": "Report this line from {{name}}",
+      "what": "What is it about?",
+      "kinds": {
+        "name": "Their name",
+        "line": "A custom line",
+        "voice": "Voice",
+        "other": "Something else"
+      },
+      "which": "Which line?",
+      "why": "Why?",
+      "reasons": {
+        "harassment": "Harassment",
+        "hate": "Hate",
+        "threats": "Threats",
+        "sexual": "Sexual content",
+        "personal_info": "Personal information",
+        "other": "Other"
+      },
+      "note": "Note (optional, up to 500 characters)",
+      "send": "Send report",
+      "sending": "Sending…",
+      "linesFailed": "Couldn't load their custom lines.",
+      "errors": {
+        "notShared": "You can only report people you shared a room with in the last 30 days.",
+        "gone": "We couldn't find this player.",
+        "lineUnknown": "We couldn't find that line. Pick another one or something else.",
+        "limit": "You've sent too many reports for now. Try again later.",
+        "failed": "Couldn't send your report. Try again."
+      },
+      "sent": "Report sent",
+      "thanks": "Thanks. We look at reports within 72 hours. We won't tell {{name}}.",
+      "done": "Done"
+    },
+    "players": {
+      "title": "Players",
+      "none": "Nobody else is here.",
+      "left": "Left",
+      "more": "More about {{name}}"
+    },
+    "page": {
+      "title": "Safety",
+      "recent": "Recent people",
+      "recentHelp": "People you shared a room with in the last 30 days.",
+      "noRecent": "Nobody yet.",
+      "blocked": "Blocked people",
+      "noBlocked": "You haven't blocked anyone.",
+      "failed": "Couldn't load this list.",
+      "retry": "Try again",
+      "rules": "Community rules"
+    },
+    "notice": {
+      "voice": "Voice chat is off for you",
+      "lines": "Custom lines are off for you",
+      "until": "This lasts until {{date}}.",
+      "noEnd": "This lasts until we lift it.",
+      "appeal": "If you think this is a mistake, write to <mail>{{email}}</mail>. We answer within 7 days."
+    },
+    "lines": {
+      "refused": "You can't use that text. Try something else.",
+      "limited": "Too many tries. Try again in an hour.",
+      "hidden": "This line was removed.",
+      "replace": "You can write a new one.",
+      "remove": "Remove this line"
+    }
   }
 }

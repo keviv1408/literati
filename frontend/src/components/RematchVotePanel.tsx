@@ -39,6 +39,8 @@ function VoteRound({
     () => Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
   );
   const [localVote, setLocalVote] = useState<boolean | null>(null);
+  // The vote may not have arrived before the connection dropped. After that, only the server knows.
+  if (disabled && localVote !== null) setLocalVote(null);
 
   // Countdown ticker
   useEffect(() => {

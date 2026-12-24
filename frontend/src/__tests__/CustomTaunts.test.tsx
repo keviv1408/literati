@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import CustomTaunts from '@/components/CustomTaunts';
 import AccountPreferences from '@/components/AccountPreferences';
 import { useAccount, useAccountProfile } from '@/contexts/AccountContext';
+import * as Safety from '@/contexts/SafetyContext';
 import { RewardsProvider } from '@/contexts/RewardsContext';
 import { ApiError, createMyTaunt, getMyTaunts, rewardRequest, saveMyTaunt } from '@/lib/api';
 import type { TauntLibrary, TauntSlot } from '@/types/taunts';
@@ -359,4 +360,156 @@ it('loads only when a signed-in player opens settings, and keeps drafts when the
   expect(draft).toHaveValue('My draft');
   expect(getMyTaunts).toHaveBeenCalledTimes(1);
   expect(settings.container.querySelector('form form')).toBeNull();
+});
+
+describe('a line the rules do not allow', () => {
+  it.each([
+    [422, 'text_refused', "You can't use that text. Try something else."],
+    [429, 'text_refused_limited', 'Too many tries. Try again in an hour.'],
+    [503, 'safety_unavailable', "Couldn't check your account. Try again."],
+    [403, 'lines_off', 'Couldn’t save. Your previous recording and allowance are unchanged.'],
+  ])('keeps the text and the old line after %i %s', async (status, code, message) => {
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [sly] });
+    jest.mocked(createMyTaunt).mockRejectedValueOnce(new ApiError(status, 'Server text', { code }));
+    render(<CustomTaunts avatarId="avatar-13" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add another line' }));
+    _write(given, 'Some text');
+    fireEvent.click(_group(given).getByRole('button', { name: 'Generate' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(_group(given).getByRole('textbox')).toHaveValue('Some text');
+    expect(_group(given).getByRole('button', { name: 'Generate' })).toBeEnabled();
+    fireEvent.click(_group(given).getByRole('button', { name: 'Play “Take it!”' }));
+    expect(audio).toHaveBeenLastCalledWith('/sly.wav');
+  });
+
+  it('says that a hidden line was removed, and leaves room for another one', async () => {
+    const hidden = { ...sly, hidden: true, audioUrl: null };
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [hidden, { ...hidden, outcome: 'denied', slot: 8, text: '' }] });
+    jest.mocked(saveMyTaunt).mockResolvedValueOnce({ slot: { ...sly, text: '', avatarId: null, audioUrl: null } });
+    render(<CustomTaunts avatarId="avatar-13" />);
+    expect(await screen.findAllByText('This line was removed. You can write a new one.')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Play/ })).toBeNull();
+    expect(_group(given).getByRole('textbox')).toBeEnabled();
+    expect(_group(denied).getByRole('textbox')).toBeEnabled();
+    fireEvent.click(_group(given).getByRole('button', { name: 'Remove “Take it!”' }));
+    await waitFor(() => expect(_group(given).queryByRole('listitem')).toBeNull());
+    expect(_group(denied).getByRole('button', { name: 'Remove this line' })).toBeVisible();
+  });
+
+  it('shows the notice for a removed line until the player removes it', async () => {
+    const notice: TauntSlot = { ...sly, text: '', audioUrl: null, hidden: true };
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [notice] });
+    jest.mocked(saveMyTaunt).mockResolvedValueOnce({ slot: { ...sly, text: '', avatarId: null, audioUrl: null } });
+    render(<CustomTaunts avatarId="avatar-13" />);
+    expect(await screen.findByText('This line was removed. You can write a new one.')).toBeVisible();
+    expect(_group(given).getAllByRole('listitem')).toHaveLength(1);
+    expect(_group(denied).queryByRole('listitem')).toBeNull();
+    fireEvent.click(_group(given).getByRole('button', { name: 'Remove this line' }));
+    await waitFor(() => expect(_group(given).queryByRole('listitem')).toBeNull());
+    expect(saveMyTaunt).toHaveBeenCalledWith('signed-in', 'given', 7, { text: '', avatarId: 'avatar-13' });
+    expect(_group(given).getByRole('textbox')).toBeEnabled();
+  });
+
+  it('promises no new line when none is left this month', async () => {
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, remaining: 0, slots: [{ ...sly, hidden: true, audioUrl: null }] });
+    render(<CustomTaunts avatarId="avatar-13" />);
+    expect(await screen.findByText('This line was removed.')).toBeVisible();
+  });
+});
+
+describe('who may write lines', () => {
+  let safety: jest.SpyInstance;
+  const refresh = jest.fn();
+  const _as = (state: Partial<Safety.SafetyValue>) => {
+    safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, refresh, ...state });
+  };
+  beforeEach(() => refresh.mockReset().mockResolvedValue(undefined));
+  afterEach(() => safety.mockRestore());
+
+  it('shows a teenager nothing and asks the server nothing', () => {
+    _as({ ageGroup: '13_to_17' });
+    const { container } = render(<CustomTaunts avatarId="avatar-13" />);
+    expect(container).toBeEmptyDOMElement();
+    expect(getMyTaunts).not.toHaveBeenCalled();
+  });
+
+  it('says so when the account could not be checked', () => {
+    _as({ ageGroup: null });
+    render(<CustomTaunts avatarId="avatar-13" />);
+    expect(screen.getByText("Couldn't check your account. Try again.")).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(getMyTaunts).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['lines', 'Custom lines are off for you'], ['suspended', "You can't join rooms right now"],
+  ] as const)('shows the notice for %s, and still lets the player remove a line', async (kind, title) => {
+    _as({ restrictionOn: () => ({ kind, until: null }) });
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [sly, { ...sly, slot: 8, text: 'No!', audioUrl: null, hidden: true }] });
+    render(<CustomTaunts avatarId="avatar-13" />);
+    expect(await screen.findByRole('button', { name: 'Remove “Take it!”' })).toBeEnabled();
+    expect(screen.getByText('This line was removed.')).toBeVisible();
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add another line' })).toBeNull();
+  });
+
+  it('keeps the keyboard focus in the section after the last line is removed with lines off', async () => {
+    _as({ restrictionOn: () => ({ kind: 'lines', until: null }) });
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [sly] });
+    jest.mocked(saveMyTaunt).mockResolvedValueOnce({ slot: { ...sly, text: '', avatarId: null, audioUrl: null } });
+    render(<CustomTaunts avatarId="avatar-13" />);
+    const remove = await screen.findByRole('button', { name: 'Remove “Take it!”' });
+    remove.focus();
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.getByRole('group', { name: given })).toHaveFocus());
+  });
+
+  it('checks once whether they are still off, and lets the player write when they are not', async () => {
+    _as({ restrictionOn: () => ({ kind: 'lines', until: null }) });
+    const app = render(<CustomTaunts avatarId="avatar-13" />);
+    await screen.findByRole('group', { name: given });
+    app.rerender(<CustomTaunts avatarId="avatar-13" />);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    _as({});
+    app.rerender(<CustomTaunts avatarId="avatar-13" />);
+    expect(_group(given).getByRole('textbox')).toBeEnabled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([null, 'name'] as const)('lets a suspended player open the settings and clear a line when the account needs %s', async needs => {
+    const requireReady = jest.fn().mockResolvedValue(false);
+    _as({ ready: false, needs, requireReady, restrictionOn: () => ({ kind: 'suspended', until: null }) });
+    jest.mocked(useAccountProfile).mockReturnValue({ profile: { display_name: 'Ada', avatar_id: 'avatar-13', default_language: 'en' }, failed: false, retry: jest.fn(), save: jest.fn() });
+    jest.mocked(getMyTaunts).mockResolvedValue({ ...empty, slots: [sly] });
+    jest.mocked(saveMyTaunt).mockResolvedValueOnce({ slot: { ...sly, text: '', avatarId: null, audioUrl: null } });
+    render(<AccountPreferences />);
+    fireEvent.click(screen.getByText('Custom taunts'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove “Take it!”' }));
+    await waitFor(() => expect(_group(given).queryByRole('listitem')).toBeNull());
+    expect(saveMyTaunt).toHaveBeenCalledWith('signed-in', 'given', 7, { text: '', avatarId: 'avatar-13' });
+    expect(screen.getByText('Custom taunts').closest('details')).toHaveAttribute('open');
+    expect(requireReady).not.toHaveBeenCalled();
+  });
+
+  it('asks a suspended player for the rules first when those are missing too', async () => {
+    const requireReady = jest.fn().mockResolvedValue(false);
+    _as({ ready: false, needs: 'rules', requireReady, restrictionOn: () => ({ kind: 'suspended', until: null }) });
+    jest.mocked(useAccountProfile).mockReturnValue({ profile: { display_name: 'Ada', avatar_id: 'avatar-13', default_language: 'en' }, failed: false, retry: jest.fn(), save: jest.fn() });
+    render(<AccountPreferences />);
+    const lines = screen.getByText('Custom taunts').closest('details')!;
+    fireEvent.click(screen.getByText('Custom taunts'));
+    await waitFor(() => expect(requireReady).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(lines.open).toBe(false));
+  });
+
+  it('checks the account again when the server says that lines are off', async () => {
+    _as({});
+    jest.mocked(createMyTaunt).mockRejectedValueOnce(new ApiError(403, 'No', { code: 'lines_off' }));
+    render(<CustomTaunts avatarId="avatar-13" />);
+    await screen.findByRole('group', { name: given });
+    _write(given, 'Some text');
+    fireEvent.click(_group(given).getByRole('button', { name: 'Generate' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
 });

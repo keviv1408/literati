@@ -33,6 +33,9 @@ SUPABASE_ANON_KEY=...
 FRONTEND_URL=http://localhost:3011
 DAILY_API_KEY=...           # Optional: voice chat
 DAILY_DOMAIN=...            # Optional: voice chat
+DAILY_WEBHOOK_HMAC=...      # Optional: Daily tells the server who joins and leaves
+RESEND_API_KEY=...          # Optional: email about new reports, needs both
+SAFETY_ALERT_FROM=...       # Optional: its sender
 ```
 
 **Frontend** (`.env.local`):
@@ -114,6 +117,8 @@ literati/
 | `/settings` | `app/settings/page.tsx` |
 | `/tutorial` | `app/tutorial/page.tsx` |
 | `/profile/[username]` | `app/profile/[username]/page.tsx` |
+| `/safety` | `app/safety/page.tsx` (recent and blocked players) |
+| `/moderation` | `app/moderation/page.tsx` (review page, web only, English) |
 
 ### Key Files
 | File | Purpose |
@@ -130,6 +135,7 @@ literati/
 | `src/hooks/useReconnect.ts` | Auto-reconnect logic |
 | `src/contexts/AccountContext.tsx` | Signed-in account state (Supabase) |
 | `src/contexts/GuestContext.tsx` | Guest state |
+| `src/contexts/SafetyContext.tsx` | Age step, blocks, mutes, report form |
 | `src/hooks/useTurnIndicator.ts` | Whose turn it is |
 | `src/types/game.ts` | Game state types |
 | `src/types/room.ts` | Room types |
@@ -149,6 +155,8 @@ literati/
 | `CreateRoomModal.tsx` | New private room form |
 | `RematchVotePanel.tsx` | Post-game rematch voting |
 | `Avatar.tsx` | Player avatar display |
+| `safety/` | Age and rules, Players list, block, report, notices |
+| `moderation/` | Parts of the review page |
 
 ## Backend (`backend/src/`)
 
@@ -158,6 +166,8 @@ literati/
 | `/api/auth/*` | `routes/auth.js` |
 | `/api/rooms/*` | `routes/rooms.js` |
 | `/api/stats/*` | `routes/stats.js` |
+| `/api/safety/*` | `routes/safety.js` |
+| `/api/moderation/*` | `routes/moderation.js` |
 
 ### WebSocket Servers
 | File | Handles |
@@ -177,6 +187,19 @@ literati/
 | `game/partialSelectionStore.js` | Partial declaration state |
 | `game/disconnectStore.js` | Disconnect/reconnect tracking |
 | `game/rematchStore.js` | Rematch vote state |
+
+### Player Safety (`safety/`)
+Read `docs/player-safety.md` before changing this. Send every player name and custom line through `views.js`.
+
+| File | Purpose |
+|------|---------|
+| `safety/policy.js` | What each player may do, in memory |
+| `safety/views.js` | What one player may see of the others |
+| `safety/requireSeat.js` | Check before a new seat |
+| `safety/textRules.js`, `names.js`, `rules.js` | Text check, app-made names, rules version |
+| `safety/records.js` | Who was where, daily cleanup |
+| `safety/reports.js`, `alerts.js`, `moderation.js` | Reports, alert email, moderator actions |
+| `safety/live.js`, `voiceLimits.js` | Changes to running lobbies, games and calls |
 
 ### Other
 | File | Purpose |

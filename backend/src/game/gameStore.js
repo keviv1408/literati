@@ -40,6 +40,11 @@ function getGame(roomCode) {
   return _games.get(roomCode.toUpperCase());
 }
 
+/** Every game in memory, the finished ones too. */
+function allGames() {
+  return [..._games.values()];
+}
+
 /**
  * Delete a game state (called when game ends and is fully cleaned up).
  * @param {string} roomCode
@@ -137,6 +142,7 @@ function _clearAll() {
 module.exports = {
   setGame,
   getGame,
+  allGames,
   deleteGame,
   hasGame,
   getGameCount,

@@ -29,6 +29,7 @@ const {
   getPlayerTeam,
   getHand,
 } = require('../game/gameState');
+const { viewFor } = require('../safety/views');
 
 // ---------------------------------------------------------------------------
 // Helper: build a standard 6-player seat list with alternating teams
@@ -109,7 +110,7 @@ describe('createGameState', () => {
   });
 
   it('starts the room at a six-second bot delay', () => {
-    expect(serializePublicState(gs).botDelayMs).toBe(6_000);
+    expect(serializePublicState(gs, viewFor('viewer', gs.players)).botDelayMs).toBe(6_000);
   });
 
   it('scores start at 0-0', () => {
@@ -146,50 +147,50 @@ describe('serializePublicState', () => {
   });
 
   it('does NOT include any hand data', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub.hands).toBeUndefined();
     expect(pub.myHand).toBeUndefined();
   });
 
   it('includes "status"', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub).toHaveProperty('status', 'active');
   });
 
   it('includes "currentTurnPlayerId"', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub).toHaveProperty('currentTurnPlayerId', 'p1');
   });
 
   it('includes "scores"', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub).toHaveProperty('scores');
     expect(pub.scores).toEqual({ team1: 0, team2: 0 });
   });
 
   it('includes "lastMove" (null initially)', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub).toHaveProperty('lastMove', null);
   });
 
   it('includes "declaredSuits" as an array', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub).toHaveProperty('declaredSuits');
     expect(Array.isArray(pub.declaredSuits)).toBe(true);
   });
 
   it('includes "winner" (null initially)', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub).toHaveProperty('winner', null);
   });
 
   it('does NOT include botKnowledge', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub.botKnowledge).toBeUndefined();
   });
 
   it('does NOT include teamIntentMemory', () => {
-    const pub = serializePublicState(gs);
+    const pub = serializePublicState(gs, viewFor('viewer', gs.players));
     expect(pub.teamIntentMemory).toBeUndefined();
   });
 });
@@ -276,14 +277,14 @@ describe('buildPersistedSnapshot / restoreGameState', () => {
     delete snapshot.startedAt;
     const legacy = restoreGameState(snapshot, game.roomCode, game.roomId);
     expect(legacy.startedAt).toBeUndefined();
-    expect(serializePublicState(legacy)).not.toHaveProperty('matchDurationMs');
+    expect(serializePublicState(legacy, viewFor('viewer', legacy.players))).not.toHaveProperty('matchDurationMs');
   });
 
   it.each(['easy', 'medium', 'hard'])('retains %s difficulty across recovery', (botDifficulty) => {
     const gs = makeGame({ botDifficulty });
     const snapshot = buildPersistedSnapshot(gs);
     const restored = restoreGameState(snapshot, gs.roomCode, gs.roomId);
-    expect(serializePublicState(restored).botDifficulty).toBe(botDifficulty);
+    expect(serializePublicState(restored, viewFor('viewer', restored.players)).botDifficulty).toBe(botDifficulty);
   });
 
   it('keeps legacy deals on medium', () => {
@@ -302,9 +303,9 @@ describe('buildPersistedSnapshot / restoreGameState', () => {
   ])('applies voice opt-in %s with %i accounts and %i guests and restores it as %s', (voiceEnabled, accounts, guests, expected) => {
     const seats = makeSeats().map((seat, i) => ({ ...seat, isGuest: i < guests, isBot: i >= accounts + guests }));
     const gs = makeGame({ voiceEnabled, seats });
-    expect(serializePublicState(gs).voiceEnabled).toBe(expected);
+    expect(serializePublicState(gs, viewFor('viewer', gs.players)).voiceEnabled).toBe(expected);
     const restored = restoreGameState(buildPersistedSnapshot(gs), gs.roomCode, gs.roomId);
-    expect(serializePublicState(restored).voiceEnabled).toBe(expected);
+    expect(serializePublicState(restored, viewFor('viewer', restored.players)).voiceEnabled).toBe(expected);
   });
 
   it('restores older snapshots with voice off', () => {
@@ -321,7 +322,7 @@ describe('buildPersistedSnapshot / restoreGameState', () => {
     const options = { roomCode: 'ABC123', voiceEnabled: true, seats };
     const gs = makeGame(options);
     expect(gs.voiceRoomKey).toMatch(/^ABC123-[0-9a-f]{32}$/);
-    expect(serializePublicState(gs)).not.toHaveProperty('voiceRoomKey');
+    expect(serializePublicState(gs, viewFor('viewer', gs.players))).not.toHaveProperty('voiceRoomKey');
 
     const rematch = [...seats].reverse().map((seat, index) => ({
       ...seat, seatIndex: index, playerId: seat.isBot || seat.isGuest ? 'fresh-' + seat.playerId : seat.playerId,

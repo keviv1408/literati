@@ -1,4 +1,7 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 interface RoomSocket {
   page: WebSocketRoute;
@@ -51,6 +54,7 @@ test('a host whose lobby socket froze sees a guest who joined meanwhile', async 
   page.on('load', () => loads++);
   // Load the guest's page first, so the join lands well inside the host's 35 s silence window.
   const guestContext = await browser.newContext();
+  await seedAnswer(guestContext);
   const guest = await guestContext.newPage();
   await guest.goto(page.url());
   await guest.getByTestId('join-name-input').fill('E2E Guest');

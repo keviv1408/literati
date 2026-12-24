@@ -127,7 +127,7 @@ describe('voice route', () => {
     expect(mockJoinRoom).toHaveBeenCalledWith({
       voiceRoomKey,
       userId: 'player-1',
-      userName: 'Alice',
+      silencedNow: expect.any(Function),
     }, expect.any(AbortSignal));
   });
 

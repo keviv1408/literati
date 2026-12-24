@@ -15,7 +15,9 @@ import { cardLabel, parseCard, SUIT_COLORS, SUIT_NAMES, type CardId, type GamePl
 
 export type AskSpeechBubbleState = { seat: HTMLElement; text: string } & (
   | { variant: 'ask'; voiceEventId?: string; cards: CardId[]; askerId?: string; targetName?: string; askPatternSeed?: number }
-  | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyClip?: string; replyAudioUrl?: string; clearGrab?: boolean }
+  | { variant: 'given' | 'denied' | 'declared'; replyCard?: CardId; replyClip?: string; replyAudioUrl?: string; clearGrab?: boolean;
+      /** Who recorded the line at `replyAudioUrl`, and its text alone. */
+      replySpeakerId?: string; replyLine?: string }
 );
 
 const SPANISH_RANKS = ['el as', 'el dos', 'el tres', 'el cuatro', 'el cinco', 'el seis', 'el siete',

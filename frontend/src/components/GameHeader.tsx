@@ -20,6 +20,7 @@ interface GameHeaderProps {
   onGoHome: () => void;
   onBotSpeed: (delayMs: number) => void;
   onAbandon: () => void;
+  onOpenPlayers: () => void;
   abandonPending: boolean;
   error: string | null;
   hostName?: string;
@@ -94,7 +95,7 @@ function VoiceButtons({ voice, token }: { voice: ReturnType<typeof useVoice>; to
 
 export default function GameHeader({
   gameState, myTeamId, wsStatus, onGoHome, onBotSpeed, guestVoiceSeat, voiceToken,
-  onAbandon, abandonPending, error, hostName,
+  onAbandon, onOpenPlayers, abandonPending, error, hostName,
 }: GameHeaderProps) {
   const voice = useVoice();
   const [panel, setPanel] = useState(false);
@@ -148,6 +149,10 @@ export default function GameHeader({
           {panel && (
             <div id="game-header-panel" className="header-panel" role="group" aria-label={t('game.GameHeader.gameControls')}>
               {hostName && <div className="header-menu-row">{t('lobby.host')} <span className="menu-value">{hostName}</span></div>}
+              <button type="button" className="header-menu-row" aria-haspopup="dialog"
+                onClick={() => { closePanel(); onOpenPlayers(); }}>
+                {t('safety.players.title')}
+              </button>
               <button type="button" className="header-menu-row" aria-haspopup="dialog"
                 onClick={() => { closePanel(); setRulesOpen(true); rules.current?.showModal(); }}>
                 {t('game.GameHeader.howToPlay')}

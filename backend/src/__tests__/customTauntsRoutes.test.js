@@ -1,14 +1,20 @@
 'use strict';
 
+const http = require('node:http');
 const express = require('express');
 const request = require('supertest');
 
 const USER = '11111111-1111-4111-8111-111111111111';
-let app;
 let db;
 let guestToken;
+let handler;
 let profile;
 let query;
+
+// One port for the whole file. With a new port for each request, some requests reach the server of another suite.
+const app = http.createServer((req, res) => handler(req, res));
+beforeAll((done) => { app.listen(0, '127.0.0.1', done); });
+afterAll((done) => { app.close(done); });
 
 beforeEach(() => {
   jest.resetModules();
@@ -21,7 +27,7 @@ beforeEach(() => {
     from: jest.fn(table => ({ select: jest.fn(() => table === 'user_profiles' ? { eq: (...args) => {
       query.eq(...args);
       return { maybeSingle: async () => profile };
-    } } : query) })),
+    } } : query), update: () => query })),
     rpc: jest.fn().mockResolvedValue({ data: { status: 'cleared', remaining: 10 }, error: null }),
     storage: { from: jest.fn(() => ({ getPublicUrl: path => ({ data: { publicUrl: `https://storage/${path}` } }) })) },
   };
@@ -29,9 +35,9 @@ beforeEach(() => {
   const store = require('../sessions/guestSessionStore');
   store._clearStore();
   guestToken = store.createGuestSession('Guest').token;
-  app = express();
-  app.use(express.json());
-  app.use('/api/taunts', require('../routes/taunts'));
+  handler = express();
+  handler.use(express.json());
+  handler.use('/api/taunts', require('../routes/taunts'));
 });
 
 afterEach(() => {
@@ -135,8 +141,8 @@ it('rejects an empty append and clears by stable ID', async () => {
 
 it('shares the 12-attempt hourly limit across POST and PUT, leaving reads and other accounts available', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const save = (token) => request(app).put('/api/taunts/me/given/0').set('Authorization', `Bearer ${token}`).send({ text: '', avatarId: 'avatar-1' });
-  db.rpc.mockResolvedValueOnce({ data: { status: 'unchanged', remaining: 10, slot: 3, previous_path: `${USER}/sample.wav` } });
+  const save = (token) => request(app).put('/api/taunts/me/given/0').set('Authorization', `Bearer ${token}`).send({ text: 'A line', avatarId: 'avatar-1' });
+  db.rpc.mockResolvedValue({ data: { status: 'unchanged', remaining: 10, slot: 3, previous_path: `${USER}/sample.wav` } });
   const append = await request(app).post('/api/taunts/me/given').set('Authorization', 'Bearer registered').send({ text: 'A line', avatarId: 'avatar-1' });
   expect(append.status).toBe(200);
   for (let attempt = 1; attempt < 12; attempt++) expect((await save('registered')).status).toBe(200);

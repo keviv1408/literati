@@ -24,6 +24,13 @@ function getSocketProfile(supabase, user) {
   });
 }
 
+/** An ilike pattern for exactly this name, whatever its case. Null when no account can have it. */
+function accountNamePattern(username) {
+  const name = username.trim();
+  // PostgREST reads * as a wildcard, and it cannot be escaped.
+  return name && !name.includes('*') ? name.replace(/[\\%_]/g, '\\$&') : null;
+}
+
 async function getPublicSeatNames(supabase, players) {
   // An account keeps its UUID when a bot takes over its seat.
   const ids = players.filter(p => !p.isGuest && accountIdPattern.test(p.playerId)).map(p => p.playerId);
@@ -36,4 +43,4 @@ async function getPublicSeatNames(supabase, players) {
   return names;
 }
 
-module.exports = { getAccountProfile, getSocketProfile, getPublicSeatNames };
+module.exports = { getAccountProfile, getSocketProfile, accountNamePattern, getPublicSeatNames };

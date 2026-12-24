@@ -18,6 +18,9 @@ const {
   createGuestSession,
   getGuestSession,
   updateGuestAvatar,
+  updateGuestAnswer,
+  displayNameErrors,
+  guestIdOf,
   deleteGuestSession,
   cleanupExpiredSessions,
   getActiveSessionCount,
@@ -33,6 +36,7 @@ const {
   _clearStore,
   _getRawStore,
 } = require('../sessions/guestSessionStore');
+const { resolveSocketIdentity } = require('../sessions/socketIdentity');
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -375,6 +379,40 @@ describe('updateGuestAvatar', () => {
     expect(updateGuestAvatar(session.sessionId, 'avatar-99')).toBe(false);
     expect(updateGuestAvatar('no-such-session', 'avatar-2')).toBe(false);
     expect(getGuestSession(token).avatarId).toBe(DEFAULT_AVATAR_ID);
+  });
+});
+
+// =============================================================================
+// Age answer
+// =============================================================================
+
+describe('the age answer', () => {
+  const adult = { ageGroup: 'adult', rulesVersion: 1, answeredAt: 1000 };
+  const teen = { ageGroup: '13_to_17', rulesVersion: 1, answeredAt: 2000 };
+
+  it('is kept with the session, and is null when there is none', () => {
+    expect(createGuestSession('Alice', undefined, KEY_A, adult).session.answer).toEqual(adult);
+    expect(createGuestSession('Alice').session.answer).toBeNull();
+  });
+
+  it('changes on every live session of that guest and on no other', () => {
+    const tokens = [KEY_A, KEY_A, KEY_B].map((key) => createGuestSession('Alice', undefined, key, adult).token);
+    updateGuestAnswer(guestIdOf(` ${KEY_A} `), teen);
+    expect(tokens.map((token) => getGuestSession(token).answer)).toEqual([teen, teen, adult]);
+  });
+
+  it('is passed on to the lobby and the game', async () => {
+    const { token, session } = createGuestSession('Alice', undefined, KEY_A, adult);
+    expect(await resolveSocketIdentity(null, token)).toMatchObject({ userId: session.sessionId, isGuest: true, answer: adult });
+  });
+});
+
+describe('displayNameErrors', () => {
+  it('accepts what a session accepts and explains the rest', () => {
+    expect(displayNameErrors(' Alice ')).toEqual([]);
+    for (const name of [undefined, null, 42, ['Alice'], '', '  ', 'A'.repeat(21), 'An\u0007a']) {
+      expect(displayNameErrors(name)).toEqual([expect.stringMatching(/^displayName/)]);
+    }
   });
 });
 

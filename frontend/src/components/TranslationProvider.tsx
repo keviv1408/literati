@@ -16,7 +16,8 @@ export default function TranslationProvider({ children }: { children: ReactNode 
   const language = useLanguage();
   const segment = useSelectedLayoutSegment();
   const isPublicHome = segment === null && !isAndroidBuild();
-  const isNotFound = segment === '/_not-found' || segment === '_not-found';
+  // The review page passes for a missing one until the server has let someone in.
+  const isNotFound = segment === '/_not-found' || segment === '_not-found' || segment === 'moderation';
   const { loading } = useAccount();
   const account = useAccountProfile();
   const profileLanguage = account?.profile?.default_language;

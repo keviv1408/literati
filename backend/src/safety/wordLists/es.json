@@ -1,0 +1,41 @@
+{
+  "harassment": [
+    "puta", "putas", "puto", "putos", "putita", "putitas", "putito", "putón", "hijodeputa", "hijoputa", "hijoputas",
+    "joputa", "hijueputa", "hijueputas", "jueputa", "hijo de p", "ctm", "hdp", "gilipolla", "gilipollas", "gilipoyas",
+    "cabrón", "cabrones", "cabrona", "cabronas", "pendejo", "pendejos", "pendeja", "pendejas", "culero", "culeros",
+    "culera", "culiao", "culiaos", "culiado", "conchetumare", "conchatumadre", "concha de tu", "concha tu madre",
+    "concha de la lora", "mamahuevo", "mamahuevos", "mamagüevo", "malparido", "malparidos", "malparida", "gonorrea",
+    "chinga tu", "chingas a tu", "chinga a tu", "chingar", "chingada", "chingado", "chinguen", "chíngate", "mierda",
+    "mierdas", "comemierda", "comemierdas", "me cago en", "subnormal", "subnormales", "retrasado mental",
+    "retrasada mental", "soplapollas", "lameculos", "pelotudo", "pelotudos", "pelotuda", "pelotudas", "ramera",
+    "furcia", "eres una perra", "maldita perra", "eres una zorra", "maldita zorra", "eres una guarra",
+    "eres una golfa", "vete al carajo", "nadie te quiere", "todos te odian", "eres feo", "eres fea"
+  ],
+  "hate": [
+    "maricón", "maricones", "maricona", "mariconazo", "pinche joto", "puto joto", "bollera", "bolleras", "sudaca",
+    "sudacas", "negrata", "negratas", "negro de mierda", "negros de mierda", "moro de mierda", "moros de mierda",
+    "judío de mierda", "judíos de mierda", "gitano de mierda", "gitanos de mierda", "indio de mierda",
+    "indios de mierda", "chino de mierda", "chinos de mierda", "puto negro", "puto moro", "puto judío", "puto gitano",
+    "puto indio", "puto chino", "mogólico", "mongólico", "muerte a los judíos", "muerte a los negros",
+    "muerte a los moros", "muerte a los gays", "vuelve a tu país", "vete a tu país"
+  ],
+  "threats": [
+    "te voy a matar", "voy a matarte", "os voy a matar", "los voy a matar", "te mataré", "te mato", "mátate",
+    "suicídate", "muérete", "ojalá te mueras", "vas a morir", "ahórcate", "pégate un tiro", "pegarte un tiro",
+    "córtate las venas", "te voy a violar", "violarte", "partir la cara", "partirte la cara", "romperte la cara",
+    "romper la cara", "te parto la cara", "te rompo la cara", "sé dónde vives", "tírate por un puente",
+    "tírate de un puente"
+  ],
+  "sexual": [
+    "polla", "pollas", "verga", "vergas", "pene", "penes", "coño", "coños", "tetas", "tetona", "tetonas", "culo",
+    "culos", "follar", "follarte", "follarme", "fóllame", "follando", "te follo", "joder", "jódete", "te jodan",
+    "os jodan", "mamada", "mamadas", "chúpame", "chúpamela", "chúpala", "chupapollas", "chupavergas", "chupapija",
+    "sexo", "culear", "culearte", "garchar", "garcharte", "putero", "puteros", "pajillero", "hacerme una paja",
+    "hacerte una paja", "hacerse una paja", "hazte una paja", "violador", "violadores", "pedofil*", "eyacul*"
+  ],
+  "leet": ["cul0", "mierd4", "pendej0", "pendej4", "put0", "put4", "verg4"],
+  "allow": [
+    "al rape", "conno", "cono", "conos", "cullera", "morir de risa", "muerete de envidia", "muerete de risa",
+    "muérete de envidia", "muérete de risa", "penne", "pennes"
+  ]
+}

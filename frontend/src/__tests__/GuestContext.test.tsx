@@ -6,7 +6,7 @@ import type { GuestSession } from '@/types/user';
 
 beforeEach(clearGuestSession);
 
-it.each(['', '  '])('keeps the recovery key when repairing a blank guest name %j', displayName => {
+it.each(['', '  '])('keeps the recovery key when repairing a blank guest name %j and on a later rename', displayName => {
   const original = saveGuestSession('Ada');
   localStorage.setItem('literati_guest_session', JSON.stringify({ ...original, displayName }));
 
@@ -15,7 +15,7 @@ it.each(['', '  '])('keeps the recovery key when repairing a blank guest name %j
   act(() => { result.current.setGuestName('Lin'); });
   expect(result.current.guestSession).toEqual({ ...original, displayName: 'Lin' });
   act(() => { result.current.setGuestName('Ren'); });
-  expect(result.current.guestSession?.sessionId).not.toBe(original.sessionId);
+  expect(result.current.guestSession).toEqual({ ...original, displayName: 'Ren' });
 });
 
 it('asks a guest who only played with bots for a name and keeps their key', async () => {

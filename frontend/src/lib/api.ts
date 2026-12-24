@@ -13,9 +13,13 @@
  * for local development; set to the Railway/Fly.io URL in production).
  */
 
-import { captureApiError, type ApiErrorSink } from './apiErrorReport';
+import { captureApiError, ignoreRetryFailure, type ApiErrorSink } from './apiErrorReport';
 import { getCachedToken, saveToken, clearToken } from './backendSession';
 import { rememberCreatedRoomSession } from './createdRoomSession';
+import { loadGuestSession, reportGuestNameRefusal } from './guestSession';
+import { isNameRefusal, loadSafetyAnswer } from './safetyAnswer';
+import { isGameSignInSource } from './signInReturn';
+import { getSupabaseBrowserClient } from './supabase/client';
 import type {
   CreateRoomPayload,
   CreateRoomResponse,
@@ -79,7 +83,7 @@ export function analyticsApiPath(path: string): string {
   return _apiRoutes.find(route => route.pattern.test(pathname))?.template ?? '/api/:unknown';
 }
 
-async function apiFetch<T>(
+export async function apiFetch<T>(
   path: string,
   init: RequestInit & { token?: string; report?: ApiErrorSink }
 ): Promise<T> {
@@ -91,12 +95,12 @@ async function apiFetch<T>(
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 
-  function _reportFailure(status: number) {
+  function _reportFailure(status: number, code?: string) {
     const route = analyticsApiPath(path);
     const expectedMissing = status === 404 && ['/api/rooms/:code', '/api/rooms/invite/:inviteCode',
       '/api/stats/game-summary/:code', '/api/stats/profile/:id', '/api/stats/profile/by-username/:username'].includes(route);
     const expectedQuota = status === 429 && ['/api/rooms/:code/voice/join', '/api/taunts/me/:outcome', '/api/taunts/me/:outcome/:slot'].includes(route);
-    const expected = [400, 401, 403, 409, 410, 422].includes(status) || expectedMissing || expectedQuota;
+    const expected = [400, 401, 403, 409, 410, 422].includes(status) || expectedMissing || expectedQuota || code === 'safety_unavailable';
     report(expected ? null : { path: route, status, method: rest.method ?? 'GET' });
   }
 
@@ -110,13 +114,13 @@ async function apiFetch<T>(
   }
 
   if (!res.ok) {
-    _reportFailure(res.status);
     let body: unknown;
     try {
       body = await res.json();
     } catch {
       body = undefined;
     }
+    _reportFailure(res.status, (body as { code?: string } | undefined)?.code);
     const message =
       (body as { error?: string } | undefined)?.error ??
       `HTTP ${res.status}`;
@@ -169,7 +173,9 @@ export function getGuestBearerToken(
   // 2. Share an in-flight registration. Concurrent callers (React StrictMode
   // double-running an effect, two hooks mounting together) would otherwise
   // each mint their own server session before the first one is cached.
-  const key = `${displayName}\u0000${recoveryKey ?? ''}`;
+  const answer = loadSafetyAnswer();
+  const answeredAt = answer?.answeredAt;
+  const key = `${displayName}\u0000${recoveryKey ?? ''}\u0000${answeredAt ?? ''}`;
   if (_inflightGuestAuth?.key === key) {
     _inflightGuestAuth.reports.add(report);
     return _inflightGuestAuth.promise;
@@ -183,11 +189,17 @@ export function getGuestBearerToken(
     body: JSON.stringify({
       displayName,
       ...(recoveryKey ? { recoveryKey } : {}),
+      ...(answer && { ageGroup: answer.ageGroup, rulesVersion: answer.rulesVersion }),
     }),
   })
     .then((data) => {
-      saveToken(data.token, data.session.expiresAt, displayName, recoveryKey);
+      // An answer given while this request was on its way needs a registration of its own.
+      if (loadSafetyAnswer()?.answeredAt === answeredAt) saveToken(data.token, data.session.expiresAt, displayName, recoveryKey);
       return data.token;
+    })
+    .catch((error) => {
+      if (isNameRefusal(error)) reportGuestNameRefusal();
+      throw error;
     })
     .finally(() => {
       if (_inflightGuestAuth?.promise === promise) _inflightGuestAuth = null;
@@ -198,9 +210,11 @@ export function getGuestBearerToken(
 }
 
 // The registration is shared, so a caller's signal ends only that caller's wait.
-async function _waitForGuestToken(displayName: string, recoveryKey?: string | null, signal?: AbortSignal): Promise<string> {
+async function _waitForGuestToken(
+  displayName: string, recoveryKey?: string | null, signal?: AbortSignal, report?: ApiErrorSink,
+): Promise<string> {
   signal?.throwIfAborted();
-  const token = getGuestBearerToken(displayName, recoveryKey);
+  const token = getGuestBearerToken(displayName, recoveryKey, report);
   if (!signal) return token;
   return new Promise((resolve, reject) => {
     signal.addEventListener('abort', () => {
@@ -223,15 +237,24 @@ async function _withGuestRetry<T>(
   guest: { displayName: string; recoveryKey?: string | null },
   send: (token: string) => Promise<T>,
   signal?: AbortSignal,
+  report?: ApiErrorSink,
 ): Promise<T> {
   try {
     return await send(token);
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) throw err;
     clearToken();
-    const retryToken = await _waitForGuestToken(guest.displayName, guest.recoveryKey, signal);
+    const retryToken = await _waitForGuestToken(guest.displayName, guest.recoveryKey, signal, report);
     return send(retryToken);
   }
+}
+
+/** Sends a guest's request with nothing in the analytics, and registers again when the server forgot the guest. */
+export async function sendAsGuest<T>(
+  guest: { displayName: string; recoveryKey: string }, send: (token: string) => Promise<T>,
+): Promise<T> {
+  const token = await getGuestBearerToken(guest.displayName, guest.recoveryKey, ignoreRetryFailure);
+  return _withGuestRetry(token, guest, send, undefined, ignoreRetryFailure);
 }
 
 // ── Registered-user auth ──────────────────────────────────────────────────────
@@ -380,6 +403,24 @@ export async function createRoom(
   return _withGuestRetry(token, { displayName, recoveryKey }, submitCreateRoom);
 }
 
+// A public page must not wait for a sign-in service that is slow or down.
+const _ACCOUNT_CHECK_MS = 2_500;
+
+/** The token of whoever uses this browser, if any. The server needs it to pick the names they may see. */
+async function _callerToken(): Promise<string | undefined> {
+  if (!isGameSignInSource(window.location.pathname)) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooSlow = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), _ACCOUNT_CHECK_MS); });
+    const account = await Promise.race([getSupabaseBrowserClient().auth.getSession(), tooSlow]).catch(() => null);
+    clearTimeout(timer);
+    // Not the guest, whose blocks may have moved to the account that could not be read.
+    if (!account || account.error) return undefined;
+    if (account.data.session) return account.data.session.access_token;
+  }
+  const guest = loadGuestSession();
+  return (guest && getCachedToken(guest.displayName, guest.sessionId)) ?? undefined;
+}
+
 /**
  * GET /api/stats/game-summary/:roomCode
  *
@@ -387,7 +428,7 @@ export async function createRoom(
  */
 export async function getGameSummary(roomCode: string, report?: ApiErrorSink): Promise<GameSummaryResponse> {
   return apiFetch<GameSummaryResponse>(`/api/stats/game-summary/${roomCode.toUpperCase()}`, {
-    method: 'GET', report,
+    method: 'GET', report, token: await _callerToken(),
   });
 }
 
@@ -397,14 +438,17 @@ export async function abandonLobby(code: string, token: string): Promise<void> {
 
 /**
  * GET /api/rooms/:code — Fetch room details by 6-char room code.
- * Public endpoint — no auth required.
+ * Public endpoint. A page that shows names passes `asCaller`, which tells the server who is asking.
+ * `viewerKnown` is true when the server knows the caller, so the names are the ones they may see.
  */
 export async function getRoomByCode(
   code: string,
   signal?: AbortSignal,
   report?: ApiErrorSink,
-): Promise<{ room: Room; inviteLink?: string }> {
-  return apiFetch(`/api/rooms/${code.toUpperCase()}`, { method: 'GET', signal, report });
+  { asCaller = false } = {},
+): Promise<{ room: Room; inviteLink?: string; viewerKnown?: boolean }> {
+  const token = asCaller ? await _callerToken() : undefined;
+  return apiFetch(`/api/rooms/${code.toUpperCase()}`, { method: 'GET', signal, report, token });
 }
 
 /**
@@ -561,7 +605,7 @@ export async function getPublicProfile(userId: string): Promise<ProfileResponse>
 export async function getProfileByUsername(username: string): Promise<ProfileResponse> {
   return apiFetch<ProfileResponse>(
     `/api/stats/profile/by-username/${encodeURIComponent(username)}`,
-    { method: 'GET' }
+    { method: 'GET', token: await _callerToken() }
   );
 }
 

@@ -10,7 +10,7 @@ async function resolveSocketIdentity(ws, token, getSupabase) {
   const guest = getGuestSession(token);
   if (guest) {
     return { userId: guest.sessionId, displayName: guest.displayName, avatarId: guest.avatarId ?? null,
-      isGuest: true, guestRecoveryKey: guest.recoveryKey ?? null };
+      isGuest: true, guestRecoveryKey: guest.recoveryKey ?? null, answer: guest.answer };
   }
   if (/^[0-9a-f]{64}$/.test(token)) return null;
 

@@ -12,8 +12,11 @@
  */
 
 import React, { Suspense, act } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ProfilePage from '@/app/profile/[username]/page';
+import * as Account from '@/contexts/AccountContext';
+import * as Safety from '@/contexts/SafetyContext';
+import { saveGuestSession } from '@/lib/guestSession';
 import { ApiError } from '@/lib/api';
 
 // ── Mock next/navigation ──────────────────────────────────────────────────────
@@ -257,5 +260,62 @@ describe('ProfilePage — /profile/[username]', () => {
     await renderProfile('Alice');
 
     await waitFor(() => expect(screen.getByTestId('profile-page')).toBeTruthy());
+  });
+
+  describe('block and report', () => {
+    const block = jest.fn();
+    const openReport = jest.fn();
+    let safety: jest.SpyInstance;
+    beforeEach(() => {
+      localStorage.clear();
+      mockGetProfileByUsername.mockResolvedValue({ profile: buildProfile() });
+      safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, block, openReport });
+    });
+    afterEach(() => { safety.mockRestore(); localStorage.clear(); });
+
+    it('offers both for the name on the page', async () => {
+      saveGuestSession('Ada');
+      await renderProfile('alice');
+      fireEvent.click(screen.getByRole('button', { name: 'Report this name' }));
+      expect(openReport).toHaveBeenCalledWith({ username: 'alice', name: 'Alice' });
+      block.mockResolvedValueOnce(false);
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block Alice' })); });
+      expect(block).toHaveBeenCalledWith({ username: 'alice', name: 'Alice' });
+      expect(screen.queryByText('Blocked')).toBeNull();
+    });
+
+    it('shows a block, also one made from the report form', async () => {
+      saveGuestSession('Ada');
+      safety.mockReturnValue({ ...Safety.NO_SAFETY_STEPS, block, openReport, blocked: new Set(['alice']) });
+      await renderProfile('alice');
+      expect(screen.getByText('Blocked')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Block Alice' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Report this name' })).toBeTruthy();
+    });
+
+    it('sends the name from the address when the page shows another one', async () => {
+      saveGuestSession('Ada');
+      mockGetProfileByUsername.mockResolvedValue({ profile: buildProfile({ displayName: 'Quiet Otter 41' }) });
+      block.mockResolvedValue(true);
+      await renderProfile('alice');
+      fireEvent.click(screen.getByRole('button', { name: 'Report this name' }));
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Block Quiet Otter 41' })); });
+      expect(openReport).toHaveBeenCalledWith({ username: 'alice', name: 'Quiet Otter 41' });
+      expect(block).toHaveBeenCalledWith({ username: 'alice', name: 'Quiet Otter 41' });
+    });
+
+    it.each(['Alice', 'Quiet Otter 41'])('offers neither on your own profile, shown as %s', async shown => {
+      const account = jest.spyOn(Account, 'useAccount').mockReturnValue({ session: { user: { id: 'me' } }, loading: false, displayName: 'Alice' } as ReturnType<typeof Account.useAccount>);
+      mockGetProfileByUsername.mockResolvedValue({ profile: buildProfile({ displayName: shown }) });
+      await renderProfile('aLiCe');
+      expect(screen.getByRole('heading', { name: shown })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /Block|Report/ })).toBeNull();
+      account.mockRestore();
+    });
+
+    it('offers neither to a visitor who has never played', async () => {
+      await renderProfile('Alice');
+      expect(screen.queryByRole('button', { name: /Block|Report/ })).toBeNull();
+    });
   });
 });

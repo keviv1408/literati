@@ -16,13 +16,13 @@ function withReadSignal(signal, read) {
   return readSignals.run(signal, async () => read());
 }
 
-async function readForSocket(ws, read) {
+async function readForSocket(ws, read, timeoutMs = SOCKET_READ_TIMEOUT_MS) {
   const controller = new AbortController();
   const abort = () => controller.abort(new Error('Socket admission read cancelled'));
   if (ws && ws.readyState !== 1) abort();
   controller.signal.throwIfAborted();
   ws?.once('close', abort);
-  const timer = setTimeout(abort, SOCKET_READ_TIMEOUT_MS);
+  const timer = setTimeout(abort, timeoutMs);
   timer.unref?.();
   try {
     const cancelled = new Promise((_, reject) => {

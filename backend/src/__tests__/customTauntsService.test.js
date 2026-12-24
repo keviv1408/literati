@@ -19,13 +19,14 @@ beforeEach(() => {
   storage = { getPublicUrl: jest.fn((path) => ({ data: { publicUrl: `https://storage/${path}` } })), upload: jest.fn().mockResolvedValue({ error: null }), remove: jest.fn().mockResolvedValue({ error: null }), list: jest.fn().mockResolvedValue({ data: [], error: null }) };
   db = {
     from: jest.fn(table => {
-      const tables = { user_taunt_monthly_usage: rows, user_avatar_taunts: recordings, retired_taunt_audio: retired };
+      const tables = { user_taunt_monthly_usage: rows, user_avatar_taunts: recordings, retired_taunt_audio: retired, removed_lines: [] };
       let data = tables[table];
       let count;
       const sortKeys = [];
       if (!data) throw new Error(`Unexpected table ${table}`);
       return {
         select() { return this; },
+        update() { return this; },
         delete() { return this; },
         eq(key, value) { data = data.filter(item => item[key] === value); return this; },
         in(key, values) { data = data.filter(item => values.includes(item[key])); return this; },
@@ -84,7 +85,7 @@ it('reserves, generates, uploads a versioned WAV, and finalizes', async () => {
   expect(begin).toMatchObject({ p_user_id: USER, p_outcome: 'given', p_slot: 0, p_text: 'New line', p_avatar_id: 'avatar-2' });
   expect(complete.p_token).toBe(begin.p_token);
   expect(complete.p_audio_path).toBe(`${USER}/${begin.p_token}.wav`);
-  expect(storage.upload).toHaveBeenCalledWith(complete.p_audio_path, Buffer.from('wav'), { contentType: 'audio/wav', upsert: false });
+  expect(storage.upload).toHaveBeenCalledWith(complete.p_audio_path, Buffer.from('wav'), { contentType: 'audio/wav', cacheControl: '300', upsert: false });
   expect(saved).toMatchObject({ text: 'New line', avatarId: 'avatar-2', remaining: 7 });
   expect(storage.remove).not.toHaveBeenCalledWith([row.audio_path]);
 });

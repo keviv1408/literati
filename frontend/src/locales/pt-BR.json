@@ -439,7 +439,6 @@
     "mainNavigation": "Navegação principal",
     "literatiHome": "Início do Literati",
     "literati": "Literati",
-    "changingYourNameStartsANewGuest": "Mudar seu nome cria uma nova sessão de visitante. Sair do seu lugar atual?",
     "literature": "Literature",
     "returnToYourHostedLobbyAndLeave": "Voltar à sala que você organiza e sair do seu lugar atual?",
     "couldnTCheckYourRoomRetry": "Não foi possível verificar sua sala. Tentar de novo",
@@ -1485,5 +1484,119 @@
     "creditsUnavailable": "Os créditos de gravação do Literati acabaram. Tente mais tarde. Suas gravações e sua cota continuam intactas.",
     "rateLimited": "Muitas tentativas de salvar. Tente novamente em uma hora. Seu limite de gravações não mudou.",
     "guestPrompt": "Cadastre-se para dar ao seu avatar suas próprias falas com voz."
+  },
+  "safety": {
+    "rules": {
+      "title": "Antes de jogar",
+      "age": "Quantos anos você tem?",
+      "kind": "Seja gentil. Nada de assédio, ódio, ameaças ou conteúdo sexual.",
+      "private": "Use um apelido. Nunca compartilhe seu nome completo, endereço, escola, número de telefone ou contas.",
+      "control": "Você pode silenciar, bloquear ou denunciar qualquer pessoa na lista de jogadores.",
+      "consequence": "Se você quebrar as regras, pode perder o chat de voz, as falas personalizadas ou o seu lugar.",
+      "links": "<terms>Termos</terms>, <community>Regras da comunidade</community>, <privacy>Privacidade</privacy>",
+      "agree": "Concordo",
+      "saveFailed": "Não foi possível salvar sua resposta. Tente novamente."
+    },
+    "refused": "Você não pode jogar Literati.",
+    "checking": "Verificando sua conta. Tentando de novo.",
+    "uncheckedAccount": "Não foi possível verificar sua conta. Tente novamente.",
+    "name": {
+      "another": "Outro",
+      "use": "Usar este nome",
+      "refused": "Você não pode usar esse nome. Tente outro.",
+      "unavailable": "Não foi possível obter um nome. Tente novamente."
+    },
+    "suspended": {
+      "title": "Você não pode entrar em salas agora",
+      "over": "Você já pode entrar em salas de novo"
+    },
+    "close": "Fechar",
+    "block": {
+      "action": "Bloquear",
+      "player": "Bloquear {{name}}",
+      "title": "Bloquear {{name}}?",
+      "help": "Você não verá o nome nem as falas personalizadas dessa pessoa. Vocês não vão se ouvir no chat de voz. Ela não será avisada.",
+      "failed": "Não foi possível bloquear {{name}}. Tente novamente.",
+      "tag": "Bloqueado",
+      "undo": "Desbloquear",
+      "undoPlayer": "Desbloquear {{name}}",
+      "undoFailed": "Não foi possível desbloquear essa pessoa. Tente novamente.",
+      "voiceLeft": "Desligamos o chat de voz porque não conseguimos confirmar o bloqueio."
+    },
+    "mute": {
+      "action": "Silenciar",
+      "player": "Silenciar {{name}}",
+      "undo": "Voltar a ouvir",
+      "undoPlayer": "Voltar a ouvir {{name}}"
+    },
+    "report": {
+      "action": "Denunciar",
+      "player": "Denunciar {{name}}",
+      "name": "Denunciar este nome",
+      "line": "Denunciar esta fala",
+      "lineFrom": "Denunciar esta fala de {{name}}",
+      "what": "Do que se trata?",
+      "kinds": {
+        "name": "O nome",
+        "line": "Uma fala personalizada",
+        "voice": "O chat de voz",
+        "other": "Outra coisa"
+      },
+      "which": "Qual fala?",
+      "why": "Por quê?",
+      "reasons": {
+        "harassment": "Assédio",
+        "hate": "Ódio",
+        "threats": "Ameaças",
+        "sexual": "Conteúdo sexual",
+        "personal_info": "Informações pessoais",
+        "other": "Outro motivo"
+      },
+      "note": "Observação (opcional, até 500 caracteres)",
+      "send": "Enviar denúncia",
+      "sending": "Enviando…",
+      "linesFailed": "Não foi possível carregar as falas personalizadas dessa pessoa.",
+      "errors": {
+        "notShared": "Você só pode denunciar pessoas que estiveram na mesma sala que você nos últimos 30 dias.",
+        "gone": "Não encontramos essa pessoa.",
+        "lineUnknown": "Não encontramos essa fala. Escolha outra fala ou outra coisa.",
+        "limit": "Você enviou denúncias demais por enquanto. Tente novamente mais tarde.",
+        "failed": "Não foi possível enviar sua denúncia. Tente novamente."
+      },
+      "sent": "Denúncia enviada",
+      "thanks": "Obrigado. Analisamos as denúncias em até 72 horas. Não vamos contar para {{name}}.",
+      "done": "Concluir"
+    },
+    "players": {
+      "title": "Jogadores",
+      "none": "Não há mais ninguém aqui.",
+      "left": "Saiu",
+      "more": "Opções para {{name}}"
+    },
+    "page": {
+      "title": "Segurança",
+      "recent": "Pessoas recentes",
+      "recentHelp": "Pessoas que estiveram na mesma sala que você nos últimos 30 dias.",
+      "noRecent": "Ninguém ainda.",
+      "blocked": "Pessoas bloqueadas",
+      "noBlocked": "Você não bloqueou ninguém.",
+      "failed": "Não foi possível carregar esta lista.",
+      "retry": "Tentar novamente",
+      "rules": "Regras da comunidade"
+    },
+    "notice": {
+      "voice": "O chat de voz está desativado para você",
+      "lines": "As falas personalizadas estão desativadas para você",
+      "until": "Isso vale até {{date}}.",
+      "noEnd": "Isso vale até removermos a restrição.",
+      "appeal": "Se você acha que é um engano, escreva para <mail>{{email}}</mail>. Respondemos em até 7 dias."
+    },
+    "lines": {
+      "refused": "Você não pode usar esse texto. Tente outro.",
+      "limited": "Tentativas demais. Tente novamente em uma hora.",
+      "hidden": "Esta fala foi removida.",
+      "replace": "Você pode escrever uma nova.",
+      "remove": "Excluir esta fala"
+    }
   }
 }

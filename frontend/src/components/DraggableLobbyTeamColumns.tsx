@@ -22,6 +22,9 @@ import { CSS } from "@dnd-kit/utilities";
 import StoryPortraitArt from '@/components/StoryPortraitArt';
 import { getAvatarCreature } from '@/utils/avatar';
 import { BotBadge } from "@/components/BotBadge";
+import { BlockedTag } from "@/components/safety/SafetyActions";
+import SeatMenu from "@/components/safety/SeatMenu";
+import { useSafety } from "@/contexts/SafetyContext";
 import { getTeamForSeat, splitSeatsByTeam } from "@/types/lobby";
 import type { LobbyPlayer } from "@/types/lobby";
 import type { Team } from "@/types/room";
@@ -38,6 +41,7 @@ export interface DraggableLobbyTeamColumnsProps {
   playerCount: 6 | 8;
   seats: Array<LobbyPlayer | null>;
   isHost: boolean;
+  roomCode?: string;
   readOnly?: boolean;
   onReassign?: (playerId: string, toTeam: Team, swapWithId?: string) => void;
   className?: string;
@@ -93,6 +97,7 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
       : undefined;
 
   const isOccupied = player !== null;
+  const isBlocked = useSafety().blocked.has(player?.playerId ?? '');
   // Resolve effective team for colour tokens: use prop, fall back to natural seat assignment.
   const effectiveTeam: Team = team ?? getTeamForSeat(seatIndex);
   const teamStyle = TEAM_STYLES[effectiveTeam];
@@ -119,9 +124,10 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
     .filter(Boolean)
     .join(" ");
 
-  const ariaLabel = isOccupied
+  const seatLabel = isOccupied
     ? t('lobby.playerLabel', { name: player.displayName, context: [player.isHost && 'host', player.isCurrentUser && 'you', player.isBot && 'bot', player.isReconnecting && 'reconnecting'].filter(Boolean).join('_') || undefined })
     : t('lobby.waitingSeat', { seat: seatIndex + 1 });
+  const ariaLabel = isBlocked ? `${seatLabel}, ${t('safety.block.tag')}` : seatLabel;
 
   return (
     <div
@@ -178,6 +184,8 @@ const DraggablePlayerCard: React.FC<DraggablePlayerCardProps> = ({
               {player.displayName}
             </span>
           )}
+
+          {isBlocked && <BlockedTag />}
 
           {/* "You" pill — coloured with team palette */}
           {player.isCurrentUser && (
@@ -241,6 +249,7 @@ interface DroppableTeamColumnProps {
   entries: Array<{ seatIndex: number; player: LobbyPlayer | null }>;
   seatsPerTeam: number;
   isHost: boolean;
+  roomCode?: string;
   readOnly: boolean;
   full: boolean;
   keyboardSource: string | null;
@@ -253,6 +262,7 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
   entries,
   seatsPerTeam,
   isHost,
+  roomCode,
   readOnly,
   full,
   keyboardSource,
@@ -327,7 +337,7 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
           const present = !readOnly && player && !player.isReconnecting ? player : null;
           const movable = present && (isHost || (!full && present.isCurrentUser)) ? present : null;
           return (
-            <li key={player?.playerId ?? seatIndex} className={player ? "list-none animate-player-join" : "list-none"}>
+            <li key={player?.playerId ?? seatIndex} className={player ? "relative list-none animate-player-join" : "list-none"}>
               <DraggablePlayerCard
                 avatarReplay={player?.isCurrentUser ? avatarReplay : 0}
                 seatIndex={seatIndex}
@@ -338,6 +348,9 @@ const DroppableTeamColumn: React.FC<DroppableTeamColumnProps> = ({
                 onActivate={movable ? () => onActivate(movable) : undefined}
                 team={team}
               />
+              {player?.playerId && !player.isCurrentUser && !player.isBot && active?.id !== player.playerId && (
+                <SeatMenu playerId={player.playerId} name={player.displayName} roomCode={roomCode} />
+              )}
             </li>
           );
         })}
@@ -368,6 +381,7 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
   playerCount,
   seats,
   isHost,
+  roomCode,
   readOnly = false,
   onReassign,
   className = "",
@@ -435,6 +449,7 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
           seatsPerTeam={seatsPerTeam}
           isHost={isHost}
           readOnly={readOnly}
+          roomCode={roomCode}
           full={full}
           keyboardSource={full && isHost ? keyboardSource : null}
           onActivate={_activate}
@@ -446,6 +461,7 @@ const DraggableLobbyTeamColumns: React.FC<DraggableLobbyTeamColumnsProps> = ({
           seatsPerTeam={seatsPerTeam}
           isHost={isHost}
           readOnly={readOnly}
+          roomCode={roomCode}
           full={full}
           keyboardSource={full && isHost ? keyboardSource : null}
           onActivate={_activate}

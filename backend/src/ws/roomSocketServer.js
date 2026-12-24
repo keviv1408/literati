@@ -11,8 +11,12 @@
  * then against Supabase JWT (same order as auth middleware).
  *
  * Server → Client messages:
- * { type: 'connected', userId: string }
+ * { type: 'connected', userId: string, blockedPlayerIds: string[] }
  * Sent immediately after a valid connection is established.
+ * `blockedPlayerIds` holds everyone this player blocked.
+ *
+ * { type: 'blocked_players', blockedPlayerIds: string[] }
+ * Sent to one player when their blocks change. It replaces the list from `connected`.
  *
  * { type: 'room_players', players: RoomPlayer[], reconnecting: RoomPlayer[] }
  * Broadcast to ALL clients in the room whenever the player list or
@@ -65,6 +69,8 @@
  * 4011 — Game completed
  * 4012 — Game abandoned
  * 4013 - Guest seat moved to the signed-in tab
+ * 4015 - Age and rules answer needed, or under 13
+ * 4016 - Suspended
  * 4500 — Temporary admission failure
  * 4010 — Kicked by host
  */
@@ -88,6 +94,11 @@ const { readRoomWithStartRecovery, _startingRooms, _releaseFailedStart, _claimRo
 const { getGame } = require('../game/gameStore');
 const { BOT_DIFFICULTIES } = require('../game/gameState');
 const { withRoomVoiceColumn } = require('../rooms/roomVoiceColumn');
+const live = require('../safety/live');
+const { SafetyUnavailableError, addMissingBlocks, allowedName, getPolicy, loadBlockers, loadPolicies } = require('../safety/policy');
+const { recordRoomPlayers } = require('../safety/records');
+const { closeRefused, newSeatRefusal } = require('../safety/requireSeat');
+const { viewFor } = require('../safety/views');
 const {
   HOST_RECONNECT_WINDOW_MS,
   startHostDisconnectTimer,
@@ -166,7 +177,7 @@ function getSupabase() {
 const roomClients = new Map();
 
 /**
- * Map<roomCode, { playerCount: number }>
+ * Map<roomCode, { playerCount: number, roomId: string }>
  * Stores room metadata fetched from DB on first join.
  */
 const roomMeta = new Map();
@@ -319,30 +330,132 @@ function _rememberDeparture(roomCode, { userId, displayName, avatarId, isGuest, 
   departedLobbies.get(roomCode).set(userId, departure);
 }
 
+/** Takes a connected player off the roster. The crown waits a while for a host who comes back. */
+function _removeClient(roomCode, clients, { userId, isHost, isGuest }) {
+  clients.delete(userId);
+  console.log(`[RoomWS] leave room=${roomCode} user=${userId} players=${clients.size}`);
+
+  if (clients.size > 0) {
+    _broadcastRoster(roomCode);
+    if (isHost) _startHostTransferTimer(roomCode, userId, isGuest);
+  } else {
+    _cancelHostTransferTimer(roomCode);
+    roomClients.delete(roomCode);
+    roomMeta.delete(roomCode);
+  }
+}
+
+/** Closes a refused player's lobby connection. Only a player who can still answer keeps the seat. */
+function _closeRefusedPlayer(roomCode, userId, refusal) {
+  const clients = roomClients.get(roomCode);
+  const entry = clients?.get(userId);
+  if (refusal.code !== 'rules_required') {
+    _forgetDeparture(roomCode, userId);
+    // Before the socket closes, because its close would hold the seat again.
+    if (entry) _removeClient(roomCode, clients, entry);
+    else _broadcastRoster(roomCode);
+  }
+  if (entry) closeRefused(entry.ws, refusal);
+}
+
+/** Takes refused players out of the seats about to be dealt, so that bots fill them. */
+function dropRefusedSeats(roomCode, occupiedSeats) {
+  for (const [seatIndex, { playerId }] of occupiedSeats) {
+    const refusal = newSeatRefusal(playerId);
+    if (!refusal) continue;
+    occupiedSeats.delete(seatIndex);
+    _closeRefusedPlayer(roomCode, playerId, refusal);
+  }
+}
+
 function recentlyLeftLobby(playerId, roomCode) {
   return departedLobbies.get(roomCode)?.has(playerId) ?? false;
 }
 
 /**
- * Build the serialisable player list for a room.
+ * Build the serialisable player list for a room, with the names this viewer may see.
+ * Without a viewer, every name is app-made.
  * @param {string} roomCode
+ * @param {string|null} [viewerId]
  * @returns {Array<{userId, displayName, isGuest, isHost, teamId}>}
  */
-function getRoomPlayers(roomCode) {
-  return Array.from(roomClients.get(roomCode)?.values() ?? [], _toPublicPlayer);
+function getRoomPlayers(roomCode, viewerId) {
+  return _toPublicPlayers([...roomClients.get(roomCode)?.values() ?? []], viewFor(viewerId, []));
 }
 
-function _toPublicPlayer({ userId, displayName, avatarId, isGuest, isHost, teamId }) {
-  return { userId, displayName, avatarId: avatarId ?? null, isGuest, isHost, teamId };
+function _toPublicPlayers(entries, view) {
+  return entries.map((entry) => {
+    const { userId, avatarId, isGuest, isHost, teamId } = entry;
+    return { userId, displayName: view.nameOf(_named(entry)), avatarId: avatarId ?? null, isGuest, isHost, teamId };
+  });
+}
+
+/** A lobby entry in the form that views know. */
+function _named({ userId, displayName }) {
+  return { playerId: userId, displayName };
+}
+
+function _rosterOf(roomCode, clients) {
+  // Held seats go in a field of their own, because older pages count everyone in `players` as connected.
+  const held = [...seatedPlayers(roomCode, clients).values()].filter(({ userId }) => !clients.has(userId));
+  const connected = [...clients.values()];
+  return {
+    named: [...connected, ...held].map(_named),
+    messageFor: (view) => ({
+      type: 'room_players', players: _toPublicPlayers(connected, view), reconnecting: _toPublicPlayers(held, view),
+    }),
+  };
 }
 
 function _broadcastRoster(roomCode) {
   const clients = roomClients.get(roomCode);
   if (!clients) return;
-  // Held seats go in a field of their own, because older pages count everyone in `players` as connected.
-  const held = [...seatedPlayers(roomCode, clients).values()].filter(({ userId }) => !clients.has(userId));
-  broadcast(roomCode, { type: 'room_players', players: getRoomPlayers(roomCode), reconnecting: held.map(_toPublicPlayer) });
+  const { named, messageFor } = _rosterOf(roomCode, clients);
+  broadcastToViews(roomCode, named, messageFor);
 }
+
+function _sendOwnView(roomCode, userId) {
+  const clients = roomClients.get(roomCode);
+  const ws = clients.get(userId)?.ws;
+  if (ws?.readyState !== 1 /* OPEN */) return;
+  ws.send(JSON.stringify({ type: 'blocked_players', blockedPlayerIds: [...getPolicy(userId).blocked] }));
+  const { named, messageFor } = _rosterOf(roomCode, clients);
+  ws.send(JSON.stringify(messageFor(viewFor(userId, named))));
+}
+
+function _lobbiesOf(userId) {
+  return [...roomClients.keys()].filter((roomCode) => seatedPlayers(roomCode).has(userId));
+}
+
+live.register({
+  refresh(userId, onlyTheirs) {
+    for (const roomCode of _lobbiesOf(userId)) {
+      if (onlyTheirs) _sendOwnView(roomCode, userId);
+      else _broadcastRoster(roomCode);
+    }
+  },
+  inUse: () => [...roomClients.keys(), ...departedLobbies.keys()].flatMap((roomCode) => [..._occupiedLobbySeats(roomCode).keys()]),
+  roomsOf: (userId) => _lobbiesOf(userId).map((roomCode) => ({
+    roomId: roomMeta.get(roomCode)?.roomId, roomCode,
+    players: [...seatedPlayers(roomCode).values()].map((entry) => ({ ..._named(entry), isGuest: entry.isGuest })),
+  })),
+  suspend(userId) {
+    const refusal = newSeatRefusal(userId);
+    if (!refusal) return true;
+    // Not _lobbiesOf, because a seat is also held while nobody is connected.
+    for (const roomCode of new Set([...roomClients.keys(), ...departedLobbies.keys()])) {
+      if (seatedPlayers(roomCode).has(userId)) _closeRefusedPlayer(roomCode, userId, refusal);
+    }
+    return true;
+  },
+  clean(userId) {
+    for (const seats of [...roomClients.values(), ...departedLobbies.values()]) {
+      const entry = seats.get(userId);
+      if (entry) entry.displayName = allowedName(userId, entry.displayName);
+    }
+    return true;
+  },
+});
 
 // ---------------------------------------------------------------------------
 // Host authority transfer
@@ -470,8 +583,8 @@ async function _executeHostTransfer(roomCode, previousHostId = null, previousHos
   return true;
 }
 
-function _hostChanged({ userId, displayName }) {
-  return { type: 'host_changed', newHostId: userId, newHostName: displayName };
+function _hostChanged(host, view) {
+  return { type: 'host_changed', newHostId: host.userId, newHostName: view.nameOf(_named(host)) };
 }
 
 function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
@@ -489,7 +602,7 @@ function _publishRoomHost(roomCode, clients, newHostId, newHostIsGuest) {
   _cancelHostTransferTimer(roomCode);
 
   // Notify all connected clients of the authority change.
-  broadcast(roomCode, _hostChanged(newHostEntry));
+  broadcastToViews(roomCode, [_named(newHostEntry)], (view) => _hostChanged(newHostEntry, view));
 
   // Broadcast the updated player list so all isHost crown icons refresh.
   _broadcastRoster(roomCode);
@@ -523,7 +636,24 @@ async function _restoreGuestHost(roomCode, signIn) {
 }
 
 /**
- * Send a JSON message to every connected lobby player.
+ * Send every connected lobby player their own version of a message that names `players`.
+ *
+ * @param {string} roomCode
+ * @param {Array<{ playerId: string, displayName: string }>} players Everyone the message names.
+ * @param {(view: Object) => Object} buildMessage Runs once for all who share a view.
+ */
+function broadcastToViews(roomCode, players, buildMessage) {
+  const payloads = new Map();
+  for (const { userId, ws } of roomClients.get(roomCode)?.values() ?? []) {
+    if (ws.readyState !== 1 /* OPEN */) continue;
+    const view = viewFor(userId, players);
+    if (!payloads.has(view.key)) payloads.set(view.key, JSON.stringify(buildMessage(view)));
+    ws.send(payloads.get(view.key));
+  }
+}
+
+/**
+ * Send a JSON message to every connected lobby player. A message with a name goes through broadcastToViews.
  *
  * @param {string} roomCode
  * @param {Object} message
@@ -731,8 +861,9 @@ function handleKickPlayer(ctx, message) {
 
   // Notify and disconnect target
   if (targetEntry.ws.readyState === 1 /* OPEN */) {
+    const host = { playerId: userId, displayName };
     targetEntry.ws.send(
-      JSON.stringify({ type: 'kicked', by: displayName }),
+      JSON.stringify({ type: 'kicked', by: viewFor(targetId, [host]).nameOf(host) }),
     );
     closeWithNotice(targetEntry.ws, 4010, 'Kicked by host');
   }
@@ -1225,6 +1356,12 @@ async function handleStartGame(ctx, { botDifficulty } = {}) {
       return;
     }
 
+    const refusal = newSeatRefusal(ctx.userId);
+    if (refusal) {
+      _closeRefusedPlayer(roomCode, ctx.userId, refusal);
+      return;
+    }
+
     const playerCount = dbRoom.player_count || 6;
     const variant     = dbRoom.card_removal_variant || 'remove_7s';
     const roomId      = dbRoom.id;
@@ -1256,20 +1393,6 @@ async function handleStartGame(ctx, { botDifficulty } = {}) {
     // ── Build seat snapshot, with the seats of players who are reconnecting ────
     const occupiedSeats = buildOccupiedSeats(seated, playerCount);
 
-    // ── Detect empty seats and auto-fill with bots (gameInitService) ──────────
-    // buildGameSeats() calls detectEmptySeats() + buildBotSeats() internally,
-    // then merges and sorts the final seat array. emptySlots is logged for
-    // diagnostics; allSeats and botSeats drive the broadcast and createGame.
-    const { allSeats, botSeats, emptySlots } = buildGameSeats(playerCount, occupiedSeats);
-    const bots = botSeats; // alias kept for the botsAdded broadcast field
-
-    if (emptySlots.length > 0) {
-      console.log(
-        `[RoomWS] handleStartGame: ${emptySlots.length} empty seat(s) detected in room ` +
-        `${roomCode} — filling with bots at indices: ${emptySlots.join(', ')}`
-      );
-    }
-
     // ── Cancel any active lobby fill timer ────────────────────────────────────
     let claimed;
     try {
@@ -1290,6 +1413,28 @@ async function handleStartGame(ctx, { botDifficulty } = {}) {
       await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
       ws.send(JSON.stringify({ type: 'error', code: 'HOST_ONLY', message: 'Only the host can start the game' }));
       return;
+    }
+    const lateRefusal = newSeatRefusal(ctx.userId);
+    if (lateRefusal) {
+      await _releaseFailedStart(getSupabase(), roomCode, claimed.game_start_id);
+      _closeRefusedPlayer(roomCode, ctx.userId, lateRefusal);
+      return;
+    }
+
+    // ── Detect empty seats and auto-fill with bots (gameInitService) ──────────
+    // After the claim, because a player can be refused while it is on its way.
+    dropRefusedSeats(roomCode, occupiedSeats);
+    // buildGameSeats() calls detectEmptySeats() + buildBotSeats() internally,
+    // then merges and sorts the final seat array. emptySlots is logged for
+    // diagnostics; allSeats and botSeats drive the broadcast and createGame.
+    const { allSeats, botSeats, emptySlots } = buildGameSeats(playerCount, occupiedSeats);
+    const bots = botSeats; // alias kept for the botsAdded broadcast field
+
+    if (emptySlots.length > 0) {
+      console.log(
+        `[RoomWS] handleStartGame: ${emptySlots.length} empty seat(s) detected in room ` +
+        `${roomCode} — filling with bots at indices: ${emptySlots.join(', ')}`
+      );
     }
 
     // ── Create in-memory game state ─────────────────────────────────────────────
@@ -1318,12 +1463,12 @@ async function handleStartGame(ctx, { botDifficulty } = {}) {
     // ── Broadcast 'lobby-starting' to all players ──────
     // This event triggers navigation to /game/<roomCode> in all connected
 
-    broadcast(roomCode, {
+    broadcastToViews(roomCode, allSeats, (view) => ({
       type:      'lobby-starting',
       roomCode,
-      seats:     allSeats.map(toPublicSeat),
+      seats:     allSeats.map((seat) => toPublicSeat(seat, view)),
       botsAdded: bots.map((b) => b.playerId),
-    });
+    }));
 
     if (gameState) {
       // ── Schedule first bot turn if opening player is a bot ──────────────────
@@ -1490,12 +1635,14 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
   _startingRooms.add(code);
 
   try {
+    const hostId = storedHostId(dbRoom);
+    if (hostId && newSeatRefusal(hostId)) return;
     const roomId  = dbRoom.id;
     const clients = clientsOverride != null ? clientsOverride : getRoomClientMap(code);
 
     const occupiedSeats = new Map();
     for (const player of originalPlayers) {
-      if (player.isBot) continue;
+      if (player.isBot || newSeatRefusal(player.playerId)) continue;
       const client = clients.get(player.playerId);
       const { customTaunts, ...seat } = player;
       occupiedSeats.set(player.seatIndex, {
@@ -1523,7 +1670,7 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
       gameState = await gameServer.startGame({
         roomCode:    code,
         roomId,
-        hostPlayerId: storedHostId(dbRoom),
+        hostPlayerId: hostId,
         variant,
         playerCount,
         generation: claimed.game_start_id,
@@ -1540,13 +1687,13 @@ async function _executeRematchBotFill(roomCode, clientsOverride) {
     }
 
     // ── Broadcast lobby-starting to all connected clients ─────────────────────
-    broadcast(code, {
+    broadcastToViews(code, allSeats, (view) => ({
       type:      'lobby-starting',
       roomCode:  code,
-      seats:     allSeats.map(toPublicSeat),
+      seats:     allSeats.map((seat) => toPublicSeat(seat, view)),
       botsAdded: botSeats.map((b) => b.playerId),
       isRematch: true,
-    });
+    }));
 
     console.log(
       `[RoomWS] Rematch room ${code}: new game started — ` +
@@ -1641,6 +1788,33 @@ function attachRoomSocketServer(httpServer) {
       closeWithNotice(ws, 4001, 'Unauthorized');
       return;
     }
+    // A sweep between the check and the seat would refuse a player who has answered.
+    ws.once('close', live.holdPlayers([userInfo.userId, previousGuestId].filter(Boolean)));
+
+    // ── Check that this player may take a seat ──────────────────────────────
+    // Before the room lookup, because the row would be out of date after a slow check.
+    let failedCheck;
+    let hasEveryBlock = () => true;
+    let blockers = [];
+    // Whoever still has a seat is in memory, so a failed check cannot cost them the seat or the crown.
+    // A sign-in always asks, because the guest can bring blocks and a suspension.
+    if (previousGuestId || !seatedPlayers(roomCode).has(userInfo.userId) || newSeatRefusal(userInfo.userId)) {
+      try {
+        const db = getSupabase();
+        if (previousGuestId) {
+          hasEveryBlock = await live.mergeGuest(db, previousGuestId, userInfo.userId);
+          blockers = await loadBlockers(db, userInfo.userId);
+        } else {
+          [blockers] = await Promise.all([
+            loadBlockers(db, userInfo.userId),
+            loadPolicies(db, [{ playerId: userInfo.userId, answer: userInfo.answer }]),
+          ]);
+        }
+      } catch (err) {
+        failedCheck = err;
+      }
+      if (ws.readyState !== 1) return;
+    }
 
     // ── Verify room exists and is joinable ──────────────────────────────────
 
@@ -1661,7 +1835,7 @@ function attachRoomSocketServer(httpServer) {
       // Host transfers and setting changes can commit while the shared row is in flight.
       const dbRoom = stored && { ...stored, ...lookup.changes };
       const { userId } = userInfo;
-      if (previousGuestId && dbRoom?.host_guest_id === previousGuestId &&
+      if (previousGuestId && !failedCheck && !newSeatRefusal(userId) && dbRoom?.host_guest_id === previousGuestId &&
           dbRoom.status === 'waiting' && !dbRoom.is_matchmaking && !_startingRooms.has(roomCode) &&
           !isBlocked(roomCode, userId) && !isBlocked(roomCode, previousGuestId)) {
         // A host who already timed out cannot take the crown back from the next host.
@@ -1677,7 +1851,15 @@ function attachRoomSocketServer(httpServer) {
         }
         Object.assign(dbRoom, columns);
       }
-      if (_admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder) && signIn) {
+      // Nothing may wait between this and the seat, or a block could still slip in.
+      if (!hasEveryBlock()) failedCheck ??= new SafetyUnavailableError();
+      const behind = addMissingBlocks(blockers, userId);
+      const isSeated = _admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder, failedCheck);
+      // Also whoever had the block already, because an ordinary load brings it to memory without a frame.
+      const atTable = isSeated ? live.roomsOf(userId).flatMap(({ players }) => players.map(({ playerId }) => playerId)) : [];
+      const told = new Set([...behind, ...blockers.filter((blockerId) => atTable.includes(blockerId))]);
+      for (const blockerId of told) live.refreshOwnView(blockerId, [userId]);
+      if (isSeated && signIn) {
         Object.assign(lookup.changes, hostColumns(userId, false));
         _hostSignIns.delete(roomCode);
       }
@@ -1691,7 +1873,7 @@ function attachRoomSocketServer(httpServer) {
     }
   }
 
-  function _admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder) {
+  function _admit(ws, roomCode, userInfo, previousGuestId, dbRoom, admissionOrder, failedCheck) {
     if (ws.readyState !== 1 /* OPEN */) return;
     const { userId, displayName, avatarId = null, isGuest, guestRecoveryKey = null } = userInfo;
     if (!dbRoom || dbRoom.is_matchmaking) {
@@ -1716,6 +1898,18 @@ function attachRoomSocketServer(httpServer) {
 
     if (isBlocked(roomCode, userId) || (previousGuestId && isBlocked(roomCode, previousGuestId))) {
       closeWithNotice(ws, 4010, 'Kicked by host');
+      return;
+    }
+    // Down here, so that a player whose game is already running is still sent to it.
+    if (failedCheck) {
+      closeWithNotice(ws, 4500, failedCheck.message);
+      return;
+    }
+    const refusal = newSeatRefusal(userId);
+    if (refusal) {
+      // An answer brings a player straight back, so only then does an older tab or a held seat stay.
+      if (refusal.code !== 'rules_required') _closeRefusedPlayer(roomCode, userId, refusal);
+      closeRefused(ws, refusal);
       return;
     }
     const playerCount = dbRoom.player_count || 6;
@@ -1754,7 +1948,7 @@ function attachRoomSocketServer(httpServer) {
         }
       }
     }
-    roomMeta.set(roomCode, { playerCount });
+    roomMeta.set(roomCode, { playerCount, roomId: dbRoom.id });
 
     // ── Determine host status ───────────────────────────────────────────────
     // A reconnecting player keeps the crown the lobby gave them, even after a transfer the row may not reflect yet.
@@ -1784,6 +1978,7 @@ function attachRoomSocketServer(httpServer) {
     });
     ws.once('close', _onClose);
     console.log(`[RoomWS] join room=${roomCode} user=${userId} players=${clients.size}`);
+    recordRoomPlayers(getSupabase(), { roomId: dbRoom.id, roomCode }, [{ playerId: userId, displayName, isGuest }]);
 
     // ── Cancel any pending host-transfer timer for this room ─────────────────
     if (hostTransferTimers.has(roomCode) && _hasConnectedHost(clients)) {
@@ -1797,6 +1992,7 @@ function attachRoomSocketServer(httpServer) {
       botDifficulty: getPendingRematch(roomCode)?.botDifficulty,
       memoryHintsEnabled: dbRoom.memory_hints_enabled ?? true,
       voiceEnabled: dbRoom.voice_enabled,
+      blockedPlayerIds: [...getPolicy(userId).blocked],
     }));
 
     // ── Broadcast updated player list to all players ──
@@ -1807,7 +2003,7 @@ function attachRoomSocketServer(httpServer) {
     if (!host) {
       _startHostTransferTimer(roomCode, storedHostId(dbRoom), Boolean(dbRoom.host_guest_id));
     } else if (wasHost && !isHost) {
-      ws.send(JSON.stringify(_hostChanged(host)));
+      ws.send(JSON.stringify(_hostChanged(host, viewFor(userId, [_named(host)]))));
     }
 
     // ── Notify rematch gathering countdown ─────────────────────
@@ -1953,26 +2149,7 @@ function attachRoomSocketServer(httpServer) {
         _rememberDeparture(roomCode, entry, left && !wasHost);
       }
 
-      clients.delete(userId);
-      console.log(`[RoomWS] leave room=${roomCode} user=${userId} players=${clients.size}`);
-
-      if (clients.size > 0) {
-        _broadcastRoster(roomCode);
-
-        // If the disconnected player was the host (private room only), start
-        // a grace-period timer so that a reconnect within the window cancels
-        // the transfer.
-        if (wasHost) {
-          _startHostTransferTimer(roomCode, userId, entry.isGuest);
-        }
-      } else {
-        // Clean up empty entries and any pending timers.
-        // Cancel any pending host-transfer timer for this room.
-        _cancelHostTransferTimer(roomCode);
-
-        roomClients.delete(roomCode);
-        roomMeta.delete(roomCode);
-      }
+      _removeClient(roomCode, clients, entry);
     }
 
     ws.on('error', (err) => {
@@ -2080,6 +2257,7 @@ module.exports = {
   recentlyLeftLobby,
   isLobbyFullFor,
   seatedPlayers,
+  dropRefusedSeats,
   refreshOpenLobbies,
   _seatedHost,
 
@@ -2090,6 +2268,7 @@ module.exports = {
   HOST_RECONNECT_WINDOW_MS,
   getRoomPlayers,
   broadcast,
+  broadcastToViews,
   handleKickPlayer,
   handleChangeTeam,
   handleSetAvatar,

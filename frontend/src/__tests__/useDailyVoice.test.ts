@@ -3,6 +3,7 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
+import * as Safety from '@/contexts/SafetyContext';
 import { useDailyVoice } from '@/hooks/useDailyVoice';
 import { ApiError } from '@/lib/api';
 
@@ -16,6 +17,7 @@ const mockCall = {
   destroy: jest.fn(),
   setLocalAudio: jest.fn(),
   participants: jest.fn(),
+  participantCounts: () => ({ present: 0, hidden: 0 }),
 };
 const mockCreateCallObject = jest.fn(() => mockCall);
 
@@ -247,4 +249,75 @@ it('destroys the active call on pagehide', async () => {
   await act(async () => { window.dispatchEvent(new Event('pagehide')); });
   expect(mockCall.destroy).toHaveBeenCalledTimes(1);
   expect(result.current.isJoined).toBe(false);
+});
+
+it('shows a player whose voice Daily keeps back like one who says nothing', async () => {
+  const kim = { user_id: 'kim', session_id: 's-kim', local: false, tracks: { audio: { state: 'off', off: { byCanReceivePermission: true } } } };
+  mockCall.participants.mockReturnValue({ ..._participants('playable'), 's-kim': kim });
+  const { result } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  act(() => mockListeners.get('active-speaker-change')?.({ activeSpeaker: { peerId: 's-kim' } }));
+  expect(result.current.getSeatState('kim')).toEqual({ connected: true, muted: false, speaking: false, local: false });
+  expect(result.current.activeSpeakerId).toBeNull();
+  mockCall.participants.mockReturnValue({ ..._participants('playable'), 's-kim': { ...kim, tracks: { audio: { state: 'off', off: { byUser: true } } } } });
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(result.current.getSeatState('kim')?.muted).toBe(true);
+});
+
+it('opens a new microphone after a block when the phone paused the old one meanwhile', async () => {
+  const blocked = new Set(['kim']);
+  const kim = (byUserId?: object) => ({ user_id: 'kim', session_id: 's-kim', local: false,
+    permissions: { canReceive: { base: true, byUserId } }, tracks: { audio: { state: 'playable' } } });
+  const { local } = _participants('off');
+  const paused = { local: { ...local, tracks: { audio: { state: 'off', persistentTrack: { muted: true } } } } };
+  const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue(Safety.NO_SAFETY_STEPS);
+  const { result, rerender } = renderHook(() => useDailyVoice(options));
+  await act(() => result.current.joinVoice());
+  mockCall.participants.mockReturnValue({ ..._participants('playable'), 's-kim': kim() });
+  safety.mockReturnValue({ ...Safety.NO_SAFETY_STEPS, blocked });
+  rerender();
+  mockCall.participants.mockReturnValue({ ...paused, 's-kim': kim({ me: false }) });
+  act(() => mockListeners.get('participant-updated')?.());
+  expect(mockCall.setLocalAudio.mock.calls).toEqual([[false], [false, { forceDiscardTrack: true }], [true]]);
+  safety.mockRestore();
+});
+
+describe('when voice is off for this player', () => {
+  const explainVoiceOff = jest.fn();
+  let safety: jest.SpyInstance;
+  const _known = (isKnown: boolean) => safety.mockReturnValue({
+    ...Safety.NO_SAFETY_STEPS, explainVoiceOff, restrictionOn: () => isKnown ? { kind: 'voice', until: null } : null,
+  });
+  beforeEach(() => { safety = jest.spyOn(Safety, 'useSafety'); });
+  afterEach(() => safety.mockRestore());
+
+  it('opens no microphone and says why', async () => {
+    _known(true);
+    explainVoiceOff.mockResolvedValueOnce(true);
+    const { result } = renderHook(() => useDailyVoice(options));
+    await act(() => result.current.joinVoice());
+    expect(explainVoiceOff).toHaveBeenCalledTimes(1);
+    expect(mockCreateCallObject).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ error: null, isJoining: false });
+  });
+
+  it('joins when it is back on by now', async () => {
+    _known(true);
+    explainVoiceOff.mockResolvedValue(false);
+    const { result } = renderHook(() => useDailyVoice(options));
+    await act(async () => { await Promise.all([result.current.joinVoice(), result.current.joinVoice()]); });
+    expect(mockCreateCallObject).toHaveBeenCalledTimes(1);
+    expect(result.current.isJoined).toBe(true);
+  });
+
+  it.each([[true, null], [false, 'Voice unavailable']])('ends the call on a refusal, explained: %s', async (isExplained, error) => {
+    _known(false);
+    explainVoiceOff.mockResolvedValueOnce(isExplained);
+    mockJoinRoomVoice.mockRejectedValueOnce(new ApiError(403, 'Server text', { error: 'Server text', code: 'voice_off' }));
+    const { result } = renderHook(() => useDailyVoice(options));
+    await act(() => result.current.joinVoice());
+    expect(mockCall.destroy).toHaveBeenCalledTimes(1);
+    expect(explainVoiceOff).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ error, isJoined: false, isJoining: false });
+  });
 });

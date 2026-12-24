@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import AskSpeechBubbleOverlay, { type AskSpeechBubbleState } from '@/components/AskSpeechBubbleOverlay';
+import { useSafety } from '@/contexts/SafetyContext';
 import type { AskResultPayload, GamePlayer } from '@/types/game';
 import { getReplyReadMs } from '@/hooks/useReactionBubble';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useSyncLines } from '@/hooks/useSyncLines';
 import { AUDIO_SETTINGS_CHANGED, getTableAudioContext } from '@/lib/audio';
 import { soundManager } from '@/lib/soundManager';
-import { hasTableVoice, tableSpeechClip, tableVoiceUrl } from '@/lib/tableVoice';
+import { customLineId, hasTableVoice, isLineGone, tableSpeechClip, tableVoiceUrl } from '@/lib/tableVoice';
 
 type Props = {
   bubble: AskSpeechBubbleState | null;
@@ -25,6 +27,9 @@ type Props = {
 };
 
 type Clip = { ready: Promise<AudioBuffer>; buffer?: AudioBuffer };
+
+/** One caption with its clip. `dropped` ends a custom line for good, wherever it is in the queue. */
+type Line = { bubble: AskSpeechBubbleState; moveKey: unknown; dropped: boolean };
 
 // About 20 two-second lines at 48 kHz: the last few turns replay at once, and older ones come back from the browser's cache.
 const CLIP_MEMORY_BYTES = 8 * 1024 * 1024;
@@ -45,14 +50,27 @@ function _dropOldClips(clips: Map<string, Clip>, playing: ReadonlyMap<AudioBuffe
   }
 }
 
+function _customSpeaker(bubble: AskSpeechBubbleState | null): string | undefined {
+  return bubble && bubble.variant !== 'ask' ? bubble.replySpeakerId : undefined;
+}
+
+/** True for a custom line whose player is blocked, or that the player list no longer has. */
+function _isOver(bubble: AskSpeechBubbleState | null, blocked: ReadonlySet<string>, players: readonly GamePlayer[]) {
+  if (!bubble || bubble.variant === 'ask' || !bubble.replySpeakerId) return false;
+  const { replySpeakerId, replyAudioUrl } = bubble;
+  return blocked.has(replySpeakerId) || (!!replyAudioUrl && isLineGone(players, replySpeakerId, replyAudioUrl));
+}
+
 function _trace(event: string, details: object) {
   console.debug('[table-voice]', JSON.stringify({ at: new Date().toISOString(), event, ...details }));
 }
 
 export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch = false, roomCode, players, move, latestAskId, currentTurnId, declarationActive, getDisplayName, onReply }: Props) {
   const language = useLanguage();
+  const { blocked, heardLine } = useSafety();
   const clips = useRef(new Map<string, Clip>());
   const sources = useRef(new Map<AudioBufferSourceNode, GainNode>());
+  const customLine = useRef<{ line: Line; node?: AudioBufferSourceNode } | null>(null);
   const playback = useRef<AbortController | null>(null);
   const clearCaptionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const queue = useRef(Promise.resolve());
@@ -64,7 +82,7 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
   const eventId = move?.voiceEventId;
   // A finished card animation can leave the same voice line playing into the quiet part of a turn.
   const moveKey = eventId ?? latestAskId ?? move;
-  const [spoken, setSpoken] = useState<{ bubble: AskSpeechBubbleState; moveKey: typeof moveKey } | null>(null);
+  const [spoken, setSpoken] = useState<Line | null>(null);
   const readCue = useEffectEvent(() => ({ caption: bubble, replyReadMs: getReplyReadMs(botDelayMs) }));
   const readMove = useEffectEvent(() => ({
     roomCode, voiceEventId: move?.voiceEventId, serverTime: move?.serverTime, cardId: move?.cardId,
@@ -72,6 +90,7 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
     targetId: move?.targetId, target: move && getDisplayName(move.targetId),
   }));
   const readTable = useEffectEvent(() => ({ latestAskId, currentTurnId, visiblePhase: phase }));
+  const isOver = useEffectEvent((caption: AskSpeechBubbleState) => _isOver(caption, blocked, players));
   const playReplyCue = useEffectEvent((success: boolean) => onReply?.(success));
 
   const load = useCallback((url: string, audio: AudioContext) => {
@@ -131,11 +150,12 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
       return;
     }
     const { caption, replyReadMs } = readCue();
-    if (!caption) return;
-    const line = { bubble: caption, moveKey };
+    if (!caption || isOver(caption)) return;
+    const line: Line = { bubble: caption, moveKey, dropped: false };
+    if (_customSpeaker(caption)) customLine.current = { line };
     // A reply with nothing to play must not wait behind the question, which can outlast its reading time.
     const showSilentReply = (withCue: boolean) => {
-      if (signal.aborted || (phase !== 'given' && phase !== 'denied')) return;
+      if (signal.aborted || line.dropped || (phase !== 'given' && phase !== 'denied')) return;
       if (withCue) playReplyCue(phase === 'given');
       setSpoken(line);
       clearTimeout(clearCaptionTimer.current);
@@ -161,9 +181,9 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
     };
     // Decode the reply while the question plays so the handoff needs no extra network wait.
     void load(url, audio).then(buffer => {
-      if (signal.aborted || (phase === 'ask' && readTable().visiblePhase !== 'ask')) return;
+      if (signal.aborted || line.dropped || (phase === 'ask' && readTable().visiblePhase !== 'ask')) return;
       queue.current = queue.current.then(async () => {
-        if (signal.aborted) return;
+        if (signal.aborted || line.dropped) return;
         const gain = audio.createGain();
         gain.gain.value = soundManager.volume;
         gain.connect(audio.destination);
@@ -171,6 +191,7 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
         node.buffer = buffer;
         node.connect(gain);
         sources.current.set(node, gain);
+        if (customLine.current?.line === line) customLine.current.node = node;
         const readUntil = performance.now() + (phase === 'ask' ? 0 : replyReadMs);
         try {
           await new Promise<void>(resolve => {
@@ -198,7 +219,29 @@ export default function TableVoiceControl({ bubble, muted, botDelayMs, isBatch =
     }).catch(onFailure);
   }, [active, clip, url, phase, load, eventId, isBatch, latestAskId, declarationActive, moveKey, roomCode, language]);
 
-  const visible = active && !isBatch && !declarationActive && spoken && spoken.moveKey === moveKey
+  useEffect(() => {
+    const custom = customLine.current;
+    if (!custom || !_isOver(custom.line.bubble, blocked, players)) return;
+    customLine.current = null;
+    custom.line.dropped = true;
+    // The question before it belongs to another player and plays on.
+    if (custom.node && sources.current.has(custom.node)) custom.node.stop();
+    setSpoken(current => current === custom.line ? null : current);
+  }, [blocked, players]);
+
+  let current = active && !isBatch && !declarationActive && spoken && spoken.moveKey === moveKey
     ? spoken.bubble : bubble;
+  // A spoken question is kept from when it began, and a name can change after that.
+  if (current?.variant === 'ask' && current.targetName && move) current = { ...current, targetName: getDisplayName(move.targetId) };
+  const speakerId = _customSpeaker(current);
+  const visible = _isOver(current, blocked, players) ? null : current;
+  const heard = visible && visible.variant !== 'ask' ? visible : undefined;
+  const lineId = heard?.replyAudioUrl && customLineId(heard.replyAudioUrl);
+  const lineText = heard?.replyLine;
+  useEffect(() => {
+    if (speakerId && lineId && lineText && !blocked.has(speakerId)) heardLine(speakerId, { lineId, text: lineText, roomCode });
+  }, [speakerId, lineId, lineText, roomCode, blocked, heardLine]);
+  useSyncLines(players);
+
   return visible ? <AskSpeechBubbleOverlay bubble={visible} players={players} /> : null;
 }

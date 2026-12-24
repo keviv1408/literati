@@ -11,12 +11,15 @@ import userEvent from '@testing-library/user-event';
 import type { LobbyPlayer, UseRoomSocketOptions, WsStatus } from '@/hooks/useRoomSocket';
 import type { Room } from '@/types/room';
 import { cacheCreatedRoom, createPrivateLobby } from '@/components/CreateRoomModal';
+import GuestNameModal from '@/components/GuestNameModal';
 import { GuestProvider } from '@/contexts/GuestContext';
+import * as Safety from '@/contexts/SafetyContext';
 import { trackEvent } from '@/lib/analytics';
 import { ApiError } from '@/lib/api';
 import { takeOpeningDeal } from '@/lib/openingDeal';
-import { saveToken } from '@/lib/backendSession';
-import { loadGuestSession, saveGuestSession } from '@/lib/guestSession';
+import { getCachedToken, saveToken } from '@/lib/backendSession';
+import { loadGuestSession, reportGuestNameRefusal, saveGuestSession } from '@/lib/guestSession';
+import { saveSafetyAnswer } from '@/lib/safetyAnswer';
 import { loadRoomMembership, saveRoomMembership } from '@/lib/roomMembership';
 import RoomLobbyPage from '@/app/room/[roomCode]/page';
 
@@ -49,6 +52,11 @@ const mockStartGame = jest.fn();
 const mockMakeHost = jest.fn();
 const mockEmit = jest.fn();
 const mockKickPlayer = jest.fn();
+const mockGetSafetyState = jest.fn();
+jest.mock('@/lib/safetyApi', () => ({
+  getSuggestedNames: async () => ['Quiet Otter 41'],
+  getSafetyState: () => mockGetSafetyState(),
+}));
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
 }));
@@ -71,6 +79,8 @@ interface SocketState {
 }
 
 const mockSocketCalls: UseRoomSocketOptions[] = [];
+/** The token of every socket that opened, in order. */
+const mockOpenedWith: string[] = [];
 const mockRefusedTokens = new Set<string>();
 let mockSetSocket: (state: SocketState) => void = () => {};
 const mockNoPlayers: LobbyPlayer[] = [];
@@ -79,6 +89,9 @@ let mockRoster: { players: LobbyPlayer[]; reconnectingPlayers?: LobbyPlayer[]; m
   myPlayerId: null,
 };
 let mockLobbyStarting = false;
+let mockCheckingAccount = false;
+/** What the server said last. The real hook keeps it until the next connection. */
+let mockLastError: string | null = null;
 const mockVoice = { voiceEnabled: false, voiceSaving: false, changeVoiceEnabled: jest.fn() };
 
 // Stands in for the real socket: idle without a full set of credentials, refused with
@@ -112,6 +125,7 @@ jest.mock('@/hooks/useRoomSocket', () => {
       const { roomCode, sessionId, bearerToken } = options;
       useEffect(() => {
         const complete = Boolean(roomCode && sessionId && bearerToken);
+        if (complete) mockOpenedWith.push(bearerToken!);
         const refused = complete && mockRefusedTokens.has(bearerToken!);
         setState({
           wsStatus: refused ? 'error' : complete ? 'connecting' : 'idle',
@@ -123,8 +137,9 @@ jest.mock('@/hooks/useRoomSocket', () => {
         ...mockVoice,
         ...mockRoster,
         lobbyStarting: mockLobbyStarting,
+        checkingAccount: mockCheckingAccount,
         ...state,
-        lastError: state.stopCode ? `Connection closed (${state.stopCode})` : null,
+        lastError: mockLastError ?? (state.stopCode ? `Connection closed (${state.stopCode})` : null),
       };
     },
   };
@@ -233,9 +248,12 @@ beforeEach(() => {
   mockAccount = null;
   mockStartGame.mockReturnValue(true);
   mockSocketCalls.length = 0;
+  mockOpenedWith.length = 0;
   mockRefusedTokens.clear();
   mockRoster = { players: mockNoPlayers, myPlayerId: null };
   mockLobbyStarting = false;
+  mockCheckingAccount = false;
+  mockLastError = null;
   mockGetVoiceBalance.mockReset().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 });
   mockVoice.voiceEnabled = false;
   mockVoice.voiceSaving = false;
@@ -246,6 +264,7 @@ beforeEach(() => {
   mockGetRoomByCode.mockResolvedValue({ room: ROOM });
   mockValidateSession.mockResolvedValue(SESSION);
   // clearAllMocks keeps once-queues, so a value a case left unused would leak into the next.
+  mockGetSafetyState.mockReset().mockRejectedValue(new Error('offline'));
   mockGetGuestBearerToken.mockReset();
   mockGetGuestBearerToken.mockResolvedValueOnce('token-1');
 });
@@ -805,6 +824,45 @@ describe('room lobby controls', () => {
     expect(screen.getByTestId('start-game-btn')).toBeEnabled();
   });
 
+  describe('for a teenager', () => {
+    let safety: jest.SpyInstance;
+    beforeEach(() => {
+      safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, ageGroup: '13_to_17' });
+      mockVoice.voiceEnabled = true;
+    });
+    afterEach(() => safety.mockRestore());
+
+    it.each([['guest', true], ['member', false]] as const)('says nothing about voice or custom lines to a %s', async (_kind, isGuest) => {
+      await _renderLobby([{ ..._player('p-ada', 'Ada', false), isGuest }, ...['p-asha', 'p-lin'].map(id => ({ ..._player(id, 'Asha', id === 'p-asha'), isGuest: false }))]);
+      await screen.findByTestId('waiting-for-host');
+      expect(document.body).not.toHaveTextContent(/voice|taunt/i);
+      expect(mockGetVoiceBalance).not.toHaveBeenCalled();
+    });
+
+    it('keeps the room’s voice switch for a host, for the others, without an offer to join', async () => {
+      await _renderLobby([_player('p-ada', 'Ada', true), ...['p-asha', 'p-lin'].map(id => ({ ..._player(id, 'Asha', false), isGuest: false }))]);
+      const toggle = screen.getByRole('switch', { name: 'Voice chat' });
+      expect(toggle).toHaveAccessibleDescription('Voice chat needs at least two signed-in players.');
+      fireEvent.click(toggle);
+      expect(mockVoice.changeVoiceEnabled).toHaveBeenCalledWith(false);
+      expect(document.body).not.toHaveTextContent(/sign in/i);
+    });
+  });
+
+  it('tells a player whose voice is off about that instead of the minutes, and explains it', async () => {
+    const explainVoiceOff = jest.fn().mockResolvedValue(true);
+    const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, explainVoiceOff, restrictionOn: () => ({ kind: 'voice', until: null }) });
+    try {
+      mockVoice.voiceEnabled = true;
+      await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)].map(player => ({ ...player, isGuest: false })));
+      expect(screen.queryByText(/Only time in the call counts/)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Voice chat is off for you' }));
+      expect(explainVoiceOff).toHaveBeenCalledTimes(1);
+    } finally {
+      safety.mockRestore();
+    }
+  });
+
   it('shows a read-only voice setting to a non-host', async () => {
     await _renderLobby([_player('p-ada', 'Ada', false), _player('p-asha', 'Asha', true)]);
     expect(screen.getByText('Voice chat')).toBeVisible();
@@ -1093,5 +1151,221 @@ describe('room lobby controls', () => {
     expect(mockSocketCalls).toHaveLength(0);
     expect(mockGetRoomByCode).not.toHaveBeenCalled();
     expect(mockGetVoiceBalance).not.toHaveBeenCalled();
+  });
+});
+
+describe('an invite before the player gave age and rules', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    window.localStorage.clear();
+  });
+
+  function _open() {
+    return render(
+      <GuestProvider><Safety.SafetyProvider>
+        <RoomLobbyPage params={Promise.resolve({ roomCode: 'ABC123' })} />
+        <GuestNameModal />
+      </Safety.SafetyProvider></GuestProvider>,
+    );
+  }
+  async function _join(age: string) {
+    const join = await screen.findByTestId('join-room-btn');
+    await act(async () => { fireEvent.click(join); });
+    fireEvent.change(screen.getByRole('textbox', { name: 'How old are you?' }), { target: { value: age } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'I agree' })); });
+  }
+
+  it('shows no name field, then lets a teenager pick a name and seats them', async () => {
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, players: [{ userId: 'h', displayName: 'Asha', isHost: true }] } });
+    _open();
+    await screen.findByTestId('join-room-btn');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('You’re invited');
+    expect(screen.getByTestId('no-session-screen').innerHTML).not.toContain('Asha');
+    await _join('15');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(await screen.findByText('Quiet Otter 41')).toBeVisible();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Use this name' })); });
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    expect(mockGetGuestBearerToken).toHaveBeenLastCalledWith('Quiet Otter 41', loadGuestSession()!.sessionId, expect.any(Function));
+  });
+
+  it('asks an adult for a name after the rules', async () => {
+    _open();
+    await _join('30');
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Gita' } });
+    await act(async () => { fireEvent.click(dialog.getByRole('button', { name: 'Continue as Guest' })); });
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+  });
+
+  it('keeps a known guest off the socket until they answered, and asks for no second name', async () => {
+    const guest = saveGuestSession('Ada');
+    saveToken('before', Date.now() + 3_600_000, 'Ada', guest.sessionId);
+    mockGetRoomByCode.mockResolvedValue({
+      room: { ...ROOM, players: [{ userId: 'h', displayName: 'Asha', isHost: true }] }, viewerKnown: true,
+    });
+    _open();
+    expect(await screen.findByRole('heading', { name: 'Asha invited you' })).toBeVisible();
+    expect(screen.getByTestId('join-roster')).toHaveTextContent('Asha');
+    expect(mockGetRoomByCode).toHaveBeenCalledWith('ABC123', expect.anything(), expect.any(Function), { asCaller: true });
+    expect(mockSocketCalls.every(call => call.roomCode === null)).toBe(true);
+    await _join('30');
+    expect(getCachedToken('Ada', guest.sessionId)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(mockSocketCalls.at(-1)?.roomCode).toBe('ABC123'));
+    await waitFor(() => expect(mockOpenedWith).toEqual(['token-1']));
+    expect(mockGetGuestBearerToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('names nobody to a guest whose token the server no longer knows', async () => {
+    const guest = saveGuestSession('Ada');
+    saveToken('forgotten', Date.now() + 3_600_000, 'Ada', guest.sessionId);
+    mockGetRoomByCode.mockResolvedValue({
+      room: { ...ROOM, players: [{ userId: 'h', displayName: 'Asha', isHost: true }] }, viewerKnown: false,
+    });
+    _open();
+    await screen.findByTestId('join-room-btn');
+    expect(mockGetRoomByCode).toHaveBeenCalledWith('ABC123', expect.anything(), expect.any(Function), { asCaller: true });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('You’re invited');
+    expect(screen.getByTestId('no-session-screen').innerHTML).not.toContain('Asha');
+  });
+
+  it('goes from the answer to the name picker in one press for a known guest under 18', async () => {
+    const guest = saveGuestSession('Ada');
+    mockGetGuestBearerToken.mockReset().mockImplementation(async (name: string) => `token for ${name}`);
+    _open();
+    await _join('15');
+    expect(await screen.findByText('Quiet Otter 41')).toBeVisible();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Use this name' })); });
+    await waitFor(() => expect(mockOpenedWith).toEqual(['token for Quiet Otter 41']));
+    expect(loadGuestSession()).toMatchObject({ displayName: 'Quiet Otter 41', sessionId: guest.sessionId });
+    expect(mockGetGuestBearerToken).toHaveBeenLastCalledWith('Quiet Otter 41', guest.sessionId, expect.any(Function));
+  });
+
+  it('takes a player of a running game to it without asking', async () => {
+    saveGuestSession('Ada');
+    mockGetRoomByCode.mockResolvedValue({ room: { ...ROOM, status: 'in_progress' } });
+    _open();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/game/ABC123'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('join-room-btn')).toBeNull();
+  });
+
+  it('registers once more when the server asks for an answer that is already here, and never loops', async () => {
+    const guest = saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    saveToken('before', Date.now() + 3_600_000, 'Ada', guest.sessionId);
+    mockGetGuestBearerToken.mockReset().mockResolvedValue('after');
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('before'));
+    _drive({ wsStatus: 'error', stopCode: 4015 });
+    await waitFor(() => expect(_lastToken()).toBe('after'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    _drive({ wsStatus: 'error', stopCode: 4015 });
+    expect(await screen.findByTestId('connection-error-retry-btn')).toBeVisible();
+    await act(async () => {});
+    expect(mockGetGuestBearerToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks a seated player again on the join form, also after they closed the question', async () => {
+    mockAccount = { user: { id: 'member' }, access_token: 'account' };
+    mockValidateSession.mockResolvedValue({ ...SESSION, isGuest: false, id: 'member' });
+    mockGetSafetyState.mockResolvedValue({ ageGroup: 'adult', rulesVersion: 1, needs: null, restrictions: [] });
+    mockRoster = { players: [{ playerId: 'member', displayName: 'Ada', avatarId: null, isGuest: false, isHost: false }], myPlayerId: 'member' };
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('account'));
+    _drive({ wsStatus: 'connected', stopCode: null });
+    expect(await screen.findByTestId('lobby-player-count')).toHaveTextContent(/^1/);
+
+    mockGetSafetyState.mockResolvedValue({ ageGroup: null, rulesVersion: null, needs: 'rules', restrictions: [] });
+    mockLastError = 'Reload the page or update the app to play.';
+    _drive({ wsStatus: 'error', stopCode: 4015 });
+    expect(await screen.findByRole('dialog', { name: 'Before you play' })).toBeVisible();
+    await waitFor(() => expect(screen.queryByTestId('connection-error-screen')).toBeNull());
+    expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close' })); });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Join room' })); });
+    expect(screen.getByRole('dialog', { name: 'Before you play' })).toBeVisible();
+  });
+
+  it('tells a suspended player on the socket too', async () => {
+    saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    expect(await screen.findByRole('dialog', { name: "You can't join rooms right now" })).toHaveTextContent('literati.support@gmail.com');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close' })); });
+    expect(screen.getByTestId('safety-stop')).toHaveTextContent("You can't join rooms right now");
+  });
+
+  it('lets the player join again from the stop, and says so when it still holds', async () => {
+    mockGetGuestBearerToken.mockReset().mockResolvedValue('token-1');
+    saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    const attempts = mockOpenedWith.length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try Again' })); });
+    await waitFor(() => expect(mockOpenedWith.length).toBe(attempts + 1));
+    expect(screen.queryByTestId('safety-stop')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    expect(await screen.findByRole('dialog', { name: "You can't join rooms right now" })).toBeVisible();
+  });
+
+  it('says that the player can join again once the suspension is over, until the next stop', async () => {
+    const ADULT = { ageGroup: 'adult', rulesVersion: 1, needs: null, restrictions: [] };
+    mockGetGuestBearerToken.mockReset().mockResolvedValue('token-1');
+    mockGetSafetyState.mockResolvedValue(ADULT);
+    saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    expect(await screen.findByRole('heading', { name: 'You can join rooms again' })).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText("You can't join rooms right now")).toBeNull();
+
+    mockGetSafetyState.mockReturnValue(new Promise(() => {}));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Try Again' })); });
+    await waitFor(() => expect(screen.queryByTestId('safety-stop')).toBeNull());
+    _drive({ wsStatus: 'error', stopCode: 4016 });
+    expect(screen.getByTestId('safety-stop')).toHaveTextContent("You can't join rooms right now");
+  });
+
+  it('gives the name step back when the server refuses the name, and does not keep asking', async () => {
+    saveRoomMembership('ABC123', 'sid-1', 'player');
+    const { sessionId } = saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    mockGetGuestBearerToken.mockReset().mockImplementation(async (name: string) => {
+      if (name !== 'Ada') return 'token-2';
+      reportGuestNameRefusal();
+      throw new ApiError(400, 'No', { code: 'text_refused' });
+    });
+    _open();
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByRole('alert')).toHaveTextContent("You can't use that name. Try something else.");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 1_200)); });
+    expect(mockGetGuestBearerToken).toHaveBeenCalledTimes(1);
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Gita' } });
+    await act(async () => { fireEvent.click(dialog.getByRole('button', { name: 'Continue as Guest' })); });
+    await waitFor(() => expect(_lastToken()).toBe('token-2'));
+    expect(mockGetGuestBearerToken).toHaveBeenLastCalledWith('Gita', sessionId, expect.any(Function));
+  });
+
+  it('says that the account is being checked while the server cannot answer', async () => {
+    mockCheckingAccount = true;
+    saveGuestSession('Ada');
+    saveSafetyAnswer('adult');
+    _open();
+    await waitFor(() => expect(_lastToken()).toBe('token-1'));
+    _drive({ wsStatus: 'disconnected', stopCode: null });
+    expect(await screen.findByTestId('reconnecting-banner')).toHaveTextContent('Checking your account. Trying again.');
   });
 });

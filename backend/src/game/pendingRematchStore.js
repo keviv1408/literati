@@ -80,6 +80,11 @@ function getPendingRematch(roomCode) {
   return _pending.get(roomCode.toUpperCase()) ?? null;
 }
 
+/** The IDs of everyone with a seat in a pending rematch. */
+function pendingRematchPlayers() {
+  return [..._pending.values()].flatMap(({ players }) => players).filter(({ isBot }) => !isBot).map(({ playerId }) => playerId);
+}
+
 /**
  * Check whether a pending rematch snapshot exists for a room.
  *
@@ -114,6 +119,7 @@ module.exports = {
   setPendingRematch,
   getPendingRematch,
   hasPendingRematch,
+  pendingRematchPlayers,
   clearPendingRematch,
   _clearAll,
 };

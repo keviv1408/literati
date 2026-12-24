@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 async function _playerState(page: Page) {
   const seat = page.getByTestId('game-player-seat').filter({ has: page.getByTestId('you-pill') });
@@ -13,6 +16,7 @@ async function _playerState(page: Page) {
 
 test('an invited player returns to their own seat and hand after closing the game', async ({ page: host, browser }) => {
   const invitee = await browser.newContext();
+  await seedAnswer(invitee);
   try {
     await host.goto('/');
     await host.getByRole('button', { name: /Play now!/ }).click();
@@ -72,6 +76,7 @@ test('an invited player returns to their own seat and hand after closing the gam
     await expect.poll(() => _playerState(returning), { timeout: 30_000 }).toEqual(guestState);
 
     const viewer = await browser.newPage();
+    await seedAnswer(viewer.context());
     try {
       await viewer.goto(inviteUrl);
       await expect(viewer.getByRole('heading', { name: 'Game already started' })).toBeVisible();

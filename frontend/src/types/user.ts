@@ -15,6 +15,8 @@ export interface GuestSession {
   createdAt: number;
   /** True when the app picked the name, so the player is asked for one before friends see them. */
   placeholder?: boolean;
+  /** True when the name came from the server's own list. */
+  appMade?: boolean;
 }
 
 export interface AuthedUser {

@@ -4,6 +4,7 @@
 import * as avatar from '@/utils/avatar';
 import { i18n } from '@/lib/i18n';
 import { act, renderHook } from '@testing-library/react';
+import { NO_SAFETY_STEPS, useSafety } from '@/contexts/SafetyContext';
 import { useReactionBubble } from '@/hooks/useReactionBubble';
 import type { AskResultPayload, DeclarationResultPayload, GamePlayer } from '@/types/game';
 import hueCaptions from '@/locales/en-agent-hue.json';
@@ -12,6 +13,11 @@ import replies from '@/locales/en-avatar-replies.json';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { AVATAR_VOICES } from '../../test/avatarVoices';
+
+jest.mock('@/contexts/SafetyContext', () => {
+  const actual = jest.requireActual('@/contexts/SafetyContext');
+  return { ...actual, useSafety: jest.fn(() => actual.NO_SAFETY_STEPS) };
+});
 
 function mountSeat(playerId: string, rect: Partial<DOMRect>) {
   const el = document.createElement('div');
@@ -286,15 +292,20 @@ describe('useReactionBubble', () => {
       customTaunts: { given: [], denied: [{ text: 'Nope!', avatarId: 'avatar-3', audioUrl: '' }] },
     };
     const ask = { ...deniedAsk, voiceEventId: 'turn-j' };
-    const { result, rerender } = renderHook(({ player }) => useReactionBubble(ask, null, [player]), { initialProps: { player: target } });
+    const { result, rerender } = renderHook(({ player, move }) => useReactionBubble(move, null, [player]), { initialProps: { player: target, move: ask } });
     act(() => jest.advanceTimersByTime(0));
     expect(result.current?.text).not.toBe('Nope!');
-    rerender({ player: { ...target, customTaunts: { given: [], denied: [{ text: 'Nope!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' }] } } });
+    const _nextMove = (player: typeof target) => {
+      rerender({ player, move: { ...ask } });
+      act(() => jest.advanceTimersByTime(0));
+      expect(result.current?.text).toBeTruthy();
+    };
+    _nextMove({ ...target, customTaunts: { given: [], denied: [{ text: 'Nope!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' }] } });
     expect(result.current?.text).toBe('Nope!');
     const recording = { text: 'Nope!', avatarId: 'avatar-3', audioUrl: 'https://media.test/no.wav' };
-    rerender({ player: { ...target, avatarId: 'avatar-4', customTaunts: { given: [], denied: [recording] } } });
+    _nextMove({ ...target, avatarId: 'avatar-4', customTaunts: { given: [], denied: [recording] } });
     expect(result.current?.text).not.toBe('Nope!');
-    rerender({ player: { ...target, customTaunts: { given: [], denied: [recording] } } });
+    _nextMove({ ...target, customTaunts: { given: [], denied: [recording] } });
     try {
       await act(async () => { await i18n.changeLanguage('ja'); });
       expect(result.current?.text).not.toBe('Nope!');
@@ -313,6 +324,75 @@ describe('useReactionBubble', () => {
     act(() => jest.advanceTimersByTime(0));
     expect(result.current?.text).not.toBe('Private voice!');
     expect(result.current).toHaveProperty('replyClip');
+  });
+
+  it('keeps the reply of a move when its player gets another name', () => {
+    mountSeat('t', {});
+    // Without an avatar ID, the name decides whose lines these are.
+    const target: GamePlayer = {
+      playerId: 't', displayName: 'Ziggy', avatarId: null, teamId: 2, seatIndex: 0,
+      cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false,
+    };
+    const { result, rerender } = renderHook(({ player }) => useReactionBubble(deniedAsk, null, [player]), { initialProps: { player: target } });
+    act(() => jest.advanceTimersByTime(0));
+    const reply = result.current;
+    expect(reply).toMatchObject({ replyClip: expect.any(String) });
+    rerender({ player: { ...target, displayName: 'Echo' } });
+    expect(result.current).toEqual(reply);
+  });
+
+  it('drops a custom line when its player is blocked, with nothing in its place for that move', () => {
+    mountSeat('t', {});
+    const target = {
+      playerId: 't', displayName: 'Target', avatarId: 'avatar-3', teamId: 2 as const, seatIndex: 0,
+      cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false,
+      customTaunts: { given: [], denied: [{ text: 'Private voice!', avatarId: 'avatar-3', audioUrl: 'https://media.test/line.wav' }] },
+    };
+    const ask = { ...deniedAsk, voiceEventId: 'turn-j' };
+    const { result, rerender } = renderHook(({ player, move }: { player: GamePlayer; move: AskResultPayload }) =>
+      useReactionBubble(move, null, [player]), { initialProps: { player: target as GamePlayer, move: ask } });
+    act(() => jest.advanceTimersByTime(0));
+    expect(result.current).toMatchObject({ text: 'Private voice!', replyLine: 'Private voice!', replySpeakerId: 't' });
+
+    jest.mocked(useSafety).mockReturnValue({ ...NO_SAFETY_STEPS, blocked: new Set(['t']) });
+    try {
+      rerender({ player: target, move: ask });
+      expect(result.current).toBeNull();
+      // The server's next state has another name and no custom lines.
+      const hidden = { ...target, displayName: 'Quiet Otter 41', customTaunts: undefined };
+      rerender({ player: hidden, move: ask });
+      expect(result.current).toBeNull();
+      jest.mocked(useSafety).mockReturnValue(NO_SAFETY_STEPS);
+      rerender({ player: target, move: ask });
+      expect(result.current).toBeNull();
+
+      jest.mocked(useSafety).mockReturnValue({ ...NO_SAFETY_STEPS, blocked: new Set(['t']) });
+      rerender({ player: hidden, move: { ...ask, cardId: 'KS' } });
+      act(() => jest.advanceTimersByTime(0));
+      expect(result.current?.text).toBeTruthy();
+      expect(result.current).not.toHaveProperty('replyAudioUrl', expect.anything());
+    } finally { jest.mocked(useSafety).mockReturnValue(NO_SAFETY_STEPS); }
+  });
+
+  it('does not give a second game line to a player who is blocked while the first one shows', () => {
+    mountSeat('t', {});
+    const target = {
+      playerId: 't', displayName: 'Target', avatarId: 'avatar-3', teamId: 2 as const, seatIndex: 0,
+      cardCount: 2, isBot: false, isGuest: false, isCurrentTurn: false,
+      customTaunts: { given: [], denied: [{ text: 'Private voice!', avatarId: 'avatar-3', audioUrl: 'https://media.test/line.wav' }] },
+    };
+    const ask = { ...deniedAsk, voiceEventId: 'turn-a' };
+    const { result, rerender } = renderHook(({ player }: { player: GamePlayer }) =>
+      useReactionBubble(ask, null, [player]), { initialProps: { player: target as GamePlayer } });
+    act(() => jest.advanceTimersByTime(0));
+    expect(result.current).toMatchObject({ replyClip: expect.any(String) });
+    jest.mocked(useSafety).mockReturnValue({ ...NO_SAFETY_STEPS, blocked: new Set(['t']) });
+    try {
+      rerender({ player: target });
+      expect(result.current).toBeNull();
+      rerender({ player: { ...target, displayName: 'Quiet Otter 41', customTaunts: undefined } });
+      expect(result.current).toBeNull();
+    } finally { jest.mocked(useSafety).mockReturnValue(NO_SAFETY_STEPS); }
   });
 
   it('shows a declared bubble immediately for a correct declaration only', () => {

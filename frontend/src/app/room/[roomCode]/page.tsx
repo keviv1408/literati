@@ -63,7 +63,9 @@ import { queueOpeningDeal } from '@/lib/openingDeal';
 import { useCardDeck } from '@/hooks/useCardDeck';
 import { useReconnect } from '@/hooks/useReconnect';
 import { useLobbyRecovery } from '@/hooks/useLobbyRecovery';
+import { useAccount } from '@/contexts/AccountContext';
 import { useGuest } from '@/contexts/GuestContext';
+import { useSafety, useSafetyStop } from '@/contexts/SafetyContext';
 import { DISPLAY_NAME_MAX_LENGTH, validateDisplayName } from '@/types/user';
 import AccountControls from '@/components/AccountControls';
 import Avatar from '@/components/Avatar';
@@ -126,10 +128,16 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     sessionId: reconnectSessionId,
     bearerToken: baseToken,
     errorMessage: reconnectError,
+    refusal,
     retry: retryReconnect,
   } = useReconnect(hostSession, !hostSession && !previousSeat);
+  const { needs, ageGroup, loading: safetyLoading, requireReady, restrictionOn, explainVoiceOff } = useSafety();
+  const isAdult = ageGroup === 'adult';
+  const voiceOff = isAdult && restrictionOn('voice');
+  const rulesFirst = needs === 'rules' || needs === 'refused';
 
-  const { setGuestName } = useGuest();
+  const { session: account } = useAccount();
+  const { setGuestName, requireGuestName } = useGuest();
   const abandonDialog = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useLocalizedMessage();
@@ -140,6 +148,8 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   const joinError = joinAttempted ? validateDisplayName(joinName) : null;
 
   const [room, setRoom] = useState<Room | null>(null);
+  // The server gives the host's own name only to a caller it knows.
+  const [knowsHost, setKnowsHost] = useState(false);
   const [inviteLink, setInviteLink] = useState<string>();
   const [lookup, setLookup] = useState<'loading' | 'retrying' | 'ready' | 'missing' | 'error'>('loading');
   const [lookupAttempt, setLookupAttempt] = useState(0);
@@ -197,8 +207,9 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     errorSeq,
     stopCode,
     hostChangedEvent,
+    checkingAccount,
   } = useRoomSocket({
-    roomCode: !kickedOnEntry && lookup === 'ready' && (room?.status === 'waiting' || room?.status === 'starting') ? roomCode : null,
+    roomCode: !kickedOnEntry && !safetyLoading && !rulesFirst && lookup === 'ready' && (room?.status === 'waiting' || room?.status === 'starting') ? roomCode : null,
     sessionId,
     bearerToken,
     onKicked: handleKickedLive,
@@ -210,6 +221,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     stopCode,
     retry: retryReconnect,
   });
+  const isSuspensionOver = useSafetyStop(stopCode, baseToken, retryReconnect);
 
   // Derive whether the current user is the host by finding their entry in the
   // live WebSocket player list returned by the server. The `isHost` flag is the
@@ -232,7 +244,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   }, [sharedInvite, myWsPlayer, previousSeat, room, isKicked, kickedOnEntry, wsStatus]);
 
   const hasVoicePlayers = hasEnoughVoicePlayers(wsPlayers);
-  const canUseLobbyVoice = lobbyWaiting && wsStatus === 'connected' && voiceEnabled &&
+  const canUseLobbyVoice = isAdult && lobbyWaiting && wsStatus === 'connected' && voiceEnabled &&
     hasVoicePlayers && myWsPlayer?.isGuest === false && !myWsPlayer.isBot && !isKicked;
   const { balance: myVoiceBalance } = useVoiceBalance(canUseLobbyVoice ? bearerToken : null);
   let voiceHelp = t('voice.lobbyHelp');
@@ -381,7 +393,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     const errors = createApiErrorReport();
     return retryWithBackoff(async signal => {
       try {
-        const { room: fetched, inviteLink } = await getRoomByCode(roomCode, signal, errors.record);
+        const { room: fetched, inviteLink, viewerKnown } = await getRoomByCode(roomCode, signal, errors.record, { asCaller: true });
         if (signal.aborted || navigatingToGame.current) return true;
         // The results page of a finished game also holds the rematch vote.
         if (fetched.status === 'in_progress' || (fetched.status === 'completed' && previousSeat)) {
@@ -389,6 +401,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           return true;
         }
         setRoom(fetched);
+        setKnowsHost(!!viewerKnown);
         setInviteLink(inviteLink);
         setLookup('ready');
         return true;
@@ -415,13 +428,13 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   const sessionFailures = useRef(0);
   useEffect(() => {
     if (reconnectStatus === 'ready') sessionFailures.current = 0;
-    if (reconnectStatus !== 'error' || lookup !== 'ready') return;
+    if (reconnectStatus !== 'error' || refusal || lookup !== 'ready') return;
     const timer = setTimeout(() => {
       sessionFailures.current += 1;
       retryReconnect();
     }, backoffDelayMs(sessionFailures.current));
     return () => clearTimeout(timer);
-  }, [lookup, reconnectStatus, retryReconnect]);
+  }, [lookup, reconnectStatus, refusal, retryReconnect]);
 
   const handleReassign = (playerId: string, teamId: Team, swapWithId?: string) => {
     if (!swapWithId && playerId === myPlayerId) {
@@ -443,6 +456,23 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper">
         <h1 className="text-2xl font-bold">{t('lobby.continueInOtherTab')}</h1>
+        <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
+      </main>
+    );
+  }
+
+  if (stopCode === 4016 || (stopCode === 4015 && needs === 'refused')) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-felt-glow px-4 text-center text-paper" data-testid="safety-stop">
+        <h1 className="text-2xl font-bold">
+          {stopCode === 4015 ? t('safety.refused') : isSuspensionOver ? t('safety.suspended.over') : t('safety.suspended.title')}
+        </h1>
+        {stopCode === 4016 && (
+          <button type="button" onClick={retryReconnect}
+            className="min-h-11 rounded-xl bg-copper px-6 py-3 font-semibold text-felt hover:bg-copper-hover focus-visible:outline-2 focus-visible:outline-sage">
+            {t('lobby.tryAgain')}
+          </button>
+        )}
         <BackToHomeButton variant="felt" onClick={() => router.push('/')} />
       </main>
     );
@@ -490,7 +520,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   // ── Reconnecting / session-validating spinner ───────────────────────────
   if (
     !kickedOnEntry && !isKicked &&
-    (lookup === 'retrying' || reconnectStatus === 'loading' || reconnectStatus === 'reconnecting' || recovering || stopCode === 4007)
+    (lookup === 'retrying' || safetyLoading || reconnectStatus === 'loading' || reconnectStatus === 'reconnecting' || recovering || stopCode === 4007)
   ) {
     return (
       <div
@@ -576,10 +606,18 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
   // ── No session — the landing screen is the join form itself ──────────────
   // Who invited you, who's already here, your name, Join. Setting the guest
   // name re-runs useReconnect, which then lets the room socket connect.
-  if (!kickedOnEntry && !isKicked && lookup === 'ready' && room && reconnectStatus === 'no_session') {
-    const host = room?.players?.find((p) => p.isHost);
-    const handleJoin = (e: FormEvent) => {
+  if (!kickedOnEntry && !isKicked && lookup === 'ready' && room && (reconnectStatus === 'no_session' || rulesFirst)) {
+    const host = knowsHost ? room?.players?.find((p) => p.isHost) : undefined;
+    // Until the age is known, the form shows no field for a name.
+    const typesName = reconnectStatus === 'no_session' && ageGroup === 'adult';
+    const handleJoin = async (e: FormEvent) => {
       e.preventDefault();
+      if (!typesName) {
+        // The answer can mean that a guest who had a name needs another one.
+        const mayNeedName = reconnectStatus === 'no_session' || (!account && !previousSeat);
+        if (await requireReady() && mayNeedName) await requireGuestName();
+        return;
+      }
       const err = validateDisplayName(joinName);
       if (err) {
         setJoinAttempted(true);
@@ -614,10 +652,11 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
                 room.players.map((p) => (
                   <span
                     key={p.userId}
-                    className="flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-felt-hover text-paper text-xs"
+                    aria-hidden={!knowsHost}
+                    className={`flex items-center gap-1.5 py-1 rounded-full bg-felt-hover text-paper text-xs ${knowsHost ? 'pl-1 pr-2.5' : 'px-1'}`}
                   >
-                    <Avatar displayName={p.displayName} avatarId={p.avatarId} size="xs" />
-                    {p.displayName}
+                    <Avatar displayName={knowsHost ? p.displayName : ''} avatarId={p.avatarId} size="xs" />
+                    {knowsHost && p.displayName}
                     {p.isHost && <span aria-label={t('lobby.hostAccessibility')}>👑</span>}
                   </span>
                 ))
@@ -627,7 +666,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
             </div>
           )}
 
-          <label className="flex flex-col gap-1.5 text-sm text-paper">
+          {typesName && <label className="flex flex-col gap-1.5 text-sm text-paper">
             {t('lobby.yourName')}
             <input
               autoFocus
@@ -647,7 +686,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
               "
               data-testid="join-name-input"
             />
-          </label>
+          </label>}
           {joinError && (
             <p id="join-name-error" role="alert" className="-mt-3 text-red-400 text-xs">
               {joinError}
@@ -656,7 +695,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
 
           <button
             type="submit"
-            disabled={!joinName.trim()}
+            disabled={typesName && !joinName.trim()}
             className="
               py-3 px-6 rounded-xl font-semibold
               bg-copper hover:bg-copper-hover text-felt
@@ -764,7 +803,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
             data-testid="reconnecting-banner"
           >
             <CardFan compact />
-            {wsStatus === 'connecting' && !myWsPlayer ? t('guest.joining') : t('lobby.reconnectingToTheRoom')}
+            {checkingAccount ? t('safety.checking') : wsStatus === 'connecting' && !myWsPlayer ? t('guest.joining') : t('lobby.reconnectingToTheRoom')}
           </div>
         )}
 
@@ -798,7 +837,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
           <LobbyHeading roomCode={room.code} />
           <LobbyInviteButton roomCode={room.code} inviteLink={inviteLink} />
           {myWsPlayer?.isGuest && <LanguageControl />}
-          {lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
+          {isAdult && lobbyWaiting && wsStatus === 'connected' && myWsPlayer?.isGuest && !isStarting && !lobbyStarting && (
             <LobbyGuestBanner key={room.code} />
           )}
           {lobbyWaiting && wsStatus === 'connected' && (
@@ -810,16 +849,19 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
               onChange={amIHostLive ? changeMemoryHints : undefined}
             />
           )}
-          {lobbyWaiting && wsPlayers.length > 0 && voiceEnabled != null && (
+          {/* A host sets voice for the room, also without a part in it. */}
+          {(isAdult || amIHostLive) && lobbyWaiting && wsPlayers.length > 0 && voiceEnabled != null && (
             <LobbySetting
               label={t('voice.lobbyToggle')}
-              description={myWsPlayer?.isGuest ? t(isAndroidBuild() ? 'voice.androidBrowserSeat' : 'voice.guestHelp') : hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
+              description={!isAdult || voiceOff ? t('voice.needsPlayers') : myWsPlayer?.isGuest ? t(isAndroidBuild() ? 'voice.androidBrowserSeat' : 'voice.guestHelp') : hasVoicePlayers ? voiceHelp : t('voice.needsPlayers')}
               showStatus={!myWsPlayer?.isGuest || (amIHostLive && hasVoicePlayers)}
               enabled={hasVoicePlayers && voiceEnabled}
               disabled={!hasVoicePlayers || savingSetting || wsStatus !== 'connected' || isStarting || lobbyStarting}
               onChange={amIHostLive ? changeVoiceEnabled : undefined}
             >
-              {myWsPlayer?.isGuest && <LobbyVoiceSignIn roomCode={roomCode} isHost={amIHostLive}
+              {voiceOff && <button type="button" aria-haspopup="dialog" onClick={() => void explainVoiceOff()}
+                className="min-h-11 text-left text-sm font-semibold text-gold underline underline-offset-4">{t('safety.notice.voice')}</button>}
+              {isAdult && myWsPlayer?.isGuest && <LobbyVoiceSignIn roomCode={roomCode} isHost={amIHostLive}
                 disabled={wsStatus !== 'connected' || isStarting || lobbyStarting} />}
             </LobbySetting>
           )}
@@ -850,6 +892,7 @@ function PlayerLobby({ roomCode, hostSession }: { roomCode: string; hostSession:
             playerCount={room.player_count}
             seats={seats}
             isHost={amIHostLive}
+            roomCode={room.code}
             readOnly={!myWsPlayer || wsStatus !== 'connected' || isStarting || lobbyStarting}
             onReassign={handleReassign}
           />

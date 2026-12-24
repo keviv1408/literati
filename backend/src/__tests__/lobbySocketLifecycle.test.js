@@ -103,7 +103,8 @@ describe('lobby socket lifecycle', () => {
       return nextLookup ? nextLookup() : Promise.resolve({ data: ROOM_ROW, error: null });
     });
     supabase = {
-      rpc: rewardRpc,
+      rpc: (name, args) => name === 'reward_progress' ? rewardRpc(name, args)
+        : { abortSignal: async () => ({ data: null, error: null }) },
       from: jest.fn(table => table === 'user_profiles'
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: memberProfile }) }) }) }
         : chain),
@@ -532,7 +533,7 @@ describe('lobby socket lifecycle', () => {
     expect(denied.messages).toContainEqual({ type: 'closing', code: 4009, reason: 'Room is full' });
     expect(has(denied, 'room_players')).toBe(false);
     expect(last.filter(client => has(client, 'connected'))).toHaveLength(1);
-    const seats = room.getRoomPlayers(ROOM_CODE);
+    const seats = room.getRoomPlayers(ROOM_CODE, MEMBER_ID);
     expect(seats).toHaveLength(count);
     expect(seats.filter(player => player.teamId === 1)).toHaveLength(count / 2);
     for (const token of [hostToken, MEMBER_TOKEN]) {

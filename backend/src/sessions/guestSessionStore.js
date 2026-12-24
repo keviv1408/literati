@@ -17,6 +17,7 @@
  * displayName: string — chosen display name (1–20 chars, trimmed)
  * avatarId : string — one of VALID_AVATAR_IDS
  * isGuest : true — always true; used by middleware to gate DB writes
+ * answer : object|null — { ageGroup, rulesVersion, answeredAt }; never sent to a client
  * createdAt : number — Unix timestamp (ms)
  * expiresAt : number — Unix timestamp (ms); session auto-expires after TTL
  * }
@@ -69,21 +70,59 @@ function _generateToken() {
   return crypto.randomBytes(32).toString('hex'); // 256-bit entropy
 }
 
+function _updateSessions(sessionId, changes) {
+  let updated = false;
+  // ponytail: linear scan over live sessions; add a sessionId index if this shows up in profiles
+  for (const session of _store.values()) {
+    if (session.sessionId === sessionId) {
+      Object.assign(session, changes);
+      updated = true;
+    }
+  }
+  return updated;
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
+
+/** The stable ID of the guest who holds this key. */
+function guestIdOf(recoveryKey) {
+  return uuidv5(recoveryKey.trim(), GUEST_ID_NAMESPACE);
+}
+
+/** What is wrong with a display name from a request, for the `details` of a 400. */
+function displayNameErrors(displayName) {
+  if (displayName === undefined || displayName === null) return ['displayName is required'];
+  if (typeof displayName !== 'string') return ['displayName must be a string'];
+  const trimmed = displayName.trim();
+  if (trimmed.length < MIN_DISPLAY_NAME_LENGTH) return [`displayName must be at least ${MIN_DISPLAY_NAME_LENGTH} character`];
+  if (trimmed.length > MAX_DISPLAY_NAME_LENGTH) return [`displayName must be at most ${MAX_DISPLAY_NAME_LENGTH} characters`];
+  return isPlainText(trimmed) ? [] : ['displayName must be plain text'];
+}
+
+/** The same for a recovery key. */
+function recoveryKeyErrors(recoveryKey) {
+  if (typeof recoveryKey !== 'string') return ['recoveryKey must be a string'];
+  const trimmed = recoveryKey.trim();
+  if (trimmed.length < MIN_RECOVERY_KEY_LENGTH) return [`recoveryKey must be at least ${MIN_RECOVERY_KEY_LENGTH} characters`];
+  if (trimmed.length > MAX_RECOVERY_KEY_LENGTH) return [`recoveryKey must be at most ${MAX_RECOVERY_KEY_LENGTH} characters`];
+  return isPlainText(trimmed) ? [] : ['recoveryKey must be plain text'];
+}
 
 /**
  * Create a new guest session.
  *
  * @param {string} displayName - The guest's chosen display name.
  * @param {string} [avatarId] - One of VALID_AVATAR_IDS; defaults to DEFAULT_AVATAR_ID.
+ * @param {string|null} [recoveryKey]
+ * @param {Object|null} [answer] - { ageGroup, rulesVersion, answeredAt }
  * @returns {{ token: string, session: Object }} - The opaque bearer token and
  * the public session data the client needs. The `token` must be kept secret
  * (sent only over HTTPS / WSS).
  * @throws {Error} if displayName fails validation.
  */
-function createGuestSession(displayName, avatarId, recoveryKey = null) {
+function createGuestSession(displayName, avatarId, recoveryKey = null, answer = null) {
   // --- validate displayName ---
   if (typeof displayName !== 'string') {
     throw new Error('displayName must be a string');
@@ -126,12 +165,13 @@ function createGuestSession(displayName, avatarId, recoveryKey = null) {
   const now = Date.now();
   const session = {
     sessionId: resolvedRecoveryKey
-      ? uuidv5(resolvedRecoveryKey, GUEST_ID_NAMESPACE)
+      ? guestIdOf(resolvedRecoveryKey)
       : uuidv4(),
     recoveryKey: resolvedRecoveryKey || null,
     displayName: trimmedName,
     avatarId: resolvedAvatar,
     isGuest: true,
+    answer,
     createdAt: now,
     expiresAt: now + SESSION_TTL_MS,
   };
@@ -168,6 +208,12 @@ function getGuestSession(token) {
   return session;
 }
 
+/** The IDs of all guests with a session that has not expired. */
+function liveGuestIds() {
+  const now = Date.now();
+  return [..._store.values()].filter(({ expiresAt }) => now <= expiresAt).map(({ sessionId }) => sessionId);
+}
+
 /**
  * Change the avatar of every live session with `sessionId`.
  *
@@ -176,16 +222,19 @@ function getGuestSession(token) {
  * @returns {boolean} true when at least one session was updated.
  */
 function updateGuestAvatar(sessionId, avatarId) {
-  if (!VALID_AVATAR_IDS.includes(avatarId)) return false;
-  let updated = false;
-  // ponytail: linear scan over live sessions; add a sessionId index if this shows up in profiles
+  return VALID_AVATAR_IDS.includes(avatarId) && _updateSessions(sessionId, { avatarId });
+}
+
+/** Replace the age answer of every live session with `sessionId`, so that no older token brings an old one back. */
+function updateGuestAnswer(sessionId, answer) {
+  _updateSessions(sessionId, { answer });
+}
+
+/** Rename every live session with `sessionId`. `rename` gets the present name. */
+function renameGuest(sessionId, rename) {
   for (const session of _store.values()) {
-    if (session.sessionId === sessionId) {
-      session.avatarId = avatarId;
-      updated = true;
-    }
+    if (session.sessionId === sessionId) session.displayName = rename(session.displayName);
   }
-  return updated;
 }
 
 /**
@@ -274,7 +323,13 @@ module.exports = {
   // Core CRUD
   createGuestSession,
   getGuestSession,
+  liveGuestIds,
   updateGuestAvatar,
+  updateGuestAnswer,
+  renameGuest,
+  guestIdOf,
+  displayNameErrors,
+  recoveryKeyErrors,
   deleteGuestSession,
   cleanupExpiredSessions,
 

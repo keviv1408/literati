@@ -38,6 +38,10 @@ function _room(code: string, extra: Record<string, unknown> = {}) {
   };
 }
 
+function _block(blockerId: string, blockedId: string, knownName = 'Typed name') {
+  return { blocker_id: blockerId, blocked_id: blockedId, blocker_is_guest: true, known_name: knownName };
+}
+
 async function _insert(row: Record<string, unknown>) {
   const { error } = await db.from('rooms').insert(row);
   expect(error).toBeNull();
@@ -222,6 +226,165 @@ test('rpc mark_stale_games_abandoned returns 0', async () => {
   const { data, error } = await db.rpc('mark_stale_games_abandoned', { stale_after: '7200 seconds' });
   expect(error).toBeNull();
   expect(data).toBe(0);
+});
+
+test('every player has an empty safety entry', async () => {
+  const players = [randomUUID(), randomUUID()];
+  const nothing = {
+    ageGroup: null, rulesVersion: null, answeredAt: null, restrictions: [], removedNames: [], removedLines: [], blocked: [],
+  };
+  const { data, error } = await db.rpc('player_safety', { p_player_ids: players });
+  expect(error).toBeNull();
+  expect(data).toEqual({ [players[0]]: nothing, [players[1]]: nothing });
+  // One wrong ID fails the whole call, as in Postgres.
+  expect((await db.rpc('player_safety', { p_player_ids: [...players, 'bot_1_2'] })).error?.code).toBe('22P02');
+});
+
+test('nobody blocked a player, and any other question about blocks is unknown', async () => {
+  const { data, error } = await db.from('player_blocks').select('blocker_id').eq('blocked_id', randomUUID());
+  expect(error).toBeNull();
+  expect(data).toEqual([]);
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
+  expect((await db.from('player_blocks').select('blocked_id').neq('blocker_id', randomUUID())).status).toBe(501);
+  expect((await db.from('player_blocks').insert(_block(randomUUID(), randomUUID()))).status).toBe(501);
+});
+
+test('a block is kept as it was first saved, until it is deleted', async () => {
+  const [ana, bea, cat] = [randomUUID(), randomUUID(), randomUUID()];
+  const save = (row: object) => db.from('player_blocks').upsert(row, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true });
+  const blockedBy = async (id: string) => (await db.from('player_blocks').select('blocked_id, known_name').eq('blocker_id', id)
+    .order('created_at', { ascending: false })).data;
+  const policyOf = async (id: string) => (await db.rpc('player_safety', { p_player_ids: [id] })).data[id].blocked;
+
+  expect(await save(_block(ana, cat, 'Cat'))).toMatchObject({ data: null, error: null, status: 201 });
+  expect((await save(_block(ana, bea, 'Bea'))).error).toBeNull();
+  expect(await save(_block(ana, cat, 'Renamed'))).toMatchObject({ data: null, error: null, status: 201 });
+  expect(await blockedBy(ana)).toEqual([{ blocked_id: bea, known_name: 'Bea' }, { blocked_id: cat, known_name: 'Cat' }]);
+  expect(await policyOf(ana)).toEqual([cat, bea]);
+  expect(await policyOf(cat)).toEqual([]);
+  expect((await db.from('player_blocks').select('blocker_id').eq('blocked_id', cat)).data).toEqual([{ blocker_id: ana }]);
+
+  const remove = () => db.from('player_blocks').delete().eq('blocker_id', ana).eq('blocked_id', cat);
+  expect(await remove()).toMatchObject({ data: null, error: null, status: 204 });
+  expect(await remove()).toMatchObject({ data: null, error: null, status: 204 });
+  expect(await policyOf(ana)).toEqual([bea]);
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
+
+  expect(await save(_block(ana, ana))).toMatchObject({ status: 400, error: { code: '23514' } });
+  expect(await save({ ..._block(ana, cat), known_name: null })).toMatchObject({ status: 400, error: { code: '23502' } });
+  expect(await save(_block(ana, 'bot_1_2'))).toMatchObject({ status: 400, error: { code: '22P02' } });
+  expect(await policyOf(ana)).toEqual([bea]);
+});
+
+test('who was in a room is kept once for each name they had', async () => {
+  const [roomId, otherRoom, ana, bea] = Array.from({ length: 4 }, () => randomUUID());
+  const record = (room: string, players: [string, string][]) => db.rpc('record_room_players', {
+    p_room_id: room, p_room_code: 'ABCDEF', p_players: players.map(([playerId, displayName]) => ({ playerId, displayName, isGuest: true })),
+  });
+  const seats = async (column: string, ids: string[], since = new Date(Date.now() - 60_000), limit = 1000) =>
+    (await db.from('room_players').select('room_id, room_code, player_id, is_guest, display_name, last_seen_at')
+      .in(column, ids).gte('last_seen_at', since.toISOString()).order('last_seen_at', { ascending: false }).limit(limit)).data;
+
+  expect(await record(roomId, [[ana, 'Ana'], [bea, 'Bea'], ['bot_1_2', 'Bot']])).toMatchObject({ data: null, error: null, status: 204 });
+  await record(otherRoom, [[bea, 'Bea']]);
+  await record(roomId, [[bea, 'Renamed']]);
+  await record(roomId, [[ana, 'Ana']]);
+
+  const found = await seats('room_id', [roomId]);
+  expect(found.map((row: Record<string, string>) => row.display_name)).toEqual(['Ana', 'Renamed', 'Bea']);
+  expect(found[0]).toEqual({
+    room_id: roomId, room_code: 'ABCDEF', player_id: ana, is_guest: true, display_name: 'Ana', last_seen_at: expect.stringMatching(/T.*\+00:00$/),
+  });
+  expect((await seats('player_id', [bea], undefined, 2)).map((row: Record<string, string>) => row.room_id)).toEqual([roomId, otherRoom]);
+  expect(await seats('room_id', [roomId], new Date(Date.now() + 60_000))).toEqual([]);
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
+});
+
+test('a report is saved once while the same one is open', async () => {
+  const [ana, bea, roomId] = [randomUUID(), randomUUID(), randomUUID()];
+  const report = {
+    reporterId: ana, reporterIsGuest: true, reportedId: bea, reportedIsGuest: true, kind: 'name', reason: 'hate', note: null,
+    roomId, roomCode: 'ABCDEF', subjectKey: 'bea', evidence: { name: 'Bea' },
+  };
+  const send = (changes: object = {}) => db.rpc('submit_player_report', { p_report: { ...report, ...changes } });
+  const open = async (kind: string) => (await db.from('player_reports').select('id').eq('reporter_id', ana).eq('reported_id', bea)
+    .eq('kind', kind).eq('subject_key', 'bea').eq('status', 'open').limit(1)).data;
+
+  expect(await open('name')).toEqual([]);
+  expect(await send()).toMatchObject({ data: 'created', error: null, status: 200 });
+  expect((await send({ reason: 'threats' })).data).toBe('duplicate');
+  expect((await send({ kind: 'other', subjectKey: roomId, note: 'x'.repeat(500) })).data).toBe('created');
+  expect(await open('name')).toEqual([{ id: expect.stringMatching(UUID) }]);
+  expect(await open('voice')).toEqual([]);
+  expect((await db.from('player_reports').select('kind, reason, status, evidence').eq('reported_id', bea)).data).toEqual([
+    { kind: 'name', reason: 'hate', status: 'open', evidence: { name: 'Bea' } },
+    { kind: 'other', reason: 'hate', status: 'open', evidence: { name: 'Bea' } },
+  ]);
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
+
+  expect(await send({ reporterId: null })).toMatchObject({ status: 400, error: { code: '22023' } });
+  expect(await send({ kind: 'nope' })).toMatchObject({ status: 400, error: { code: '23514' } });
+  expect(await send({ reason: 'nope' })).toMatchObject({ status: 400, error: { code: '23514' } });
+  expect(await send({ note: 'x'.repeat(501) })).toMatchObject({ status: 400, error: { code: '23514' } });
+  expect(await send({ subjectKey: null })).toMatchObject({ status: 400, error: { code: '23502' } });
+  expect((await db.from('player_reports').select('id').eq('reported_id', bea)).data).toHaveLength(2);
+});
+
+test('a wrong value about blocks, players or reports is refused', async () => {
+  const [ana, bea, roomId] = [randomUUID(), randomUUID(), randomUUID()];
+  const blocks = () => db.from('player_blocks');
+  const seat = { playerId: ana, displayName: 'Ana', isGuest: true };
+  // The good seat comes first, because one bad seat has to undo the whole call.
+  const record = (changes: object, badSeat: object = {}) => db.rpc('record_room_players', {
+    p_room_id: roomId, p_room_code: 'ABCDEF', p_players: [seat, { ...seat, playerId: bea, ...badSeat }], ...changes,
+  });
+  const report = (changes: object) => db.rpc('submit_player_report', { p_report: {
+    reporterId: ana, reporterIsGuest: true, reportedId: bea, reportedIsGuest: true, kind: 'name', reason: 'hate', roomId, subjectKey: 'bea', ...changes,
+  } });
+  const calls = [
+    ['PGRST204', blocks().upsert({ ..._block(ana, bea), typo: 1 }, { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true })],
+    ['22P02', blocks().select('blocker_id').eq('blocked_id', 'bot_1_2')],
+    ['22P02', blocks().delete().eq('blocker_id', ana).eq('blocked_id', 'bot_1_2')],
+    ['22P02', db.from('room_players').select('player_id').in('room_id', [roomId, 'nope'])],
+    ['22P02', db.from('room_lines').select('line_id').eq('line_id', 'nope')],
+    ['22P02', db.from('player_reports').select('id').eq('reported_id', 'bot_1_2')],
+    ['22P02', report({ reporterId: 'bot_1_2' })],
+    ['22P02', report({ reportedId: 'bot_1_2' })],
+    ['22P02', report({ roomId: 'nope' })],
+    ['22P02', record({ p_room_id: 'nope' })],
+    ['23502', record({ p_room_code: null })],
+    ['23502', record({}, { displayName: undefined })],
+    ['23502', record({}, { isGuest: null })],
+  ] as const;
+  for (const [code, call] of calls) expect(await call).toMatchObject({ status: 400, error: { code } });
+  expect((await _report()).refused).toHaveLength(calls.length);
+  for (const table of ['player_blocks', 'room_players', 'player_reports']) expect((await db.from(table).select()).data).toEqual([]);
+});
+
+test('a call about blocks in a form that the app does not use is unknown', async () => {
+  const [ana, bea] = [randomUUID(), randomUUID()];
+  const blocks = () => db.from('player_blocks');
+  await blocks().upsert(_block(ana, bea), { onConflict: 'blocker_id,blocked_id', ignoreDuplicates: true });
+  const calls = [
+    blocks().select('known_name').eq('blocker_id', ana).single(),
+    blocks().select('known_name', { count: 'exact' }).eq('blocker_id', ana),
+    blocks().delete().eq('blocker_id', ana).select(),
+    blocks().delete({ count: 'exact' }).eq('blocker_id', ana),
+    blocks().delete(),
+    blocks().update({ known_name: 'Renamed' }).eq('blocker_id', ana),
+    db.from('player_reports').select('id', { count: 'exact' }).eq('reporter_id', ana),
+  ];
+  for (const call of calls) expect((await call).status).toBe(501);
+  expect((await _report()).unknown).toHaveLength(calls.length);
+  expect((await blocks().select('known_name')).data).toEqual([{ known_name: 'Typed name' }]);
+});
+
+test('nobody has a custom line in any room', async () => {
+  const { data, error } = await db.from('room_lines').select('line_id, text, avatar_id, outcome').eq('room_id', randomUUID())
+    .eq('player_id', randomUUID()).order('recorded_at', { ascending: false }).order('line_id');
+  expect(error).toBeNull();
+  expect(data).toEqual([]);
+  expect(await _report()).toEqual({ unknown: [], refused: [] });
 });
 
 test('auth user is a fast 401 with a JSON body', async () => {

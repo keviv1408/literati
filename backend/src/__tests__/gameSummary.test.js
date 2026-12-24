@@ -10,6 +10,7 @@
  *  - Aggregates ask success / repeat stats and MVP
  *  - Handles players with zero declarations
  *  - Handles bots and guests in playerSummaries
+ *  - Names players for the caller, and gives app-made names to a caller without a token
  *  - Handles empty moveHistory gracefully
  *  - Handles declarerId not present in players array
  *  - Returns correct winner, scores, and variant
@@ -19,6 +20,7 @@
 
 const request = require('supertest');
 const { _setSupabaseClient } = require('../db/supabase');
+const { generatedName } = require('../safety/names');
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -104,6 +106,12 @@ describe('GET /api/stats/game-summary/:roomCode', () => {
   let app;
   let mockSupabase;
 
+  /** The summary as a signed-in adult sees it. */
+  function _readAsAdult() {
+    const { token } = require('../sessions/guestSessionStore').createGuestSession('Reader');
+    return request(app).get('/api/stats/game-summary/ABC123').set('Authorization', `Bearer ${token}`);
+  }
+
   beforeEach(() => {
     mockSupabase = buildMockSupabase();
     _setSupabaseClient(mockSupabase);
@@ -130,9 +138,9 @@ describe('GET /api/stats/game-summary/:roomCode', () => {
       .mockResolvedValueOnce({ data: null, error: { message: 'Service unavailable' } })
       .mockResolvedValueOnce({ data: [{ id, display_name: 'Card Shark' }] });
 
-    const failed = await request(app).get('/api/stats/game-summary/ABC123').expect(500);
+    const failed = await _readAsAdult().expect(500);
     expect(failed.body).toEqual({ error: 'Failed to load game summary' });
-    const res = await request(app).get('/api/stats/game-summary/ABC123').expect(200);
+    const res = await _readAsAdult().expect(200);
     expect(res.body.playerSummaries[0].displayName).toBe('Card Shark');
     expect(res.body.playerSummaries[3].displayName).toBe('Dave');
     expect(res.text).not.toContain('Old Provider Name');
@@ -240,7 +248,7 @@ describe('GET /api/stats/game-summary/:roomCode', () => {
       error: null,
     });
 
-    const res = await request(app).get('/api/stats/game-summary/ABC123');
+    const res = await _readAsAdult();
 
     const p4 = res.body.playerSummaries.find((p) => p.playerId === 'p4');
     expect(p4.displayName).toBe('Dave');
@@ -248,6 +256,22 @@ describe('GET /api/stats/game-summary/:roomCode', () => {
     expect(p4.teamId).toBe(2);
     expect(p4.isBot).toBe(false);
     expect(p4.isGuest).toBe(true);
+  });
+
+  it('gives a caller without a token app-made names, and keeps a listed name that a teen picked', async () => {
+    const { _setTestDefault, getPolicy } = require('../safety/policy');
+    const adult = getPolicy(null);
+    _setTestDefault({ ...adult, ageGroup: '13_to_17' });
+    const row = makeRoomRow();
+    const listed = generatedName('the name Dave picked');
+    row.game_state.players[3].displayName = listed;
+    mockSupabase._chain.maybeSingle.mockResolvedValue({ data: row, error: null });
+
+    const res = await request(app).get('/api/stats/game-summary/ABC123').expect(200);
+
+    expect(res.body.playerSummaries.map((p) => p.displayName))
+      .toEqual(['p1', 'p2', 'p3'].map(generatedName).concat(listed, ['p5', 'p6'].map(generatedName)));
+    _setTestDefault(adult);
   });
 
   it('preserves seat order in playerSummaries', async () => {

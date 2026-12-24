@@ -19,6 +19,7 @@
 import React from 'react';
 import { render, screen, waitFor, act, fireEvent, within, cleanup } from '@testing-library/react';
 import type { useGameSocket, UseGameSocketReturn } from '@/hooks/useGameSocket';
+import * as Safety from '@/contexts/SafetyContext';
 import { getTableAudioContext, playAskFail, playAskSuccess, playDealSound } from '@/lib/audio';
 import { i18n } from '@/lib/i18n';
 import { queueOpeningDeal } from '@/lib/openingDeal';
@@ -83,6 +84,7 @@ jest.mock('@/hooks/useReconnect', () => {
 const mockGetRoomByCode = jest.fn();
 const mockGetGameSummary = jest.fn();
 const mockJoinRoomVoice = jest.fn();
+const mockSendAsGuest = jest.fn().mockResolvedValue(undefined);
 const mockSignInWithOAuth = jest.fn();
 jest.mock('@/lib/supabase/client', () => ({
   getSupabaseBrowserClient: () => ({ auth: { signInWithOAuth: mockSignInWithOAuth } }),
@@ -100,6 +102,7 @@ jest.mock('@/lib/api', () => ({
   getVoiceBalance: jest.fn().mockResolvedValue({ remainingSeconds: 3360, totalSeconds: 3600 }),
   getGameSummary: (...args: unknown[]) => mockGetGameSummary(...args),
   getGuestBearerToken: jest.fn().mockResolvedValue('mock-bearer-token'),
+  sendAsGuest: (...args: unknown[]) => mockSendAsGuest(...args),
   ApiError: class ApiError extends Error {
     constructor(
       public readonly status: number,
@@ -762,8 +765,38 @@ describe('GamePage — completed room', () => {
     });
     expect(await screen.findByRole('heading', {name: /team 1 wins/i})).toBeTruthy();
     await waitFor(() => {
-      expect(mockGetGameSummary).toHaveBeenCalledWith('ABC123', expect.any(Function));
+      expect(mockGetGameSummary).toHaveBeenLastCalledWith('ABC123', expect.any(Function));
     });
+  });
+
+  it('loads the results again with a new token, and keeps the old ones until the new ones arrive', async () => {
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('completed') });
+    const session = { sessionId: 'me', isGuest: true, displayName: 'Me', errorMessage: null, refusal: null, retry: jest.fn() };
+    const _as = (bearerToken: string | null) => {
+      mockReconnect = { ...session, status: bearerToken ? 'ready' : 'reconnecting', bearerToken };
+    };
+    const first = await mockGetGameSummary();
+    mockGetGameSummary.mockClear();
+    _as(null);
+    const { rerender } = render(<GamePage params={makeParams('ABC123')} />);
+    const _next = (bearerToken: string | null) => act(async () => {
+      _as(bearerToken);
+      rerender(<GamePage params={makeParams('ABC123')} />);
+    });
+    expect(await screen.findByRole('heading', { name: /team 1 wins/i })).toBeVisible();
+    expect(mockGetGameSummary).toHaveBeenCalledTimes(1);
+
+    let arrive: (summary: unknown) => void = () => {};
+    mockGetGameSummary.mockReturnValue(new Promise(resolve => { arrive = resolve; }));
+    await _next('new-token');
+    expect(mockGetGameSummary).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading', { name: /team 1 wins/i })).toBeVisible();
+    await act(async () => arrive({ ...first, winner: 2, scores: { team1: 3, team2: 5 } }));
+    expect(screen.getByRole('heading', { name: /team 2 wins/i })).toBeVisible();
+
+    await _next(null);
+    await _next('new-token');
+    expect(mockGetGameSummary).toHaveBeenCalledTimes(2);
   });
 
   it('waits for the final score before announcing a result', async () => {
@@ -935,6 +968,46 @@ describe('GamePage — in_progress game view', () => {
     }
   });
 
+  describe('at a voice table, a player who is not known to be an adult', () => {
+    let safety: jest.SpyInstance;
+    const refresh = jest.fn().mockResolvedValue(undefined);
+    const _as = (state: Partial<Safety.SafetyValue>) => { safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, refresh, ...state }); };
+    const _openTable = async (isGuest: boolean) => {
+      mockReconnect = { status: 'ready', sessionId: 'me', bearerToken: 'token', isGuest, displayName: 'Me', errorMessage: null, retry: jest.fn() };
+      const init = makeGameInit('me', [
+        { ...makePlayer('me', 'Me', 1, 0), isGuest },
+        { ...makePlayer('other', 'Ada', 2, 1), isGuest: false },
+        { ...makePlayer('another', 'Lin', 1, 2), isGuest: false },
+      ]);
+      render(<GamePage params={makeParams('ABC123')} />);
+      await screen.findByTestId('game-view');
+      act(() => { openWs(); sendWsMessage({ ...init, gameState: { ...init.gameState, voiceEnabled: true } }); });
+    };
+    beforeEach(() => refresh.mockClear());
+    afterEach(() => safety.mockRestore());
+
+    it.each([['guest', true], ['member', false]] as const)('sees nothing about voice as a teenage %s', async (_kind, isGuest) => {
+      _as({ ageGroup: '13_to_17' });
+      await _openTable(isGuest);
+      expect(screen.queryByRole('button', { name: /voice/i })).toBeNull();
+      expect(within(screen.getByRole('banner')).queryByText(/voice/i)).toBeNull();
+      expect(screen.queryByTestId('voice-audio-layer')).toBeNull();
+      fireEvent.click(screen.getByTestId('game-menu-toggle'));
+      fireEvent.click(screen.getByRole('button', { name: 'Players' }));
+      const list = within(screen.getByRole('dialog', { name: 'Players' }));
+      expect(list.getByRole('button', { name: 'Report Ada' })).toBeVisible();
+      expect(list.queryByRole('button', { name: /^Mute/ })).toBeNull();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it('is checked again when the first check failed', async () => {
+      _as({ ageGroup: null });
+      await _openTable(false);
+      expect(screen.queryByRole('button', { name: /voice/i })).toBeNull();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it.each([1, 2] as const)('shows team %i first for a player on that team', async (teamId) => {
     render(<GamePage params={makeParams('ABC123')} />);
     await screen.findByTestId('game-view');
@@ -988,6 +1061,33 @@ describe('GamePage — in_progress game view', () => {
     act(() => sendWsMessage({ type: 'closing', code: 4014, reason: 'You abandoned this game' }));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/'));
     expect(localStorage.getItem('literati_room_ABC123')).toBeNull();
+  });
+
+  it('tells a player whose place was taken away that they cannot join rooms', async () => {
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-menu-toggle');
+    act(() => {
+      openWs();
+      sendWsMessage(makeGameInit('me', [makePlayer('me', 'Me', 1, 0)]));
+    });
+    act(() => sendWsMessage({ type: 'closing', code: 4016, reason: 'Suspended' }));
+    expect(await screen.findByTestId('safety-stop-view')).toHaveTextContent("You can't join rooms right now");
+  });
+
+  it('tells that player that they can join rooms again once the suspension is over', async () => {
+    const stop = jest.spyOn(Safety, 'useSafetyStop').mockImplementation(stopCode => stopCode === 4016);
+    try {
+      render(<GamePage params={makeParams('ABC123')} />);
+      await screen.findByTestId('game-menu-toggle');
+      act(() => {
+        openWs();
+        sendWsMessage(makeGameInit('me', [makePlayer('me', 'Me', 1, 0)]));
+      });
+      act(() => sendWsMessage({ type: 'closing', code: 4016, reason: 'Suspended' }));
+      const view = await screen.findByTestId('safety-stop-view');
+      expect(view).toHaveTextContent('You can join rooms again');
+      expect(view).not.toHaveTextContent("You can't join rooms right now");
+    } finally { stop.mockRestore(); }
   });
 
   it('opens game controls from the header and closes them with Escape', async () => {
@@ -1442,6 +1542,9 @@ describe('queued ask animations', () => {
         await _advanceTime(1);
         expect(screen.getByTestId(kind + '-speech-bubble-text')).toHaveTextContent(text);
         expect(mockFetch.mock.calls.filter(([url]) => url === `https://media.test/${kind}.wav`)).toHaveLength(1);
+        act(() => sendWsMessage({ type: 'game_delta', players: [{ playerId: 'p2', customTaunts: null }] }));
+        await _advanceTime(1);
+        expect(screen.queryByTestId(kind + '-speech-bubble-overlay')).toBeNull();
       } else if (target === 'mango' && language === 'en') {
         const folder = success ? 'given' : 'deny';
         const entry = Object.entries(mangoCaptions).find(([key, caption]) => key.startsWith(`mango/${folder}/`) && caption === text);
@@ -2745,6 +2848,225 @@ describe('GamePage — rematch vote UI and room_dissolved', () => {
     act(() => { screen.getByTestId('rematch-no-btn').click(); });
 
     expect(sentMessages).toContainEqual({ type: 'rematch_vote', vote: false });
+  });
+
+  const _init = (status: string) => {
+    const init = makeCompletedGameInit();
+    return { ...init, gameState: { ...init.gameState, status } };
+  };
+
+  async function _reconnect(...frames: object[]) {
+    jest.useFakeTimers();
+    try {
+      act(() => { lastMockWsInstance!.readyState = 3; lastMockWsInstance!.onclose?.({ code: 1006, reason: '' } as CloseEvent); });
+      await _advanceTime(5_000);
+    } finally { jest.useRealTimers(); }
+    // The first frames can come so close together that the page draws only the last one.
+    act(() => {
+      openWs();
+      for (const frame of frames.length ? frames : [makeCompletedGameInit(), makeVoteUpdate()]) sendWsMessage(frame);
+    });
+  }
+
+  const _later = () => {
+    let resolve!: () => void;
+    let reject!: (error: Error) => void;
+    return { promise: new Promise<void>((done, fail) => { resolve = done; reject = fail; }), resolve: () => resolve(), reject: () => reject(new Error('offline')) };
+  };
+
+  it.each(['someone wants a rematch', 'they vote'])('leaves a guest alone who comes back to a running game, and checks them after it once %s', async when => {
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    act(() => { openWs(); sendWsMessage(_init('active')); });
+    await _reconnect(_init('active'));
+    await act(async () => {});
+    expect(screen.getByTestId('game-view')).toBeVisible();
+    expect(mockSendAsGuest).not.toHaveBeenCalled();
+    act(() => sendWsMessage(makeGameOver()));
+    act(() => sendWsMessage(makeVoteUpdate()));
+    expect(mockSendAsGuest).not.toHaveBeenCalled();
+    const check = _later();
+    mockSendAsGuest.mockReturnValueOnce(check.promise);
+    // Also a guest who never votes keeps the seat in a rematch.
+    if (when === 'someone wants a rematch') act(() => sendWsMessage(makeVoteUpdate({ yesCount: 1, votes: { p2: true } })));
+    else fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+    const vote = JSON.stringify({ type: 'rematch_vote', vote: true });
+    fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(lastMockWsInstance!.send).not.toHaveBeenCalledWith(vote);
+    await act(async () => check.resolve());
+    expect(lastMockWsInstance!.send.mock.calls.filter(([message]: [string]) => message === vote)).toHaveLength(1);
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks a guest at once who comes back to the results, but not one who comes back to the next game', async () => {
+    await setupCompletedGame();
+    mockSendAsGuest.mockRejectedValueOnce(new Error('offline'));
+    await _reconnect();
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+    await act(async () => {});
+    await _reconnect(_init('active'));
+    await act(async () => {});
+    expect(screen.getByTestId('game-view')).toBeVisible();
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks a guest again before a vote when the check after the reconnect failed', async () => {
+    const vote = JSON.stringify({ type: 'rematch_vote', vote: true });
+    await setupCompletedGame();
+    mockSendAsGuest.mockRejectedValueOnce(new Error('offline'));
+    await _reconnect();
+    await act(async () => {});
+    const second = _later();
+    mockSendAsGuest.mockReturnValueOnce(second.promise);
+    fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(2);
+    expect(lastMockWsInstance!.send).not.toHaveBeenCalledWith(vote);
+    await act(async () => second.resolve());
+    expect(lastMockWsInstance!.send).toHaveBeenCalledWith(vote);
+  });
+
+  it('checks a guest again with each new Yes until a check succeeds', async () => {
+    await setupCompletedGame();
+    mockSendAsGuest.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+    await _reconnect();
+    await act(async () => {});
+    for (const [yesCount, checks] of [[1, 2], [2, 3], [3, 3]]) {
+      await act(async () => { sendWsMessage(makeVoteUpdate({ yesCount })); });
+      expect(mockSendAsGuest).toHaveBeenCalledTimes(checks);
+    }
+  });
+
+  it('checks no more once a guest’s check has succeeded', async () => {
+    await setupCompletedGame();
+    await _reconnect();
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+    expect(lastMockWsInstance!.send).toHaveBeenCalledWith(JSON.stringify({ type: 'rematch_vote', vote: true }));
+  });
+
+  it('asks again when the connection drops while a vote waits, and sends only the new answer', async () => {
+    await setupCompletedGame();
+    const first = _later();
+    mockSendAsGuest.mockReturnValueOnce(first.promise);
+    await _reconnect();
+    fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(screen.getByTestId('rematch-no-btn')).toBeDisabled();
+    const second = _later();
+    mockSendAsGuest.mockReturnValueOnce(second.promise);
+    await _reconnect();
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('rematch-no-btn')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('rematch-no-btn'));
+    // The check from the lost connection says nothing about this one.
+    await act(async () => first.resolve());
+    expect(lastMockWsInstance!.send).not.toHaveBeenCalledWith(expect.stringContaining('rematch_vote'));
+    await act(async () => second.resolve());
+    const votes = lastMockWsInstance!.send.mock.calls.filter(([message]: [string]) => message.includes('rematch_vote'));
+    expect(votes).toEqual([[JSON.stringify({ type: 'rematch_vote', vote: false })]]);
+  });
+
+  it('closes the Players list when the next game starts', async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    await setupCompletedGame();
+    fireEvent.click(screen.getByRole('button', { name: 'Players' }));
+    expect(screen.getByRole('dialog', { name: 'Players' })).toBeVisible();
+    act(() => sendWsMessage({ type: 'rematch_starting', roomCode: 'ABC123' }));
+    const init = makeCompletedGameInit();
+    act(() => sendWsMessage({ ...init, gameState: { ...init.gameState, status: 'active' } }));
+    expect(await screen.findByTestId('game-view')).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Players' })).toBeNull();
+  });
+
+  it('says that a player left only after their time to come back', async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    mockGetRoomByCode.mockResolvedValue({ room: buildRoom('in_progress') });
+    render(<GamePage params={makeParams('ABC123')} />);
+    await screen.findByTestId('game-view');
+    const init = makeCompletedGameInit();
+    act(() => {
+      openWs();
+      sendWsMessage({ ...init, gameState: { ...init.gameState, status: 'active' },
+        players: init.players.map(player => ({ ...player, isBot: player.playerId === 'p2' })) });
+      sendWsMessage({ type: 'player_disconnected', playerId: 'p2', reconnectWindowMs: 60_000, expiresAt: Date.now() + 60_000 });
+    });
+    fireEvent.click(screen.getByTestId('game-menu-toggle'));
+    fireEvent.click(screen.getByRole('button', { name: 'Players' }));
+    const alice = within(screen.getByRole('dialog', { name: 'Players' })).getByRole('listitem', { name: 'Alice' });
+    expect(alice).not.toHaveTextContent('Left');
+    act(() => sendWsMessage({ type: 'reconnect_expired', playerId: 'p2' }));
+    expect(alice).toHaveTextContent('Left');
+  });
+
+  it.each(['resolves', 'rejects'])('registers a guest again after a reconnect, and votes only when that %s', async outcome => {
+    await setupCompletedGame();
+    // The page checked the token itself when it loaded.
+    expect(mockSendAsGuest).not.toHaveBeenCalled();
+    let settle!: () => void;
+    mockSendAsGuest.mockReturnValueOnce(new Promise<void>((resolve, reject) => {
+      settle = outcome === 'resolves' ? resolve : () => reject(new Error('offline'));
+    }));
+    await _reconnect();
+    expect(mockSendAsGuest).toHaveBeenCalledTimes(1);
+    expect(mockSendAsGuest).toHaveBeenCalledWith({ displayName: 'TestPlayer', recoveryKey: 'guest-123' }, expect.any(Function));
+
+    const vote = JSON.stringify({ type: 'rematch_vote', vote: true });
+    fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(lastMockWsInstance!.send).not.toHaveBeenCalledWith(vote);
+    await act(async () => settle());
+    expect(lastMockWsInstance!.send).toHaveBeenCalledWith(vote);
+  });
+
+  it('holds the start of a rematch back in the same way', async () => {
+    await setupCompletedGame();
+    let settle!: () => void;
+    mockSendAsGuest.mockReturnValueOnce(new Promise<void>(resolve => { settle = resolve; }));
+    await _reconnect();
+    act(() => sendWsMessage(makeVoteUpdate({ roundId: 'round', yesCount: 4, majorityReached: true, hostPlayerId: MY_PLAYER_ID })));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Rematch' }));
+    const start = JSON.stringify({ type: 'rematch_initiate', roundId: 'round' });
+    expect(lastMockWsInstance!.send).not.toHaveBeenCalledWith(start);
+    await act(async () => settle());
+    expect(lastMockWsInstance!.send).toHaveBeenCalledWith(start);
+  });
+
+  it('leaves an account’s token alone', async () => {
+    mockReconnect = {
+      status: 'ready', sessionId: MY_PLAYER_ID, bearerToken: 'account', isGuest: false,
+      displayName: 'Me', errorMessage: null, refusal: null, retry: jest.fn(),
+    };
+    await setupCompletedGame();
+    await _reconnect();
+    expect(mockSendAsGuest).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('rematch-yes-btn'));
+    expect(lastMockWsInstance!.send).toHaveBeenCalledWith(JSON.stringify({ type: 'rematch_vote', vote: true }));
+  });
+
+  it('opens the Players list from the results, with people who left and the blocked ones', async () => {
+    const safety = jest.spyOn(Safety, 'useSafety').mockReturnValue({ ...Safety.NO_SAFETY_STEPS, blocked: new Set(['p3']) });
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    try {
+      await setupCompletedGame();
+      const init = makeCompletedGameInit();
+      act(() => sendWsMessage({ ...init, players: init.players.map(player => ({
+        ...player, isBot: player.playerId === 'p2',
+        displayName: player.playerId === 'p3' ? 'Quiet Otter 41' : player.displayName,
+      })) }));
+      expect(screen.getByTestId('rematch-player-vote-p3')).toHaveTextContent('Quiet Otter 41');
+      fireEvent.click(screen.getByRole('button', { name: 'Players' }));
+      const list = screen.getByRole('dialog', { name: 'Players' });
+      expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+      expect(within(list).getByRole('listitem', { name: 'Alice' })).toHaveTextContent('Left');
+      expect(within(list).getByRole('listitem', { name: 'Quiet Otter 41' })).toHaveTextContent('Blocked');
+      expect(within(list).queryByText('Bob')).toBeNull();
+      fireEvent.click(within(list).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog', { name: 'Players' })).toBeNull();
+    } finally { safety.mockRestore(); }
   });
 
   it('4. rematch_start shows "Rematch starting…" overlay and redirects', async () => {

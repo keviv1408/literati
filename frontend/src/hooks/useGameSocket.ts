@@ -19,6 +19,7 @@ import { playerError } from '@/lib/playerError';
  */
 
 import { useEffect, useEffectEvent, useRef, useState, useCallback } from 'react';
+import { useSafety } from '@/contexts/SafetyContext';
 import { recordReceipt } from '@/lib/rewardReceipts';
 import { API_URL } from '@/lib/api';
 import {
@@ -193,8 +194,8 @@ export interface UseGameSocketReturn {
    * - expiresAt: epoch ms timestamp when the window closes
    * - reconnectWindowMs: total window duration (always 60 000)
    *
-   * Populated on `player_disconnected`, cleared on `player_reconnected` or
-   * `reconnect_expired`. Components use this to render a "disconnected" badge
+   * Populated on `player_disconnected`, cleared on `player_reconnected`,
+   * `reconnect_expired` or `game_over`. Components use this to render a "disconnected" badge
    * with a countdown on the affected seat.
    */
   reconnectWindows: Record<string, { expiresAt: number; reconnectWindowMs: number }>;
@@ -410,6 +411,8 @@ export function useGameSocket({
   const variantRef = useRef<CardVariant | null>(null);
   const moveCountRef = useRef<number | undefined>(undefined);
 
+  const { syncBlocked } = useSafety();
+  const _handleBlocked = useEffectEvent((playerIds: unknown) => { if (Array.isArray(playerIds)) syncBlocked(playerIds); });
   const _handleGameInit = useEffectEvent((status: PublicGameState['status']) => onGameInit?.(status));
   const _handleGameOver = useEffectEvent((payload: GameOverPayload) => onGameOver?.(payload));
   const _handleRematchStart = useEffectEvent((payload: RematchStartPayload) => onRematchStart?.(payload));
@@ -497,6 +500,7 @@ export function useGameSocket({
         case 'game_init': {
           setRewardReceipt(undefined);
           confirmSocket();
+          _handleBlocked(msg.blockedPlayerIds);
           setLastDeclareResult(null);
           const payload = msg as unknown as {
             myPlayerId: string;
@@ -536,6 +540,10 @@ export function useGameSocket({
           if (payload.gameState) _handleGameInit(payload.gameState.status);
           break;
         }
+
+        case 'blocked_players':
+          _handleBlocked(msg.blockedPlayerIds);
+          break;
 
         case 'hand_update': {
           const { hand } = msg as { hand: CardId[] };
@@ -716,6 +724,8 @@ export function useGameSocket({
 
         case 'game_over': {
           _resetAskPlayback();
+          // The server stops waiting for anyone without another message.
+          setReconnectWindows({});
           const payload = msg as unknown as GameOverPayload;
           trackGameOver(roomCode);
           _handleGameOver(payload);

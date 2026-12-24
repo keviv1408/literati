@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cut, findFrame, routeGameSocket, type Frame, type GameSocket, type Msg, type Wire } from './helpers/gameWire';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 const SILENT_MS = 30_000;
 

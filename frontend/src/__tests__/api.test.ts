@@ -10,8 +10,10 @@ import type { CreateRoomPayload } from '@/types/room';
 const mockGetCachedToken = jest.fn<string | null, [string]>();
 const mockSaveToken = jest.fn<void, [string, number, string, string | undefined]>();
 const mockClearToken = jest.fn<void, []>();
+const mockGetSession = jest.fn();
 
 jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
+jest.mock('@/lib/supabase/client', () => ({ getSupabaseBrowserClient: () => ({ auth: { getSession: mockGetSession } }) }));
 
 jest.mock('@/lib/backendSession', () => ({
   getCachedToken: (...args: [string]) => mockGetCachedToken(...args),
@@ -24,14 +26,17 @@ import {
   ApiError,
   createMyTaunt,
   createRoom,
+  getGameSummary,
   getGuestBearerToken,
   getMyTaunts,
+  getProfileByUsername,
   getReturningRoom,
   getRoomByCode,
   joinRoomVoice,
   saveMyTaunt,
   validateSession,
 } from '@/lib/api';
+import { saveGuestSession } from '@/lib/guestSession';
 
 const payload: CreateRoomPayload = {
   playerCount: 6,
@@ -385,6 +390,94 @@ describe('getRoomByCode', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1]?.signal).toBe(signal);
+  });
+});
+
+describe('public pages that show names', () => {
+  const originalFetch = global.fetch;
+  const request = jest.fn();
+  const _sentTokens = () => request.mock.calls.map(([, init]) => init.headers.Authorization);
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/game/ABC123');
+    global.fetch = request.mockReset().mockResolvedValue({ ok: true, json: async () => ({}) });
+    mockGetSession.mockReset().mockResolvedValue({ data: { session: null }, error: null });
+    mockGetCachedToken.mockReset().mockReturnValue(null);
+  });
+
+  afterAll(() => {
+    window.history.replaceState(null, '', '/');
+    global.fetch = originalFetch;
+  });
+
+  async function _readAll() {
+    await getGameSummary('abc123');
+    await getProfileByUsername('Asha');
+    await getRoomByCode('abc123', undefined, undefined, { asCaller: true });
+  }
+
+  it('are asked for without a token by a visitor who has none', async () => {
+    await _readAll();
+    expect(_sentTokens()).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('are asked for as the guest of this browser when nobody is signed in', async () => {
+    const { sessionId } = saveGuestSession('Ada');
+    mockGetCachedToken.mockReturnValue('guest-token');
+    await _readAll();
+    expect(_sentTokens()).toEqual(Array(3).fill('Bearer guest-token'));
+    expect(mockGetCachedToken).toHaveBeenLastCalledWith('Ada', sessionId);
+  });
+
+  // The guest may have moved their blocks to the account, so their old token could show a blocked name.
+  it.each([
+    ['fails', () => mockGetSession.mockRejectedValue(new Error('offline'))],
+    ['returns an error', () => mockGetSession.mockResolvedValue({ data: { session: null }, error: new Error('offline') })],
+  ])('are asked for without a token when the account check %s', async (_case, breakCheck) => {
+    saveGuestSession('Ada');
+    mockGetCachedToken.mockReturnValue('guest-token');
+    breakCheck();
+    await _readAll();
+    expect(_sentTokens()).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('are asked for without a token once the account check has taken 2.5 seconds', async () => {
+    saveGuestSession('Ada');
+    mockGetCachedToken.mockReturnValue('guest-token');
+    mockGetSession.mockReturnValue(new Promise(() => {}));
+    jest.useFakeTimers();
+    try {
+      const read = _readAll();
+      await jest.advanceTimersByTimeAsync(2499);
+      expect(request).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(_sentTokens()).toEqual([undefined]);
+      await jest.advanceTimersByTimeAsync(5000);
+      await read;
+      expect(_sentTokens()).toEqual([undefined, undefined, undefined]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('do not include a room read for a page that shows no name, which waits for no account check', async () => {
+    saveGuestSession('Ada');
+    mockGetCachedToken.mockReturnValue('guest-token');
+    await getRoomByCode('abc123');
+    expect(_sentTokens()).toEqual([undefined]);
+    expect(mockGetSession).not.toHaveBeenCalled();
+  });
+
+  it('are asked for as the account, but as the guest in a game that a guest plays on in after signing in', async () => {
+    saveGuestSession('Ada');
+    mockGetCachedToken.mockReturnValue('guest-token');
+    mockGetSession.mockResolvedValue({ data: { session: { access_token: 'account-token' } }, error: null });
+    await _readAll();
+    window.sessionStorage.setItem('literati_guest_game', '/game/ABC123');
+    await _readAll();
+    expect(_sentTokens()).toEqual([...Array(3).fill('Bearer account-token'), ...Array(3).fill('Bearer guest-token')]);
   });
 });
 

@@ -28,6 +28,8 @@ import React, {
   useState,
 } from 'react';
 import { useGuest } from '@/contexts/GuestContext';
+import { useSafety } from '@/contexts/SafetyContext';
+import NamePicker from '@/components/safety/NamePicker';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   validateDisplayName,
@@ -35,13 +37,20 @@ import {
 
 export default function GuestNameModal() {
   useLanguage();
-  const { isModalOpen, setGuestName, closeModal } = useGuest();
+  const { isModalOpen: nameWanted, nameRefused, setGuestName, closeModal } = useGuest();
+  const { ageGroup, requireReady } = useSafety();
+  const isModalOpen = nameWanted && ageGroup !== null;
   const [name, setName] = useState('');
   const [showError, setShowError] = useState(false);
   const error = showError ? validateDisplayName(name) : null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // Age and rules come before the name, wherever the name was asked for.
+  useEffect(() => {
+    if (nameWanted && ageGroup === null) void requireReady().then(ready => { if (!ready) closeModal(); });
+  }, [nameWanted, ageGroup, requireReady, closeModal]);
 
   useEffect(() => {
     const modal = dialogRef.current;
@@ -170,8 +179,10 @@ export default function GuestNameModal() {
           </p>
         </div>
 
+        {nameRefused && <p role="alert" className="mb-4 text-center text-sm text-red-400">{t('safety.name.refused')}</p>}
+
         {/* Form */}
-        <form onSubmit={handleSubmit} noValidate>
+        {ageGroup === '13_to_17' ? <NamePicker onPick={picked => setGuestName(picked, false, true)} /> : <form onSubmit={handleSubmit} noValidate>
           <div className="mb-4">
             <label
               htmlFor="guest-display-name"
@@ -265,7 +276,7 @@ export default function GuestNameModal() {
             )}
           </button>
 
-        </form>
+        </form>}
 
         {/* Footer note */}
         <p className="mt-4 text-center text-xs text-paper-muted">

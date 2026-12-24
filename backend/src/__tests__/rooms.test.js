@@ -8,6 +8,7 @@ const request = require('supertest');
 const { _setSupabaseClient } = require('../db/supabase');
 const { setGame, deleteGame, registerConnection, removeConnection } = require('../game/gameStore');
 const { initRematch, clearRematch } = require('../game/rematchStore');
+const { generatedName } = require('../safety/names');
 const roomsApp = require('../index');
 
 describe('returning while the first game snapshot is pending', () => {
@@ -725,7 +726,7 @@ describe('GET /api/rooms/:code', () => {
     expect(res.body).not.toHaveProperty('spectatorLink');
   });
 
-  it('includes the players currently connected to the lobby', async () => {
+  it('includes the players currently connected to the lobby, named for the caller', async () => {
     mockSupabase._chain.maybeSingle.mockResolvedValue({
       data: { id: 'room-uuid', code: 'ABCDEF', status: 'waiting', player_count: 6 },
       error: null,
@@ -736,13 +737,27 @@ describe('GET /api/rooms/:code', () => {
       ['u2', { ws: {}, userId: 'u2', displayName: 'Bea', isGuest: true, isHost: false, teamId: 2 }],
     ]));
 
-    const res = await request(app).get('/api/rooms/abcdef');
+    const players = (hostName, name) => [
+      { userId: 'u1', displayName: hostName, avatarId: 'avatar-3', isGuest: true, isHost: true, teamId: 1 },
+      { userId: 'u2', displayName: name, avatarId: null, isGuest: true, isHost: false, teamId: 2 },
+    ];
+    const { createGuestSession } = require('../sessions/guestSessionStore');
+    const known = await request(app).get('/api/rooms/abcdef').set('Authorization', `Bearer ${createGuestSession('Reader').token}`);
 
-    expect(res.status).toBe(200);
-    expect(res.body.room.players).toEqual([
-      { userId: 'u1', displayName: 'HostA', avatarId: 'avatar-3', isGuest: true, isHost: true, teamId: 1 },
-      { userId: 'u2', displayName: 'Bea', avatarId: null, isGuest: true, isHost: false, teamId: 2 },
-    ]);
+    expect(known.status).toBe(200);
+    expect(known.body.viewerKnown).toBe(true);
+    expect(known.body.room.players).toEqual(players('HostA', 'Bea'));
+
+    mockSupabase.auth.getUser
+      .mockResolvedValueOnce({ data: { user: null }, error: { status: 401 } })
+      .mockResolvedValueOnce({ data: { user: null }, error: { name: 'AuthRetryableFetchError', status: 503 } });
+    for (const token of [null, 'forgotten', 'not checked in time']) {
+      const call = request(app).get('/api/rooms/abcdef');
+      const res = await (token ? call.set('Authorization', `Bearer ${token}`) : call);
+      expect(res.status).toBe(200);
+      expect(res.body.viewerKnown).toBe(false);
+      expect(res.body.room.players).toEqual(players(generatedName('u1'), generatedName('u2')));
+    }
     roomClients.delete('ABCDEF');
   });
 

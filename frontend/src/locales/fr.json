@@ -438,7 +438,6 @@
     "mainNavigation": "Navigation principale",
     "literatiHome": "Accueil de Literati",
     "literati": "Literati",
-    "changingYourNameStartsANewGuest": "Changer de pseudo crée une nouvelle session invitée. Quitter ta place actuelle ?",
     "literature": "Literature",
     "returnToYourHostedLobbyAndLeave": "Revenir au salon que tu héberges et quitter ta place actuelle ?",
     "couldnTCheckYourRoomRetry": "Impossible de vérifier ton salon. Réessayer",
@@ -1444,5 +1443,119 @@
     "creditsUnavailable": "Literati a épuisé ses crédits d’enregistrement. Réessayez plus tard. Vos enregistrements et votre quota restent intacts.",
     "rateLimited": "Trop de tentatives de sauvegarde. Réessayez dans une heure. Votre quota reste inchangé.",
     "guestPrompt": "Inscrivez-vous pour donner à votre avatar ses propres répliques vocales."
+  },
+  "safety": {
+    "rules": {
+      "title": "Avant de jouer",
+      "age": "Quel âge as-tu ?",
+      "kind": "Reste sympa. Pas de harcèlement, de haine, de menaces ni de contenu sexuel.",
+      "private": "Utilise un pseudo. Ne donne jamais ton nom complet, ton adresse, ton école, ton numéro de téléphone ni tes comptes.",
+      "control": "Tu peux couper le son d’un joueur, le bloquer ou le signaler depuis la liste des joueurs.",
+      "consequence": "Si tu ne respectes pas les règles, tu peux perdre le chat vocal, les répliques personnalisées ou ta place.",
+      "links": "<terms>Conditions</terms>, <community>Règles de la communauté</community>, <privacy>Confidentialité</privacy>",
+      "agree": "J’accepte",
+      "saveFailed": "Impossible d’enregistrer ta réponse. Réessaie."
+    },
+    "refused": "Tu ne peux pas jouer à Literati.",
+    "checking": "Vérification de ton compte. Nouvel essai en cours.",
+    "uncheckedAccount": "Impossible de vérifier ton compte. Réessaie.",
+    "name": {
+      "another": "Un autre",
+      "use": "Utiliser ce nom",
+      "refused": "Tu ne peux pas utiliser ce nom. Essaie autre chose.",
+      "unavailable": "Impossible d’obtenir un nom. Réessaie."
+    },
+    "suspended": {
+      "title": "Tu ne peux pas rejoindre de salon pour le moment",
+      "over": "Tu peux de nouveau rejoindre un salon"
+    },
+    "close": "Fermer",
+    "block": {
+      "action": "Bloquer",
+      "player": "Bloquer {{name}}",
+      "title": "Bloquer {{name}} ?",
+      "help": "Tu ne verras plus son nom ni ses répliques personnalisées. Vous ne vous entendrez plus dans le chat vocal. Cette personne ne sera pas prévenue.",
+      "failed": "Impossible de bloquer {{name}}. Réessaie.",
+      "tag": "Bloqué",
+      "undo": "Débloquer",
+      "undoPlayer": "Débloquer {{name}}",
+      "undoFailed": "Impossible de débloquer cette personne. Réessaie.",
+      "voiceLeft": "Nous avons coupé le chat vocal, car nous n’avons pas pu confirmer le blocage."
+    },
+    "mute": {
+      "action": "Couper le son",
+      "player": "Couper le son de {{name}}",
+      "undo": "Rétablir le son",
+      "undoPlayer": "Rétablir le son de {{name}}"
+    },
+    "report": {
+      "action": "Signaler",
+      "player": "Signaler {{name}}",
+      "name": "Signaler ce nom",
+      "line": "Signaler cette réplique",
+      "lineFrom": "Signaler cette réplique de {{name}}",
+      "what": "De quoi s’agit-il ?",
+      "kinds": {
+        "name": "Son nom",
+        "line": "Une réplique personnalisée",
+        "voice": "Le chat vocal",
+        "other": "Autre chose"
+      },
+      "which": "Quelle réplique ?",
+      "why": "Pourquoi ?",
+      "reasons": {
+        "harassment": "Harcèlement",
+        "hate": "Haine",
+        "threats": "Menaces",
+        "sexual": "Contenu sexuel",
+        "personal_info": "Informations personnelles",
+        "other": "Autre"
+      },
+      "note": "Note (facultatif, 500 caractères maximum)",
+      "send": "Envoyer le signalement",
+      "sending": "Envoi…",
+      "linesFailed": "Impossible de charger ses répliques personnalisées.",
+      "errors": {
+        "notShared": "Tu peux seulement signaler les personnes qui étaient dans le même salon que toi ces 30 derniers jours.",
+        "gone": "Impossible de trouver cette personne.",
+        "lineUnknown": "Impossible de trouver cette réplique. Choisis-en une autre ou autre chose.",
+        "limit": "Tu as envoyé trop de signalements pour le moment. Réessaie plus tard.",
+        "failed": "Impossible d’envoyer ton signalement. Réessaie."
+      },
+      "sent": "Signalement envoyé",
+      "thanks": "Merci. Nous examinons les signalements sous 72 heures. Nous ne dirons rien à {{name}}.",
+      "done": "Terminé"
+    },
+    "players": {
+      "title": "Joueurs",
+      "none": "Il n’y a personne d’autre ici.",
+      "left": "A quitté la partie",
+      "more": "Options pour {{name}}"
+    },
+    "page": {
+      "title": "Sécurité",
+      "recent": "Joueurs récents",
+      "recentHelp": "Les personnes qui étaient dans le même salon que toi ces 30 derniers jours.",
+      "noRecent": "Personne pour le moment.",
+      "blocked": "Joueurs bloqués",
+      "noBlocked": "Tu n’as bloqué personne.",
+      "failed": "Impossible de charger cette liste.",
+      "retry": "Réessayer",
+      "rules": "Règles de la communauté"
+    },
+    "notice": {
+      "voice": "Le chat vocal est désactivé pour toi",
+      "lines": "Les répliques personnalisées sont désactivées pour toi",
+      "until": "Cela dure jusqu’au {{date}}.",
+      "noEnd": "Cela dure jusqu’à ce que nous levions cette restriction.",
+      "appeal": "Si tu penses que c’est une erreur, écris à <mail>{{email}}</mail>. Nous répondons sous 7 jours."
+    },
+    "lines": {
+      "refused": "Tu ne peux pas utiliser ce texte. Essaie autre chose.",
+      "limited": "Trop d’essais. Réessaie dans une heure.",
+      "hidden": "Cette réplique a été supprimée.",
+      "replace": "Tu peux en écrire une nouvelle.",
+      "remove": "Supprimer cette réplique"
+    }
   }
 }

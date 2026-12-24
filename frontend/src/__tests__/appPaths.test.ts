@@ -1,9 +1,9 @@
-import { gamePath, isAndroidBuild, roomPath, settingsPath, tutorialPath } from '@/lib/appPaths';
+import { gamePath, isAndroidBuild, roomPath, safetyPath, settingsPath, tutorialPath } from '@/lib/appPaths';
 
 describe.each([
-  [undefined, false, '/room/ABC123', '/game/ABC123', '/tutorial', '/settings'],
-  ['android', true, '/?room=ABC123', '/?game=ABC123', '/tutorial.html', '/settings.html'],
-])('build target %s', (target, android, room, game, tutorial, settings) => {
+  [undefined, false, '/room/ABC123', '/game/ABC123', '/tutorial', '/settings', '/safety'],
+  ['android', true, '/?room=ABC123', '/?game=ABC123', '/tutorial.html', '/settings.html', '/safety.html'],
+])('build target %s', (target, android, room, game, tutorial, settings, safety) => {
   beforeEach(() => {
     if (target) process.env.NEXT_PUBLIC_BUILD_TARGET = target;
     else delete process.env.NEXT_PUBLIC_BUILD_TARGET;
@@ -16,5 +16,6 @@ describe.each([
     expect(gamePath('ABC123')).toBe(game);
     expect(tutorialPath()).toBe(tutorial);
     expect(settingsPath()).toBe(settings);
+    expect(safetyPath()).toBe(safety);
   });
 });

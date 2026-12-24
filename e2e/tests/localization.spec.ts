@@ -3,6 +3,9 @@ import ja from '../../frontend/src/locales/ja.json';
 import fr from '../../frontend/src/locales/fr.json';
 import es from '../../frontend/src/locales/es.json';
 import ptBR from '../../frontend/src/locales/pt-BR.json';
+import { seedAnswer } from './helpers/safety';
+
+test.beforeEach(({ context }) => seedAnswer(context));
 
 test('English entry points hydrate without translation keys or render errors', async ({ page }) => {
   const errors: string[] = [];

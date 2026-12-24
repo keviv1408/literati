@@ -60,7 +60,7 @@ it.each(['/', '/#lesson-3', '/?room='])('leaves the app from Home at %s, also af
   expect(historyBack).not.toHaveBeenCalled();
 });
 
-it.each(['/?room=ABC123', '/?game=ABC123', '/tutorial.html', '/settings.html?reward=avatar-14#collection'])('goes one page back from %s', path => {
+it.each(['/?room=ABC123', '/?game=ABC123', '/tutorial.html', '/settings.html?reward=avatar-14#collection', '/safety.html'])('goes one page back from %s', path => {
   show(path);
   pressBack(true);
   expect(historyBack).toHaveBeenCalledTimes(1);

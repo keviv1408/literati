@@ -2,25 +2,39 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
+import { useSafety } from '@/contexts/SafetyContext';
 import { useLanguage } from '@/hooks/useLanguage';
 import { ApiError, createMyTaunt, getMyTaunts, saveMyTaunt } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { rewardName } from '@/lib/rewardNames';
+import { safetyCode } from '@/lib/safetyAnswer';
 import type { TauntAllowance, TauntOutcome, TauntSlot } from '@/types/taunts';
 import { AVATAR_IDS, getLegendaryCreature } from '@/utils/avatar';
 import Avatar from './Avatar';
+import RestrictionNotice from './safety/RestrictionNotice';
 
 export default function CustomTaunts({ avatarId }: { avatarId: string | null }) {
   const { session } = useAccount();
+  const { ageGroup } = useSafety();
   useLanguage();
-  if (!session?.access_token) return null;
+  if (!session?.access_token || ageGroup === '13_to_17') return null;
+  if (ageGroup !== 'adult') return <p role="alert" className="pb-3 text-sm">{t('safety.uncheckedAccount')}</p>;
   if (!avatarId || !(getLegendaryCreature(avatarId) || AVATAR_IDS.includes(avatarId))) {
     return <p role="status" className="pb-3 text-sm text-paper-muted">{t('taunts.chooseAvatar')}</p>;
   }
   return <TauntSettings key={session.user?.id} token={session.access_token} avatarId={avatarId} />;
 }
 
+const _REFUSALS: Record<string, string> = {
+  text_refused: 'safety.lines.refused',
+  text_refused_limited: 'safety.lines.limited',
+  safety_unavailable: 'safety.uncheckedAccount',
+  lines_off: 'taunts.saveFailed',
+};
+
 function _saveError(cause: unknown): string {
+  const refusal = _REFUSALS[safetyCode(cause) ?? ''];
+  if (refusal) return t(refusal);
   if (!(cause instanceof ApiError)) return t('taunts.saveFailed');
   const code = (cause.body as { code?: string } | undefined)?.code;
   if (code === 'site_recording_limit') return t('taunts.siteLimit');
@@ -31,8 +45,14 @@ function _saveError(cause: unknown): string {
   return t(`taunts.${key ?? 'saveFailed'}`);
 }
 
+/** A hidden line stays in the list, so its owner learns what happened to it. */
+const _isShown = (slot: TauntSlot, avatarId: string) => slot.hidden || (slot.avatarId === avatarId && !!slot.text && !!slot.audioUrl);
+
 function TauntSettings({ token, avatarId }: { token: string; avatarId: string }) {
   const language = useLanguage();
+  const { restrictionOn, refresh: refreshSafety } = useSafety();
+  const off = restrictionOn('lines');
+  const isOff = !!off;
   const [library, setLibrary] = useState<{ avatarId: string; slots: TauntSlot[] | null }>();
   const [allowance, setAllowance] = useState<TauntAllowance>();
   const [attempt, setAttempt] = useState(0);
@@ -63,7 +83,7 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string })
           if (!active) return;
           // A read that raced a save can still contain the previous library.
           if (startedAt !== writes.current) continue;
-          setLibrary({ avatarId, slots: response.slots.filter(slot => slot.avatarId === avatarId && slot.text && slot.audioUrl) });
+          setLibrary({ avatarId, slots: response.slots.filter(slot => _isShown(slot, avatarId)) });
           _updateAllowance(response);
           return;
         }
@@ -74,6 +94,9 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string })
     void _load();
     return () => { active = false; };
   }, [avatarId, token, attempt]);
+
+  // It may be over by now.
+  useEffect(() => { if (isOff) void refreshSafety(); }, [isOff, refreshSafety]);
 
   useLayoutEffect(() => () => {
     audio.current?.pause();
@@ -94,7 +117,7 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string })
     setLibrary(current => {
       if (!current?.slots || current.avatarId !== avatarId) return current;
       const slots = current.slots.filter(existing => existing.outcome !== slot.outcome || existing.slot !== slot.slot);
-      if (slot.avatarId === avatarId && slot.text && slot.audioUrl) slots.push(slot);
+      if (_isShown(slot, avatarId)) slots.push(slot);
       slots.sort((a, b) => a.slot - b.slot);
       return { avatarId, slots };
     });
@@ -123,7 +146,8 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string })
         <p className="mt-1 text-pretty text-sm leading-snug text-paper-muted">{t('taunts.description')}</p>
       </div>
     </div>
-    {remaining !== undefined && <div className="px-1 text-sm tabular-nums text-gold" role="status">
+    {off && <RestrictionNotice {...off} />}
+    {!off && remaining !== undefined && <div className="px-1 text-sm tabular-nums text-gold" role="status">
       <p>{t('taunts.remaining', { remaining })}</p>
       {remaining === 0 && <p className="text-paper-muted">{t('taunts.reset', { date: new Intl.DateTimeFormat(language, {
         month: 'short', day: 'numeric', timeZone: 'UTC',
@@ -132,7 +156,7 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string })
     {slots === null ? <button type="button" className="min-h-11 rounded-lg px-2 text-sm text-gold underline"
       onClick={() => { setLibrary(undefined); setAttempt(value => value + 1); }}>{t('taunts.retry')}</button>
       : slots ? (['given', 'denied'] as const).map(outcome => <OutcomeEditor key={`${avatarId}-${outcome}`} outcome={outcome}
-          slots={slots.filter(slot => slot.outcome === outcome)} token={token} avatarId={avatarId} remaining={remaining ?? 0}
+          slots={slots.filter(slot => slot.outcome === outcome)} token={token} avatarId={avatarId} remaining={remaining ?? 0} canWrite={!off}
           onSave={_applySave} onMonthlyLimit={_monthlyLimit} preview={_preview} />)
         : <p role="status" className="text-sm">{t('shared.loading')}</p>}
     <details className="border-t border-sage/25 text-sm text-paper-muted">
@@ -142,10 +166,11 @@ function TauntSettings({ token, avatarId }: { token: string; avatarId: string })
   </section>;
 }
 
-function OutcomeEditor({ outcome, slots, remaining, token, avatarId, onSave, onMonthlyLimit, preview }: {
+function OutcomeEditor({ outcome, slots, remaining, canWrite, token, avatarId, onSave, onMonthlyLimit, preview }: {
   outcome: TauntOutcome;
   slots: TauntSlot[];
   remaining: number;
+  canWrite: boolean;
   token: string;
   avatarId: string;
   onSave: (slot: TauntSlot) => void;
@@ -153,6 +178,8 @@ function OutcomeEditor({ outcome, slots, remaining, token, avatarId, onSave, onM
   preview: (url: string) => Promise<void>;
 }) {
   const id = useId();
+  const { refresh } = useSafety();
+  const group = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const active = useRef(true);
@@ -165,14 +192,14 @@ function OutcomeEditor({ outcome, slots, remaining, token, avatarId, onSave, onM
   const count = Array.from(trimmed).length;
   const invalid = count > 30 || /[\p{Cc}]/u.test(text);
   const canGenerate = !!trimmed && !invalid && pending === null && remaining > 0;
-  const showComposer = adding || !!text || slots.length === 0;
+  const showComposer = adding || !!text || slots.every(slot => slot.hidden);
 
   useLayoutEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   useEffect(() => { if (adding) input.current?.focus(); }, [adding]);
 
   function _focusAfterUpdate() {
     requestAnimationFrame(() => {
-      if (active.current && document.activeElement === document.body) (addButton.current ?? input.current)?.focus();
+      if (active.current && document.activeElement === document.body) (addButton.current ?? input.current ?? group.current)?.focus();
     });
   }
 
@@ -198,6 +225,8 @@ function OutcomeEditor({ outcome, slots, remaining, token, avatarId, onSave, onM
       if (slot.avatarId === avatarId && slot.audioUrl) void _play(slot.audioUrl);
     } catch (cause) {
       if (cause instanceof ApiError && (cause.body as { code?: string } | undefined)?.code === 'monthly_recording_limit') onMonthlyLimit();
+      // The notice comes with the fresh state.
+      if (safetyCode(cause) === 'lines_off') void refresh();
       if (active.current) setError(_saveError(cause));
     } finally {
       if (active.current) setPending(null);
@@ -223,16 +252,20 @@ function OutcomeEditor({ outcome, slots, remaining, token, avatarId, onSave, onM
     }
   }
 
-  return <div role="group" aria-labelledby={`${id}-heading`} className="rounded-xl bg-felt-inset/70 px-3 pt-3 pb-1">
+  return <div ref={group} role="group" aria-labelledby={`${id}-heading`} tabIndex={-1}
+    className="rounded-xl bg-felt-inset/70 px-3 pt-3 pb-1 focus-visible:outline-2 focus-visible:outline-gold">
     <h3 id={`${id}-heading`} className="mb-2 text-balance font-semibold text-paper">{t(`taunts.${outcome}`)}</h3>
     {slots.length > 0 && <ul className="divide-y divide-sage/20">
       {slots.map(slot => <li key={slot.slot} className="flex items-center gap-1">
-        <button type="button" aria-label={t('taunts.playLine', { text: slot.text })} onClick={() => { setStatus(''); if (slot.audioUrl) void _play(slot.audioUrl); }}
+        {!slot.hidden && <button type="button" aria-label={t('taunts.playLine', { text: slot.text })} onClick={() => { setStatus(''); if (slot.audioUrl) void _play(slot.audioUrl); }}
           className="grid size-11 shrink-0 place-items-center rounded-lg text-gold hover:bg-felt-hover">
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
-        </button>
-        <span className="min-w-0 flex-1 wrap-anywhere text-sm">{slot.text}</span>
-        <button type="button" aria-label={t('taunts.removeLine', { text: slot.text })} disabled={pending !== null} onClick={() => void _remove(slot)}
+        </button>}
+        <span className="min-w-0 flex-1 wrap-anywhere text-sm">
+          {slot.text}
+          {slot.hidden && <span className="block py-2 text-paper-muted">{t('safety.lines.hidden')}{canWrite && remaining > 0 && ` ${t('safety.lines.replace')}`}</span>}
+        </span>
+        <button type="button" aria-label={slot.text ? t('taunts.removeLine', { text: slot.text }) : t('safety.lines.remove')} disabled={pending !== null} onClick={() => void _remove(slot)}
           className="grid size-11 shrink-0 place-items-center rounded-lg text-paper-muted hover:bg-felt-hover hover:text-paper disabled:opacity-50">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
@@ -240,7 +273,7 @@ function OutcomeEditor({ outcome, slots, remaining, token, avatarId, onSave, onM
         </button>
       </li>)}
     </ul>}
-    {showComposer ? <form onSubmit={_generate} className={slots.length ? 'border-t border-sage/25 pt-2' : ''}>
+    {!canWrite ? null : showComposer ? <form onSubmit={_generate} className={slots.length ? 'border-t border-sage/25 pt-2' : ''}>
       <label htmlFor={id} id={`${id}-label`} className="sr-only">{t('taunts.composerLabel')}</label>
       <div className="flex flex-wrap gap-2">
         <input ref={input} id={id} value={text} disabled={pending === 'new'} placeholder={t('taunts.placeholder')}

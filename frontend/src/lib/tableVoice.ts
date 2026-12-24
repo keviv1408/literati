@@ -29,6 +29,19 @@ export function slyAskClip(bubble: Extract<AskSpeechBubbleState, { variant: 'ask
   return legendaryAskClip('sly', bubble);
 }
 
+/** The clip's ID, which is how the server knows a custom line. */
+export function customLineId(audioUrl: string): string | undefined {
+  return /\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.wav$/i.exec(audioUrl)?.[1];
+}
+
+export const customLinesOf = ({ customTaunts }: GamePlayer) => [...customTaunts?.given ?? [], ...customTaunts?.denied ?? []];
+
+/** True once the player list no longer has this recording for its player. */
+export function isLineGone(players: readonly GamePlayer[], playerId: string, audioUrl: string) {
+  const player = players.find(p => p.playerId === playerId);
+  return !!player && !customLinesOf(player).some(line => line.audioUrl === audioUrl);
+}
+
 export function hasTableVoice(language: Language): language is TableVoiceLanguage {
   return language === 'en' || language === 'ja' || language === 'es' || language === 'fr' || language === 'pt-BR';
 }

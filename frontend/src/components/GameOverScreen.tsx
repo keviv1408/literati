@@ -242,7 +242,9 @@ export default function GameOverScreen({
 
   const sortedPlayerSummaries = React.useMemo(() => {
     if (!playerSummaries || playerSummaries.length === 0) return [];
-    return [...playerSummaries].sort((a, b) => {
+    // Names follow the seats, so they change with them.
+    const seen = new Map(players?.map(player => [player.playerId, player.displayName]));
+    return playerSummaries.map(summary => ({ ...summary, displayName: seen.get(summary.playerId) ?? summary.displayName })).sort((a, b) => {
       if (a.teamId !== b.teamId) return a.teamId - b.teamId;
       const left = a.askSuccesses * b.askAttempts;
       const right = b.askSuccesses * a.askAttempts;
@@ -252,7 +254,7 @@ export default function GameOverScreen({
       }
       return b.askAttempts - a.askAttempts;
     });
-  }, [playerSummaries]);
+  }, [playerSummaries, players]);
 
   const mvpSummary = React.useMemo(
     () => sortedPlayerSummaries.find((summary) => summary.playerId === mvpPlayerId) ?? null,
@@ -266,15 +268,13 @@ export default function GameOverScreen({
         result.set(player.playerId, player.displayName);
       }
     }
-    if (playerSummaries) {
-      for (const summary of playerSummaries) {
-        if (summary.displayName) {
-          result.set(summary.playerId, summary.displayName);
-        }
+    for (const summary of sortedPlayerSummaries) {
+      if (summary.displayName) {
+        result.set(summary.playerId, summary.displayName);
       }
     }
     return result;
-  }, [playerSummaries, players]);
+  }, [sortedPlayerSummaries, players]);
 
   const seconds = matchDurationMs == null ? null : Math.floor(matchDurationMs / 1000);
   const tiedAtFour = scores.team1 === 4 && scores.team2 === 4;
