@@ -145,7 +145,7 @@ export const EFFECTS: Record<Exclude<Action, 'remove_name' | 'lift'>, string> = 
   lines_off: "{name} can't make custom lines {length}, and nobody hears the ones they have. This alone does not stop them from playing.",
   suspend: "{name} can't take a seat in any room {length}. If they are in a game now, a bot takes that seat for good.",
   dismiss: 'The reports you tick are closed. Nothing changes for {name}.',
-  clear_age: 'From now on this account counts as “no answer”: no new seat, no voice, no custom lines and an app-made name. When {name} next opens the app or joins a room, the account takes the answer saved on that device without asking. The app asks only if there is none. If that device answered under 13 less than 24 hours ago, the app neither asks nor lets them in until the 24 hours are over.',
+  clear_age: 'From now on this account counts as “no answer”: no new seat, no voice, no custom lines and an app-made name. When {name} next opens the app or joins a room, the app asks for the age again. If that device answered under 13 less than 24 hours ago, the app neither asks nor lets them in until the 24 hours are over.',
 };
 
 export const REMOVE_NAME_EFFECT = {

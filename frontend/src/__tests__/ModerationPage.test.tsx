@@ -579,12 +579,12 @@ describe('case', () => {
     });
   });
 
-  it('says that a cleared age answer can come back from the device', async () => {
+  it('says that the app asks again after a cleared age answer', async () => {
     await _openCase();
     await _press('Clear age answer');
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('From now on this account counts as “no answer”: no new seat, no voice, no custom lines and an app-made name.');
-    expect(dialog).toHaveTextContent('When Aiko next opens the app or joins a room, the account takes the answer saved on that device without asking. The app asks only if there is none.');
+    expect(dialog).toHaveTextContent('When Aiko next opens the app or joins a room, the app asks for the age again.');
     expect(dialog).toHaveTextContent('If that device answered under 13 less than 24 hours ago, the app neither asks nor lets them in until the 24 hours are over.');
   });
 

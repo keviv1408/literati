@@ -174,6 +174,8 @@ export async function run({ standin } = {}) {
     players.push(player);
     const named = await db.from('user_profiles').update({ display_name: name }).eq('id', player.id);
     if (named.error) throw named.error;
+    const answered = await db.rpc('save_safety_answer', { p_user_id: player.id, p_age_group: 'adult', p_rules_version: 1 });
+    if (answered.error) throw answered.error;
     // It writes the cookies that the app's own client reads.
     const client = createServerClient(API_URL, ANON_KEY, { cookies: { getAll: () => [], setAll: (all) => { cookies.push(...all); } } });
     const signedIn = await client.auth.signInWithPassword({ email, password });
@@ -192,9 +194,6 @@ export async function run({ standin } = {}) {
     await context.route(/\/\/[^/]*(supabase\.co|literationline\.com|onrender\.com|posthog\.com)/, (route) => {
       void _stop('the frontend asked a live server');
       return route.abort();
-    });
-    await context.addInitScript(() => {
-      localStorage.setItem('literati_safety', JSON.stringify({ ageGroup: 'adult', rulesVersion: 1, answeredAt: Date.now() }));
     });
     await context.addInitScript(meter, TONES);
     if (standin) await context.addInitScript({ path: standin.script });

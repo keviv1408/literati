@@ -8,7 +8,7 @@ import { trackEvent } from '@/lib/analytics';
 import { createRoom, getGuestBearerToken } from '@/lib/api';
 import { saveToken } from '@/lib/backendSession';
 import { loadGuestSession, saveGuestSession } from '@/lib/guestSession';
-import { loadSafetyAnswer, saveSafetyAnswer } from '@/lib/safetyAnswer';
+import { isRefusedOnDevice, loadSafetyAnswer, saveSafetyAnswer } from '@/lib/safetyAnswer';
 
 jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 
@@ -187,15 +187,38 @@ describe('an account', () => {
     await expect((await _ask()).result).resolves.toBe(true);
   });
 
-  it('without an answer takes the one on the device, with no second screen', async () => {
+  it('without an answer is asked for its own, whatever a guest answered on the device', async () => {
     _signIn();
-    saveSafetyAnswer('13_to_17');
+    saveSafetyAnswer('adult');
     replies['/api/safety/me'] = () => ({ body: UNANSWERED });
     render(view);
-    await waitFor(() => expect(safety.ageGroup).toBe('13_to_17'));
+    await waitFor(() => expect(screen.getByTestId('needs')).toHaveTextContent('rules'));
+    expect(safety.ageGroup).toBeNull();
+    const { result } = await _ask();
+    expect(_paths()).not.toContain('/api/safety/agree');
+    await act(async () => _answer('15'));
+    await expect(result).resolves.toBe(true);
     expect(_sent('/api/safety/agree')).toEqual([{ path: '/api/safety/agree', body: { ageGroup: '13_to_17', rulesVersion: 1 }, token: 'Bearer member-token' }]);
-    await expect((await _ask()).result).resolves.toBe(true);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(safety.ageGroup).toBe('13_to_17');
+  });
+
+  it('keeps its answer to itself, so the next account and the next guest are asked', async () => {
+    replies['/api/safety/me'] = () => ({ body: UNANSWERED });
+    _signIn('parent');
+    const app = render(view);
+    const { result } = await _ask();
+    await act(async () => _answer('41'));
+    await expect(result).resolves.toBe(true);
+    expect(loadSafetyAnswer()).toBeNull();
+
+    _signIn('child');
+    app.rerender(<GuestProvider><SafetyProvider><Probe /><GuestNameModal /></SafetyProvider></GuestProvider>);
+    await waitFor(() => expect(screen.getByTestId('needs')).toHaveTextContent('rules'));
+    expect(_sent('/api/safety/agree')).toHaveLength(1);
+
+    mockSession = null;
+    app.rerender(<GuestProvider><SafetyProvider><Probe /><GuestNameModal /></SafetyProvider></GuestProvider>);
+    expect(screen.getByTestId('needs')).toHaveTextContent('rules');
   });
 
   it('is asked again when its own answer is out of date, whatever the device says', async () => {
@@ -220,6 +243,19 @@ describe('an account', () => {
     expect(_paths()).not.toContain('/api/safety/agree');
   });
 
+  it.each(['a guest', 'an account'])('with the form open sees the stop from another tab, and nothing of %s is saved', async who => {
+    if (who === 'an account') _signIn();
+    replies['/api/safety/me'] = () => ({ body: UNANSWERED });
+    render(view);
+    const { result } = await _ask();
+    saveSafetyAnswer('under_13');
+    await act(async () => _answer('30'));
+    await expect(result).resolves.toBe(false);
+    expect(screen.getByTestId('needs')).toHaveTextContent('refused');
+    expect(isRefusedOnDevice()).toBe(true);
+    expect(_paths()).not.toContain('/api/safety/agree');
+  });
+
   it('saves a child’s answer to the account that gave it', async () => {
     _signIn();
     replies['/api/safety/me'] = () => ({ body: UNANSWERED });
@@ -231,6 +267,8 @@ describe('an account', () => {
     // Opening it again is what makes a screen reader read the new step.
     expect(open).toHaveBeenCalledTimes(1);
     expect(_sent('/api/safety/agree')[0].body).toEqual({ ageGroup: 'under_13', rulesVersion: 1 });
+    // The next guest is stopped too.
+    expect(isRefusedOnDevice()).toBe(true);
     expect(screen.getByRole('dialog')).toHaveTextContent("You can't play Literati.");
   });
 
