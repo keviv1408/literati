@@ -99,7 +99,7 @@ Notes:
 - For Android Google sign-in, create a Web application OAuth client in the Literati Google Cloud project. Set its public client ID as `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `frontend/.env.local` for local APK builds and as the GitHub repository variable `ANDROID_GOOGLE_WEB_CLIENT_ID` for Play builds. In Supabase's Google provider, append this ID to the existing Client IDs list. Keep the web app's client ID first and nonce checks enabled.
 - In the same Google Cloud project, register an Android OAuth client for `com.literationline.app` for each signing certificate. Local builds use the local signing key's SHA-1. Play installs use the app signing key's SHA-1 from Play Console. Test the Play build by signing in from Profile, reopening the app, then signing out and switching accounts.
 - Build Android with the same `FRONTEND_URL` the backend uses for player invites. It defaults to `https://literationline.com` in the app. Rebuild the app if the public web origin changes.
-- Android verifies room invites against `/.well-known/assetlinks.json` on that origin. The checked-in fingerprint matches the sideloaded test build. For a Play Store release, add the SHA-256 fingerprint of the Play app signing certificate to `frontend/public/.well-known/assetlinks.json`. Serve the file directly over HTTPS, then install the matching app build to test a shared `/room/ABC123` link.
+- Android verifies room invites against `/.well-known/assetlinks.json` on that origin. The file lists SHA-256 fingerprints for the sideloaded test build and the Google Play app signing certificate. Serve the file directly over HTTPS, then install the matching app build to test a shared `/room/ABC123` link.
 
 ### 3. Run the apps
 
@@ -131,7 +131,7 @@ git push origin android-v1.0.1
 
 The **Android closed test** workflow builds and signs the bundle and submits it to Play’s default closed track (`alpha`). Google reviews releases as usual. Use a higher `major.minor.patch` for each release. For example, `1.0.1` sets the Play version code to `1000001`.
 
-For the first release, create `com.literationline.app` in Play Console, enroll in Play App Signing, and upload the initial signed bundle. Under **Users and permissions**, grant the publisher service account access to this app with **Release apps to testing tracks**. For room links on Play-installed builds, add the SHA-256 fingerprint of the Play app-signing certificate to the website’s `assetlinks.json`.
+For the first release, create `com.literationline.app` in Play Console, enroll in Play App Signing, and upload the initial signed bundle. Under **Users and permissions**, grant the publisher service account access to this app with **Release apps to testing tracks**. If the Play signing key changes, add the new certificate’s SHA-256 fingerprint to `frontend/public/.well-known/assetlinks.json` and keep the fingerprints that installed builds still use.
 
 GitHub stores the upload key and password in the `android-closed-test` environment. Its `PLAY_IDENTITY_PROVIDER` and `PLAY_SERVICE_ACCOUNT` variables select the Google identity used for publishing.
 
