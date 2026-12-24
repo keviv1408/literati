@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "com.literationline.app",
       "sha256_cert_fingerprints": [
-        "A0:95:84:E1:D8:6C:C6:D3:DD:E9:A9:28:4C:82:A1:02:F3:B3:9B:11:F4:F2:C2:1F:DD:D0:F2:F2:E1:BE:27:34"
+        "A0:95:84:E1:D8:6C:C6:D3:DD:E9:A9:28:4C:82:A1:02:F3:B3:9B:11:F4:F2:C2:1F:DD:D0:F2:F2:E1:BE:27:34",
+        "F4:31:E0:F6:93:26:A4:76:C7:1E:62:E2:15:6A:FA:F4:70:FB:90:5D:08:99:4E:2F:98:C0:AC:58:30:11:2F:A2"
       ]
     }
   }
