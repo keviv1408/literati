@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          ref: 1ed1a8be2eb2b46fb33e0ad43a66477072a48871
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 24
@@ -51,26 +52,22 @@ jobs:
             exit 1
           fi
           npx --no-install cap sync android
-          android/gradlew -p android :app:bundleRelease "-PandroidReleaseVersion=${GITHUB_REF_NAME#android-v}"
+          android/gradlew -p android :app:bundleRelease "-PandroidReleaseVersion=1.0.3"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-release
           path: frontend/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
 
-  publish:
+  sign:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: android-closed-test
     permissions:
       contents: read
-      id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: android-release
@@ -87,16 +84,39 @@ jobs:
           bundle="$RUNNER_TEMP/bundle/app-release.aab"
           jarsigner -keystore "$key" -storepass:env UPLOAD_PASSWORD "$bundle" literati-upload
           jarsigner -verify -strict -keystore "$key" -storepass:env UPLOAD_PASSWORD "$bundle" literati-upload
-      - id: google
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+      - name: Prepare the signed bundle for manual draft upload
+        run: |
+          cat > "$RUNNER_TEMP/delivery.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEBDCCAmygAwIBAgIUXseoq88tg/uYUhHWSTRlPDwbEkUwDQYJKoZIhvcNAQEL
+          BQAwIjEgMB4GA1UEAwwXTGl0ZXJhdGktMS4wLjMtZGVsaXZlcnkwHhcNMjYxMjI0
+          MDYxNjQ3WhcNMjYxMjI2MDYxNjQ3WjAiMSAwHgYDVQQDDBdMaXRlcmF0aS0xLjAu
+          My1kZWxpdmVyeTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAJ87d3we
+          zDeYmSe3i9wEQJWmwy9ys5gyxyYrLiwcgsK9n5CZhifYHdyQVmCJXnUjeqZNIodb
+          UjVZ42fwBS6tUWAuGJOTsiThm/4MdJYr7VhduWiS1qtZ/vsHYeZuArKZK5I5rORJ
+          jxtI6ZPWp0kUUk/I0thLoK8C+Bf+jzFxFDQO/nRtVQ7uq8Ioh6lUsVOxE5bSzY+e
+          kx1edoJ07SY25vrCpt/Oe0sIKRmpgI/gBlGoMN8J5RyPoNoMGWnHA605hVgIxZsx
+          TU0WNnxAhecP9+Iu/kS7BVWut/G+sZmuzmaZQeBXiZyqAlrVWawXmUk6eguyekJU
+          xtisctSjh9E77M47r3zlivayFUYzJ+Ni7AQC0k4iu/FYurWBgc/VD59pTx+8d0oB
+          Tcme6aT2Yy7sE70Io6//uDmF6+sJej71iz/2qdqk/skuuVQBUJKKBnpDTdVmNyva
+          Twz+/U3X12S+tGC+lHc4YQk1krINJvk0n4chDq/OgXjGE7SV1EdPhBz/WwIDAQAB
+          ozIwMDAdBgNVHQ4EFgQU7irYILmEuLsNVx04KAqXSFi8Gr8wDwYDVR0TAQH/BAUw
+          AwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAHkXcdwbGXQKP2C+xbiEo3ANhzvqat7u6
+          FvB+3f+uk3Ud3irTcLVbMHIfoWtIZ5eitNZqxw4pMVPzPiqpXMoZQvL9MuRadYU0
+          R+PWHnWm8W1RRkSR3hCWpIn+L0iPqh4MRBgyE/nlqjZDfBsOhCDl4j7IGcz7mHVX
+          9j6INTcUFBwROmKnshRhnpMdK6QkHcKQT12HqYm7DHGTCCktS/U1oMCtkLuqdBaN
+          abmnJ0IAWyR2Tpv2feEP31wai3t+b/WilFSHWDL3DviOkRgrGJi7RtlIl8qyo2NP
+          ZJp3sbF429nuKHl6XNhJ2gVnXqwhs0IlQZBG+3uRBoCPdB5QYEw512sXL4q12IIP
+          Nz5R8/6MSK1JnioBaOrJiAMWheyXRr5eJyQqWIQMiK0LCal0/Lwvi4lNl3Lb34/K
+          RBSc9V/G5KogiU23EaXdwe/ZKM9dMMNDu3nG1+ZUCHUyIjvalwelXC2YSRrS3iC9
+          nvuhF4U1ee/J47LnDZgkvRIKdyHXEQ3I
+          -----END CERTIFICATE-----
+          PEM
+          openssl cms -encrypt -binary -aes256 -outform DER -in "$RUNNER_TEMP/bundle/app-release.aab" -out "$RUNNER_TEMP/literati-1.0.3.cms" "$RUNNER_TEMP/delivery.pem"
+          sha256sum "$RUNNER_TEMP/bundle/app-release.aab"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          workload_identity_provider: ${{ vars.PLAY_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
-      - name: Publish to closed testing
-        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
-          serviceAccountJson: ${{ steps.google.outputs.credentials_file_path }}
-          packageName: com.literationline.app
-          releaseFiles: ${{ runner.temp }}/bundle/app-release.aab
-          track: alpha
-          status: completed
+          name: literati-draft
+          path: ${{ runner.temp }}/literati-1.0.3.cms
+          if-no-files-found: error
+          retention-days: 1
