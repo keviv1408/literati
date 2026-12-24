@@ -106,7 +106,7 @@ A removed clip leaves running games at once. Its web address usually stops worki
 
 Someone may write that their account has the wrong age answer, for example because a parent and a child share a phone. Only accounts have a saved answer that you can clear.
 
-The question on the page says what happens next. The reply to the player for this case is in the owner's private notes. Get it before you press the button.
+Press **Clear age answer**. The question on the page says what the account cannot do until there is a new answer. Then ask the player to update the app and open it again. It asks for their age.
 
 If someone says that the account belongs to a child under 13, do not clear the answer. Go to [Delete an account](#delete-an-account). It starts with a check of who asks.
 
@@ -151,29 +151,28 @@ Then delete it:
    - **The player asked:** do not suspend them, because that leaves new records about someone who wants their data gone. Ask them to press **Abandon game** if they are in one, and to close the app on every device. Go on when they confirm.
    - **Someone else asked, or the player is clearly under 13:** suspend them for 1 day, or until lifted as the list above says. Untick the open reports in that question, because step 2 deals with them. Wait until no "Not confirmed yet" box is left.
 
-   Do not delete an account that still has a seat in a running game. If a late event still writes a room or voice record with the player's ID, the daily cleanup deletes it after 30 days.
+   Do not delete an account that still has a seat in a running game. If a late event still writes a room or voice record with the player's ID, the daily cleanup deletes it after 30 days. A game that ends after the deletion loses the player's ID, name and lines at the next daily cleanup.
 2. Close their open reports. The 90 days only start when a report closes. If a report about them is about danger to someone, finish that first.
 3. In Supabase, open **Storage → custom-taunts** and delete the folder with the player ID as its name. Nothing deletes these recordings for you. Do this before step 4.
-4. Open **Authentication → Users**, find the ID and delete the user.
+4. Open **Authentication → Users**, find the ID and delete the user. If it fails, try again. Two deletions at the same time can stop each other.
 5. Search for the ID on `/moderation` again. You find nobody, or only what the reports, restrictions and the log still hold. Lift a restriction that has no end date, so that its record is deleted after one year.
 6. Answer the email. Backups keep a copy for up to seven days, or longer in a copy taken before a database change.
 
-This deletes the profile, age group, stats, lines, blocks, room and voice records and removed names. It takes the ID off the reports the player sent.
+This deletes the profile, age group, stats, lines, blocks, room and voice records and removed names. It takes the ID off the reports the player sent and out of the reward records. In saved games the player gets a random ID, a new one in each game, and the name "Deleted player". Their lines go. The avatar, moves and scores stay.
 
 These stay:
 
 - Reports about the player, for 90 days after they close.
 - The moderator log, for one year.
 - A voice, lines or suspension restriction, for one year after it ends or is lifted. One without an end date stays until you lift it.
-- Saved games and reward records of finished games.
 - This month's voice time, until someone uses voice in a new month.
-- Blocks the player made as a guest, until they are 180 days old. They are under the guest's ID, and the statement for [a guest](#a-guest) deletes them.
+- Blocks the player made as a guest, until they are 180 days old, and the games they played as a guest. Both are under the guest's ID, and the statement for [a guest](#a-guest) removes them.
 
 ### A guest
 
-A guest has no account to delete. Room records go after 30 days, and blocks the guest made after 180 days. That is enough for most requests.
+A guest has no account to delete. Room records go after 30 days, and blocks the guest made after 180 days. Saved games keep the guest's ID and name until you run the statement below.
 
-To delete them now, ask for the name and the day they played, and find the guest on `/moderation`. Close the open reports about them first, because this also deletes the room records you need to check one. Then run this with their ID:
+To remove all of it now, ask for the name and the day they played, and find the guest on `/moderation`. Close the open reports about them first, because this also deletes the room records you need to check one. Wait until they are in no running game. Then run this with their ID:
 
 ```sql
 begin;
@@ -182,6 +181,7 @@ delete from public.room_players where player_id = 'PLAYER_ID';
 delete from public.room_voice_sessions where player_id = 'PLAYER_ID';
 delete from public.room_lines where player_id = 'PLAYER_ID';
 update public.player_reports set reporter_id = null where reporter_id = 'PLAYER_ID';
+select public.forget_player_games('PLAYER_ID');
 commit;
 ```
 
@@ -190,7 +190,6 @@ These stay:
 - Blocks that others put on the guest, restrictions and removed names. The guest keeps the same ID, so deleting those would take protection away from other players.
 - Reports about the guest, for 90 days after they close.
 - The moderator log, for one year.
-- Saved games and reward records of finished games.
 
 ## Check the alerts
 
@@ -321,5 +320,6 @@ commit;
 ```
 
 4. Check that a new game starts, the leaderboard opens and a test account can be deleted.
+5. From now on, deleting an account leaves its ID, name and lines in saved games. Run `select public.forget_player_games('PLAYER_ID');` after each deletion.
 
-To bring player safety back later, run `backend/supabase/migrations/20261223090000_player_safety.sql` again before you deploy the new backend. If it stops with a lock timeout, nothing has changed. Run it again.
+To bring player safety back later, run `20261223090000_player_safety.sql` and then `20261224090000_forget_deleted_players.sql` from `backend/supabase/migrations/` again before you deploy the new backend. If it stops with a lock timeout, nothing has changed. Run it again.
