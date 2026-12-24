@@ -9,6 +9,7 @@ import { Pool } from '../../backend/node_modules/pg';
 import en from '../../frontend/src/locales/en.json';
 import { buildHalfSuitMap } from '../../backend/src/game/halfSuits';
 import { createGameState, buildPersistedSnapshot } from '../../backend/src/game/gameState';
+import { RULES_VERSION } from '../../backend/src/safety/rules';
 import { findFrame, routeGameSocket, publicStateAt, type GameSocket, type Wire } from './helpers/gameWire';
 import { seedAnswer } from './helpers/safety';
 
@@ -48,6 +49,12 @@ async function signIn(context: BrowserContext, anonKey: string, email: string, p
   const saved = await client.from('user_profiles').update({ display_name: nickname })
     .eq('id', data.user!.id).not('nickname_suggestion', 'is', null);
   if (saved.error) throw saved.error;
+  const agreed = await fetch(`${api}/safety/agree`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${data.session!.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ageGroup: 'adult', rulesVersion: RULES_VERSION }),
+  });
+  expect(agreed.ok).toBe(true);
   await context.addCookies(Array.from(cookies, ([name, value]) => ({ name, value, url: origin })));
   return data.session!.access_token;
 }

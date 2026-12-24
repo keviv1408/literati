@@ -1,4 +1,4 @@
-import { ageGroupOf, isRefusedOnDevice, loadSafetyAnswer, saveSafetyAnswer } from '@/lib/safetyAnswer';
+import { ageGroupOf, forgetSafetyAnswer, isRefusedOnDevice, loadSafetyAnswer, saveSafetyAnswer } from '@/lib/safetyAnswer';
 import { getCachedToken, saveToken } from '@/lib/backendSession';
 
 const _DAY_MS = 24 * 60 * 60 * 1000;
@@ -55,4 +55,18 @@ it('drops the guest token that was issued before the answer', () => {
   saveToken('old', Date.now() + _DAY_MS, 'Ada', 'key');
   saveSafetyAnswer('adult');
   expect(getCachedToken('Ada', 'key')).toBeNull();
+});
+
+it('forgets the answer and the guest token that carries it', () => {
+  saveSafetyAnswer('adult');
+  saveToken('adult-token', Date.now() + _DAY_MS, 'Ada', 'key');
+  forgetSafetyAnswer();
+  expect(loadSafetyAnswer()).toBeNull();
+  expect(getCachedToken('Ada', 'key')).toBeNull();
+});
+
+it('does not forget that a child has to wait', () => {
+  saveSafetyAnswer('under_13');
+  forgetSafetyAnswer();
+  expect(isRefusedOnDevice()).toBe(true);
 });

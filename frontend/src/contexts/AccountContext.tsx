@@ -5,12 +5,15 @@ import { usePathname } from 'next/navigation';
 import { clearLobbySignInSource, isGameSignInSource, isLobbySignInSource } from '@/lib/signInReturn';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { t, type Language } from '@/lib/i18n';
+import { forgetSafetyAnswer } from '@/lib/safetyAnswer';
 import { saveAccountName } from '@/lib/safetyApi';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
 type Profile = { display_name: string; nickname_suggestion: string | null; avatar_id: string | null; default_language: Language | null };
 // A stalled profile lookup must still let the player enter in the device language.
 const PROFILE_TIMEOUT_MS = 8000;
+// A session can end without an event, for example when only its cookies are gone.
+const _SIGNED_IN_KEY = 'literati_signed_in';
 const columns = 'display_name, avatar_id, default_language, nickname_suggestion';
 const AccountContext = createContext<{ session: Session | null; loading: boolean; keepsGuestSeat?: boolean }>({
   session: null, loading: false,
@@ -73,6 +76,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const { data } = getSupabaseBrowserClient().auth.onAuthStateChange((_event: AuthChangeEvent, next: Session | null) => {
+      if (next) localStorage.setItem(_SIGNED_IN_KEY, 'true');
+      else if (localStorage.getItem(_SIGNED_IN_KEY)) {
+        // Someone else may play as a guest now. Before the state changes, because the guest's screen reads the answer.
+        localStorage.removeItem(_SIGNED_IN_KEY);
+        forgetSafetyAnswer();
+      }
       setAuthSession(next);
       setLoading(false);
     });

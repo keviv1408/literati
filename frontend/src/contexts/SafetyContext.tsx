@@ -237,12 +237,7 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
 
   const _load = useCallback(async (): Promise<SafetyState> => {
     const { id, token: bearer } = signedIn.current!;
-    const saved = await getSafetyState(bearer);
-    const onDevice = loadSafetyAnswer();
-    // The device may belong to several people, so it never replaces an answer the account already has.
-    const state = saved.needs === 'rules' && !saved.ageGroup && onDevice
-      ? await saveAccountAnswer(bearer, onDevice.ageGroup, onDevice.rulesVersion)
-      : saved;
+    const state = await getSafetyState(bearer);
     _remember(id, state);
     return state;
   }, [_remember]);
@@ -330,10 +325,13 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
   }, [_check]);
 
   const answer = useCallback(async (group: AgeGroup) => {
-    saveSafetyAnswer(group);
-    setAnswers(count => count + 1);
     const account = signedIn.current;
-    if (account) {
+    // A child may have answered in another tab while this form was open.
+    const stopped = isRefusedOnDevice();
+    // Several people may share the device, so an account's answer is not one for its guests. A child's stop is.
+    if (!stopped && (!account || group === 'under_13')) saveSafetyAnswer(group);
+    setAnswers(count => count + 1);
+    if (account && !stopped) {
       const state = await _repeat(() => saveAccountAnswer(account.token, group, RULES_VERSION), _isPassing);
       if (state === _GIVEN_UP) return _settle(false);
       _remember(account.id, state);

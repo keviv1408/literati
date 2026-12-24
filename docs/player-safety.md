@@ -8,7 +8,7 @@ There is no live voice moderation. Nobody listens to calls, nothing records them
 
 | Part | Place |
 |---|---|
-| Tables and functions | `backend/supabase/migrations/20261223090000_player_safety.sql` |
+| Tables and functions | `backend/supabase/migrations/20261223090000_player_safety.sql`, `20261224090000_forget_deleted_players.sql` |
 | What each player may do, in memory | `backend/src/safety/policy.js` |
 | What one player may see of the others | `backend/src/safety/views.js` |
 | Check before a new seat | `backend/src/safety/requireSeat.js` |
@@ -28,7 +28,7 @@ Run the SQL before you deploy the backend that needs it. If it stops with a lock
 
 ## The age answer
 
-The device turns the age into a group and sends only the group. The device keeps the answer (`frontend/src/lib/safetyAnswer.ts`), and an account keeps its own in `user_profiles`.
+The device turns the age into a group and sends only the group. The device keeps a guest's answer (`frontend/src/lib/safetyAnswer.ts`), and an account keeps its own in `user_profiles`. Several people may share a device, so neither one ever becomes the other, and each account is asked once. The stop after an answer under 13 counts for every guest on the device and for every account without an answer.
 
 What each group may do:
 
@@ -82,7 +82,7 @@ A restart loses nothing that is saved. Policies load again when players come bac
 
 After a report, and every five minutes, the server checks if an alert email is due. It sends at most one every 15 minutes, with the number of open reports and a link. It needs `RESEND_API_KEY` and `SAFETY_ALERT_FROM`. Without them the report is still saved and the review page shows a warning.
 
-`purge_player_safety()` runs once a day and deletes what is past its date. A trigger on `auth.users` removes a deleted player's records.
+`purge_player_safety()` runs once a day and deletes what is past its date. A trigger on `auth.users` removes a deleted player's records and calls `forget_player_games`, which takes them out of finished games and reward records. It leaves a running game alone, because the server would write it back. The daily cleanup does those once they have ended.
 
 ## Change these together
 
@@ -96,6 +96,7 @@ After a report, and every five minutes, the server checks if an alert email is d
 | The 1, 7 or 30 days of a restriction | `DAYS` in `moderation.js`, `_LENGTHS` in `ModerationActions.tsx`, `Days` in `moderationApi.ts`, `terms.html`, the runbook |
 | A new moderator action | `ACTIONS` in `moderation.js`, `apply_moderation`, `Action` in `moderationApi.ts`, `texts.ts` in `components/moderation/`, the runbook |
 | A new table with a player ID | `forget_deleted_player`, the purge, the statement for guests and the rollback in the runbook |
+| A new place for a name, a line or a player ID in the saved game | `forget_player_games` and `backend/test/forgetDeletedPlayers.sql` |
 | The app-made names | add nothing, move nothing and remove nothing in `nameWords.json`, and do not change `SKIPPED_NUMBERS` in `names.js`, because each name depends on its place in these lists |
 | `textKey` | nothing. Do not change what it returns, because removed names and lines are saved under it |
 | A new place that shows a name or a line | `views.js`, and a report button if players can see it |

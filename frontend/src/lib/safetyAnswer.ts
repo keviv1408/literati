@@ -29,7 +29,7 @@ export function ageGroupOf(age: number): AgeGroup {
   return age < 18 ? '13_to_17' : 'adult';
 }
 
-/** The answer given on this device, or null when there is none or it is out of date. */
+/** The answer a guest gave on this device, or null when there is none or it is out of date. */
 export function loadSafetyAnswer(): SafetyAnswer | null {
   const { ageGroup, rulesVersion, answeredAt } = _read() ?? {};
   if ((ageGroup !== 'adult' && ageGroup !== '13_to_17') || typeof rulesVersion !== 'number' || typeof answeredAt !== 'number') return null;
@@ -48,6 +48,13 @@ export function saveSafetyAnswer(group: AgeGroup): void {
     ? { refusedUntil: now + _DAY_MS }
     : { ageGroup: group, rulesVersion: RULES_VERSION, answeredAt: now }));
   // The cached guest token was issued for the earlier answer.
+  clearToken();
+}
+
+/** Makes the app ask the next guest on this device. A child's 24 hours go on. */
+export function forgetSafetyAnswer(): void {
+  if (!isRefusedOnDevice()) window.localStorage.removeItem(_STORAGE_KEY);
+  // The cached guest token carries the answer too.
   clearToken();
 }
 
